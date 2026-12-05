@@ -31,7 +31,7 @@ Example: five unit-stake validators, four adversarial, sample four without repla
 ## Pinned source and prior art
 
 - Upstream repository: [`MuncleUscles/pq-evm-blueprints`](https://github.com/MuncleUscles/pq-evm-blueprints).
-- Current `research` base at this scan: `f4430e0e9b04c587bdf021624d6233a9931abbfe` (the base SHA in open PRs #91, #92, and #85 on 2026-12-05).
+- Research base at the initial scope scan: `f4430e0e9b04c587bdf021624d6233a9931abbfe` (base SHA in open PRs #91, #92, and #85). Draft PR #96 was opened later against the then-current `research` base `4cd05dd9aead3cd6c27c35b22e26bbdc0a0a2253`.
 - Baseline semantics: `baselines/pq-rollup-consensus-and-accounts/lean/PqRollupConsensusSpec.lean`, node `W3D.WeightedRejectionSortition`, source copied in PR #74 from `main@80798fa`.
 - PR #74 is merged. Its body proves exact one-draw stake proportionality and the per-draw bound, and explicitly says stochastic domination from a history-dependent per-draw bound to `capture ≤ binomTail` is not proved. It also says the seed source is not modeled.
 - Current open PR scan found no competing W3-D weighted-sortition theorem. Relevant current open work includes #85 (QROM commit-reveal), #91 (stateless VRF target vacuity), and #92 (EIP-8298 retirement); none states this count-conditioned capture envelope. This is a title/body scope scan, not knowledge of private or unsubmitted work.
@@ -57,7 +57,7 @@ W=(1,1,1,1,1), A={0,1,2,3}, k=t=4: exact=1/5, count-conditioned=1/5, stage-only=
 
 ## Submission and execution status
 
-The candidate branch `w3d-weighted-sortition-count-conditioned-20261206` exists in the existing fork and contains the two PNP candidate files; the draft PR is the next preparation step. No claim was signed or posted, no 61999 transaction was sent, and no PNP credit or GLP was requested. This environment has no authenticated `gh` CLI, no Lean or Docker, and the connected Agent 49 signer only exposes chain 61997. The connected PNP Portal task is still at zero credited runs. Current 61999 balance is not available through the existing private MCP capability.
+The existing fork branch `w3d-weighted-sortition-count-conditioned-20261206` contains the two candidate files, and draft PR #96 is open against `MuncleUscles/pq-evm-blueprints:research`. No official PNP preflight, claim signature/comment, 61999 transaction, PNP credit, or GLP was completed. This environment has no authenticated `gh` CLI, no Lean or Docker, and the connected Agent 49 signer only exposes chain 61997. The connected PNP Portal task is still at zero credited runs. Current 61999 balance is not available through the existing private MCP capability.
 
 ## Reproducible checker source
 
