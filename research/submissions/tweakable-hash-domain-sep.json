@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Injective bit-level tweak encoding and fixed-length hash-input prefix for the EthLib XMSS and SPHINCS+ addresses",
+  "claim": "For the pinned EthLib (212d502f4cdecf59985e427a7c31e5a623be5416), the theorem Wave3.Qrom.tweakEncoding_injective proves the following five facts about the tweak of a hash call. (1) FIELD DECOMPOSITION: the 16-byte XMSS encoding enc(tau,mu,hi,lo) = LE_32(lo) | LE_24(hi) | LE_8(tau+32*mu) | 0^64 determines all four fields: for all a a' : Address, Address.encode a = Address.encode a' implies a.tau = a'.tau, a.mu = a'.mu, a.hi = a'.hi and a.lo = a'.lo. This is proved at the bit level: the type byte is tau + 32*mu and fits in one byte because tau < 32 and mu < 8, so (tau+32*mu) / 32 = mu and (tau+32*mu) % 32 = tau, while hi occupies 24 bits and lo 32 bits, so the three fields sit in disjoint bit ranges of the first lane (lo bits 0..31, hi bits 32..55, type byte bits 56..63) and the second lane is zero. (2) KIND SEPARATION: the seven XMSS kind codes are pairwise distinct (prf = 0, chain = 1, leaf = 2, node = 3, param = 5, rnd = 7, msg = 12), so equal type codes force the same kind of call, and in particular a PRF address and a chain address have different encodings. (3) FULL INJECTIVITY: Address.encode a = Address.encode a' implies a = a'; the layer and the PRF index j or the node level are recovered from hi (bit 23 of hi is the layer, the remaining 23 bits hold j < V/2 = 29 or the level < LAYER_HEIGHT+1 = 17, both below 2^23), the key index e or the node index j from lo, and the chain position mu from the type byte. (4) FIXED-LENGTH PREFIX: the tweak is a fixed-length prefix of the hash input: the first four lanes (32 bytes) of thInput P A m are exactly P.lo, P.hi, A.encode.lo and A.encode.hi, so they are determined by (P, A) alone, and two different (P, A) pairs give different 32-byte prefixes. (5) SPHINCS+ ADRS SIDE: the first 48 bytes of thInput pkSeed adrs payload are exactly PK.seed | ADRS, are determined by (pkSeed, adrs) alone, distinct (pkSeed, adrs) pairs give distinct 48-byte prefixes, and the eight ADRS type codes are pairwise distinct. Consequently distinct tweaks act on independent compressed-oracle coordinates: two calls with distinct (public parameter, address) pairs hash distinct input prefixes.",
+  "novelty": "Honest scope: the pinned EthLib already proves the whole-input injectivity thInput_inj and the encoding injectivity Address.encode_injective (EthLib/Cryptography/Proofs/Xmss/Address.lean and .../Proofs/Xmss/TweakableHash.lean at 212d502f), so the encoding injectivity itself is upstream prior art, and the brief's premise that the 16-byte tweak encoding injectivity is unproved upstream is inaccurate for this commit. What this artifact adds is (a) the FIELD DECOMPOSITION stated as a standalone theorem, upstream deriving it only inside encode_injective; (b) an explicit Kind type whose seven codes are proved pairwise distinct, together with the general statement that equal tau forces the same kind of call, and the example that a PRF address and a chain address differ; (c) the FIXED-LENGTH PREFIX property of the tweak inside the hash input, which upstream's thInput_inj does not state (it is injectivity of the whole input, not the claim that the first 32 bytes are determined by (P, A) alone, nor that distinct (P, A) pairs give distinct 32-byte prefixes); and (d) the analogous SPHINCS+ ADRS prefix statement with distinct-pair injectivity, on the same pattern as the XMSS side. The proof is self-contained: it imports only the EthLib definition modules EthLib.Cryptography.Xmss, .Xmss.Address, .Xmss.TweakableHash and EthLib.Cryptography.Sphincs, .Sphincs.Address, .Sphincs.TweakableHash, and re-derives the bit-level sum of the encoding from Address.encode instead of citing upstream's Address.toNat_encode_lo, so the exported proof term pulls in no upstream proof-module dependency and the bundle has no credited dependencies. This is formalization and interface work, not a new cryptographic primitive and not a QROM security proof.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Address.lean",
+      "relationship": "Source of the XMSS address type, its four fields tau, mu, hi, lo, the layerHi function and the 16-byte encoding enc(tau,mu,hi,lo). Transcribed into the artifact; not claimed as original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Address.lean",
+      "relationship": "Upstream prior art: Address.toNat_encode_lo (the bit-level sum of the three fields) and Address.encode_injective (encoding injectivity, which internally derives the field decomposition). The injectivity conjunct here is a re-derivation, and the field decomposition is stated separately; this module is deliberately not imported."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/TweakableHash.lean",
+      "relationship": "Upstream prior art: thInput_inj, injectivity of the whole hash input P | A | M. The fixed-length prefix property proved here (the first 32 bytes are determined by (P, A) alone, and distinct (P, A) pairs give distinct prefixes) is not stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Address.lean",
+      "relationship": "Source of the SPHINCS+ ADRS type codes 0 to 7, the six-word big-endian ADRS encoding and the derived addresses (adrsChain, adrsPk, adrsNode, adrsPrf, adrsEnc, adrsFors, adrsRoots, adrsFprf). Transcribed, not claimed as original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Address.lean",
+      "relationship": "Upstream prior art: encodeAdrs_inj and adrs_inj, injectivity of the SPHINCS+ ADRS encoding in its six words, and AdrsType.code_injective. The ADRS-encoding injectivity is therefore upstream prior art and is not re-proven here; only the prefix property and the type-code separation are proved."
+    },
+    {
+      "reference": "https://pnp.fun/open/blueprints/qrom-hash-signatures.blueprint.json",
+      "relationship": "Defines the open ready node W3C.TweakableHashDomainSep (kind: spec, no dependencies, top theorem Wave3.Qrom.tweakEncoding_injective), a dependency of W3C.ZhandryMultiTargetSearchBound and W3C.PrfKetIndistinguishability."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/25",
+      "relationship": "Open PR #25 (banra90) targets the same blueprint node with a composite tweak-encoding injectivity claim; its signed claim expired at 2026-12-05T09:01:39Z and the blueprint registry still lists this node as ready with no claim, so this contribution is filed as an independent machine-checked realization and the reviewer is asked to adjudicate the overlap."
+    }
+  ],
+  "research_direction": "Wave 3 workstream W3-C, node W3C.TweakableHashDomainSep: injective bit-level tweak encoding for the EthLib XMSS and SPHINCS+ addresses",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Address.lean",
+        "title": "leanXMSS addresses and their 16-byte encoding",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Definition source of the address type, the fields tau, mu, hi, lo, the layerHi function and Address.encode; transcribed into the artifact's bit-level analysis.",
+        "priority_evidence": "Present at the pinned EthLib commit 212d502f4cdecf59985e427a7c31e5a623be5416 before this work."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/TweakableHash.lean",
+        "title": "leanXMSS tweakable hash Th(P, A, M)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Definition source of thInput P A M = P | A | M with the 16-byte A, whose fixed-length prefix structure is proved here.",
+        "priority_evidence": "Present at the pinned EthLib commit before this work."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Address.lean",
+        "title": "leanSPHINCS addresses and ADRS type codes",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Definition source of the SPHINCS+ ADRS type codes and of the ADRS encoding whose type word separates the eight address kinds.",
+        "priority_evidence": "Present at the pinned EthLib commit before this work."
+      },
+      {
+        "reference": "https://pnp.fun/open/blueprints/qrom-hash-signatures.blueprint.json",
+        "title": "QROM unforgeability blueprint, workstream W3-C",
+        "authors": [
+          "pnp.fun / MuncleUscles"
+        ],
+        "relationship": "Source of the node scope W3C.TweakableHashDomainSep and of the stated purpose: distinct tweaks must act on independent compressed-oracle coordinates.",
+        "priority_evidence": "Public blueprint on the platform before this work."
+      }
+    ],
+    "discovery_basis": "On 2026-12-05 read the platform blueprint qrom-hash-signatures and the pinned EthLib@212d502f definition modules EthLib/Cryptography/Xmss/Address.lean, EthLib/Cryptography/Xmss/TweakableHash.lean, EthLib/Cryptography/Sphincs/Address.lean and EthLib/Cryptography/Sphincs/TweakableHash.lean, and audited the upstream proof modules EthLib/Cryptography/Proofs/Xmss/Address.lean, EthLib/Cryptography/Proofs/Xmss/TweakableHash.lean and EthLib/Cryptography/Proofs/Sphincs/Address.lean for prior art. Chose this node because it is a ready spec node with no dependencies and because upstream proves encoding injectivity only inside Address.encode_injective, leaving the field decomposition, the kind separation and the fixed-length prefix property unstated. No exhaustive global novelty search is claimed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/tweakable-hash-domain-sep.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/tweakable-hash-domain-sep.json --lean. Locally, with the pinned EthLib@212d502f and Mathlib@fc4f59e5, the artifact was assembled as import Init plus the five listed imports plus the source and type-checked with lake env lean --trust=0: no errors, and #print axioms Wave3.Qrom.tweakEncoding_injective reports only propext and Quot.sound. The proof term was then exported with leanexport and re-checked by all six Policy v7 kernels: leanchecker, leanchecker-paranoid, lean4lean (2188 declarations checked), nanoda, con-leche and con-ron (2187 declarations accepted each). The source contains no sorry, no native_decide, no bv_decide and no decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x85D50fC135BD04B4e2a1b7521B22854fbfc792B0",
+    "contributions": "Cursor agent (MiniMax-M3.1-Flash) driven by the ethpq workshop: node selection from the W3-C blueprint, the Lean formalization of the tweak encoding, the field decomposition, the kind separation, the XMSS and SPHINCS+ prefix properties, the artifact and this record, and the local verification with lean --trust=0 and the six independent kernels. The EthLib definitions and the upstream proofs listed under prior_art are transcribed or cited, not claimed as original."
+  },
+  "limitations": "This is a specification node over the EthLib definitions, not a security proof: it establishes no QROM unforgeability, uses neither QuantumFoundations nor VCVio, models no compressed oracle and no quantum adversary, and needs no cryptographic assumption. It only proves the interface that the compressed-oracle lemmas consume, namely that distinct tweaks give distinct fixed-length input prefixes. Upstream's Address.encode_injective already proves encoding injectivity, so conjunct (3) is a re-derivation and not a new result; the upstream proof modules are not imported, and the bit-level sum is re-derived from Address.encode, which is why the bundle lists no credited dependencies. The recovery of the prf index j or the node level from hi uses the bounds EthLib already fixes (j < V/2 = 29 and level < LAYER_HEIGHT+1 = 17 are below 2^23), and the address type has no chain index, which EthLib carries in the payload, so the chain index is not covered. On the SPHINCS+ side only the 48-byte prefix property, the distinct-pair injectivity of that prefix and the pairwise distinctness of the eight ADRS type codes are proved; the injectivity of the ADRS encoding in its six words (upstream encodeAdrs_inj) and of the constructor adrs in its arguments are upstream prior art and are not re-proven here. The XMSS prefix is stated in Keccak lanes (four lanes = 32 bytes) and the SPHINCS+ prefix in bytes (16 + 32 = 48); no Keccak permutation or sponge property is used or needed. No EVM, gas or on-chain verifier claim is made: the statement is about the pinned EthLib library."
+}
