@@ -57,7 +57,7 @@ W=(1,1,1,1,1), A={0,1,2,3}, k=t=4: exact=1/5, count-conditioned=1/5, stage-only=
 
 ## Submission and execution status
 
-No GitHub branch or PR was created, no claim was signed or posted, no 61999 transaction was sent, and no PNP credit or GLP was requested. This environment has no authenticated `gh` CLI, no Lean or Docker, and the connected Agent 49 signer only exposes chain 61997. The connected PNP Portal task is still at zero credited runs. Current 61999 balance is not available through the existing private MCP capability.
+The candidate branch `w3d-weighted-sortition-count-conditioned-20261206` exists in the existing fork and contains the two PNP candidate files; the draft PR is the next preparation step. No claim was signed or posted, no 61999 transaction was sent, and no PNP credit or GLP was requested. This environment has no authenticated `gh` CLI, no Lean or Docker, and the connected Agent 49 signer only exposes chain 61997. The connected PNP Portal task is still at zero credited runs. Current 61999 balance is not available through the existing private MCP capability.
 
 ## Reproducible checker source
 
