@@ -1,0 +1,70 @@
+{
+  "attribution": {
+    "contributions": "Work in this contribution: building the reproducible forge/revm harness on the pinned baseline (bytecode-identity check, vector verification, fork check); the gas-meter instrumentation inside the verifier and the complete in-context profile for both 128-bit profiles; the standalone micro-benchmarks (foldButterfly, fpPow, fpInvP, fp5Mul) used as cross-checks; the fpInvP unroll and its whole-contract before/after measurement on both profiles; the three failed micro-optimization attempts and their measurements; the Karatsuba and batch-inversion assessments; and the written note. Analysis and verification by the author; drafting was AI-assisted, and every claim and number was independently checked by re-running the harness.",
+    "wallet": "0x5E166b47bAbcBce2d2e180BaD5134B4A50069bAd"
+  },
+  "claim": "Measured gas profile of baselines/evm-leanpcs-verifier LeanPcs8288Verifier.sol at protocol commit 20d4440, in a reproducible forge/revm harness (Foundry 1.10.1, solc 0.8.37, via-ir, runs 3000, Osaka) on the published B=256 vectors. (1) The published MCA-128 exec gas (5,789,363) is not reproducible as a revm frame gas: a byte-identical build (runtime bytecode identical except the 43-byte solc metadata trailer, 9,520 B) measures frame gas 6,651,090 (MCA-128) and 10,760,318 (Johnson-128); the gap (861,727 / 1,395,546) scales at ~16 gas per proof byte and does not reproduce under any EVM fork (Osaka/Prague/Cancun identical) or call path tried, so this note claims deltas, not the absolute level. (2) First complete in-context profile (MCA-128 B=256, frame 6,651,090): foldButterfly 1,959,675 (29.5%, 1,537/call), final W_total 1,600,103 (24.1%), setup/sampling/round overhead 1,428,691 (21.5%), evalFinalPolyBase round-2 check 411,576 (6.2%), multiproof 442,441 (6.6%), foldCoset4 misc 257,125 (3.9%), fpPow 228,653 (3.4%), fpInvP 184,365 (2.8%), section-5 sumcheck 120,630 (1.8%), leaf keccak 17,850 (0.3%). Johnson-128 B=256 (frame 10,760,318) has the same shape: foldButterfly 3,181,590 (29.6%), W_total 2,432,031 (22.6%), evalFinalPolyBase 692,196 (6.4%), multiproof 840,751 (7.8%), foldCoset4 misc 417,450 (3.9%), fpPow 391,149 (3.6%), fpInvP 299,322 (2.8%). Query totals are already summed across rounds (MCA 36+27+22=85 foldCoset4 calls, 1,275 butterflies; Johnson 56+45+37=138 calls, 2,070 butterflies). (3) Implemented optimization: unrolling fpInvP's 24-squaring loop (the only change apart from the contract name) reduces fpInvP from 2,169 to 869 gas/call in context (gross 1,300/call); net frame saving measured by re-running the published vectors (proofs still verify) is 45,333 gas (0.68%) MCA-128 and 5,942 gas (0.05%) Johnson-128 — the net is far below the gross because the longer unrolled code disturbs the via-ir optimizer's inlining/stack allocation for the surrounding foldCoset4 code. (4) The obvious further micro-optimizations fail or hurt, all measured: foldButterfly k-loop unrolling cannot compile (Yul stack too deep, 3 slots over); evalFinalPolyBase Horner x4 unrolling costs +68,837 gas; a memory-spilled fp5Mul variant is slower (1,636 vs 1,293 gas/call); Karatsuba for fp5Mul is a wash (~210 vs ~205 gas of math at mul 5 / add 3); batch (Montgomery) inversion was assessed but not attempted (max gross saving is the whole fpInvP total, 2.8%, for a two-pass restructure with 27 KB leaf staging). (5) Consequently micro-optimization headroom is ~1% combined and Rung 1 (<=4,500,000 total gas, needing ~37% exec reduction from the published 5,789,363) is unreachable by micro-optimization; the lever is structural (fewer queries via a sounder bound, or a different folding/verification strategy).",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/leanpcs-8288-gas-profile.md",
+    "kind": "research-note",
+    "reproduce": "From a checkout of pq-evm-blueprints at protocol commit 20d4440, build the Foundry harness in section 1 of the note (forge 1.10.1, solc 0.8.37, via-ir, runs 3000, Osaka) with the published B=256 vectors from baselines/evm-leanpcs-verifier/artifacts/vectors.json, then run forge test --match-contract LeanPcsBench -vv. Expect MCA-128 execGas 6737038 (caller overhead 85948, frame gas 6651090) and Johnson-128 execGas 10969743 (overhead 209425, frame 10760318); both vectors verify. The instrumented copy (section 1) reproduces the profile table; with the fpInvP unroll (section 3) the frame gas is 6605757 (MCA) and 10754376 (Johnson). Run python3 -I check.py from section 1 (stdlib only); it asserts the profile, per-call costs, deltas and Rung-1 arithmetic, then prints PASS."
+  },
+  "kind": "research-note",
+  "limitations": "Non-formal. No soundness claim is made; the query counts, profiles and proof format are taken as given from the pinned baseline. The absolute frame-gas level in this harness (6,651,090 MCA) differs from the published exec gas (5,789,363) by 861,727 gas (~16 gas per proof byte); the published figure's derivation is not reconstructable from the repo, so this note claims deltas, not the absolute level. The profile's setup/sampling/round-overhead residual (21.5%) is not further decomposed. The fpInvP unroll's net saving is profile-dependent (MCA 0.68%, Johnson 0.05%) because of codegen disturbance. Only the B=256 vectors were profiled in full (plus B=1 for the baseline shape check). The optimized contract is a harness artifact; it is not submitted as a replacement verifier.",
+  "novelty": "No credited record (pr-2, pr-4, pr-7) or other PR publishes an in-context gas profile of the LeanPCS-8288 verifier or a measured micro-optimization delta for it. PR #16 (merged into research) documents the baselines' gas totals and the soundness model but does not break down where the gas goes inside a verification call. PR #15 certifies minimum query budgets inside the calculator's model. PR #14 audits foldCoset4 soundness. Open PRs #6, #8, #11, #13 concern field arithmetic, scratchpad Keccak, PeerDAS and fold arithmetic. New here: the first complete gas-meter instrumentation of the verifier (seven meters, both 128-bit profiles, B=256 vectors); the per-call in-context costs (foldButterfly 1,537, fpPow 2,690/2,834, fpInvP 2,169, foldCoset4 misc 3,025, evalFinalPolyBase 75.7 gas/Horner iteration); the demonstration that the published exec gas is not reproducible as a revm frame gas (gap ~16 gas/proof-byte, fork-independent); the implemented fpInvP unroll with whole-contract before/after measurement on both profiles; the three failed micro-optimization attempts with their measurements (foldButterfly unroll stack failure, evalFinalPolyBase unroll +68,837, fp5Mul spill 1,636 vs 1,293); and the quantitative conclusion that Rung 1 cannot be reached by micro-optimization.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The measured contract (843 lines). All gas figures in this note are measured on this exact source at protocol commit 20d4440."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/artifacts/leanpcs-8288-128bit.evm-artifact.v1.json",
+      "relationship": "The published baselines this note checks against (MCA-128 6,644,467 total / 5,789,363 exec / 855,104 calldata, B*=266; Johnson-128 10,759,524 total / 9,364,772 exec, B*=431) and the vectors used (mca128/johnson128, B=256)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/16",
+      "relationship": "WHIR baselines note (merged into research): documents the gas totals and audits the soundness model, but does not break down the in-call gas profile or attempt a micro-optimization. Complementary: this note measures where the gas goes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/15",
+      "relationship": "Exact query-budget frontiers inside the calculator's model (135 Johnson / 85 MCA). Complementary: this note takes the query counts as given and measures the gas they cost."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/14",
+      "relationship": "foldCoset4 soundness audit (merged). Complementary: this note measures foldCoset4's gas (39.5% of frame MCA) rather than its soundness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+      "relationship": "The gas ladder (Rung 1 <=4,500,000 -> Rung 2 <=3,000,000 -> Rung 3 <=1,500,000 -> Rung 4 <1,000,000) and the baseline tables this note's Rung-1 arithmetic is based on."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "authors": [
+          "MuncleUscles"
+        ],
+        "priority_evidence": "Protocol commit 20d4440, baselines/evm-leanpcs-verifier.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "relationship": "The measured and optimized contract; the fpInvP unroll is a modification of its fpInvP function.",
+        "title": "LeanPcs8288Verifier.sol (baseline)"
+      },
+      {
+        "authors": [
+          "Foundry contributors"
+        ],
+        "priority_evidence": "Foundry 1.10.1 release.",
+        "reference": "https://getfoundry.sh/",
+        "relationship": "The measurement toolchain (revm execution, solc 0.8.37, via-ir, optimizer-runs 3000, EVM Osaka).",
+        "title": "Foundry (forge/cast) 1.10.1"
+      }
+    ],
+    "discovery_basis": "Read the pq-evm README gas ladder and its five documented hotspots, the LeanPCS-8288 baseline (BENCHMARK-128BIT.md, LeanPcs8288Verifier.sol, vectors.json) and PR #16 (WHIR baselines), PR #15 (query budgets) and PR #14 (foldCoset4 audit) at protocol commit 20d4440. Checked all open PRs (#6, #8, #11, #13, #17) and merged PRs on the research branch for overlap — no prior in-context gas profile or measured micro-optimization existed. Built a Foundry/revm harness, instrumented the verifier with gas meters, and measured the profile and the fpInvP unroll on the published B=256 vectors."
+  },
+  "research_direction": "Challenge II gas ladder: measured in-context gas profile and micro-optimization headroom of the LeanPCS-8288 WHIR batch verifier",
+  "schema_version": 3,
+  "title": "LeanPCS-8288 verifier gas profile: in-context hotspots, one verified micro-improvement (fpInvP unroll, -45,333 gas MCA), and the micro-optimization floor"
+}
