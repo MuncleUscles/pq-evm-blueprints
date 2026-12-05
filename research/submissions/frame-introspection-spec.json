@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIPAA.FrameIntrospectionSpec: mode-4 frame introspection is well formed (mode guard, scheme byte, 96-byte layout, sig-hash substitution)",
+  "claim": "Lean 4.36 (Policy v7 bundle, compiled with lean --trust=0; #print axioms reports only propext and Quot.sound) proves the single theorem EipAccountSpecs.frameIntrospection_well_formed about the EIP-8141/EIP-8504 mode-4 (proof) frame. The artifact transcribes the baseline definitions FrameMode (defaultMode, verifyMode, senderMode, proofMode), LEANSPHINCS_SCHEME = 0x10, LEANSTARK_SCHEME = 0x11, RawDependencyTriple (zeroPad : Vector UInt8 31, scheme, dataHash : Vector UInt8 32, verificationKeyHash : Vector UInt8 32), zeroHash32 and resolveDependency, and adds a serialized view frameBytes : RawDependencyTriple -> Vector UInt8 96 and the resolved triple resolvedTriple. The theorem is a conjunction of eight parts. (A) Mode separation: for every m : FrameMode, m = proofMode implies m is none of defaultMode, verifyMode, senderMode, so the mode-4 frame mode cannot be confused with the three EIP-8141 modes. (B) Scheme separation: LEANSPHINCS_SCHEME != LEANSTARK_SCHEME, so the scheme byte of a mode-4 frame distinguishes the two aggregation modes. (C) Layout: the serialized view of a triple is exactly 96 bytes, namely 31 zero bytes (under the well-formedness condition zeroPad.toList = List.replicate 31 0), then the scheme byte, then the 32-byte data hash, then the 32-byte verification key hash; this is proved on the byte level as windows of the list view of a Vector UInt8 96 (take 31, drop 31 then take 1, drop 32 then take 32, drop 64). (D) Substitution rule: resolveDependency keeps the scheme and the verification key hash and replaces the data hash by the signature hash exactly when the raw data hash is zeroHash32, which is EIP-8504's bytes(32) -> compute_sig_hash(tx) rule. (E) Substitution injectivity: on that substitution branch two different signature hashes resolve to two different resolved triples, so an account inspecting a mode-4 frame cannot read one frame as two different transactions; on the other branch the resolution does not depend on the signature hash at all and equals the frame's own (scheme, dataHash, verificationKeyHash), which is proved as well. (F) Raw versus substituted: the resolved message equals the signature hash exactly when the raw data hash is all zeros (stated with the necessary hypothesis that the raw data hash differs from the signature hash, because otherwise the equivalence is false), and the substitution is not a layout change: the resolved view keeps the 96-byte length, the zero prefix, the scheme byte and the verification key hash window of the raw view, while the raw bytes a frame exposes still carry the zero message in the data hash window that verification replaces by the signature hash.",
+  "novelty": "This node is an uncredited specification node, and no artifact on the research branch formalizes the mode-4 introspection surface. What is new is a machine-checked byte-level statement of that surface: the frame-mode guard, the scheme byte, the exact 96-byte field layout with its zero padding, the EIP-8504 substitution rule, its injectivity in the signature hash on the substitution branch, and the separation of the raw frame bytes an account reads from the substituted message used for verification. The in-repo forward-compatibility submission (research/submissions/eip8504-8288-forward-compat.json) observes that the baseline goal PqAccountEipsSpec.ForwardCompatibilityGoal omits a frame-mode guard; here that guard is proved on its own as a self-contained theorem, not as a repair of that goal, and no cross-EIP compatibility statement is made. The in-repo FOCIL note proves an execution-layer erasure result about inclusion lists; this artifact proves nothing about eligibility, admissibility or inclusion. The two interfaces that the FOCIL note warns about (EIP-8504 #12672 reading zero-message bytes with FRAMEDATACOPY, current EIP-8141 L811-820 forbidding PROOF-frame reads and using HASCLAIM) are not combined into a single executable: the result is stated purely over bytes and their meaning. No opcode-level refinement, no cryptographic claim and no bounty-node closure is claimed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/96da3c17047ad31608c40bfe75049db78dc4417d/EIPS/eip-8504.md",
+      "relationship": "Pinned EIP-8504 (PR #12672) source of PROOF_FRAME_MODE = 4, the 96-byte 0^31 || scheme || data_hash || pk triples and the bytes(32) -> compute_sig_hash(tx) substitution that parts (C), (D) and (F) formalize."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+      "relationship": "Pinned EIP-8141 source of the DEFAULT/VERIFY/SENDER frame modes 0/1/2 against which part (A) separates the mode-4 proof frame, and of the FRAMEPARAM/FRAMEDATACOPY/HASCLAIM introspection interfaces that this artifact deliberately does not combine."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8288.md",
+      "relationship": "Pinned EIP-8288 master source of LEANSTARK_SCHEME = 0x11, the second scheme byte separated in part (B)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d9e7966819a9ef404af7a81fa19f24784e332d25/baselines/eip-account-and-peerdas-specs/lean/PqAccountEipsSpec.lean",
+      "relationship": "Baseline module whose FrameMode, LEANSPHINCS_SCHEME, LEANSTARK_SCHEME, RawDependencyTriple, zeroHash32 and resolveDependency definitions are transcribed verbatim into the artifact; the baseline file is not importable from a bundle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/228432a314d98b8da7e27be35ec46505bfd7c094/blueprints/pq-account-eips.blueprint.json",
+      "relationship": "Blueprint node EIPAA.FrameIntrospectionSpec, the named target of this contribution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/46",
+      "relationship": "Closest formal prior work cited in this repository: mode-4 codecs and zero-hash compatibility. That work targets transaction evidence and codec behaviour; this artifact targets the byte-level well-formedness of the frame introspection surface and does not restate it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/35",
+      "relationship": "Credited account forward-compatibility audit of mode-4 interface divergences and missing mode/padding guards; an audit, not a machine-checked mode-4 layout or substitution theorem, and not claimed as new here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/eip8504-8288-forward-compat.json",
+      "relationship": "In-repository forward-compatibility submission with the five-rule EIP-8504-versus-EIP-8288 matrix; complementary. It states the missing mode guard as a specification gap, whereas this artifact proves the mode guard, the layout and the substitution rule."
+    }
+  ],
+  "research_direction": "EIPAA.FrameIntrospectionSpec: byte-level well-formedness of the EIP-8141/EIP-8504 mode-4 frame introspection surface",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/96da3c17047ad31608c40bfe75049db78dc4417d/EIPS/eip-8504.md",
+        "title": "EIP-8504: Proof frames for leanSPHINCS signatures (PR #12672)",
+        "authors": [
+          "Ivan Litteri",
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "relationship": "Pinned upstream specification of the mode-4 proof frame, the 96-byte dependency triples and the zero-message substitution transcribed and formalized here.",
+        "priority_evidence": "Immutable EIPs commit 96da3c17047ad31608c40bfe75049db78dc4417d."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Vitalik Buterin and the EIP-8141 authors listed in the source"
+        ],
+        "relationship": "Pinned upstream specification of the DEFAULT/VERIFY/SENDER frame modes separated from mode 4 in part (A).",
+        "priority_evidence": "Immutable EIPs commit 7188434ff8a816c192663fb8b150ae344ad52fa3."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d9e7966819a9ef404af7a81fa19f24784e332d25/baselines/eip-account-and-peerdas-specs/lean/PqAccountEipsSpec.lean",
+        "title": "Baseline PqAccountEipsSpec.lean (post-quantum account and aggregation EIP specification blueprint)",
+        "authors": [
+          "pq-evm-blueprints maintainers"
+        ],
+        "relationship": "Definitions transcribed into the artifact and, where the brief asked, the point of comparison for the mode guard, layout and substitution rule.",
+        "priority_evidence": "Immutable blueprint repository commit d9e7966819a9ef404af7a81fa19f24784e332d25."
+      }
+    ],
+    "discovery_basis": "Read the December 2026 platform changelog and the Wave 3 account-and-aggregation blueprint, the baseline Lean module, the EIP-8504 (#12672), EIP-8141 and EIP-8288 drafts at pinned commits, the in-repo forward-compatibility submission and the in-repo FOCIL frame-eligibility note, plus the open pull requests on MuncleUscles/pq-evm-blueprints and the credited pq-evm-blueprints #35 and verified-ethereum #46 records. Searched for existing mode-4 layout, zero-hash substitution or frame-mode guard theorems; only codec-level and interface-level work was found, none of it a machine-checked statement of the frame introspection surface. This is a bounded repository and specification audit, not a literature-wide priority claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-introspection-spec.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/frame-introspection-spec.json --lean (Policy v7, six kernels). Local reproduction without Docker: assemble the artifact as imports plus the source string plus `#print axioms EipAccountSpecs.frameIntrospection_well_formed` and compile with `lake env lean --trust=0` on Lean 4.36.0 with Mathlib at fc4f59e577fb1a4956671bc04ac18aaaf8cd842; the file must compile without errors and the axioms line must show only propext and Quot.sound. Verified locally on 2026-12-05 with Lean 4.36.0 (611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x85D50fC135BD04B4e2a1b7521B22854fbfc792B0",
+    "contributions": "The owner selected the node, the theorem shape, the scope boundaries and the honesty constraints on the weakened parts, and checked the statement against the pinned EIP texts. The local Cursor agent (MiniMax-M3.1-Flash) transcribed the baseline definitions, designed the byte-level statement, wrote the Lean 4.36 proof and ran the local lean --trust=0 gate. No third-party source code was copied into the artifact; the upstream specifications and the baseline module are attributed above."
+  },
+  "limitations": "This is a specification-level model of the mode-4 frame's byte surface. The baseline module is transcribed into the artifact because it is not importable from a bundle. Only the layout and the substitution rule are formalized: there is no EVM execution, no EthLib.Execution.Evm refinement, no leanSPHINCS or leanSTARK verification soundness, no gas or opcode accounting, and no statement about frame eligibility, admissibility or inclusion. Two requested parts needed explicit hypotheses to be true as literally worded, and both are disclosed rather than hidden: injectivity of the substitution holds only on the branch where the raw data hash is zeroHash32 (on the other branch the resolution does not depend on the signature hash at all, which is why the complementary constant-branch fact is proved too), and the equivalence 'the resolved message equals the signature hash iff the raw data hash is all zeros' is false in the degenerate case where the raw data hash already equals the signature hash, so it is stated under the hypothesis that the raw data hash differs from the signature hash. The frame-mode numbers 0, 1, 2 and 4 appear only as documentation comments: the theorem ranges over the four constructors, not over wire values. The zero-padding condition is a hypothesis on the triple rather than a definitional property, because the baseline type allows an arbitrary Vector UInt8 31. EIP-8504 and EIP-8288 are mutable drafts, so the result is about the transcribed model rather than about a deployed protocol."
+}
