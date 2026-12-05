@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Byte-level bridge between the leanVM guest's leanSPHINCS claim digest and EIP-8288 get_deps_hash: same bytes with key and message exchanged",
+  "claim": "A kernel-checked byte-level bridge for blueprint node EIPAA.GuestTo8288Bridge, between what the pinned leanVM guest hashes for its leanSPHINCS claims and what EIP-8288's get_deps_hash hashes for the same dependencies. leanVM side, transcribed from formal/Statement at d3228718 (LeanVmGuest.lean, HashSignatures.lean, LeanSphincs.lean, Keccak.lean): littleEndianBytes, Sphincs.PublicKey.toBytes (PK.seed then PK.root), claimBytes and claimListPreimage at the leanSPHINCS instance, wordBytes, digestBytes and statementPreimage. EIP side: the baseline's RawDependencyTriple and depsPreimage, the argument of DEPS_HASH, concat(t.data_hash + t.verification_key_hash). dep maps a claim (key, message) to the triple (0x10, message bytes, PK.seed || PK.root). The selected theorem GuestBridge.leanVm_eip8288_claim_bridge proves, for all claim lists: (1) the guest's preimage is the dependencies' bytes in the order key, then message (64 bytes a claim), as the guest program's claim_list_digest comment says. (2) The EIP's preimage, data_hash then key, equals the guest's preimage of the list with the roles exchanged in every claim (flip: the message's two halves as PK.seed and PK.root, the key's 32 bytes as the message). So for every hash H, H(depsPreimage deps) = H(claimListPreimage (flipped claims)): with Keccak-256 on both sides, as in the pinned guest and in the open EIP update PR 12787, block_deps_hash is exactly the guest's claim-list digest of the role-exchanged claims. (3) The two byte strings for the same list are equal if and only if every claim's message bytes equal its key bytes; an explicit claim (key 0, message 1) where they differ is included. (4) dep is injective and onto the well-formed leanSPHINCS triples (scheme 0x10, zero padding), so claims and such triples correspond one to one. (5) Each byte string determines its claim list, order included, and has length 64 times the list's length; so under collision resistance each digest binds the same information. (6) The guest's public input preimage (statementPreimage) is 128 header bytes (the IV, the leanXMSS and leanSPHINCS list digests, the DA digest) followed by the deferred claim's bytes, and is injective in those bytes. Consequences: a header digest computed as written in the EIP is not the guest's leanSPHINCS claim-list digest of the block's dependencies, and neither is the guest's public input; to compare them a client must exchange the two 32-byte halves of every block (items 1 and 2), and the public input also depends on the IV and on a deferred bytecode claim that the dependency list does not determine (item 6). This is a statement about byte layouts; it is not a vulnerability report and not a soundness proof of aggregation.",
+  "novelty": "Node EIPAA.GuestTo8288Bridge asks for a byte-level conformance bridge, with the exact divergence, between leanVM's LeanVmGuest.lean statement preimage and EIP-8288's dependency digest. No credited or open record on this track or on verified-ethereum addresses it: a search of both repositories' PRs for LeanVmGuest, statementPreimage, claim_list_digest and claimListDigest on 2026-12-05 returned nothing. Credited pr-54 shows that get_deps_hash omits the scheme byte and what that implies for leanSTARK claims; credited pr-35 compares EIP-8504 with EIP-8288 at the account level; credited pr-47 and pr-58 concern the Solidity baseline verifier's dependency handling. None of them looks at the leanVM guest. Upstream, leanVM states StatementDigestBinds for its own preimages and does not mention the EIP; the EIP says DEPS_HASH is the hash the aggregation circuit uses for its claim-list digest and gives the concatenation order data_hash, then key, while the guest hashes key, then message. This record makes that relation exact and machine-checked: the two preimages are equal up to exchanging the halves of each 64-byte block, coincide only on the diagonal, and are each injective, and the claim/triple correspondence is a bijection. The proof is elementary (bit-vector byte layout, blockwise list arguments); the contribution is the transcription, the statement and the checked characterization.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+      "relationship": "Source of claimBytes, claimListPreimage, claimListDigest and statementPreimage (L74-L113), transcribed; MIT OR Apache-2.0, leanEthereum contributors. Its StatementDigestBinds is about leanVM's own preimages only."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/guests/lean_ethereum.py",
+      "relationship": "The guest program: claim_list_digest (L4469) hashes 64 bytes a claim, the claimed pubkey then the message it signed; statement_digest (L4410)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/c7cc5197513cd062a0fa0dc81cb66e5760228ac6/EIPS/eip-8288.md",
+      "relationship": "EIP-8288 as merged at c7cc5197: dependency triples, get_deps_hash(deps) = DEPS_HASH(concat(t.data_hash + t.verification_key_hash)), and the sentence that DEPS_HASH is the aggregation circuit's claim-list hash."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12787",
+      "relationship": "Open EIP update (head 87000095, read 2026-12-05): 64-byte claims key then msg, dependencies msg then key, get_deps_hash = keccak256(join(msg + key)), described there as a plain commitment and not an input to the proof. Items 1-3 quantify how that commitment relates to the guest's digest."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/6c59adb/baselines/eip-account-and-peerdas-specs/lean/PqAccountEipsSpec.lean",
+      "relationship": "Track baseline: RawDependencyTriple is copied from it (without deriving clauses)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/54",
+      "relationship": "Credited: scheme-blindness of get_deps_hash and tagged-triple repair. Same EIP function, different question; not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/35",
+      "relationship": "Credited research note on EIP-8504 to EIP-8288 forward compatibility; no leanVM guest analysis."
+    }
+  ],
+  "research_direction": "Challenge IV-D, node EIPAA.GuestTo8288Bridge: byte-level conformance of the leanVM guest claim digest with EIP-8288 dependencies",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM formal statement: the leanISA guest program (pinned)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Definitions transcribed and related to the EIP.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/c7cc5197513cd062a0fa0dc81cb66e5760228ac6/EIPS/eip-8288.md",
+        "title": "EIP-8288: In-mempool signature and proof aggregation (Draft)",
+        "authors": [
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "relationship": "Source of the dependency triple layout and get_deps_hash.",
+        "priority_evidence": "File revision c7cc5197513cd062a0fa0dc81cb66e5760228ac6 of 2026-11-26; read on 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-05: the track README, BOUNTIES.md and the five blueprint JSON files on main; all PR titles of this track (1-93) and the text of the submissions that mention get_deps_hash; leanVM LeanVmGuest.lean, HashSignatures.lean, LeanSphincs.lean, Keccak.lean, Field.lean and guests/lean_ethereum.py at the pinned commit; EIP-8288 on master and the diff of EIPs PR 12787. The order mismatch was found by comparing the two sources; the statement and proof are new."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-eip8288-claim-digest-bridge.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-eip8288-claim-digest-bridge.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of GuestBridge.leanVm_eip8288_claim_bridge. Locally the source compiles in a few seconds under Lean 4.36.0 with the pinned Mathlib; axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Prepared by an AI agent (Claude, Anthropic) operated by GitHub user PowerVANO. The agent surveyed the blueprint nodes and prior PRs, compared the two pinned sources, chose the statement, transcribed the definitions, wrote the Lean proof and compiled it locally."
+  },
+  "limitations": "Partial progress on EIPAA.GuestTo8288Bridge: only the leanSPHINCS claim-digest layer and the shape of the public input preimage. The node's composition with EIPAA.ForwardCompat8504To8288 and EIPAA.IrreversibleEcdsaRetirement is not attempted, and the blueprint's top theorem name is not claimed. Mathlib only: the leanVM definitions are hand transcriptions with file and line citations, specialised to the leanSPHINCS instance of the generic claimBytes; leanVM is not importable under the track policy, so fidelity is by inspection. No hash function is modelled: items 1-5 are about preimages and hold for every hash, and binding of the digests additionally needs collision resistance, which is not proved. statementPreimage takes the two claim-list digests and the deferred claim's bytes as arguments; BytecodeClaim.toWords and E.toBytes are not transcribed, and leanXMSS claims and the DA digest are not analysed. The EIP side is the merged text at c7cc5197, where DEPS_HASH is TBD and described as BLAKE2s in current tooling; the open PR 12787 replaces that text and pins a later leanVM release (17cb5cc6), which was not examined here. The EIP's deduplicate_and_sort order and the absence of an ordering rule in leanVM are not formalised; item 5 only shows that both byte strings are order-sensitive. The explicit witness uses the key 0, which a deployed frame would reject; it only shows that the diagonal condition of item 3 can fail. Nothing is claimed about signature security, aggregation soundness or any deployed client."
+}
