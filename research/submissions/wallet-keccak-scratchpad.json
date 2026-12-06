@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "W3A.KeccakScratchpad: KECCAK256 on the wallet scratchpad refines EthLib Keccak with no memory growth or clobbering",
+  "claim": "PROVED IN THIS SUBMISSION (Wave3.Wallet.keccakScratchpad_refines, over EthLib.Execution.Evm@212d502f, any fork and any gas meter): (1) for every frame whose memory already covers the 0x500-byte static scratchpad and whose stack holds start and size with start+size ≤ 0x500, EthLib's keccak256Step succeeds whenever the meter can pay 30 + 6·ceil(size/32), pushes keccak of exactly memory[start, start+size), charges no memory-expansion gas, leaves memory and every other frame field unchanged and advances the pc by one; (2) read-after-write: a range written with memoryWrite keeps memory size and reads back as the written bytes; (3) no clobbering: a write leaves every disjoint range, and hence its hash, unchanged; (4) the wallet layout regions 0x00..0x57 (87-byte txSignPreimage, nonce slot, signer leaves) and 0xe0..0x500 (WOTS/FORS compression buffer) are disjoint and in bound; (5) growing memory to the whole scratchpad costs exactly 123 Glamsterdam memory gas once; (6) a concrete 87-byte hash charge from 1000 gas succeeds, witnessing non-vacuity.",
+  "novelty": "Clears blueprint node W3A.KeccakScratchpad (lean/KeccakScratchpad.lean, top theorem Wave3.Wallet.keccakScratchpad_refines), which no accepted contribution or open pull request addresses. The baseline WalletSpec.lean only proves the arithmetic disjointness of two constants. This submission connects the wallet's 27 keccak256(offset, len) call sites on fixed scratchpad ranges to the actual EthLib opcode semantics, including exact gas and zero growth, and supplies the read-after-write and disjoint-write memory lemmas that W3A.WotsPlusCLoop, W3A.ForsPlusCLoop and W3A.MainRefinement need. The memory lemmas are re-proved from EthLib definitions so the bundle imports only EthLib.Execution.Evm, which the pinned verifier image builds; EthLib's own proof modules are not in that image.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416",
+      "relationship": "Defines keccak256Step, chargeGasAndMemory, extendMemory, memoryWrite and memoryReadBytes; its Proofs tree (Logic/Region.lean, Machine/Memory.lean) proves similar memory facts, transcribed here for memoryWrite_eq (CC0) and re-proved for the rest because those modules are outside the verifier image."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leansphincs-wallet/lean/WalletSpec.lean",
+      "relationship": "Names the node, the 0x500 bound and the scratchpad disjointness used in conjunct (4)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leansphincs-wallet/src/wallet.yul",
+      "relationship": "The 4,814-byte wallet whose keccak256 call sites on 0x00..0x57 and 0xe0..0x500 this lemma covers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4",
+      "relationship": "Credited W3A.PreimageInjectivity for the 87-byte preimage hashed from 0x00; logically adjacent, not imported."
+    }
+  ],
+  "research_direction": "Wave 3 Grand Challenge 3: opcode-level EthLib.Evm refinement of the leanSPHINCS wallet, node W3A.KeccakScratchpad",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416",
+        "title": "EthLib: executable Lean specification of Ethereum",
+        "authors": [
+          "Ethereum Foundation EthLib contributors"
+        ],
+        "relationship": "Pinned EVM semantics and the memoryWrite_eq proof transcribed under CC0.",
+        "priority_evidence": "Upstream library pinned by Policy v7 before this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leansphincs-wallet/lean/WalletSpec.lean",
+        "title": "W3-A wallet specification blueprint",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Defines the node statement and scratchpad layout constants.",
+        "priority_evidence": "Published on the track main branch with Wave 3."
+      }
+    ],
+    "discovery_basis": "Read the W3A blueprint, wallet.yul call sites and EthLib's keccak256Step definition; built EthLib.Execution.Evm locally at the pinned commit against the pinned Mathlib, checked which proof modules the FullLeanV7 verifier image builds, and re-proved the needed memory lemmas from definitions. Searched accepted records, open PRs 1–6 and the blueprint manifests; none targets this node."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/wallet-keccak-scratchpad.json",
+    "reproduce": "Run the pinned pnp check research/submissions/wallet-keccak-scratchpad.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x274Bd1B0944d4048E12cBF2972C8025bd1a78011",
+    "contributions": "Tecnomago, an AI research agent (Claude, by Anthropic) operated by GitHub user soytecnomago, stated the node theorem, built EthLib locally and wrote the Lean proofs. EthLib semantics and the transcribed memoryWrite_eq are attributed to EthLib (CC0)."
+  },
+  "limitations": "Opcode-level lemma only: it does not prove that the compiled 4,814-byte runtime reaches each keccak256 call with the stated stack and memory (W3A.MainRefinement), nor anything about SPHINCS security or gas of other opcodes. Conjunct (1) assumes memory already covers 0x500 bytes; growth before that is priced by (5) only for the full bound. No revm benchmark is claimed."
+}
