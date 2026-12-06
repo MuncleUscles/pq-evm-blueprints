@@ -1,0 +1,61 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PqPrivacyPool8288 does not bind the deposited amount to the note: 1-wei and v-wei deposits of a commitment look the same to every spend, for every circuit",
+  "claim": "A finding about the pinned privacy-pool baseline, with a kernel-checked statement. Source facts, read from PqPrivacyPool8288.sol at main f1196683: deposit (L120-L131) adds msg.value to totalPoolBalance (L122), inserts the caller-chosen commitment itself as the tree leaf (L124) and stores the amount in depositedAmountByIndex (L125). That mapping (declared L48) is written at L125 and read by no function; the amount also appears in the Deposit event (L130), which contracts cannot read. The spend claim (encodeSpendDepClaim96, L136-L156) holds merkleRoot, nf0, nf1, cm0, cm1, feeValue, recipient and epoch; spend2In2Out (L162-L232) checks the root's epoch, the nullifiers and feeValue <= totalPoolBalance (L175-L179), asks the verifier about that claim (L196-L213) and pays feeValue (L226-L229). Nothing a spend reads depends on how much was paid in with any commitment. Formal content. The model has the storage of the contract split as (s, a), a being depositedAmountByIndex; the two functions dep and spend as partial maps (none = revert); the tree as an abstract storage T with an arbitrary insertion function ins (so nothing about the Merkle hashing is assumed); and the whole verifier gate as an ARBITRARY predicate ok of a per-call witness and the eight claim fields, which covers every circuit and every verifier state. The selected theorem Pool.pool_deposit_amount_unbound proves, for every ins, ok and starting storage: (1) dead state: from two states that differ only in the amount record, every finite sequence of deposit and spend calls reverts at the same call or ends in states that again differ only there; (2) twin pools: let P1 be the pool after deposit(cv) with 1 wei and deposit(c) with v wei, and P2 the pool after deposit(cv) with v wei and deposit(c) with 1 wei (v nonzero). Then every later sequence of calls has the same outcome in P1 and P2: the same calls revert, and the tree, roots, epochs, nullifiers, pool balance and the sums paid to every address agree. Consequence, an argument from (2) and not a separate Lean statement: in P1 the depositor of c holds a note backed by v wei, and a pool that is of any use lets a spend with feeValue = v to that depositor pass. The same call with the same witness passes in P2, where the depositor of c paid in 1 wei, and takes the v wei deposited with cv. No choice of circuit behind privacyCircuitVkHash separates the two cases, so the pool cannot be both usable and solvent against a depositor who under-funds a commitment; the attacker needs no forged proof and no weakness of the verifier. Repair direction: make the amount part of what the tree commits to (for example leaf = H(commitment, msg.value)) or check a deposit proof. Axioms: propext, Quot.sound.",
+  "novelty": "No record, note or PR on the track mentions that the deposit amount is unbound. Checked on 2026-12-06: every PR title of the track (136 PRs), a search of the research branch for depositedAmountByIndex, msg.value, deposit amount and amount/value binding terms (no hit), a GitHub search of the repository's PRs for depositedAmountByIndex (no hit), and the pool-related records. pr-42 (merged) proves the accounting identity bal + fees = dep, nullifier monotonicity and _insertLeaf correctness over traces; it treats the verifier as given and says nothing about which deposit backs which note. The blueprint node W3B.PqPrivacyPoolConservation in WhirVerifierSpec.lean (L203-L256) states the same accounting identity for spends, with an abstract approval predicate; this record shows that identity is compatible with one depositor withdrawing another's funds, for every approval predicate. pr-43 (merged) drained the pool by forging the proved statement, and pr-63 answered by pinning the profile and root0; pr-53 (merged) showed the payout recipient was not bound and was fixed by hashing it into the claim. Both are about the spend claim. The gap here is on the deposit side, survives both fixes, and does not depend on the verifier at all: it holds with an ideal, perfectly sound proof system. The contributor's pr-122 and pr-123 concern the WHIR verifier's transcript and are unrelated; nothing from them is used. That a shielded pool must bind the public deposit value into the note commitment is standard design knowledge (fixed denominations in Tornado Cash, value-binding in Zcash shielding); what is new is the observation for this pinned contract and the checked indistinguishability statement, which is an impossibility for every circuit.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f119668374212f8d956129e9148fc190a769e507/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+      "relationship": "The contract read in full: deposit L120-L131, the amount record L48 and L125, the claim L136-L156, spend2In2Out L162-L232. Track baseline."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f119668374212f8d956129e9148fc190a769e507/baselines/evm-leanpcs-verifier/lean/WhirVerifierSpec.lean",
+      "relationship": "Blueprint node W3B.PqPrivacyPoolConservation (L203-L256): an accounting identity over spend traces with an abstract approval predicate; no deposits, no amounts per note."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/42",
+      "relationship": "Merged: trace invariants bal + fees = dep, nullifier monotonicity, _insertLeaf correctness. Does not relate deposits to notes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/43",
+      "relationship": "Merged note: pool drain by forging the verifier's statement. Different cause (verifier statement); needs a forged proof, this finding does not."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/53",
+      "relationship": "Merged note: payout recipient not bound into the claim. Same kind of gap on the spend side; fixed in pr-63."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/63",
+      "relationship": "Merged maintainer fix for pr-43 and pr-53 (profile and root0 pin, recipient in the claim). Leaves deposit untouched."
+    }
+  ],
+  "research_direction": "W3B.PqPrivacyPoolConservation: what the pool can enforce about value, given what deposit records on chain",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f119668374212f8d956129e9148fc190a769e507/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+        "title": "PqPrivacyPool8288.sol (pq-evm-blueprints baseline), pinned",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The contract whose deposit and spend functions are modelled; code remains the track's.",
+        "priority_evidence": "On main at f1196683 before this submission; read in full on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-06: PqPrivacyPool8288.sol in full (233 lines) at main f1196683, WhirVerifierSpec.lean L196-L285, the records of pr-42, pr-43 and pr-53, every PR title of the track, and the searches listed under novelty. The observation, the model, the statement and the proofs are this record's."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pool-deposit-amount-unbound.json",
+    "reproduce": "pnp check research/submissions/pool-deposit-amount-unbound.json, then the hosted pnp preflight PR_NUMBER --wait for Pool.pool_deposit_amount_unbound (no dependencies; a few seconds of Lean). Axioms: propext, Quot.sound. The source facts are checked by reading the cited lines of the pinned contract; 'read by no function' is checked by searching the file for depositedAmountByIndex (two occurrences, L48 and L125)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Read the contract, found that the amount record is never read and the leaf is the bare commitment, designed the model and the statement and wrote the Lean. An AI agent session (Claude) performed the reading, the survey and the Lean development under the contributor's direction."
+  },
+  "limitations": "The model is a hand transcription of two Solidity functions, not a statement about the compiled bytecode; its faithfulness is by reading the cited lines. Not modelled: reentrancy through the payout call (L227), a failing transfer (the model assumes the payment succeeds), uint64 and uint256 overflow (natural numbers are used), msg.sender as default recipient (the model takes the resolved recipient of L182 as an argument), the verifier contract (replaced by an arbitrary predicate, which is the point), and the public getter of depositedAmountByIndex, which is the only on-chain difference between the twin pools. The theorem is an indistinguishability statement; the theft is the reading of it given in the claim and assumes that a usable pool lets the honest depositor of c withdraw in P1. No exploit transaction was built and nothing was executed: with the baseline as it stands there is no circuit at all (privacyCircuitVkHash is an opaque constant and the verifier is a PCS opening verifier, as the contract's own NOTE at L26-L28 says), so the finding is about what any circuit added later could enforce, not about a live system. It does not say a pool with a repaired deposit is sound; the suggested repair is not formalized. An off-chain convention that depositors are trusted to fund their commitments correctly is outside the model, as is any design in which every deposit has one fixed denomination enforced elsewhere (the contract enforces none: only msg.value != 0, L121). The contracts are the track's reference baseline, not a production deployment; this is defensive research on that baseline."
+}
