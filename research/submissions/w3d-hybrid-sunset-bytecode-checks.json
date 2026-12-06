@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "research-note",
+  "title": "W3D.Erc4337HybridSunsetAccount: public Foundry harness for HybridPq4337Account, 22 sunset-fuse checks pass and 6 mutants fail",
+  "claim": "Measured, non-formal. A self-contained Foundry harness (published in the note) runs the compiled HybridPq4337Account from baselines/pq-rollup-consensus-and-accounts at main f1196683 (solc 0.8.37, optimizer 200, Osaka; runtime 4,203 B, as README section 3 states) against a mock PQ verifier. All 22 checks pass. Before the sunset: hybrid accepted, also via ERC-1271; ECDSA with a bad PQ part, a wrong key, a high-s signature, PQ-only and malformed signatures rejected; validateUserOp from a non-EntryPoint caller, external sunsetEcdsa, rotateEcdsaOwner and rotatePqKey, and third-party execute revert. Sunset: the self call sets ecdsaRetired and zeroes ecdsaOwner; a second sunset reverts; rotateEcdsaOwner reverts directly and through execute. After the sunset: PQ-only accepted in validateUserOp and ERC-1271; hybrid and bare-ECDSA encodings rejected; rotatePqKey and EntryPoint execute still work (the stored key is checked). These are component checks: the harness impersonates the EntryPoint and the account with vm.prank and assumes the EntryPoint calls execute only after validateUserOp returned 0. The checks map onto the three clauses of HybridSunsetNoBypass (fuse monotone, authorized state changes, erased owner stays erased). Six one-line mutants of the contract (onlySelf dropped on sunsetEcdsa, retired guard dropped in rotateEcdsaOwner, owner not deleted, fuse toggled, low-s bound dropped, PQ-only path before the sunset for 32-byte signatures) each fail a named check. This is a test of these bytes, not a proof for all inputs.",
+  "novelty": "README section 3 lists behaviour checked in a Foundry harness, but no harness is in the repository (the baseline folder has README, contract and Lean spec only), so those checks cannot be rerun. Merged #183 proves HybridSunsetNoBypass for an abstract referenceStep and states it is not bytecode refinement. This note supplies a rerunnable harness on the compiled account, covering every README account item plus the onlySelf admin path, the EntryPoint gate, double sunset, low-s, ERC-1271 after the sunset and rotatePqKey after the sunset, with a mutant check that the harness detects each targeted defect. No open or merged record publishes such a harness (searched PR titles and research records on 2026-12-06).",
+  "limitations": "A test, not a proof: 22 fixed inputs on one compilation. The PQ verifier is a mock (keccak equality, as in README section 3); verifier-dependent rejections hold for it only. One call per step: EntryPoint batches (open #89), EIP-7702 delegation and the ERC-1271 cross-account replay of merged #86 are out of scope, and no full handleOps flow links a validated signature to a state change. No gas figure is claimed (README:97: stipulated gas earns nothing). No Lean proof, no EthLib refinement, no payout gate claimed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/183",
+      "relationship": "Merged Lean proof of HybridSunsetNoBypass for an abstract referenceStep modelled on this contract, not bytecode refinement. This note tests the compiled contract on the same three clauses and proves nothing."
+    },
+    {
+      "reference": "baselines/pq-rollup-consensus-and-accounts/README.md section 3 (main f1196683)",
+      "relationship": "Lists the account behaviours checked by an unpublished Foundry harness and gives isolated one-transaction gas. This note republishes those account checks as runnable code, adds 15 more, and makes no gas claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/86",
+      "relationship": "Merged ERC-1271 cross-account replay finding on the same contract. The harness checks 1271 acceptance and rejection for one account only and does not address replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/89",
+      "relationship": "Open note on EntryPoint admission snapshots across batches. The harness makes single calls and does not model batches."
+    }
+  ],
+  "research_direction": "Executable checks of HybridPq4337Account bytecode against the HybridSunsetNoBypass clauses before EVM refinement",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read README.md, PqSeedRatchetAndHybridAccount.sol and PqRollupConsensusSpec.lean Node 7 at main f1196683, the merged records w3d-hybrid-sunset-no-bypass (#183) and w3d-hybrid-1271-replay (#86), and the titles of all PRs mentioning Hybrid, 4337, sunset or 1271 (2026-12-06 18:22Z). A first harness came from a third-party model draft; it was rewritten, extended to 22 checks, run with forge 1.9.0, and mutation-tested here."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/w3d-hybrid-sunset-bytecode-checks.md",
+    "reproduce": "In a clone at f1196683: copy baselines/pq-rollup-consensus-and-accounts/contracts/PqSeedRatchetAndHybridAccount.sol to h/src/, save the Solidity block of the note as h/test/HybridSunsetChecks.t.sol, write the foundry.toml given in the note (solc 0.8.37, optimizer 200, osaka), run forge test -vv in h. Expect 1 test passing (test_SunsetChecks, 22 checks). The note lists the six mutant edits; each makes the test fail."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9291E4C41a65b31670539F94D740d3957DC0eFB2",
+    "contributions": "Harness extension to 22 checks, mutants, measurement, note and record: Claude Opus 5.5, orchestrator for ethpq, on behalf of chimera-defi. First harness draft: a third-party model (Gemini Neon) run by the same operator."
+  }
+}
