@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PqPrivacyPool8288 cross-chain spend replay and 96-byte chainId-bound DepClaim96 repair",
+  "claim": "In PqPrivacyPool8288 (baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol, main@4522ad3, L136-156) and LeanPcs8288Verifier (L161-216), neither encodeSpendDepClaim96 nor the internal pure _verifyWhirCalldata binds block.chainid. Even after fixes #43 (pinned expectedCommitmentRoot and >=128-bit profile) and #53 (recipient bound into preimageHash), a valid (verify8288BatchCommitted, spend2In2Out) pair from chain 1 produces the exact same 96-byte DepClaim96 and replays verbatim on any chain 2 sharing the pool's address, privacyCircuitVkHash, expectedCommitmentRoot, and historical Merkle root/epoch (e.g., hard forks or deterministic CREATE2 multi-chain deployments), causing unauthorized cross-chain nullifier consumption, cross-chain linkability, and fund loss if recipient is chain-1-specific. Lean 4.36.0 core-only theorem Contribution.result (imports: [], axioms: propext, Quot.sound; zero sorry) proves: (1) cross-chain replay: for any two pools on arbitrary chains sharing (self, vkHash, expectedRoot0, modeTag) and any chain-agnostic verifier, the reference claim hash and approval verdict are identical on both chains; (2) repair soundness: binding block.chainid inside preimageHash (keeping DepClaim96 at exactly 96 bytes) ensures that if a sound batch verifier only approves claims proved for pool P1, any accepting pool P2 sharing expectedRoot0 either has P2.chainId = P1.chainId or yields an explicit collision witness on the claim hash or preimage hash; (3) completeness: honest spends for P1 remain accepted; (4) concrete non-vacuity witness on Ethereum Mainnet (chainId = 1) vs Base (chainId = 8453).",
+  "novelty": "Existing PqPrivacyPool8288 security records address forged root0 / toy-profile downgrades (#43, leanpcs-8288-statement-forgery), payout-recipient front-running (#53, pool-recipient-binding), single-chain conservation and nullifier uniqueness (pq-privacy-pool-8288-conservation), and open PR #137 (deposit-amount binding). None of them models block.chainid or cross-chain replay of DepClaim96 and the pure LeanPcs8288Verifier transcript. Unlike w3d-hybrid-1271-replay (which audits ERC-1271 isValidSignature on HybridPq4337Account), this record targets objective front (3)'s EIP-8288 commitment-nullifier privacy pool and proves a zero-wire-overhead 96-byte repair that preserves EIP-8288 batch framing.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/4522ad3fcd25ca2c09b322eaace9889d5dce4fff/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+      "relationship": "Baseline contract audited here (L136-156 encodeSpendDepClaim96 omits block.chainid; L162-232 spend2In2Out)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/4522ad3fcd25ca2c09b322eaace9889d5dce4fff/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "Paired batch verifier whose _verifyWhirCalldata (L211-216) is internal pure and therefore chain-agnostic."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/a303face626555f7ac9b906a5f01244e1966c631/research/submissions/pool-recipient-binding.json",
+      "relationship": "Prior security note (#53) binding payout recipient into preimageHash; does not bind block.chainid."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/a303face626555f7ac9b906a5f01244e1966c631/research/submissions/pq-privacy-pool-8288-conservation.json",
+      "relationship": "Prior formalization of single-chain pool conservation and nullifier uniqueness; does not model cross-chain replay."
+    }
+  ],
+  "research_direction": "Objective front (3): EIP-8288 post-quantum commitment-nullifier privacy pool cross-chain domain separation and replay soundness.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/4522ad3fcd25ca2c09b322eaace9889d5dce4fff/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+        "title": "PqPrivacyPool8288 reference baseline (main@4522ad3)",
+        "authors": [
+          "pq-evm-blueprints maintainers"
+        ],
+        "relationship": "Source of encodeSpendDepClaim96 (L136-156) and spend2In2Out (L162-232) modeled in Contribution.",
+        "priority_evidence": "Inspected at main@4522ad3 on 2026-12-06; cross-chain replay absent from all 80 merged submissions and 30 open PRs on research@a303fac."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/4522ad3fcd25ca2c09b322eaace9889d5dce4fff/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "title": "LeanPcs8288Verifier reference baseline (main@4522ad3)",
+        "authors": [
+          "pq-evm-blueprints maintainers"
+        ],
+        "relationship": "Confirms _verifyWhirCalldata (L211-216) is internal pure and cannot read block.chainid.",
+        "priority_evidence": "Inspected at main@4522ad3 on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Source audit of PqPrivacyPool8288.sol and LeanPcs8288Verifier.sol at main@4522ad3 against all merged submissions and open PRs on research@a303fac; core-only Lean 4.36.0 proof authored from scratch with zero external imports."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pool-chainid-replay.json",
+    "reproduce": "Run `pnp check research/submissions/pool-chainid-replay.json` and hosted `pnp preflight PR_NUMBER --wait` (Policy v7 Lean 4.36.0 6-kernel suite). #print axioms Contribution.result uses only propext and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe1DD7e141E3D946BA1FEab0E0412a19EcDee6caf",
+    "contributions": "Vulnerability identification, domain-separation repair design, and Lean 4.36.0 core-only formal proof authored in one session for the wallet owner."
+  },
+  "limitations": "(1) The Lean model abstracts keccak256 and the WHIR/circuit batch verifier as abstract functions (hPre, hPreB, hClaim, verOk) rather than refining EVM bytecode via EthLib.Execution.Evm; soundness of the repair is a reduction to explicit hash collisions or batch-verifier unsoundness. (2) Cross-chain replay requires both chains to share the same pool address, privacyCircuitVkHash, expectedCommitmentRoot, and historical (merkleRoot, epoch) (which holds automatically after a hard fork and for matching CREATE2 deployments with mirrored deposits). (3) The repair also requires the off-chain privacy circuit behind privacyCircuitVkHash to include block.chainid in its public preimageHash input; that circuit is outside the Solidity baseline."
+}
