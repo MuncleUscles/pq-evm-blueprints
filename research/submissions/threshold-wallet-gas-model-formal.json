@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Kernel-checked k-of-n leanSPHINCS wallet gas model: exact calldata from the Yul length checks, ceil-log2 depth, monotone totals, exact EIP-8288 crossovers",
+  "claim": "TWGas.result formalizes the closed-form cost model of validateFrame mode 1 in the pinned wallet.yul, as used by the merged note threshold-wallet-gas-audit. calcTreeDepth is transcribed as its shift loop and proved equal to ceil(log2 n): for n >= 1, n <= 2^D iff calcTreeDepth n <= D. The mode-1 length checks (calldatasize >= off + 2, then per entry calldatasize >= off + entryMin and off += entryMin, then off == calldatasize) are modelled and proved to accept exactly one size, 52 + k*(34 + 32*depth(n) + sigLen). With calldata at 16 gas/byte and the note's execution fit 27545 + k*S + k*depth*285.75 kept exact in quarter gas, it proves: keccak counts 453, 908, 494 and execution 226,209, 426,016, 277,107 for the three revm anchors; marginal signer cost 258,472 (C13, depth 0), 266,449.5 (C13, depth 10), 373,914 (EthLib); total gas strictly increasing in k for every profile and n; for all gv, gf < gi and B, gv + B*gf < B*gi iff B >= floor(gv/(gi-gf)) + 1; twelve grid rows (bytes, total, B* against MCA-128 and Johnson-128) and B* = 25 with the Merkle frame; at n = 50, B* = 1 exactly when k >= 26 (sharper than the note's 34-of-50 row); and the BENCHMARKS.md Section 3 byte formula k*3704 + 32*(k*depth+1) undercounts by exactly 20 + 34k for all k, n. Core Lean 4.36.0, no imports, accepted by all six kernels.",
+  "novelty": "The merged note threshold-wallet-gas-audit (credited pr-50) derives its wire format, keccak schedule, (k, n) grid and EIP-8288 crossovers in an unpublished Python script and is non-formal. This record makes them kernel-checked: it transcribes calcTreeDepth and the mode-1 length checks from wallet.yul and proves their closed forms for all inputs, proves the crossover criterion and monotonicity in k for all parameters, and evaluates the anchors and grid rows in the kernel. It also sharpens the note: the n = 50 threshold for B* = 1 is k = 26, not the grid row 34. No record or open PR formalizes wallet gas; credited pr-4 proves preimage injectivity only, and open PR #109 reuses the fit informally for a different verifier.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/24f5a6abb6a336bed68d1df06f0cdb2732c1efb3/research/notes/threshold-wallet-gas-audit.md",
+      "relationship": "Merged research note (credited pr-50) stating the wire format, keccak counts, execution fit, grid and B* crossovers formalized here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/24f5a6abb6a336bed68d1df06f0cdb2732c1efb3/baselines/evm-leansphincs-wallet/src/wallet.yul",
+      "relationship": "Pinned wallet source: calcTreeDepth (lines 559-567), sigLen 3704/7738 and the mode-1 length checks (lines 174-240) are transcribed in the Lean model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/24f5a6abb6a336bed68d1df06f0cdb2732c1efb3/baselines/evm-leansphincs-wallet/artifacts/leansphincs-wallet.evm-artifact.v1.json",
+      "relationship": "revm-measured anchors (execution 226,209 / 426,016 / 277,107, keccak 453 / 908 / 494, bytes 3,790 / 7,656 / 7,824, mode-3 frames 28,361 and 14,316) that the model is proved to reproduce."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/24f5a6abb6a336bed68d1df06f0cdb2732c1efb3/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+      "relationship": "Source of the LeanPCS batch verifier totals 6,644,467 (MCA-128) and 10,759,524 (Johnson-128) used in the B* rows."
+    },
+    {
+      "reference": "Native record pr-4 (pq-evm-blueprints ledger, credited formal)",
+      "relationship": "Proves injectivity of the 87-byte signing preimage and DepClaim96; no gas content. Nothing from it is imported."
+    }
+  ],
+  "research_direction": "Front 3 threshold wallet: machine-checked mode-1 calldata, gas model and EIP-8288 batch crossover for the k-of-n leanSPHINCS wallet.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/24f5a6abb6a336bed68d1df06f0cdb2732c1efb3/research/notes/threshold-wallet-gas-audit.md",
+        "title": "Gas Audit of the k-of-n Threshold leanSPHINCS Wallet (research note)",
+        "authors": [
+          "pq-evm-blueprints contributor (credited pr-50)"
+        ],
+        "relationship": "Source of the cost model, grid values and crossovers. The Lean transcription of calcTreeDepth and the length checks, all general proofs and the n = 50 threshold are new.",
+        "priority_evidence": "Merged into research before this work; its record is a non-formal research note."
+      }
+    ],
+    "discovery_basis": "Listed the research-note records on the research branch whose claims rest on written or numeric evidence only, and searched every open and closed PR head for wallet gas, calcTreeDepth or B* material; only the source note and the informal reuse in open PR #109 exist."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/threshold-wallet-gas-model-formal.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/threshold-wallet-gas-model-formal.json --lean and select TWGas.result. Locally: Lean 4.36.0 compile in about 2 s, zero warnings; leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron all accept (slowest 11 s, peak about 125 MB); axioms propext, Classical.choice, Quot.sound; rendered formal_statement 18,137 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Wrote the Lean formalization: the transcription of calcTreeDepth and the mode-1 length checks with their closed-form proofs, the quarter-gas cost model, the monotonicity and crossover theorems, the n = 50 threshold and the kernel evaluation of anchors and grid rows. The model constants and grid are from the merged threshold-wallet-gas-audit note and the pinned wallet artifact."
+  },
+  "limitations": "Execution gas beyond the three measured anchors is the note's affine fit, not a revm measurement; the theorem proves facts about that model, not about the deployed bytecode's gas. Only calcTreeDepth and the length checks are transcribed from wallet.yul; signature verification is not modelled, and the keccak and signature-length constants are taken from the note and source. The batch side uses the published verifier totals as constants. The one-byte witnessCount caps k at 255, so the note's 1000-of-1000 row is out of the contract's range and is not included."
+}
