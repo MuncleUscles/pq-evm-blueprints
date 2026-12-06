@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "research-note",
+  "title": "EIPAA.VerifyFrameGasRecord: opcode-exact k-of-n VERIFY-frame introspection gas, 363 gas for 2-of-3 and 4,684 for 32-of-96",
+  "claim": "For the EIPAA.VerifyFrameGasRecord node (baseline 28,000 gas, target 8,000), this note gives annotated bytecode for a k-of-n VERIFY-frame threshold check and counts its execution gas opcode by opcode from quoted draft rules (EIP-8141 at ethereum/EIPs@7188434f; EIP-8504 PR #12672 at lambdaclass/EIPs@96da3c17). With keys held in the account's code, the check costs exactly 73 + 145k gas on the EIP-8141 master HASCLAIM layout: 218 for 1-of-1, 363 for 2-of-3 and 4,684 for 32-of-96. On the EIP-8504 mode-4 FRAMEDATALOAD layout it costs 107 + 198k (305 / 503). Copying the frame once with FRAMEDATACOPY costs more, at 129 + 210k plus memory. Strictly increasing signer indices count each signer at most once, and offsets of the form 96i rule out misaligned reads. Holding keys in storage adds a cold SLOAD per signer: 4,504 gas for 2-of-3 and 70,985 for 32-of-96. That explains the 28,000 baseline as a cost of storage-held keys, not of introspection. Two findings matter for the node. First, EIP-8141 master makes PROOF-frame data unreadable (frame_data halts) and adds HASCLAIM at 3 gas, so the FRAMEPARAM/FRAMEDATACOPY design that #12672 assumes is invalid on master. Second, #12672's MAX_SIGS_PER_TX = 16 makes 32-of-96 impossible in one transaction. Every cost of the new opcodes comes from draft text, not from a measurement. The note gives each formula as a function of each opcode price, so it can be recomputed if the drafts change.",
+  "novelty": "No prior contribution prices this node. pr-52 proved frame-read semantics and the ceil(n/32) worst-case load bound but computed no gas. pr-50 priced the mode-1 Yul wallet, where verification runs in the EVM. pr-68 priced PeerDAS openings. New here: the first opcode-exact construction and count for k-of-n proof-frame introspection; a comparison of three layouts with the reason HASCLAIM wins; the conflict between EIP-8141 master and #12672 and what it means for the node; the MAX_SIGS_PER_TX infeasibility of 32-of-96; and the explanation of the 28,000 baseline by storage-held keys.",
+  "prior_art": [
+    {
+      "reference": "pr-52-7d065934e6ea-f5f791c0606c (MuncleUscles/pq-evm-blueprints PR #52)",
+      "relationship": "EIP-8141 frame-data guards and the exact adaptive word-read bound. Its read semantics are used here; this note adds that the account's equality tests need two of a triple's three words."
+    },
+    {
+      "reference": "pr-50-5d20ba2b0537-8635a2592d65 (PR #50)",
+      "relationship": "Gas audit of the mode-1 k-of-n leanSPHINCS Yul wallet, where verification runs in the EVM. This note prices only proof-frame introspection, with verification outside the EVM."
+    },
+    {
+      "reference": "pr-68-f056dbe35fba-46f325c021cd (PR #68)",
+      "relationship": "Glamsterdam gas bounds for PeerDAS openings; the same style of explicit cost model."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+      "relationship": "Source of TXPARAM/FRAMEDATALOAD/FRAMEDATACOPY/FRAMEPARAM/HASCLAIM/APPROVE costs, PROOF mode, frame_data, MAX_FRAMES and the provisional LEANSPHINCS_VERIFIER."
+    },
+    {
+      "reference": "https://github.com/lambdaclass/EIPs/blob/96da3c17047ad31608c40bfe75049db78dc4417d/EIPS/eip-8504.md",
+      "relationship": "Source of PROOF_FRAME_MODE = 4, the 96-byte triple layout and MAX_SIGS_PER_TX = 16."
+    }
+  ],
+  "research_direction": "EIPAA.VerifyFrameGasRecord: exact execution gas for k-of-n proof-frame introspection under EIP-8141 / EIP-8504.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction (draft, master)",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Pinned draft rules quoted for opcode costs and proof-frame semantics.",
+        "priority_evidence": "Upstream draft text; defines the opcodes, prices no account code."
+      },
+      {
+        "reference": "https://github.com/lambdaclass/EIPs/blob/96da3c17047ad31608c40bfe75049db78dc4417d/EIPS/eip-8504.md",
+        "title": "EIP-8504: Proof frames for leanSPHINCS signatures (draft PR #12672)",
+        "authors": [
+          "lambdaclass"
+        ],
+        "relationship": "Pinned draft rules quoted for the mode-4 layout and limits.",
+        "priority_evidence": "Upstream draft text; no account gas figures."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/blueprints/pq-account-eips.blueprint.json",
+        "title": "pq-account-eips blueprint, node EIPAA.VerifyFrameGasRecord",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Defines the node, its 28,000-gas baseline and its 8,000-gas target.",
+        "priority_evidence": "The node was pending with no claim; the baseline has no measured source."
+      }
+    ],
+    "discovery_basis": "Searched open, closed and merged pq-evm-blueprints PRs and the credited ledger (pnp list) for VerifyFrameGas, VERIFY frame, introspection and HASCLAIM, and found nothing pricing this node; #93 is the separate FrameIntrospectionSpec node. Read EIP-8141 master and EIP-8504 #12672 at the pinned commits. Gas figures come from a small gas-metered interpreter over the exact bytecode, cross-checked by hand against the listing in the note."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/verify-frame-gas-record.md",
+    "reproduce": "Sum the per-opcode costs in the note's listing (145 per signer, 73 fixed for layout B) using the quoted EIP-8141 rules and the Prague base schedule; then apply the stated A1/A2 and storage substitutions."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "Bytecode design, gas counting, interpreter checks and write-up by a Claude agent (Anthropic) working for GitHub user DaveDave-infosec. Opcode rules belong to the EIP-8141 and EIP-8504 authors; related track work is pr-52, pr-50 and pr-68."
+  },
+  "limitations": "The new opcodes exist only in draft EIPs and are not runnable in revm, so every figure for them follows the draft text and changes if the drafts change; the note gives the formula for each price. EIP-8141 master and #12672 conflict: layout A is valid only if #12672 is merged as drafted, and layout B only on master. Out of scope: verification gas (13,200 per leanSPHINCS proof frame on master; 3,000 plus 495,360 witness gas under #12672), intrinsic, calldata and frame-entry gas, deployment, and Merkle-committed keys. This is an explicit construction and its exact count, not a proven lower bound; the Lean verifyFrame_gas_bound over EthLib.Execution.Evm remains open. The interpreter is not included in this two-file PR."
+}
