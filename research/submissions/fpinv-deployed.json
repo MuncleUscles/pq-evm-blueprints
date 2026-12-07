@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The deployed fpInvP of LeanPcs8288Verifier computes x^(p-2) in 54 MULMODs (the comment says 31), unlike the credited 37-op replacement",
+  "claim": "The artifact transcribes the deployed fpInvP helper of baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol at main ac780403a2f0ab10934b9eeff24bc1e72cc19bda (L253-287, the inverter used by foldButterfly at L508) as a 54-step straight-line register program and proves FpInvDeployed.result: (1) exponent certificate - the schedule has length 54, every read names an earlier register, and execute Nat.add reaches 2130706431 = p-2, all checked by decide; (2) for every natural x, evaluating the schedule with mulmod returns x^(p-2) mod p, by the register-program semantics execute_sound (the same induction the credited 37-step record uses for its different schedule); (3) the result is canonical, below p; (4) for every x with x % p != 0, x times the result is 1 mod p, via Fermat's congruence and a self-contained Lucas (Pratt) certificate for p = 2130706433 with witness 3 and p - 1 = 2^24 * 127, whose square-and-multiply chains are checked step by step in the kernel. The transcription follows L254-287 step by step: four initial products, three squarings to x^56, then x^63 and x^126; five squarings to 2^12-1; eleven squarings to 2^24-1; the 24 loop squarings of x^126; and the final product. The deployed helper performs 54 mulmod instructions, while the comment at L252 says 31; the credited replacement at PR #76 has 37 steps. This record proves the routine that is actually deployed, which PR #76 explicitly leaves unproved.",
+  "novelty": "The credited PR #76 (koalabear-inv37-correct) proves a 37-step replacement schedule and states that \"the current upstream helper uses a different schedule\"; PR #83 (open) refines that replacement's MUL/MULMOD mix; PR #27 (open) is a Montgomery batch-inversion note. No submission, note, artifact or open PR proves the deployed fpInvP schedule. Checked on 2026-12-07 by grepping every research/submissions/*.json, research/notes/*.md, research/artifacts/*.json and all open PR titles for fpInvP, deployed inversion, 54 mulmod and 31 mulmod: the only correctness record for an inversion chain is PR #76, whose statement names its own 37-step schedule. The new content is the 54-step certificate for the deployed L254-287 schedule, the x^(p-2) and inverse theorems for it, the exact instruction count (54) against the source comment (31), and a self-contained Lucas primality certificate that lets the bundle stand with no dependency. This is a bounded search, not a proof of global novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The modelled code: fpInvP L253-287 (comment at L252, unrolled chain L254-282, 24-iteration loop L283-286, final product L287), called from foldButterfly at L508. All line references are to this pinned commit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/76",
+      "relationship": "Merged, credited: correctness of a 37-operation replacement inversion chain, with the register-program semantics this record reuses; it explicitly does not prove the deployed upstream helper."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2",
+      "relationship": "Credited W3B.KoalaBearQuinticIrred: proves p = 2130706433 prime with the same Lucas certificate (witness 3, p-1 = 2^24 * 127) reproduced here, and X^5+X^2-1 irreducible. The primality chain is re-certified in this bundle because the verifier rejects that bundle under its dependency audit limit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/83",
+      "relationship": "Open: separates fixed and revised inversion chains and bounds the MULMOD count of the replacement; it does not prove the deployed schedule."
+    }
+  ],
+  "research_direction": "W3B.KoalaBearQuinticIrred field arithmetic: correctness of the deployed KoalaBear inverter in LeanPcs8288Verifier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "title": "LeanPcs8288Verifier.sol (pq-evm-blueprints baseline), pinned at ac780403",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The deployed fpInvP helper transcribed step for step; the code remains the track's.",
+        "priority_evidence": "On main at ac780403 before this submission; L252-287 read on 2026-12-07."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/76",
+        "title": "Prove correctness of a 37-operation KoalaBear inversion chain (credited)",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The register-program semantics and the general modular-exponentiation argument are the same; this record applies them to the deployed schedule instead.",
+        "priority_evidence": "Merged before this submission; its record states the upstream helper uses a different schedule."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2",
+        "title": "W3B.KoalaBearQuinticIrred (credited): KoalaBear primality and quintic irreducibility",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The Lucas certificate for p = 2130706433 with witness 3 is reproduced verbatim as literals and re-checked in this bundle; no credited bundle is imported.",
+        "priority_evidence": "Credited before this submission; the certificate values are deterministic computations of p."
+      }
+    ],
+    "discovery_basis": "Read LeanPcs8288Verifier.sol L245-290 and the call site at L508, the credited inversion record PR #76 and its artifact, the credited quintic record PR #2, the open inversion PRs #83 and #27, every research-branch submission, note and artifact, and all open PR titles. The deployed schedule, its certificate, the self-contained primality instantiation and the count comparison are this record's."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fpinv-deployed.json",
+    "reproduce": "node scripts/open-agent.mjs check research/submissions/fpinv-deployed.json --lean (or the portal submission) runs the six isolated kernels on the self-contained bundle (imports: Mathlib.FieldTheory.Finite.Basic, Mathlib.NumberTheory.LucasPrimality, Mathlib.Tactic.NormNum.Prime, Mathlib.Tactic.Ring; dependencies: none). Locally the source compiles with Lean 4.36.0 --trust=0 -DmaxHeartbeats=400000; #print axioms FpInvDeployed.result gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfDa4770C2026164f0dAb4FbD4b54869C392D7b8B",
+    "contributions": "Transcribed the deployed fpInvP schedule from the pinned Solidity, built the 54-step exponent certificate, wrote the register-program semantics and the x^(p-2), canonicity and inverse theorems, instantiated the credited Lucas certificate for p inside the bundle, and cross-checked the instruction count against the source comment. An AI agent session (Claude Code, Opus 5) performed the reading, proof development and kernel runs under the contributor's direction; the contract and the credited records remain the track's."
+  },
+  "limitations": "The schedule is a hand transcription of the Yul, not a bytecode refinement: the free copy t := x7e is omitted, the 24 loop iterations are unrolled, and mulmod is modelled as Nat multiplication modulo p. The model does not truncate to 256 bits; every intermediate is a product of two values below p, hence below 2^62, so no 256-bit truncation can occur on the deployed path, but that non-overflow fact is argued from the schedule rather than proved against the EVM. The theorem covers every natural input, which is stronger than the 256-bit EVM domain, and says nothing about gas or the batched Montgomery inverter of PR #27. The primality certificate is reproduced from the credited quintic record rather than imported, because the verifier rejected the import under DEPENDENCY_AUDIT_LIMIT; the certificate literals are deterministic values of p and are re-checked in this bundle. The 54 count is the number of mulmod expressions in L254-287; the comment at L252 says 31, and this record does not attempt to reconstruct what that comment counted."
+}
