@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "imports": [],
+  "source": "\nnamespace WalletTreeDepth\n\n/-- Bounded transcription of calcTreeDepth's repeated SHR(1, rem). -/\ndef countShifts (fuel rem : Nat) : Nat :=\n  Nat.rec (fun _ => 0)\n    (fun _ loop r => if r = 0 then 0 else 1 + loop (r >>> 1)) fuel rem\n\ntheorem count_iff (f r k : Nat) (fits : r < 2 ^ f) :\n    countShifts f r ≤ k ↔ r < 2 ^ k := by\n  induction f generalizing r k with\n  | zero =>\n    have z : r = 0 := by simpa using fits\n    subst r\n    change 0 ≤ k ↔ 0 < 2 ^ k\n    simp [Nat.pow_pos]\n  | succ f ih =>\n    have small : r / 2 < 2 ^ f := by\n      rw [Nat.pow_succ] at fits\n      omega\n    cases k with\n    | zero =>\n      by_cases z : r = 0 <;> simp [countShifts, z]\n    | succ k =>\n      by_cases z : r = 0\n      · simp [countShifts, z, Nat.pow_pos]\n      · have stepEq : countShifts (f + 1) r = 1 + countShifts f (r / 2) := by\n          simp [countShifts, z, Nat.shiftRight_eq_div_pow]\n        rw [stepEq, show 1 + countShifts f (r / 2) ≤ k + 1 ↔\n          countShifts f (r / 2) ≤ k from by omega, ih _ _ small, Nat.pow_succ]\n        omega\n\n/-- The wallet loop returns the minimum height whose leaf budget covers\n    the positive signer count. -/\ntheorem calc_depth_minimal (n k : Nat) (positive : 0 < n) (bounded : n ≤ 2^16) :\n    countShifts 16 (n - 1) ≤ k ↔ n ≤ 2^k := by\n  rw [count_iff 16 (n - 1) k (by omega)]\n  omega\n\nend WalletTreeDepth\n\n",
+  "theorem": "WalletTreeDepth.calc_depth_minimal",
+  "dependencies": []
+}
