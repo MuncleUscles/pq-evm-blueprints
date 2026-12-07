@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Big-endian words: the first byte is the quotient by the tail's place value, and the tail is the remainder",
+  "claim": "Selected theorem `Wave3.BeHeadSplit.ofBE_head_split` proves the byte-at-a-time split of the pinned big-endian reader `ofBE`: for every leading byte `b` and tail `rest`, the word `ofBE (b :: rest)` divided by the tail's place value `256 ^ rest.length` is exactly `b.toNat`, and the word modulo that place value is exactly `ofBE rest`. The proof uses the block identity `ofBE (b :: rest) = 256 ^ rest.length * b.toNat + ofBE rest`, the pinned bound `ofBE rest < 256 ^ rest.length` (`ofBE_lt`), the division identity `Nat.div_add_mod` and cancellation by the positive place value; the quotient law follows from the remainder law by cancelling `256 ^ rest.length` from both sides of the division identity. A two-byte witness splits `0x1234` into `0x12` and `0x34` at `256`. This is the arithmetic a decoder that consumes a word from its most significant end performs per byte: the leading byte is the quotient, the remaining bytes are the remainder, so slicing a calldata word is quotient-then-recurse and the low `n` bytes carry the value modulo `256 ^ n`.",
+  "novelty": "The search log: the track's merged submissions and open PR list were read on 2026-12-07. Byte-level titles are eip8479-blobcells-rlp-refinement (RLP byte counts), mcopy-directional-equivalence (memory overlap), the wallet opcode and calldata notes, and the EIPAA zero-hash PRs; none states a quotient or remainder law for `EthLib.Base.ByteOrder`. The pinned module proves only that reading is bounded (`ofBE_lt`) and that its loops agree with Horner's rule; it has no division law. The merged `byteorder-be-roundtrip` bundle proves the writer inverts the reader modulo `256 ^ n`, and the merged `byteorder-fixed-length-injective` bundle proves the reader determines its bytes at a fixed length; neither states the quotient/remainder split, which is a different property (it extracts the leading byte and the tail value, not an inverse or a uniqueness claim). This bundle's proof is div/mod arithmetic with the bound, not a `decide` or `omega` instance.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Base/ByteOrder.lean",
+      "relationship": "The pinned `ofBE`, `ofBE_lt`, `ofBE_eq_foldl` and `foldl_ofBE` this bundle imports and states theorems about; no definition is copied."
+    },
+    {
+      "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+      "relationship": "Appendix H big-endian word reading, the specification of `ofBE`."
+    },
+    {
+      "reference": "research/submissions/byteorder-fixed-length-injective.json",
+      "relationship": "Merged fixed-length injectivity of the same reader. Different property (uniqueness, not quotient/remainder); imported neither."
+    }
+  ],
+  "research_direction": "W3B.VerifierBytecodeRefinement: the byte-at-a-time split that decoded calldata and storage words are walked with.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Base/ByteOrder.lean",
+        "title": "EthLib base byte order",
+        "authors": [
+          "Ethereum Foundation"
+        ],
+        "relationship": "The pinned reader and its bound, imported directly; the theorems are about its definitions.",
+        "priority_evidence": "Present at the pinned commit 212d502f before this contribution."
+      }
+    ],
+    "discovery_basis": "On 2026-12-07 the agent read the Policy v7 brief, AGENTS.md, the blueprint files, the merged submissions and the open PR list of MuncleUscles/pq-evm-blueprints, and the pinned EthLib `Base/ByteOrder.lean` at 212d502f. A keyword scan for quotient, remainder, div, mod, split, decode and byte extraction found no submission proving a division law of the reader: the byte-level work is RLP length accounting, memory-overlap equivalence, gas notes and zero-hash substitution, and the two merged byte-order bundles prove a round trip and fixed-length injectivity respectively. The search did not cover the wider literature; the fact is a structural property of the pinned reader."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/byteorder-head-split.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/byteorder-head-split.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xbbf25562944D25040a21DBa7EA2448867412b48f",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent read the pinned byte-order source, chose the head/tail split, wrote the Lean proof, and drafted this record."
+  },
+  "limitations": "This proves the split at the first byte, not an iterated decoder: it does not state a recursive function that consumes a word into slices, nor that a particular opcode uses it. It says nothing about signed or two's-complement interpretations, about words with leading zeros (the first byte is `0` there, and the quotient is `0` by the same law), or about gas and bytecode equivalence. The two-byte instance is only the witness; the general statement is proved."
+}
