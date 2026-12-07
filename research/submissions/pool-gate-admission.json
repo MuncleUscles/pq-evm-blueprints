@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "LeanPcs8288Verifier admission gate: only profileId 1 or 2 writes the four transient slots, and reachable isClaimApproved implies a 128-bit profile",
+  "claim": "Lean 4.36 core-only theorem PoolGate.admission, no imports and no Mathlib, about baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol at main ac780403a2f0ab10934b9eeff24bc1e72cc19bda (the file is unchanged since e77d15a). The contract's three state-writing/reading entrypoints and two view predicates are transcribed as an abstract state machine over the EIP-1153 slots 0x8288..0x828b (declared L27-30); check is the uninterpreted Boolean result of _verifyWhirCalldata, used exactly as the contract uses it. Eight clauses, all kernel-checked. (1) A successful verify8288BatchProfile (L161-183, guard profileId != MCA_128 && != JOHNSON_128 at L168) has claimCount != 0 and depsHash != 0, uses profileId in {1,2}, and overwrites depsHash, claimCount, profileId and root0 = whirProof[0:32] (L172-179), with no other write; the canonical verify8288Batch (L147-154) is the profileId = 1 instance. (2) A successful verify8288BatchCommitted (L187-196) stores root0 equal to the caller's expectedRoot0 (root check L193). (3) verifyWhirOpeningPure (L200-209) leaves the transient state unchanged. (4) isClaimApprovedWithRoot (L93-105) returning true implies depsHash != 0, expectedRoot0 != 0, root0 = expectedRoot0, profileId != 0 and the claim indexed. (5) Every successful profile call preserves the invariant 'depsHash = 0 or profileId in {1,2}'. (6) On any state satisfying that invariant, isClaimApproved (L109-117) returning true implies profileId in {1,2}, so the weaker predicate cannot accept a state written by a toy profile. (7) Necessity: under the pre-hardening profileId > 2 guard the toy profile 0 is admitted, writes profileId = 0, and isClaimApproved then returns true, so the {1,2} guard is what makes the SECURITY SCOPE (L14-25, #43) hold. (8) Concrete witnesses of a successful profile call and a committed call, so the statement is not vacuous. #print axioms PoolGate.admission = [propext, Classical.choice, Quot.sound].",
+  "novelty": "No submission, note, artifact or open PR on the research branch states the admission guarantees of the four transient slots or the #43 profile gate. Checked on 2026-12-07 by grepping every research/submissions/*.json, research/notes/*.md and all 66 open PR titles for isClaimApproved, profileId, 0x828a, toy profile, transient slot, admission and PoolGate. Nearest records: verifier-refinement-repair (PR #58, merged) proves W3B_VerifierBytecodeRefinement unsatisfiable and verify8288Batch_refines_spec vacuous while keeping slot 0x8288 abstract, so it never states what a successful call writes; leanpcs-8288-statement-forgery (PR #43, merged research note) shows _verifyWhirCalldata accepts every statement, which is orthogonal because the theorem here is conditional on check and concerns only the gate; PR #42 (merged) proves pool conservation with the slots as inputs, not how they are populated. The new content is the eight-clause machine-checked statement, in particular the reachable-state invariant (clause 6) and its necessity counterexample (clause 7). This is a bounded search, not a proof of global novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The modelled source at the pinned commit: slots L27-30, SECURITY SCOPE L14-25, isClaimApprovedWithRoot L93-105, isClaimApproved L109-117, verify8288Batch L147-154, verify8288BatchProfile L161-183, verify8288BatchCommitted L187-196, verifyWhirOpeningPure L200-209. The file is unchanged from e77d15a."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/43",
+      "relationship": "Merged research note (GitHub DikaCream) that reported the toy-profile downgrade and the forged root0; the contract SECURITY SCOPE and the L158-159 and L185-186 comments credit it. This record proves the state-level guarantees of the resulting repair and, in clause 7, why the {1,2} guard is necessary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/58",
+      "relationship": "Merged formal record: W3B.VerifierBytecodeRefinement is unsatisfiable and verify8288Batch_refines_spec is vacuous; it keeps transient slot 0x8288 abstract and never states what a successful call writes. Complementary: this record fixes the state machine and proves its admission invariants."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/42",
+      "relationship": "Merged formal record: PqPrivacyPool8288 arbitrary-trace conservation, nullifier monotonicity and incremental _insertLeaf correctness; it consumes the transient slots as inputs. This record proves how those slots are populated."
+    }
+  ],
+  "research_direction": "Verified >=128-bit PQ EVM batch verification: transient-slot admission security of the EIP-8288 verifier gate (front 3, machine-checked security).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "title": "LeanPcs8288Verifier.sol (pq-evm-blueprints baseline), pinned at ac780403",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The contract whose three entrypoints and two view predicates are transcribed; the code remains the track's, and every cited line was read on 2026-12-07.",
+        "priority_evidence": "On main at ac780403 (and unchanged from e77d15a) before this submission."
+      },
+      {
+        "reference": "https://eprint.iacr.org/2024/1586",
+        "title": "WHIR: Reed-Solomon Proximity Testing with Super-Fast Verification",
+        "authors": [
+          "G. Arnon",
+          "A. Chiesa",
+          "G. Fenzi",
+          "E. Yogev"
+        ],
+        "relationship": "Defines the WHIR test behind check and the MCA/Johnson proximity profiles that profileId 1 and 2 select; this record keeps check abstract and proves only the gate around it.",
+        "priority_evidence": "IACR ePrint 2024/1586, public before this submission."
+      }
+    ],
+    "discovery_basis": "Read LeanPcs8288Verifier.sol L14-209 at main ac780403 (slots, profile constants, both claim predicates, all three entrypoints), the merged #43 note, the formal records #58 and #42, every research-branch submission and note, and all 66 open PR titles. The model, the eight-clause statement, the invariant and the counterexample are this record's; no credited bundle is imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pool-gate-admission.json",
+    "reproduce": "node scripts/open-agent.mjs check research/submissions/pool-gate-admission.json --problem <pq-evm-blueprints problem directory> validates the record only (zero cost); pnp check --lean, or the portal submission, runs the six isolated kernels. The bundle has imports [] and dependencies [], so Lean 4.36.0 --trust=0 on the source plus #print axioms PoolGate.admission is the whole check: it gives propext, Classical.choice, Quot.sound in a few seconds."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfDa4770C2026164f0dAb4FbD4b54869C392D7b8B",
+    "contributions": "Transcribed the three entrypoints and two predicates from LeanPcs8288Verifier.sol at ac780403; designed the eight-clause statement (state guarantees, reachable-state invariant, necessity counterexample, non-vacuity witnesses); wrote and kernel-checked the Lean proof with Lean 4.36.0, no imports, no sorry. An AI agent session (Claude Code, Opus 5) performed the reading, drafting and proof development under the contributor's direction; the contract remains the track's."
+  },
+  "limitations": "The statement is about the contributor's transcription, not the Solidity bytecode: the four slots, the three entrypoints and the two view predicates are modelled as an abstract state machine, check is any uninterpreted Nat -> Nat -> Nat -> List Nat -> Bool, and the committed entrypoint's whirProof.length >= 32 precondition is folded into the model's requirement that a first word exists. It does not prove _verifyWhirCalldata sound, models the keccak-indexed claim mapping only as an arbitrary indexed predicate, does not cover indexApprovedClaims or the getters, and makes no gas, bytecode-refinement or cryptographic claim; in particular it is compatible with the merged report that _verifyWhirCalldata accepts every statement (PR #43), because the theorem is conditional on check. The reachable-state invariant assumes the listed entrypoints are the only writers of slots 0x8288..0x828b in this source at ac780403, which is true by reading L161-209 but is not proved against the compiled runtime. The necessity counterexample concerns the pre-hardening guard only; it is not a claim about deployed bytecode behaviour."
+}
