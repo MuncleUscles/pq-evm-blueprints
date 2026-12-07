@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Formal EIP-1153 transient-storage soundness, cross-batch isolation, same-depsHash stale-root carryover proof, and root-bound repair for LeanPcs8288Verifier",
+  "research_direction": "W3-B EIP-8288 verifier transient-storage verification: prove indexApprovedClaims soundness, cross-root carryover witness, and triple-keyed repair.",
+  "claim": "Formalizes the exact EIP-1153 transient-storage state machine of `LeanPcs8288Verifier.sol` (`main@ac780403`, L65-196: `SLOT_DEPS_HASH = 0x8288`, `SLOT_CLAIM_COUNT = 0x8289`, `SLOT_PROFILE_ID = 0x828a`, `SLOT_ROOT0 = 0x828b`, `verify8288BatchProfile`, `verify8288BatchCommitted`, `indexApprovedClaims`, and `isClaimApprovedWithRoot`) in zero-import Lean 4.36 (`Eip8288TransientIndex.result`). Under collision-resistant, control-slot-disjoint hashing (`CleanPairHash` / `CleanTripleHash`), `Eip8288TransientIndex.result` proves three universal theorems: (1) **Single-batch completeness, soundness, and toy-profile rejection (`single_batch_iff`)**: `PROFILE_M1_TOY = 0` always reverts (`verifyBatchProfile ... 0 ... = none`); starting from clean transient storage (`emptyState`), after `verify8288BatchCommitted(root0, depsHash, n, pid)` (`pid ∈ {1, 2}`) and `indexApprovedClaims(blob)`, `isClaimApprovedWithRoot c r = true` holds **if and only if** `r = root0` and `∃ i < n, claimHashAt i = c`. (2) **Cross-batch isolation vs. exact same-`depsHash` cross-root carryover (`cross_batch_isolation_and_carryover`)**: after batch 1 verifies `(root1, depsHash1, n1)` and indexes `claims1`, (a) if batch 2 verifies `(root2, depsHash2, n2)` with `depsHash2 ≠ depsHash1` without re-indexing, `isClaimApprovedWithRoot c root2 = false` for all `c`; however, (b) if batch 2 verifies `(root2, depsHash1, n2)` with the **same `depsHash1`** and a **different `root2 ≠ root1`** without calling `indexApprovedClaims`, `isClaimApprovedWithRoot (claims1 i) root2 = true` immediately holds for all `i < n1`, because deployed line 140 stores `tstore(keccak256(depsHash || claimHash), 1)` omitting `root0` from the slot key. (3) **Root-bound slot-keying repair (`root_bound_eliminates_carryover`)**: keying transient approvals by `tripleHash depsHash root0 claimHash` unconditionally eliminates same-`depsHash` cross-root carryover (`isClaimApprovedRootBound ... c root2 = false` for every `c` after switching from `root1` to `root2 ≠ root1` until re-indexed under `root2`).",
+  "novelty": "No merged or open PR on `pq-evm-blueprints` formalizes `indexApprovedClaims` (L120-144), `isClaimApprovedWithRoot` (L93-105), or multi-batch EIP-1153 transient-storage slot evolution in `LeanPcs8288Verifier.sol`. Prior formalizations of `LeanPcs8288Verifier.sol` target WHIR arithmetic (`evalPowKernelBase` PR #283, `readFp5`/`fp5Add`/`fp5Sub` PR #291, `fp5Scale`/`sampleFp5` PR #299, `fp5Mul` PR #7, `squeezeIndices` PR #289) or privacy-pool spend conservation (`pool-recipient-binding`, `pool-spend-gas-envelope`). This submission gives the first machine-checked single-batch iff characterization of `indexApprovedClaims` + `isClaimApprovedWithRoot`, uncovers and formally proves the multi-batch same-`depsHash` stale-root carryover behavior arising from `keccak256(depsHash || claimHash)` omitting `root0`, and proves the exact `tripleHash(depsHash, root0, claimHash)` fix. Locally verified in zero-import Lean 4.36.0 (`1.36s`, zero warnings, axioms `[propext, Classical.choice, Quot.sound]`).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol#L65-L196",
+      "relationship": "Pinned baseline contract defining transient slots `0x8288..0x828b`, `isClaimApprovedWithRoot` (L93-105), `indexApprovedClaims` (L120-144), `verify8288BatchProfile` (L161-183), and `verify8288BatchCommitted` (L187-196)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/291",
+      "relationship": "Contributor's merged formalization of `LeanPcs8288Verifier.sol` SWAR arithmetic; disjoint from the EIP-1153 transient-storage approval layer formalized here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/299",
+      "relationship": "Contributor's merged formalization of `fp5Scale` and `sampleFp5`; disjoint from `indexApprovedClaims` and `isClaimApprovedWithRoot`."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/pool-spend-gas-envelope.json",
+      "relationship": "Gas-envelope research note mentioning `indexApprovedClaims` call cost; contains no formal transient-storage state-machine or cross-root carryover proof."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol#L65-L196",
+        "title": "LeanPcs8288Verifier baseline contract (transient approval layer)",
+        "authors": [
+          "MuncleUscles/pq-evm-blueprints contributors"
+        ],
+        "relationship": "Exact Solidity/Yul definitions of `verify8288BatchCommitted`, `indexApprovedClaims`, and `isClaimApprovedWithRoot` formalized here.",
+        "priority_evidence": "Pinned on main at ac780403 before this submission."
+      }
+    ],
+    "discovery_basis": "Audited `LeanPcs8288Verifier.sol` (ac780403, L65-196) and all merged/open PRs on `pq-evm-blueprints` on 2026-12-07. Observed that `tstore(keccak256(depsHash || claimHash), 1)` omits `root0` from the slot key while `isClaimApprovedWithRoot` checks `tload(SLOT_ROOT0) == expectedRoot0`, and formally proved single-batch iff soundness, distinct-`depsHash` isolation, same-`depsHash` cross-root carryover, and the root-bound `tripleHash` fix in zero-import Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8288-transient-index-root-carryover.json",
+    "reproduce": "Run `pnp check research/submissions/eip8288-transient-index-root-carryover.json` or `lean --trust=0` on the extracted Lean source; selected theorem is `Eip8288TransientIndex.result` with axioms `[propext, Classical.choice, Quot.sound]`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4a529400832AB51aBed9d03477Ff3f5E25abDfb9",
+    "contributions": "Formalized the EIP-1153 transient-storage state machine of `LeanPcs8288Verifier.sol` (L65-196), proved single-batch completeness/soundness and toy-profile rejection, proved distinct-`depsHash` cross-batch isolation and same-`depsHash` cross-root carryover, and proved the root-bound `tripleHash` slot-keying repair in zero-import Lean 4.36.0."
+  },
+  "limitations": "Abstracts Keccak-256 over `(depsHash, claimHash)` (and `(depsHash, root0, claimHash)`) as injective, control-slot-disjoint functions on `Nat` (`CleanPairHash` / `CleanTripleHash`), and abstracts `_verifyWhirCalldata` via a boolean oracle `whirOk` plus header `proofRoot0`. Does not model EVM gas metering, calldata copying bounds beyond `blobClaims == claimCount`, or transaction-level transient storage clearing outside the modeled call sequence."
+}
