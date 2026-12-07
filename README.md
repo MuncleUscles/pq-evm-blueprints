@@ -34,7 +34,20 @@ We strictly distinguish **upstream Ethereum specifications & libraries** (`ether
 | **Post-Quantum PeerDAS & Rollup Blobs (`LeanDA`)** | Upstream [`EIP-8479 (#12604)`](https://github.com/ethereum/EIPs/pull/12604) + `EthLib.Consensus.DataAvailability` + `PolyFun` | [`baselines/eip-account-and-peerdas-specs/`](baselines/eip-account-and-peerdas-specs/README.md) | 128-column Keccak-256 Merkle blobs (`2–512 KiB`), Reed–Solomon DAS withholding soundness, & L1 rollup blob-opening verification replacing `0x0a` KZG |
 | **Rollup Seed Ratchet & ERC-4337 Hybrid Account (`W3-D`)** | `pnp.fun` open-source Solidity + Lean baseline (`solc 0.8.37`, MIT) | [`baselines/pq-rollup-consensus-and-accounts/`](baselines/pq-rollup-consensus-and-accounts/README.md) | `PqHashOnionSeedRatchet` (`2,852 B`): `advanceSeed` **`≈ 12.8k` exec gas**, position-bound slot-indexed path `≈ 19.1k` (depth 2) – `23.0k` (depth 20); `HybridPq4337Account` (`4,203 B`): ECDSA ∧ PQ until one-way `sunsetEcdsa()` |
 
-*(Note: an earlier Osaka-EVM Yul wallet shim in `baselines/evm-leansphincs-wallet/` is archived and retired as an active target so formalization focuses directly on the real `EIP-8141`/`8504`/`8288`/`8298` specifications above.)*
+*(Note: an earlier Osaka-EVM Yul wallet shim in `baselines/evm-leansphincs-wallet/` and custom self-authored `Account`/`Tx` record models for draft `EIP-8141`/`8298` state transitions (`IV-A` / `IV-B`) are **retired** as active targets. Submit EVM bytecode optimizations directly to [`MuncleUscles/pq-ratchets`](https://github.com/MuncleUscles/pq-ratchets) Epoch 3, and state formal consensus/execution theorems directly over imported `ethereum/EthLib` types with **zero custom definitions in the theorem statement**.)*
+
+### ★ Upstream-Pinned `0`-Self-`Def` `ethereum/EthLib@pq` (`7e6e4b91`) Open Proof Issues (`Challenge IV-G`)
+Every statement below uses **0 custom `def`/`structure` declarations** in its theorem type (only imported `EthLib.*` types under the 8-library Policy v7 verifier):
+1. **[`ethereum/EthLib#5627`](https://github.com/ethereum/EthLib/issues/5627) — PQ Vote-Gathering Honest Block & Cross-Fork `leanXMSS` Leaf Separation:**
+   - `exists_honestBlock_gathersVotes_pq` (`import EthLib.Consensus.Proofs.LivenessBlock`, extending honest block vote gathering to `.pq ≤ fork` with `XMSSProver` `ProveCompleteOn` / `MergeSoundOn`)
+   - `xmssDuty_signsAt_ne_across_forks` (`import EthLib.Consensus.Proofs.XmssLeaves`, generalizing `XmssDuty.signsAt_ne` across fork upgrades `stateOf : (d : XmssDuty) → BeaconState preset (forkOf d)`)
+2. **[`ethereum/EthLib#3738`](https://github.com/ethereum/EthLib/issues/3738) — Plausible Liveness Extended Through Gloas (`.glamsterdam`) & Heze (`.hegota`):**
+   - `quorum_of_stakeMargin_beforePq` (`import EthLib.Consensus.Proofs.StakeMovement`, lifting `(early : w.fork < .glamsterdam)` to `(beforePq : w.fork < .pq)`)
+   - `plausible_liveness_beacon_beforePq` (`import EthLib.Consensus.Proofs.PlausibleLiveness`, extending `plausible_liveness_beacon` across `.glamsterdam` and `.hegota` up to `w.fork < .pq` with `gloasRoots`)
+3. **[`ethereum/EthLib#2060`](https://github.com/ethereum/EthLib/issues/2060) — Fast-Confirmation Post-PQ Quorum Drift:**
+   - `quorumDriftWithin_pq` (`import EthLib.Consensus.Proofs.ForkChoice.FastConfirmation.QuorumDrift`, proving `QuorumDriftWithin (e := e) horizon limit` for `.pq ≤ fork`)
+
+See [`https://ethpq.org/research/`](https://ethpq.org/research/) for full copy-pasteable Lean 4.36 theorem signatures.
 
 ---
 
