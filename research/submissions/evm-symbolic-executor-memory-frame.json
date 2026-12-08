@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Memory-frame lemma for the credited symbolic EVM executor: a run that leaves memory length unchanged is invariant under appended memory words",
+  "claim": "`IvFr.result`, over the pinned EthLib at Fusaka with EthLib's Nat gas meter, states a memory-frame property of acastellana's credited symbolic EVM executor (PR 214, with PR 198). For any program `P`, any bound `sz B`, any step count `k`, any symbolic state `s`, any branch list `bs`, resulting state `s'` and output trace `l`, if `srun P sz B k s bs = some (s', l)` and the final memory length equals the initial memory length (`s'.mem.length = s.mem.length`), then the same run on the state with any extra memory words `t` appended (`s.mem ++ t`) succeeds identically, yielding `(⟨s'.pc, s'.stk, s'.mem ++ t, s'.gas, s'.out⟩, l)` — i.e. a run that neither grows memory nor reads or writes past its initial length is unaffected by trailing memory, and the extra words are carried through untouched. The step function is restated and proved equal to the executor's `sstep` by `rfl`, so the case analysis stays inside the bundle namespace. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Search log (2026-12-08): reviewed the merged symbolic-executor chain (PRs 198, 214, 219, 220, acastellana) and its soundness lemmas. The executor proves `srun`/`sstep` sound for EthLib's runFrame, but exposes no frame/locality lemma relating a run on memory `m` to a run on `m ++ t`. New here: that memory-frame invariance, proved by induction on the run over a per-opcode restatement of `sstep` (equal to the executor's by `rfl`), with the hypothesis that the run's final memory length equals its initial length (no growth). It is the enabling lemma for refining a program whose live working set is a fixed-length prefix of a larger memory (e.g. one layer of a hypertree verifier operating on its own words while later-layer scratch follows): the per-layer run is proved on the short memory and lifted to the full buffer by this lemma. General to any EVM-bytecode refinement on this executor that reasons layer-by-layer or frame-by-frame.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/214",
+      "relationship": "Credited (acastellana): the symbolic executor (`srun`, `sstep`, `SS`, `E`, the opcode step semantics). Imported transitively through PR 381 (the executor closure is in PR 381's dependencies only, not PR 367's). The frame lemma is proved over a restatement of this executor's `sstep` (shown equal by `rfl`) by induction on `srun`; `srun`, `sstep` and the state/expression types are used as they are."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/198",
+      "relationship": "Credited (acastellana): EthLib word-list memory model and opcode lemmas, loaded through PR 214 (the executor closure is in PR 381's dependencies only, not PR 367's); the memory-append reasoning uses its list-memory primitives as they are."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/381",
+      "relationship": "Our credited any-length KECCAK256 / REVERT step (bundle cf86c25f). A direct dependency here: its selected theorem `SpxU.result` is cited at the head of `IvFr.result`, and it carries the executor (PRs 198/214) into this bundle's import closure as one of the two disjoint maximal dependencies that keep the module plan modular."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/367",
+      "relationship": "Our credited leanSPHINCS model / executor bridge (bundle a92f0e06). A direct dependency here solely for the modular two-maximal-dependency structure: its selected theorem `SphEvm.verify_eq_evmAccepts` is cited at the head of `IvFr.result` but is not load-bearing in the frame proof itself."
+    }
+  ],
+  "research_direction": "IV-I tooling: a reusable memory-frame lemma for the credited symbolic EVM executor, enabling layer-by-layer bytecode refinement of the leanSPHINCS verifier.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/214",
+        "title": "A symbolic executor for EVM bytecode proved sound for EthLib",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "The executor whose runs this lemma frames; depended on.",
+        "priority_evidence": "Merged and credited on pq-evm-blueprints before this contribution."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08, refining the leanSPHINCS hypertree verifier layer-by-layer on the credited executor, the agent needed to lift a per-layer run proved on a short memory to the full multi-layer buffer, and found the executor exposed no such frame lemma; this bundle proves it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-symbolic-executor-memory-frame.json",
+    "reproduce": "Run `pnp preflight PR_NUMBER --wait` on the pinned 8-library Policy v7 verifier with dependencies PR 381 (bundle cf86c25f) and PR 367 (bundle a92f0e06) and their closures; the selected theorem is `IvFr.result`, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-367-cf09ebd86f06-e4fea6142a63",
+      "use": "Its selected theorem `SphEvm.verify_eq_evmAccepts` is cited at the head of `IvFr.result` to give the bundle a second disjoint maximal dependency (keeping the v7 module plan modular rather than a monolithic re-host of the executor closure). It is not otherwise used in the frame proof.",
+      "importance": "Modular-plan role: without a second disjoint maximal dependency, a single-dependency bundle re-hosts its whole closure monolithically, which breaks dependents; citing #367 keeps the plan modular."
+    },
+    {
+      "id": "pr-381-4ce1e3a93b76-10776e5d029d",
+      "use": "Its selected theorem `SpxU.result` is cited at the head of `IvFr.result`; it carries acastellana's executor (PRs 198/214) into the import closure. The frame lemma is proved by induction on the executor's `srun` over a `rfl`-equal restatement of `sstep`.",
+      "importance": "Supplies the executor (`srun`/`sstep`) that the frame lemma is about, and is the first of the two disjoint maximal dependencies."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the `sstep` restatement, the memory-frame lemma and its inductive proof, and this record. The executor and word-list memory model are acastellana's (PRs 214, 198), used through the dependencies; our PRs 381 and 367 are used as the two disjoint maximal dependencies. EthLib is imported, not modified."
+  },
+  "limitations": "The frame lemma requires the run's final memory length to equal its initial length; it does not cover runs that grow memory, and the appended words must sit strictly beyond the initial length. It is stated for the executor's symbolic `srun` at Osaka with EthLib's Nat meter. It is a locality lemma about the executor, not a statement about any particular program or about the leanSPHINCS model; no part of the M5 milestone is claimed."
+}
