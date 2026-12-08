@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7702 -> SETCODEFROM -> EIP-3607 Irreversible secp256k1 Retirement",
+  "claim": "The artifact proves EipAccountSpecs.ecdsa_retirement_irreversible for an explicit account object `Profile` (code word, delegation target, key class): after migration to a post-quantum key class `migrated c` has no delegation target, admits no ECDSA authorisation (`¬ ecdsaAuthorised (migrated c)`), and its code word is never read as an EIP-7702 delegation indicator (`¬ isIndicator c`) whenever `c < 0xEF · 2^248`, which is exactly the EIP-3541 restriction that deployed code may not begin with `0xEF`. Two companion lemmas show the state cannot be reopened by the account writes this model exposes: `retirement_survives_publish` proves that publishing any further code word leaves the key class post-quantum, and `retirement_survives_delegate` proves that delegating to any address does the same. Hence ECDSA origination stays closed under code publication and delegation.",
+  "novelty": "This is the EIPAA.IrreversibleEcdsaRetirement node, stated over the persistent account object rather than over a frame algebra: it separates the two write paths an attacker controls (publishing code, delegating) from the one property retirement must preserve (the key class), and it proves the delegation-indicator separation as a numeric fact about the code word under the EIP-3541 prefix restriction rather than by stipulation.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3607",
+      "relationship": "Reject transactions from senders with deployed code: the hypothesis that a non-empty code hash closes the origination path, which this artifact turns into the absence of the ECDSA own-key leaf."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+      "relationship": "Delegation indicators (0xEF0100 prefix with the delegate in the low 160 bits) and the rule that a delegation account has no independent key: modelled as the `delegatedTo` authority leaf."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3541",
+      "relationship": "0xEF-prefixed code cannot be deployed, so a published code hash of an ordinary account is never an EIP-7702 delegation indicator; this artifact proves the corresponding bound instead of assuming it."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8298",
+      "relationship": "Defines SETCODEFROM, the instruction by which the migration that publishes the code hash takes place; the frame semantics upstream of this node is the EIPAA.SetCodeFromSemantics node."
+    }
+  ],
+  "research_direction": "Prove that ECDSA-key retirement is irreversible for an account that publishes regular code",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+        "title": "EIP-7702: Set EOA account code",
+        "authors": [
+          "Ethereum EIPs authors (EIP-7702)"
+        ],
+        "relationship": "Normative source for the delegation indicator layout (0xEF0100 prefix with the delegate address) and for the rule that a delegated account does not fall back to its own secp256k1 key.",
+        "priority_evidence": "Read directly from the EIP text; no formal proof of the indicator layout was found in the public ledger list at the time of writing."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-3607",
+        "title": "EIP-3607: Reject transactions from senders with deployed code",
+        "authors": [
+          "Ethereum EIPs authors (EIP-3607)"
+        ],
+        "relationship": "Supplies the retirement rule: an account with code cannot originate a transaction, which is what makes the migration irreversible.",
+        "priority_evidence": "Read directly from the EIP text; the artifact cites it as the rule the model encodes, not for an unproved claim."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-3541",
+        "title": "EIP-3541: Reject new contract code starting with the 0xEF byte",
+        "authors": [
+          "Ethereum EIPs authors (EIP-3541)"
+        ],
+        "relationship": "Justifies the bound on publishable code hashes: 0xEF-prefixed code is undeployable, so a published hash cannot begin with the delegation prefix.",
+        "priority_evidence": "Read directly from the EIP text."
+      }
+    ],
+    "discovery_basis": "Read the live blueprint node EIPAA.IrreversibleEcdsaRetirement in blueprints/pq-account-eips.blueprint.json, read the EIP-7702, EIP-3607, EIP-3541 and EIP-8298 texts, and searched the credited ledger list for retirement and delegation-indicator results. Search limits: only the pinned Mathlib toolchain was used, no prior proof term was copied, and no upstream formal proof of this node was found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eipaa-irreversible-ecdsa-retirement.json",
+    "reproduce": "Run pnp check research/submissions/eipaa-irreversible-ecdsa-retirement.json --lean; the artifact imports Mathlib.Tactic, compiles under Lean 4.36.0, and #print axioms EipAccountSpecs.ecdsa_retirement_irreversible reports [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "contributions": "Wrote the account-object model (key classes, published code hash, delegation target, explicit authorisation-path list) and all proofs in this artifact. The EIPs are cited as prior art and are not copied."
+  },
+  "limitations": "The model is an abstract account object with an explicit code word, delegation target and key class; it is not a refinement of the pinned EthLib.Execution.Evm interpreter. `publish` and `delegate` are the only transitions modelled, gas, storage, access lists and bytecode are out of scope, and the numeric `0xEF` bound is a hypothesis on the account's code word. Linking a code word to the concrete migration transaction of EIP-8298 is left to the upstream EIPAA.SetCodeFromSemantics node."
+}
