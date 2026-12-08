@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 gas floor: a proof frame at a protocol verifier funded below warm access plus the verifier price invalidates the frame transaction",
+  "claim": "Over ethereum/EthLib@7e6e4b9152 (Hegota EIP-8141): if a frame transaction's first frame is a PROOF frame whose target is an active protocol verifier with price cost (protocolVerifierGas = some cost: 0x81a1 secp256k1, 0x81a2 P-256, 0x81a3 leanSPHINCS) and its execution limit is below accountAccessCost fork false + cost, then processFrameTransaction returns .error (.invalid (.claimFailed 0)) for every proof, key and message. The core lemma proveClaim_false_of_protocolVerifier_underfunded holds at any index and returns exactly .ok (false, run.state). A corollary instantiates the leanSPHINCS case from Hegota: any execution limit below warm access + LEANSPHINCS_VERIFIER_GAS (13,200) kills the transaction, so wallets must budget at least that much per PQ proof frame.",
+  "novelty": "Upstream proves proveClaim_of_isProtocolVerifier (a Bool formula) and proveWithProtocolVerifier_eq_true_iff, but nothing turns the gas threshold into an end-to-end transaction-validity fact. This is the first kernel-checked statement of the exact per-frame gas floor for protocol-verifier proof frames, uniform across the three verifiers, with the leanSPHINCS instance spelled out. That floor is a live EIP-8141 and PQ wallet sizing question.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152 EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "Uses proveClaim_of_isProtocolVerifier, executeFrame_of_proof, runFrames_claimFailed and processFrameTransaction_of_runFrames_invalid as upstream lemmas; adds the gas-floor consequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/373 (PowerVANO)",
+      "relationship": "Bounds frameIntrinsicGas, which is the intrinsic charge; this bundle concerns the separate per-frame execution limit a protocol-verifier claim needs to hold."
+    }
+  ],
+  "research_direction": "EIP-8141 proof-frame gas floors for protocol verifiers (secp256k1, P-256, leanSPHINCS)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "relationship": "Specification of proof frames whose EthLib formalisation is the subject of the theorem.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked statements over EthLib are claimed.",
+        "authors": [
+          "Vitalik Buterin (@vbuterin)",
+          "lightclient (@lightclient)",
+          "Felix Lange (@fjl)",
+          "Yoav Weiss (@yoavw)",
+          "Alex Forshtat (@forshtat)",
+          "Dror Tirosh (@drortirosh)",
+          "Derek Chiang (@derekchiang)",
+          "Toni Wahrstätter (@nerolation)"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91",
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The upstream lemmas are credited to the EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read EthLib's proveClaim and proveWithProtocolVerifier, noted that the warm access is charged before the verifier price is compared to the remaining gas, and lifted the resulting threshold through runFrames_claimFailed to processFrameTransaction."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-protocol-verifier-gas-floor.json",
+    "reproduce": "pnp check research/submissions/eip8141-protocol-verifier-gas-floor.json --lean (Policy v7 image sha256:ba418ed153df...)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x495972dba6258A483490F69717a785982b810E3C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Albert Castellana (acastellana) with an AI research agent stated and kernel-checked the theorems against the pinned v7 image. The upstream proof-frame lemmas are by the ethereum/EthLib contributors, and EIP-8141 is by its authors (credited in provenance). Disclosure: Albert is a cofounder of GenLayer Labs, and GenLayer validators are the jury."
+  },
+  "limitations": "Only the necessary direction: a funded frame can still fail if the verifier rejects the proof. The end-to-end statement is for the first frame (index 0); the proveClaim lemma holds at any index. accountAccessCost fork false is left symbolic rather than evaluated to a number for each fork."
+}
