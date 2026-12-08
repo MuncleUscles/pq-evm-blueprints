@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8479 LeanDA contiguous cell-slice openings: exactly the minimal siblings reconstruct the slice, and every cell verifies iff the root binds the commitment",
+  "claim": "Exact acceptance condition of an EIP-8479 LeanDA contiguous cell-slice opening, the check an L1 blob-settlement verifier performs. Selected theorem `LeanDaSlice.slice_exact`, a conjunction stated over leanVM b813e679's LeanDA definitions (LeanDa.verifyCellWith, cellBytes, countDigest) and its batch Merkle reconstruction `climbLevels` (no bundle definitions in the statement; no dependencies; axioms propext, Classical.choice, Quot.sound; statement renders 14,211 B). (1) `climbLevels_slice_iff`: for positions lo < hi <= 2^12 and cells with |cells| = hi - lo, leanVM's `climbLevels` with Keccak-f[1600] over 12 = 7 + logMaxRows levels, on the leaves (lo + t, keccak256 (cellBytes cell_t)) and the siblings serialized as `siblings.reverse.flatMap digestBytes` (climbLevels reads them from the back), ends with a single top node and no leftover bytes iff |siblings| = popcount(lo) + 12 - popcount(hi - 1), counted bit by bit over the 12 levels: the exact exterior-sibling minimum of pr-105, popcount(l) + popcount(2^12 - r). (2) `slice_iff`: for rows <= maxRows (32) and lo < hi <= rows * cellsPerRow (128), if that run succeeds with levels and top [(0, root)], then every position q in [lo, hi) passes `LeanDa.verifyCellWith` (Keccak-f[1600], rows, commitment, its cell) with the opening `levels.zipIdx.map fun x => siblingIn x.1 (q / 2 ^ x.2)` iff keccak256 (digestBytes root ++ digestBytes (countDigest rows)) = commitment. The iff is exact: no collision assumption. Proof (the on-chain summary omits the 46,625-byte source; 60 theorems): an explicit model of climbLevels on a run of consecutive leaves (each level takes the left boundary sibling iff the run starts on a right child, the right one iff it ends on a left child, then pairs from the even floor and hashes pairwise), proved equal to climbLevels for any pure permutation (pairUp, which is well-founded, is used only through its existing equation lemma); success iff the model's sibling demand is met, shown equal to the popcount form; every position's siblingIn path climbs from its leaf to the model's top node, so a single top node is the shared root of all positions, and verifyCellWith's last step (the count digest above the 12 levels) reduces to the stated equation.",
+  "novelty": "pr-105 proved, for an abstract complete binary tree, that a contiguous slice needs exactly popcount(l) + popcount(2^d - r) exterior siblings, with gas figures; pr-116 proved padded-sibling elision for single-cell openings. Neither touches leanVM's verifier code. This bundle works on the batch reconstruction an L1 LeanDA slice verifier runs, leanVM's `climbLevels`, and on LeanDA's own cell verifier `LeanDa.verifyCellWith`: it shows that climbLevels consumes exactly pr-105's minimum on a contiguous slice (success iff that many siblings, in its back-to-front byte order), and that batch reconstruction of the slice is equivalent to per-cell verification of every position against the commitment. The obstacle is the position-dependent geometry: at each level the run's boundary siblings depend on the parities of the shifted ends, pairUp is well-founded and usable only through its equation lemma, and the per-position openings must be shown to climb to one shared root. leanVM upstream has a generic multi-opening lemma (OpenWithHash.climbLevelsWithHash_some) that is not in the pinned verifier image; the contiguous case is proved here independently. The result is the correctness core of a contiguous-slice LeanDA opening verifier (EIP-8479 rollup blob openings), stated with no custom definitions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/105",
+      "relationship": "Hex-Capital's credited exact exterior-sibling minimum for contiguous LeanDA slices, popcount(l) + popcount(2^d - r). The count in (1) is the same number at d = 12 (2^12 - hi is the 12-bit complement of hi - 1); here it is shown to be exactly what climbLevels consumes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/116",
+      "relationship": "mieayam9's credited padded-sibling elision for count-bound single-cell LeanDA openings. A different object (one cell, padding codec); complementary, not used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "leanVM's generic multi-opening lemma climbLevelsWithHash_some (related work). It is not in the pinned verifier image, so it cannot be imported; the contiguous case is proved here independently."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "LeanDa.verifyCellWith, cellBytes, countDigest, maxRows, cellsPerRow and logMaxRows: the verifier and geometry the theorem is stated over (imported)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "climbLevels, pairUp, siblingIn and climb: the multi-opening climb the theorem is about (imported; pairUp used through its existing equation lemma)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_da/LeanDa/End.lean",
+      "relationship": "LeanDa.leanDa_complete, leanVM's completeness theorem for honest openings: related, not used or re-proved here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12604",
+      "relationship": "EIP-8479 (post-quantum PeerDAS, LeanDA): the context of contiguous cell-slice openings for rollup blob verification."
+    }
+  ],
+  "research_direction": "EIP-8479 rollup blob settlement: exact acceptance condition for contiguous LeanDA cell-slice openings, the specification an L1 EVM slice verifier implements.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "leanVM Statement/LeanDa.lean (LeanDa cell verifier) and Statement/Verifier/Transcript.lean",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Definitions the selected theorem is stated over, imported from the pinned library.",
+        "priority_evidence": "Pinned leanVM b813e679, one of the Policy v7 libraries of this track."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/105",
+        "title": "Exact minimum exterior sibling count for arbitrary contiguous LeanDA Merkle slice openings",
+        "authors": [
+          "Hex-Capital"
+        ],
+        "relationship": "Source of the sibling minimum that part (1) matches.",
+        "priority_evidence": "Merged and credited on pq-evm-blueprints on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Read every pq-evm-blueprints PR mentioning LeanDA, climbLevels or verifyCellWith, and leanVM b813e679's Statement/LeanDa.lean, Transcript.lean and lean_vm/LeanVM/Protocol/OpenWithHash.lean, on 2026-12-08. We found no accepted contribution that relates climbLevels on contiguous slices to the sibling minimum or to per-cell verifyCellWith; the run model, its equivalence with climbLevels and both theorems are original Lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-contiguous-slice-exact.json",
+    "reproduce": "pnp check research/submissions/leanda-contiguous-slice-exact.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned 8-library Policy v7 verifier (image ba418ed1). No dependencies. Selected theorem LeanDaSlice.slice_exact; axioms propext, Classical.choice, Quot.sound; bundle sha256 7c4317509d5caae0467e8c3f6627c831c8d7e389c24f7a0442aab8faf4d87c8a."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the run model of climbLevels, its equivalence with climbLevels and success criterion, the popcount count, the per-position climb lemmas, the two headline theorems and this record. leanVM definitions are imported, not copied; no code from other contributors."
+  },
+  "limitations": "(1) Contiguous slices only: positions [lo, hi); arbitrary position sets are not covered. (2) Specification level: it states exactly what an EVM slice-opening verifier must accept; no bytecode is verified in this bundle. (3) Siblings must be in climbLevels' consumption order (bottom-up, the left boundary before the right at each level), serialized reversed because climbLevels reads from the back. (4) Fixed LeanDa geometry: 12 levels (7 + logMaxRows), Keccak-f[1600], and for part (2) rows <= maxRows = 32 with 128 cells per row; part (1) holds for any hi <= 2^12. (5) Completeness of honest openings is leanVM's LeanDa.leanDa_complete and is not re-proved. (6) The iff is about a given commitment; binding it to blob data relies on Keccak-256 collision resistance, which is not formalized here."
+}
