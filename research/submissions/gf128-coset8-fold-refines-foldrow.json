@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib opcode-level refinement of the deployed leanPCS GF(2^128) coset-8 fold contract (pq-ratchets PR 69) to leanVM's WHIR foldRow",
+  "claim": "EthLib.Execution.Evm opcode refinement of an EVM WHIR/leanPCS verifier component (objective item 3). The selected theorem `MF.fold8_refines_foldRow` (no dependencies; axioms propext, Classical.choice, Quot.sound; statement renders 20,141 B) proves that the fold body of the deployed `foldCoset8` contract of pq-ratchets PR 69 (target leanpcs-gf128-mulfield-coset8-evm, the k = 3 WHIR coset fold of leanPCS's GF(2^128) mode), written with EthLib@7e6e4b91's EVM instruction functions on 256-bit words (signextend, bitwiseAnd, bitwiseOr, bitwiseXor, bitwiseNot, bitwiseShl, bitwiseShr), computes leanVM@b813e679's WHIR fold `foldRow` over K = BF64 and E = K[X]/(X^2 + g*X + 1). `MF.fold8 v h0 h1 h2` transcribes PR 69's Yul fold body expression for expression with those functions (PR 69's eight shifted operands are inlined into `T`, and its two identical reduction blocks are factored as `red2`): two E elements per word as 128-bit lanes; `mulpk`, a Karatsuba product over K built from three calls of `pcl` (the 64-SIGNEXTEND-mask carry-less multiplier, on both lanes) and `red2` (reduction by x^64 = x^4 + x^3 + x + 1 on both lanes); and the three fold rounds. `MF.decW w` decodes a word as `E.ofLimbs (K.ofBits w) (K.ofBits (w >>> 64))` (limbs in bits 0-63 and 64-127). For all words v 0, ..., v 7, h0, h1, h2, every x : K and all FoldRound values r0, r1, r2 with decW h_i = r_i.alpha + r_i.beta * ofK x (i = 0, 1, 2): decW (fold8 v h0 h1 h2) = foldRow (List.ofFn fun i => decW (v i)) x [r0, r1, r2]; and if every v i is below 2^128, so is fold8 v h0 h1 h2. Named lemmas expose the parts: `pcl_twoLane` (the mask block is CompPoly's carry-less product on both lanes), `evmRed_eq_reduce` and `red2_pack` (PR 69's reduction is CompPoly's `BF64.reduce`, on both lanes), `kara_mid` and `mulpk_enc` (mulpk multiplies both lanes by the challenge in E), and `fold8_eq` (the exact output word).",
+  "novelty": "This is an opcode-level refinement of a deployed WHIR fold contract, the category of the merged pr-215 (foldButterfly) and pr-292 (foldCoset4) refinements on this track; those are over KoalaBear F_p^5, with prime-field SWAR arithmetic. leanVM and CompPoly define GF(2^128) as a degree-2 extension of BF64 and the WHIR fold, with no EVM implementation; PR 69 was accepted on pq-ratchets by the target's evm-equivalence-v1 checker (symbolic execution with z3) against the reference bytecode built from Reference.sol, outside Lean and not against leanVM's specification. This bundle proves, over EthLib's own instruction functions, that PR 69's packed GF(2^128) arithmetic computes leanVM's foldRow. The obstacles come from the binary tower and from PR 69's layout: (1) each of the 64 SIGNEXTEND masks has garbage low bits that must only meet zero bits of the shifted operand, so that the mask block equals CompPoly's carry-less product on both lanes at once (T_eq, sh_atom, pcl_twoLane); (2) lane products must stay in their lanes: a degree bound of 126, from CompPoly's polynomial view, keeps the Karatsuba one-bit shift carry-free; (3) PR 69 reduces the low lane as reduce(lo ^ hi) and XORs the high lane back, which is correct because reduce is linear, proved through CompPoly's injective ring bridge into the quotient ring; (4) PR 69's reduction formula, two folds of x^64 = x^4 + x^3 + x + 1 with right shifts by 63, 61 and 60, equals BF64.reduce; (5) the Karatsuba middle term holds only in characteristic 2, and the product in E needs X^2 = 1 + g*X; (6) the three rounds' lane order matches foldRow's pairing g + (alpha + beta*x)*f, and the word encoding round-trips.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/69",
+      "relationship": "instasamer's credited, MIT-licensed rung for target leanpcs-gf128-mulfield-coset8-evm, and the object of this proof: its Yul fold body and its mulpk, pcl and reduction are transcribed expression for expression as MF.fold8, MF.mulpk, MF.pcl and MF.red2 over EthLib's instruction functions. It was accepted on pq-ratchets by the target's evm-equivalence-v1 checker (symbolic execution with z3) against the reference bytecode built from Reference.sol; this bundle proves its fold equal to leanVM's foldRow in Lean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/116",
+      "relationship": "banse's later rung for the same target (18,510 gas). Its rounds 0-1 call the same two-lane mulpk and pcl structure; its round-2 three-fragment radix-16 multiplier is not covered by this bundle."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+      "relationship": "The specification: FoldRound, foldLanes (P = G + (alpha + beta*X)*F) and foldRow, used unchanged in the selected theorem. Statement/Field.lean supplies K, E, E.ofLimbs, K.ofBits and ofK, used by decW."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/fast_fields/FastFields/QuadExt.lean",
+      "relationship": "Ext.mul_eq_mulQuad expresses E's product through mulQuad; with X^2 reduced to 1 + g*X it gives the limb formula MF.mul_limbs that PR 69's Karatsuba is proved against."
+    },
+    {
+      "reference": "https://github.com/Verified-zkEVM/CompPoly/blob/afb9b1363984a70f10e24bd597f6ff40ebc8afbb/CompPoly/Fields/Binary/BF64/Impl.lean",
+      "relationship": "BF64's product and the injective ring bridge toQuot into the quotient ring, with BF64.reduce and toPoly_reduce (Reduce.lean) and the carry-less product lemmas (Common.lean): used to prove the reduction formula, the linearity of reduce, the degree bound and the lane products."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanPCS/blob/38432076ad4b8154f427f4e0eb851e8f799d8dc3/eip-draft-mulfield.md",
+      "relationship": "Upstream description of MULFIELD and the GF(2^128) coset fold that the pq-ratchets target and PR 69 implement; this bundle checks PR 69 against leanVM's foldRow, the Lean counterpart of that fold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/215",
+      "relationship": "Contrast: n4vibgen's merged proof that the 5-MUL Kronecker foldButterfly returns the deployed fold-step word for KoalaBear5. With alaminvyn's pr-292 (WHIR foldCoset4 memory refinement) these are the fold refinements on this track; both use prime-field arithmetic, not the binary tower."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/Bitwise.lean",
+      "relationship": "EthLib's bitwiseAnd, bitwiseOr, bitwiseXor, bitwiseNot, bitwiseShl and bitwiseShr, with signextend from Arithmetic.lean: the instruction functions in which PR 69's code is written. The proof uses their definitions only."
+    }
+  ],
+  "research_direction": "Objective (3): EthLib opcode refinement of the on-chain leanPCS GF(2^128) WHIR coset fold (binary-tower arithmetic) against leanVM's foldRow.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/69",
+        "title": "GF(2^128) coset-8 MULFIELD fold in 20,166 gas: challenge-bit SIGNEXTEND masks over two packed 128-bit lanes",
+        "authors": [
+          "instasamer"
+        ],
+        "relationship": "The algorithm whose correctness is formalized: its Yul fold body and functions are transcribed with EthLib's instruction functions and proved equal to leanVM's foldRow.",
+        "priority_evidence": "Merged on 2026-12-07 and credited on pq-ratchets for target leanpcs-gf128-mulfield-coset8-evm; MIT licensed."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+        "title": "leanVM statement: WHIR fold (foldLanes, foldRow)",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "The specification of the coset fold that the selected theorem refines to, used unchanged.",
+        "priority_evidence": "Pinned leanVM@b813e679, one of the reviewed Policy v7 libraries of this track."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanPCS/blob/38432076ad4b8154f427f4e0eb851e8f799d8dc3/eip-draft-mulfield.md",
+        "title": "leanPCS EIP draft: MULFIELD and the GF(2^128) WHIR coset fold",
+        "authors": [
+          "leanEthereum/leanPCS contributors"
+        ],
+        "relationship": "Upstream description of the binary-tower field and of the fold that PR 69 implements.",
+        "priority_evidence": "Upstream reference named by the pq-ratchets target leanpcs-gf128-mulfield-coset8-evm (leanPCS@38432076)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/Bitwise.lean",
+        "title": "EthLib EVM bitwise instruction functions (pq branch)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Opcode semantics in which PR 69's functions are written (signextend from Arithmetic.lean).",
+        "priority_evidence": "Pinned EthLib@7e6e4b91, the EthLib commit of this track's Policy v7."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08 searched open and merged pq-evm-blueprints PRs and every research record for GF(2^128), MULFIELD, binary tower, BF64, carry-less and foldRow: none matches; the merged WHIR fold refinements (pr-215, pr-292) are over KoalaBear F_p^5. CompPoly@afb9b136 and leanVM@b813e679 contain the field, its product and foldRow, but no EVM-level multiplier or fold. PR 69 and PR 116 were accepted on pq-ratchets by the target's evm-equivalence-v1 checker (symbolic execution with z3) against the reference bytecode built from Reference.sol, not in Lean. The Lean transcription of PR 69's fold and all proofs here were written for this bundle; library lemmas are cited in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gf128-coset8-fold-refines-foldrow.json",
+    "reproduce": "pnp check research/submissions/gf128-coset8-fold-refines-foldrow.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned 8-library Policy v7 verifier (image ba418ed1). No dependencies. Selected theorem MF.fold8_refines_foldRow; axioms propext, Classical.choice, Quot.sound; statement_hash c43b5b00c0e65447...; bundle sha256 1b1a52cc86f952e75fa458dff3cf9c1dbf3ea7d2949ced85e342c3820199afa8."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the Lean transcription of PR 69's fold, the proofs (mask block, lane arithmetic, reduction, Karatsuba, product in E, fold) and this record. It uses library lemmas of CompPoly, leanVM (Statement, FastFields), EthLib and Mathlib, listed in prior_art; no proof code from other contributors. PR 69's code (instasamer, MIT) is the object of the proof: its algorithm is transcribed, not reused as proof."
+  },
+  "limitations": "(1) Opcode level: the theorem composes EthLib's instruction functions exactly as PR 69's fold body does; it does not run the deployed bytecode in EthLib's interpreter, so calldata decoding, the two revert checks, the second output word (the sum check), memory, the 64-byte return and gas are outside it. (2) The challenge words are hypotheses: the theorem assumes decW h_i = alpha_i + beta_i*x and does not derive the challenges from a transcript. (3) Fixed shape: 8 values and 3 rounds (k = 3), as in PR 69, with leanVM's foldRow at b813e679. (4) Canonicity: decW reads bits 0-127 of a word, so the decoded equality holds for every input word; the output is shown below 2^128 when the inputs are (PR 69 reverts on non-canonical calldata words). (5) PR 116's later rung keeps the two-lane mulpk in rounds 0-1 but replaces round 2 with a radix-16 multiplier, which is not covered. (6) The mask lemmas cover PR 69's block as written (masks signextend(k, a << s) against shr(57 - 8k, B)); other mask layouts are not covered."
+}
