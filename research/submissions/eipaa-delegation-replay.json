@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7702 Authorisation Nonce Binding: Delegations Cannot Be Replayed",
+  "claim": "The artifact proves EipAccountSpecs.delegation_replay_blocked for an explicit account object `Acct` (address, code word, key class, delegation target, authority nonce) and an authorisation record `Auth` (account, delegate, nonce): `apply` accepts an authorisation only when its account and nonce match the account state, and then stores the delegate while strictly incrementing the authority nonce; consequently, if `apply s a = some s'` then `apply s' a = none`, so a delegation authorisation that was accepted once can never be accepted again. The companion lemma `apply_nonce` exposes the increment (`s'.nonce = s.nonce + 1`) and `retirement_stable_under_delegation` proves that a post-quantum (`KeyClass.postQuantum`) account that accepts any delegation still has key class post-quantum afterwards, so delegation cannot undo a retirement. `apply` is the only transition modelled and the nonce is the only replay guard; storage layout, access lists and signature recovery are out of scope.",
+  "novelty": "The EIPAA delegation path is usually stated as a permission (an authority may delegate) rather than as a temporal property. This artifact isolates the one state component that makes the permission one-shot, the authority nonce, and proves replay-freedom as a functional statement about `apply` alone, without any frame algebra or monotone-heap machinery. It also connects that guard to the retirement invariant of the neighbouring contribution: the increment is what prevents a replayed authorisation from re-opening an account after it migrated to a post-quantum key class.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+      "relationship": "Defines delegation authorisations as signed tuples that include the authority's nonce and requires the account nonce to be used exactly once; this artifact turns that requirement into the theorem `delegation_replay_blocked`."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3607",
+      "relationship": "Reject transactions from senders with deployed code; used only to motivate keeping the key class fixed while a delegation is installed."
+    }
+  ],
+  "research_direction": "Prove that EIP-7702 delegation authorisations are one-shot under the authority-nonce rule and that delegation preserves a post-quantum key class",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+        "title": "EIP-7702: Set EOA account code",
+        "authors": [
+          "Ethereum EIPs authors (EIP-7702)"
+        ],
+        "relationship": "Normative source for the authorisation tuple fields and for the rule that the authority nonce must equal the account nonce and must increase on use.",
+        "priority_evidence": "Read directly from the EIP text; the nonce rule is stated normatively there and no formal proof of one-shot delegation was found in the public ledger list at the time of writing."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-3541",
+        "title": "EIP-3541: Reject new contract code starting with the 0xEF byte",
+        "authors": [
+          "Ethereum EIPs authors (EIP-3541)"
+        ],
+        "relationship": "Keeps the delegation indicator prefix disjoint from deployed code, which the companion retirement lemma relies on.",
+        "priority_evidence": "Read directly from the EIP text; cited only to motivate keeping the key class fixed while a delegation is installed."
+      }
+    ],
+    "discovery_basis": "Read the EIP-7702 text for the authorisation tuple and the nonce rule, the EIP-3541 text for the delegation-prefix separation, and searched the credited ledger list for delegation-replay or nonce-monotonicity results. Search limits: only the pinned Mathlib toolchain was used, no prior proof term was copied, and no upstream formal statement of one-shot delegation authorisations was found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eipaa-delegation-replay.json",
+    "reproduce": "Run pnp check research/submissions/eipaa-delegation-replay.json --lean; the artifact imports Mathlib.Tactic, compiles under Lean 4.36.0, and #print axioms EipAccountSpecs.delegation_replay_blocked reports [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "contributions": "Wrote the account and authorisation model, the `apply` transition and all proofs in this artifact. The EIPs are cited as prior art and are not copied."
+  },
+  "limitations": "The model is an abstract account object with an explicit delegation target and authority nonce; it is not a refinement of the pinned EthLib.Execution.Evm interpreter. `apply` is the only transition modelled, gas, storage slots, access lists and secp256k1 recovery are out of scope, and the nonce-equality check is taken as the whole replay guard rather than derived from signature recovery."
+}
