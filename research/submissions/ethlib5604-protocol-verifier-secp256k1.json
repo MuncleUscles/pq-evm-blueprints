@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EL-A1 (EthLib#5604): EIP-8141 secp256k1 protocol verifier accepts RFC 6979 signatures over EthLib proveWithProtocolVerifier",
+  "research_direction": "Upstream EthLib@pq (#5604 EL-A1): prove the EIP-8141 secp256k1 protocol verifier accepts EthLib RFC 6979 signatures.",
+  "claim": "Solves top-priority upstream `EthLib@pq` Execution Layer target `EL-A1` (`EthLib5604_ProtocolVerifierSecp256k1`) directly over imported `EthLib.Execution.Evm.ProtocolVerifiers` and `EthLib.Cryptography.Proofs.Secp256k1.Sign` (`ethereum/EthLib@7e6e4b91`) with zero bundle-defined helpers in the theorem statement (`reachableDefinitions: []`) and full `ethlibLint: true` compliance. Proves `proveWithProtocolVerifier_secp256k1_of_sign`: for every verifier environment `verifiers`, secret key `sk`, signature components `r s`, recovery parity `odd`, 32-byte message `msg`, gas budget `gas` and public key point `(qx, qy)`, if `Point.mul sk Point.generator = .affine qx qy`, `Ecdsa.sign sk msg = .ok (r, s, odd)` and `SECP256K1_VERIFIER_GAS <= gas`, then `proveWithProtocolVerifier verifiers SECP256K1_VERIFIER (address qx qy).toU256.toBeBytes msg (recovery byte ++ 32-byte big-endian r ++ 32-byte big-endian s) gas = true`. The proof unfolds the protocol-verifier gas gate, parses the 65-byte proof encoding (recovery byte, `claimWord` at offsets 1 and 33 via the `U256.toBeBytes`/`fromBeBytes` roundtrip), discharges the verifier range and low-s checks from EthLib's `Ecdsa.sign_ne_zero` and `Ecdsa.isLowS_sign`, and closes by EthLib's `Ecdsa.recover_sign_rfc6979` recovery correctness.",
+  "novelty": "First complete, upstream-ready machine-checked proof of `EL-A1` (`EthLib5604_ProtocolVerifierSecp256k1`) directly against `ethereum/EthLib@7e6e4b91` (`EthLib.Execution.Evm.ProtocolVerifiers`, `EthLib.Cryptography.Proofs.Secp256k1.Sign`) with zero custom wrapper types and full `ethlibLint` compliance. Establishes that the EIP-8141 secp256k1 protocol verifier is complete for EthLib's own RFC 6979 signer: every signature EthLib produces is accepted by the frame-transaction proof-frame verifier at the signer's address, the bridge required by downstream frame-transaction claim-approval proofs. Checked against all open and merged PRs and credited `research` artifacts on 2026-12-08: zero overlap (EL-A2 in PR #331 and EL-A4 in PR #332 prove distinct goals; EL-A3 is credited separately).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+      "relationship": "Pinned upstream `EthLib@pq` module defining `SECP256K1_VERIFIER_GAS`, `secp256k1Verifier`, `protocolVerifierGas` and `proveWithProtocolVerifier`, directly imported and proved here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Secp256k1/Sign.lean",
+      "relationship": "Pinned upstream EthLib RFC 6979 signing correctness lemmas (`Ecdsa.recover_sign_rfc6979`, `Ecdsa.sign_ne_zero`, `Ecdsa.isLowS_sign`) reused as the cryptographic core of this proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#protocol-verifiers",
+      "relationship": "Normative EIP-8141 specification of frame-transaction protocol verifiers, including the secp256k1 verifier address, proof layout and gas."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+        "title": "EthLib Execution Evm: ProtocolVerifiers",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Directly imported upstream EIP-8141 protocol-verifier definitions whose secp256k1 acceptance is proved here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Secp256k1/Sign.lean",
+        "title": "EthLib Cryptography Proofs Secp256k1: Sign",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Directly imported upstream RFC 6979 signing and recovery correctness lemmas reused in this proof.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      }
+    ],
+    "discovery_basis": "Audited `pq-evm-blueprints` Policy v7 `EL-A1` (`EthLib5604_ProtocolVerifierSecp256k1`) and `EthLib/Execution/Evm/ProtocolVerifiers.lean` plus `EthLib/Cryptography/Proofs/Secp256k1/Sign.lean` at pinned commit `7e6e4b91`, verified zero open-PR or credited-artifact overlap on 2026-12-08, and proved the exact `EL-A1` theorem statement directly over the imported EthLib modules. Local verification: the proof compiles against the pinned EthLib commit `7e6e4b91` under Lean 4.36.0 and depends only on the standard axioms `propext`, `Classical.choice` and `Quot.sound`."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5604-protocol-verifier-secp256k1.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib5604-protocol-verifier-secp256k1.json` and `pnp preflight PR_NUMBER --wait` on the pinned 8-library Policy v7 verifier; selected theorem is `EthLib5604_ProtocolVerifierSecp256k1.proveWithProtocolVerifier_secp256k1_of_sign`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8A1Ab975A73F1AD2393Fdd5D788a2fEe6959BAC3",
+    "contributions": "Proved `EL-A1` (`proveWithProtocolVerifier_secp256k1_of_sign`) directly over imported `EthLib@7e6e4b91` (`EthLib.Execution.Evm.ProtocolVerifiers`, `EthLib.Cryptography.Proofs.Secp256k1.Sign`, `EthLib.Base.Proofs.U256`) with zero bundle-defined helpers in the theorem statement and full `ethlibLint` compliance: protocol-verifier gas-gate reduction, 65-byte proof-encoding parse via `claimWord`/`U256.toBeBytes` roundtrip lemmas, range and low-s discharge, and recovery-id alignment for both parities."
+  },
+  "limitations": "Proves completeness of the EIP-8141 secp256k1 protocol verifier for EthLib's RFC 6979 signer at the signer's own address under the stated gas bound. Does not cover soundness (rejection of invalid signatures), the leanSPHINCS or P-256 protocol verifiers, dynamic EVM execution of proof frames, or signatures produced by other signers."
+}
