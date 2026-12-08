@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8151 ECRECOVER end to end: under processMessage a migrated ERC-2612 owner gets empty output and no signer; EOA and EIP-7702 signers are kept",
+  "claim": "Closes the enrolled milestone `ethlib-eip8151-erc2612-ecrecover-brick` (statement_hash `3a62fb5f5ae490044ea3886529733835f3780e4c155cada0f6ed0b80d3129901`, self_defs = 0) with its verbatim statement `processMessage_ecrecover_pqAccount_denies_erc2612_replay` over ethereum/EthLib@7e6e4b91. The theorem is about EthLib's message-call semantics, not a stand-alone predicate: for every fork from Hegota on, a value-free message with precompiles enabled, no protocol-verifier code address and code address 0x01, whose call data recovers `signer` (a hypothesis on `Ecrecover.compute`), whose signer account code reads as `signerCode`, and whose gas covers the 3000 base price plus the cold-or-warm access cost of `signer`, runs through `processMessage` on the frame-transaction meter `FrameGasMeter` and ends with no error. The run goes through the precompile dispatch, the price charge, the Hegota branch of `runPrecompile` and the EIP-8151 `checkSignerCode` (access, access charge, account-code read, delegation test). If `signerCode` is non-empty and not an EIP-7702 delegation indicator (an account migrated to contract code, e.g. a post-quantum smart account), the output is empty, `outputSigner` is none and the output differs from the 32-byte padded signer word; if `signerCode` is empty or a delegation indicator, `outputSigner` returns `signer`. Reading (not modelled in Lean): an ERC-2612 `permit` or Permit2 check that compares the ECRECOVER result with the owner rejects every ECDSA signature of a migrated owner, fresh or replayed, so such flows need a contract-signature path such as ERC-1271, while EOAs and EIP-7702-delegated accounts keep working. Inside the proof, the helper `processMessage_ecrecover_frame` also proves three further facts about the ended frame on the same run: the gas left is the message gas minus 3000 minus the cold-or-warm access price of `signer` and the warm code read (100), `signer` is added to the accessed addresses, and its account read is recorded in the transaction state.",
+  "novelty": "Search (2026-12-08): research/submissions and pull requests of this repository. Upstream EthLib defines `checkSignerCode` and `runPrecompile` and proves case shapes of their results (`checkSignerCode_eq_ok`, `runPrecompile_eq_ok`, with an existential output), their error cases and gas bounds, but no theorem that runs a message to 0x01 and pins its error field and output for migrated versus unmigrated signers. This bundle gives a complete classification of the ECRECOVER result by the signer's account code (empty, EIP-7702 delegation indicator, other code) at the message-call level: the message ends without error in every case, so EIP-8151 silencing is an ordinary empty return rather than a halt; for other code the output is empty, names no signer and differs from the padded signer word that a permit compares with the owner; for empty code or a delegation indicator the signer is returned, the backward-compatibility half that tells token and Permit2 integrators which owners still validate through ECRECOVER. The author's paymaster-divergence bundle (PR #426, a different enrolled milestone) covers ECRECOVER only in the migrated case (empty output, no signer), as one side of the 0x01 versus 0x81a1 divergence. This bundle shares its helper lemmas (frame-meter charge, signer-code check, precompile run and message dispatch, including the elimination of the dependent match on the precompile result); its own work is the generalization to both outcomes, the no-error conclusion, the padded-word inequality, the kept-signer case and, carried inside the proof, the exact gas left after the call, the signer's insertion into the accessed addresses and the recorded account read. The recovered signer is a hypothesis and no secp256k1 recovery lemma is used; the kernel export is 1,914,603 lines. Open pull requests on other EIP-8151 milestones (386, 405, 406, 414) follow the same EthLib call path; no code from them is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "Defines processMessage, runPrecompile and the EIP-8151 checkSignerCode, which the proof evaluates."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/MessageCall.lean",
+      "relationship": "processMessage_unfold, used to unfold the message."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/Ecrecover.lean",
+      "relationship": "ecrecover_ok and outputSigner_ofAddress, used for the ECRECOVER price and the padded signer word."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/426 (same author, EIP-8151 paymaster-divergence bundle)",
+      "relationship": "Same author, different enrolled milestone (ethlib-eip8151-paymaster-0x01-vs-0x81a1-divergence). Its statement contains the migrated case of ECRECOVER (empty output, no signer) next to the 0x81a1 proof-frame acceptance. This bundle reuses its frame-meter, signer-code-check, precompile-run and message-dispatch lemmas, generalized to both outcomes of the signer-code check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/386",
+      "relationship": "Open pull request on a related EIP-8151 milestone (ECRECOVER opt-in isolation); not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/405",
+      "relationship": "Open pull request on a related EIP-8151 milestone (ECRECOVER opt-in isolation); not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/406",
+      "relationship": "Open pull request on a related EIP-8151 milestone (ECRECOVER opt-in isolation); not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/414",
+      "relationship": "Open pull request on EIP-8151 signer-code check isolation; not used."
+    }
+  ],
+  "research_direction": "EthLib#5604 Hegota EL: processMessage semantics of EIP-8151 ECRECOVER retirement and the resulting ERC-2612/Permit2 contract-signature fallback",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/e2fad38cfe2d441614fbb3c7eaedce2f661b1886/EIPS/eip-8151.md#modified-ecrecover-behavior",
+        "title": "EIP-8151: Account Code Restricted ecRecover",
+        "authors": [
+          "Liyi Guo (@colinlyguo)",
+          "Nicolas Consigny (@nconsigny)"
+        ],
+        "relationship": "The signer-code check that empties the ECRECOVER output for a migrated account and keeps it for empty code or a delegation indicator.",
+        "priority_evidence": "EIP-8151 is a published Ethereum Improvement Proposal; EthLib@7e6e4b91 cites this pinned EIPs commit (e2fad38c) for checkSignerCode."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2612",
+        "title": "ERC-2612: Permit Extension for EIP-20 Signed Approvals",
+        "authors": [
+          "Martin Lundfall (@Mrchico)"
+        ],
+        "relationship": "The ECRECOVER-based permit whose signer comparison motivates the milestone; it is not modelled in Lean.",
+        "priority_evidence": "ERC-2612 is a final Ethereum Request for Comments, published long before this contribution."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+        "title": "EIP-7702: Set Code for EOAs",
+        "authors": [
+          "Vitalik Buterin (@vbuterin)",
+          "Sam Wilson (@SamWilsn)",
+          "Ansgar Dietrichs (@adietrichs)",
+          "lightclient (@lightclient)"
+        ],
+        "relationship": "Defines the delegation indicator that EthLib's isValidDelegation recognizes and that keeps the ECRECOVER output.",
+        "priority_evidence": "EIP-7702 is a published Ethereum Improvement Proposal included in the Pectra upgrade."
+      }
+    ],
+    "discovery_basis": "The milestone was enrolled on 2026-12-08. The statement needs no secp256k1 sign/recover correctness (the recovered signer is a hypothesis). The serialized export of the selected theorem is 1,914,603 lines, almost all of it the statement's own processMessage closure. The search covered this repository only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8151-erc2612-ecrecover-silencing-v2.json",
+    "reproduce": "Run `pnp check research/submissions/eip8151-erc2612-ecrecover-silencing-v2.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned Policy v7 verifier; the selected theorem is `Eip8151Erc2612Silencing.processMessage_ecrecover_pqAccount_denies_erc2612_replay`, whose statement_hash must equal 3a62fb5f5ae490044ea3886529733835f3780e4c155cada0f6ed0b80d3129901."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the proof and this record. Its helper lemmas were first written by the same agent for the author's EIP-8151 paymaster-divergence bundle (PR #426) and are reused and generalized here; the two-outcome characterization, the no-error conclusion, the kept-signer case and the gas, access and account-read facts proved inside it are specific to this bundle. Upstream EthLib (CC0-1.0) definitions and lemmas are imported unchanged; the theorem statement is the operator's verbatim enrolled milestone."
+  },
+  "limitations": "The result is about the pinned EthLib model (EthLib@7e6e4b91) from Hegota on. It assumes that the call data recovers `signer` (no claim about which signatures recover) and covers one message to 0x01 (value 0, precompiles enabled, no protocol-verifier code address, enough gas). It does not model an ERC-2612 token, its nonces, deadlines or domain separator, a CALL from a contract, or an ERC-1271 fallback; it only shows what ECRECOVER returns in each case."
+}
