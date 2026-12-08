@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8151 ECRECOVER opt-in isolation: the Hegotá signer-code check cannot fail, writes nothing, and alone gates the recovered output",
+  "claim": "Over `ethereum/EthLib@pq` (`7e6e4b91`), at every fork from Hegotá on, take a message with `value = 0`, `disablePrecompiles = false`, a code address that is not a protocol verifier, `precompileAddress fork message = some 0x01`, data that recovers to `signer` (`outputSigner (compute message.data) = some signer`), raw code `signerCode` read from the state at the code hash of `signer`, and gas that covers `GAS_ECRECOVER` plus the cold-or-warm `externalBaseCost` of `signer`. Whenever `processMessage` ends on that message, the frame that ends it ran `checkSignerCode`: it adds no account, storage, code or transient-storage write and clears no storage (`SameWrites` on the state), keeps `substate.logs`, and marks `signer` accessed. When `signerCode` is empty or an EIP-7702 delegation indicator, the output is exactly the ECRECOVER output `compute message.data`, hence the 12 zero bytes followed by `signer`; otherwise the output is `ByteArray.empty`. In both cases `error = none`, so a classical ECDSA signature cannot make the frame fail. This is the isolation (existential) half of the enrolled milestone `ethlib-eip8151-ecrecover-optin-isolation` (`statement_hash 66666ab5…`), proved as a theorem of its own.",
+  "novelty": "The credited `pq-evm-blueprints` ledger has no machine-checked EIP-8151 result. The enrolled milestone conjoins this isolation statement with a universal half that turns `Ecdsa.sign` into an output that recovers to the signer; that half needs `EthLib.Cryptography.Proofs.Secp256k1.Sign`, whose import closure reaches `EthLib/Cryptography/Proofs/Secp256k1/Recovery.lean`, and under the pinned toolchain the independent `nanoda` kernel rejects bundles that reach it, so the enrolled conjunction is not checkable by the six-kernel suite as pinned. This artifact isolates the existential half and proves it on its own, importing only `EthLib.Execution.Proofs.Evm.Call.MessageCall` and `EthLib.Execution.Proofs.Evm.Call.Run`. It reaches the ending frame of the message through the library's own `processMessage_frame_byKind` (the precompile, code and verifier cases of a message) rather than by unfolding `processMessage`, and it runs the ECRECOVER frame on the pinned `runPrecompile`, `checkSignerCode`, `accessAddress`, `chargeGas` and `accountCode` definitions, carrying the `SameWrites`, log and access facts through the code check and deriving the output dichotomy from `Precompiles.Ecrecover.compute` read through `outputSigner`. The result is a kernel-checked frame-isolation theorem, not a restatement of the enrolled conjunction and not a research note about other PRs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/e2fad38cfe2d441614fbb3c7eaedce2f661b1886/EIPS/eip-8151.md",
+      "relationship": "Defines the modified ECRECOVER behavior from Hegotá: after the precompile, charge the external access cost, record the account read, read the raw code of the signer, and keep the recovered address only for empty code or an EIP-7702 delegation indicator. The theorem follows those steps 3 to 7 and cites this revision, the one the pinned EthLib source cites."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b91",
+      "relationship": "Pinned library defining `processMessage`, `processMessageWith`, `processMessage_frame_byKind`, `runPrecompile`, `checkSignerCode`, `startFrame`, `recordAccountRead`, `accountCode` and `Precompiles.Ecrecover.compute`. Imported directly. Five definitions whose case splits the proof inspects (`output`, `run`, `price`, `checkSignerCode`, `runPrecompile`) are restated inside the artifact's namespace with an equation to the library definition proved by `rfl`, so that the case-split auxiliaries that Lean names after their definition stay under the artifact's bundle namespace; see the module documentation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/406",
+      "relationship": "Open concurrent submission that enrolls the full conjunction of the same milestone. This artifact states a different theorem (the isolation half alone) and reuses no proof term from it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/405",
+      "relationship": "Open concurrent submission on the enrolled milestone; cited for scope only, no proof term reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/386",
+      "relationship": "Open concurrent submission on the enrolled milestone; cited for scope only, no proof term reused."
+    }
+  ],
+  "research_direction": "Prove that the EIP-8151 signer-code check cannot fail, writes nothing, keeps the logs, marks the signer accessed, and alone gates the recovered output.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the enrolled milestone text and `statement_hash` in the pinned problem configuration, the pinned EthLib@pq definitions of `processMessage`/`processMessageWith`/`processMessage_frame_byKind`, `runPrecompile`, `checkSignerCode`, `startFrame` and `Precompiles.Ecrecover`, EIP-8151 at revision `e2fad38cfe2d441614fbb3c7eaedce2f661b1886`, and the open PRs #386, #405 and #406. The Lean source and its proof term were written for this submission; no proof term was copied."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8151-ecrecover-frame-isolation.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-eip8151-ecrecover-frame-isolation.json --lean` with `OPEN_MATH_PROBLEM_DIR` pinned to protocol commit `dc9b5739` and the EthLib library at `7e6e4b91`; the artifact imports only `EthLib.Execution.Proofs.Evm.Call.MessageCall` and `EthLib.Execution.Proofs.Evm.Call.Run`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xABFa891aA655d031dE040EE3CCE2a8b67185f02D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the Lean source and its proof: the output-of-address lemma, the frame equation for the ECRECOVER precompile frame of a message, the instantiation of `processMessage_frame_byKind` that carries it to the frame that ends the message, and the `processMessage` isolation theorem in this artifact. EthLib definitions are imported; the five case-splitting definitions that the proof restates are each proved equal to the library definition by `rfl`. The cited PRs and EIP are prior art."
+  },
+  "limitations": "The message-level theorem is stated for a run that ends: it takes `processMessage … = .ok ended` as a hypothesis, because the pinned library's message API is relational (an existential form would need the dependent case split of `processMessage`, whose auxiliary declarations the bundle's confinement rule does not allow the artifact to create). It does not prove the universal ECDSA half of the enrolled statement, where `Ecdsa.sign` produces an output that recovers to the signer; it takes the recovered signer as a hypothesis. It is stated for the abstract `GasMeter`/`LawfulGasMeter` interface with the start-meter and charge properties as hypotheses, so it does not compute gas, only that the frame keeps the meter its charges give it. It does not model delegation cycles, code-set collisions or later execution of the account's code; it asserts only what EIP-8151 does to the ECRECOVER frame. It says nothing about forks before Hegotá."
+}
