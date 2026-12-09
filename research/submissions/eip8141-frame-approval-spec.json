@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Formal (EIP-8141/EIP-8250): FrameApproval guards, execution purity, atomic escrow debit, single-approval finality, and replay prevention",
+  "claim": "Machine-checked specification of EIP-8141 `APPROVE` (`0xaa`) and EIP-8250 nonce consumption directly over `EthLib.Execution.Evm.FrameApproval` (`ethereum/EthLib@7e6e4b91`, zero custom definitions in the headline statement): (1) **Exact refusal guards**: missing frame, out-of-range scope (`0` or `≥ 4`), unpermitted frame flags, duplicate execution approval, non-sender execution approval, duplicate payer, payment before execution approval, and insufficient payer balance all return `.refused`; (2) **Execution-only (`scope = 2`) purity**: accepted execution-only approval returns `.approved state pool { st with senderApproved := true }` with zero state mutation and zero state-gas deduction; (3) **Overflow and state-gas halting**: payment approval halts (`.halted`) on 64-bit account-nonce overflow (`MAX_NONCE_SEQ`) or insufficient state-gas pool (`pool < nonceStateGas state tx`); (4) **Atomic payment approval, balance conservation, finality, and replay prevention**: every payment approval deducts exactly `nonceStateGas state tx` from `pool`, sets `senderApproved = true` and `payer = some target`, debits `target`'s balance by exactly `env.maxCost` while preserving every other account's balance, renders every subsequent `attemptApproval` unconditionally `.refused` (single-approval finality), and causes immediate `checkNonceSet` replay to fail across both account-nonce and keyed-nonce modes. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Search log (2026-12-09): audited all merged `research/submissions`, `research/artifacts`, and open pull requests in `MuncleUscles/pq-evm-blueprints` as well as upstream `ethereum/EthLib@7e6e4b91` (`EthLib/Execution/Evm/FrameApproval.lean` has no upstream `Proofs/` module). Zero merged or open PRs prove `attemptApproval` guards, purity, halting, escrow debit isolation, single-approval finality, and EIP-8250 replay prevention.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/FrameApproval.lean",
+      "relationship": "Defines `ApprovalOutcome`, `nonceStateGas`, and `attemptApproval`; imported directly without modification."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/State/Tracker.lean",
+      "relationship": "Provides `setStorage`, `incrementNonce`, and `setAccountBalance` state-transition lemmas; imported and applied."
+    }
+  ],
+  "research_direction": "EIP-8141 / EIP-8250 FrameApproval over EthLib@pq: guards, execution purity, atomic escrow debit, single-approval finality, and replay prevention.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Normative EIP-8141 APPROVE specification formalized in EthLib@7e6e4b91.",
+        "priority_evidence": "Implemented in pinned EthLib@7e6e4b91."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/247fb3ff622b0f7b652bdfcb8d58d20170b51e89/EIPS/eip-8250.md",
+        "title": "EIP-8250: Keyed Nonces for Frame Transactions",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Normative EIP-8250 nonce-consumption and state-gas rules formalized in EthLib@7e6e4b91.",
+        "priority_evidence": "Implemented in pinned EthLib@7e6e4b91."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Execution/Evm/FrameApproval.lean (no upstream Proofs module) on 2026-12-09 and proved complete guards, purity, escrow conservation, finality, and replay prevention directly over EthLib."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-frame-approval-spec.json",
+    "reproduce": "Run `pnp check research/submissions/eip8141-frame-approval-spec.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned Policy v7 verifier; headline theorem `Eip8141FrameApprovalSpec.frame_approval_spec`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xBA802D56beAA5C51a18f5e78b032ee33EB439f7D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Authored by an AI agent (Antigravity / Gemini) run by the PR author (contributor of record and credit recipient). Upstream EthLib definitions are imported directly without copying."
+  },
+  "limitations": "Proves the standalone `attemptApproval` and `nonceStateGas` transition over `EthLib.Execution.Evm.FrameApproval` and `KeyedNonces`; does not formalize full EVM opcode dispatch around `0xaa` or multi-frame gas settlement in `FrameProcess`."
+}
