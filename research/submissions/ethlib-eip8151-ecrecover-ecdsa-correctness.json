@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ECDSA correctness: signing recovers the signer's address through ECRECOVER",
+  "claim": "For any secret key sk, hash, signature (r, s, odd) and point (qx, qy) with Point.mul sk Point.generator = .affine qx qy and Ecdsa.sign sk hash = .ok (r, s, odd), the ECRECOVER precompile recovers the signer's address: Precompiles.Ecrecover.outputSigner (Precompiles.Ecrecover.compute (Precompiles.Ecrecover.callData hash (if odd then 28 else 27) r.val s.val)) = some (address qx qy). This is part (a) of the enrolled milestone ethlib-eip8151-ecrecover-optin-isolation, isolated as a standalone lemma. The proof composes Ecdsa.recover_sign_rfc6979 (signing recovers the public key) with Precompiles.Ecrecover.compute_callData, output_of_recover and outputSigner_ofAddress from the pinned library. The processMessage half of the milestone is separate work (Brick 2); the closer (Brick 3) assembles both halves into the enrolled statement.",
+  "novelty": "The pinned library proves the pieces separately (recover_sign_rfc6979 in Proofs.Secp256k1.Sign; compute_callData, output_of_recover and outputSigner_ofAddress in Proofs.Evm.Precompiles.Ecrecover) but contains no combined statement that a signature made with Ecdsa.sign recovers, through callData, compute and outputSigner, to the signer's address. This lemma is that combination, stated exactly as part (a) of the enrolled milestone so the closer can apply it directly. It differs from PR #414, which proves the processMessage signer-code-check half and does not touch ECDSA signing or recovery. The import-budget question for the three enrolled modules was settled separately by a diagnostic probe (PR #453, preflight passed in 25 s), so this lemma builds on a verified-clean import closure.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/e2fad38cfe2d441614fbb3c7eaedce2f661b1886/EIPS/eip-8151.md",
+      "relationship": "Defines the modified ECRECOVER behavior from Hegota that the enrolled milestone formalizes; this lemma covers the ECDSA half of that behavior, the recovery of the signer's address from a signature."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+      "relationship": "Pinned library supplying every theorem this proof composes: Ecdsa.recover_sign_rfc6979, Precompiles.Ecrecover.compute_callData, output_of_recover and outputSigner_ofAddress, plus the definitions Ecdsa.sign, callData, compute and outputSigner."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/414",
+      "relationship": "Lemma proving the ECRECOVER signer-code-check isolation half of the enrolled milestone, preflight PASS, importing only MessageCall and Call.Run. It covers the processMessage half; this lemma covers the complementary ECDSA half and does not overlap it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/405",
+      "relationship": "Open attempt at the full enrolled milestone; its part (a) block uses the same library chain (compute_callData, recover_sign_rfc6979, output_of_recover). This lemma isolates that half as a standalone, separately checkable result while the full attempt remains unmerged."
+    }
+  ],
+  "research_direction": "Prove the ECDSA half of the enrolled ecrecover isolation milestone.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned EthLib source at 7e6e4b91: the sign-to-recover theorem recover_sign_rfc6979 in Proofs/Secp256k1/Sign.lean, and compute_callData, output_of_recover and outputSigner_ofAddress in Proofs/Evm/Precompiles/Ecrecover.lean. Compared the open full-milestone attempts #405 and #406 (both failed preflight with empty nanoda rejections) and the passing lemma #414; checked that the enrolled statement's part (a) matches this lemma's statement verbatim. The import closure was verified clean by diagnostic probe PR #453 (preflight passed, 25 s), so the remaining work was the proof composition itself. Search limits: EthLib source at the pinned commit, the four related PRs on this track, and the enrolled milestone record; no other sources were consulted."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8151-ecrecover-ecdsa-correctness.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip8151-ecrecover-ecdsa-correctness.json, then open the PR and run pnp preflight PR_NUMBER --wait; the hosted six-kernel suite typechecks the lemma against the pinned EthLib."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4bbB4F919628E295355980970a4447D7Ad870821",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Mapped the enrolled statement's part (a) to the four library theorems, wrote the lemma statement verbatim from part (a) so the closer can apply it directly, and wrote the proof (bounds, recovery-id alignment, three rewrites, library outputSigner lemma). No proof text was copied from any prior PR; the tactic idioms follow the pinned library's own proofs."
+  },
+  "limitations": "Covers only part (a) of the enrolled milestone: pure ECDSA correctness with no EVM execution. It does not prove the processMessage half (success, SameWrites, logs, accessedAddresses, output conditions) and does not claim the full milestone. The closer (Brick 3) still has to assemble this lemma with the processMessage half into the enrolled statement. The lemma assumes the signer's public key is an affine point, as part (a) states it."
+}
