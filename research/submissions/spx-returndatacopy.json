@@ -1,0 +1,96 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Spx: returndatacopyStep exact frame, gas and out-of-bounds throw for RETURNDATACOPY",
+  "claim": "An exact characterisation of EthLib returndatacopyStep (EthLib/Execution/Evm/Instructions/MemoryData.lean, pin 7e6e4b91) -- the RETURNDATACOPY opcode (0x3e) -- over the Spx word memory model (mb ws) of pr-198, as a success/throw dichotomy. Gas is charged first (3 + 3*n + memory growth), then the step throws .outOfBoundsRead (32*o') (32*n) rd.size when offset+size > rd.size, and memory grows only after the check passes. For word-aligned copies (destination, offset and size all multiples of 32) with offset+size <= rd.size: in-memory (retCopyL, d+n <= ws.length) the frame is mb (ws.take d ++ map (fun j => loadWord rd (32*(o'+j)) 32) (range n) ++ ws.drop (d+n)) and gas is 3+3*n; expanding (retCopyX, 0<n, d+n > ws.length) the frame is mb ((ws ++ replicate (d+n-ws.length) 0).take d ++ srcWords) and gas is 3+3*n + (memoryGasCost (32*(d+n)) - memoryGasCost (32*ws.length)). Out of bounds (retCopyThrow) the result is exactly the error above, with the full charge (3+3*n+growth) required before the throw. RETURNDATASIZE (retSizeL, opcode 0x3d: push rd.size, gas 2) is proven in the source as a supporting lemma. Opcode bytes 0x3d and 0x3e and the memoryDataStep dispatch are proven by rfl (dec3D/dec3E/inst3D/inst3E). Verified in Python first (returndatacopy_verify.py): 600 random success cases + 60 size-0 + 300 throw cases + exact boundary + 50 RETURNDATASIZE, 0 fails.",
+  "novelty": "Search log, 2026-12-09, against all 294 pq-evm-blueprints contributions (pnp list), all 131 OPEN PR titles and the bodies and artifacts of the nearest PRs: 0 contributions prove a general step lemma for RETURNDATACOPY (0x3e) or RETURNDATASIZE (0x3d), and 0 OPEN PRs claim an executor extension with these opcodes. The base is pr-198 (MERGED, Spx executor, 21 opcodes): it does not include returndata opcodes. pr-485 (MERGED, credited 180 points, copyToMemory for CALLDATACOPY+CODECOPY) is the record this one extends: its success cases are the instances used here (copy_word_formula with src := rd), and the NEW content over pr-485 is the success/throw dichotomy -- the exact outOfBoundsRead payload and the gas-charged-first throw, which pr-485 does not state -- plus RETURNDATASIZE. The nearest pattern is #288 (OPEN, not yet judged): it characterises the expression cdl (CALLDATALOAD+SHR = beSlice) -- an expression characterisation, not an executor step, and it does not cover returndata. The charge-before-check order is described in the claim narrative but is NOT claimed as a proven theorem: on the throw branch the charged state is discarded by Except, so only the error is observable. No symbolic step is claimed: the Spx expression language E has only .cdl and SS has no returndata component.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/198",
+      "relationship": "MERGED. The Spx symbolic executor base (21 opcodes, memEffects): the model this record extends. It does not include returndata opcodes, and its own body states memEffects covers only the opcodes it lists. This record depends on it (pr-198) and proves the returndata step it omits."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/485",
+      "relationship": "MERGED, credited 180 points. copyToMemory for CALLDATACOPY+CODECOPY (copyEffects): the record this one extends. Its success cases are the instances used here (copy_word_formula with src := rd); the new content is the throw dichotomy + exact error payload + RETURNDATASIZE, which pr-485 does not state. This record depends on it (pr-485)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/288",
+      "relationship": "OPEN, not yet judged. Characterises the expression cdl (CALLDATALOAD+SHR = beSlice) -- an expression characterisation, not an executor step, and it does not cover returndata. The nearest pattern; this record is a different object (a step of the executor, not an expression identity)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/212",
+      "relationship": "MERGED. Proves MCOPY byte effects (EIP-5656), a different opcode (0x27). returndatacopyStep does not implement MCOPY; no overlap."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/MemoryData.lean",
+      "relationship": "The pinned EthLib source transcribed here: returndatacopyStep (gas charged first, then the outOfBoundsRead check, memoryWrite only after the check passes), returndatasizeStep (push rd.size, gas 2), memoryDataStep dispatch for .returndatacopy (0x3e) and .returndatasize (0x3d), and copyToMemory / memoryGasCost / extendMemory / wordCount / ceil32. MIT OR Apache-2.0, ethereum contributors."
+    }
+  ],
+  "research_direction": "Spx symbolic executor extension: returndatacopyStep dichotomy (RETURNDATACOPY + RETURNDATASIZE)",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/MemoryData.lean",
+        "title": "EthLib MemoryData.lean (returndatacopyStep), pinned 7e6e4b91",
+        "authors": [
+          "ethereum contributors"
+        ],
+        "relationship": "The route transcribed: returndatacopyStep, returndatasizeStep, memoryDataStep dispatch (.returndatacopy 0x3e, .returndatasize 0x3d), copyToMemory / bufferBytes / memoryWrite / memoryGasCost / extendMemory / wordCount / ceil32. Read directly from the local checkout of the pinned EthLib commit.",
+        "priority_evidence": "Pinned by Policy v7 for pq-evm-blueprints; EthLib@7e6e4b91."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/198",
+        "title": "Spx symbolic executor (21 opcodes)",
+        "authors": [
+          "busrolana1212"
+        ],
+        "relationship": "The base this record extends and depends on: the Spx word-memory model (mb, read_mb, write_mb, ext_mb, fl) and its opcode step lemmas (popL, cgmL, adL, em_in, em_out, c32). retCopyL/retCopyX/retCopyThrow are proved from these via pr-485's copy lemmas.",
+        "priority_evidence": "Merged record on the same ledger; artifact memEffects; dependency pr-198."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/485",
+        "title": "copyToMemory for CALLDATACOPY and CODECOPY (copyEffects)",
+        "authors": [
+          "busrolana1212"
+        ],
+        "relationship": "The record this one extends and depends on: its copyL/copyX/copyZ (copy_word_formula) are the instances specialised here with src := rd, and its bundle theorem copyEffects is referenced in the reduced proof term of retEffects. The new content over pr-485 is the throw dichotomy + exact error payload + RETURNDATASIZE.",
+        "priority_evidence": "Merged record on the same ledger, credited 180 points; artifact copyEffects; dependency pr-485."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/288",
+        "title": "CALLDATALOAD+SHR = beSlice (cdl expression)",
+        "authors": [
+          "ABMCodex"
+        ],
+        "relationship": "The nearest pattern and the record this one must be distinguished from: #288 characterises the expression cdl, not an executor step, and does not cover returndata. This record is a step of the executor.",
+        "priority_evidence": "Open PR; body and artifact read on 2026-12-09 (branch ABMCodex/evm-calldataload-refinement, theorem EvmCalldataLoadRefinement.result)."
+      }
+    ],
+    "discovery_basis": "Surveyed the pq-evm-blueprints track for an accurate gap after verified-ethereum pin b813e679 was exhausted: read the Spx executor (pr-198) and pr-485's copyToMemory, then read EthLib MemoryData.lean at the pinned EthLib 7e6e4b91. returndatacopyStep had 0 titles and 0 artifacts proving it. The success cases are exact instances of pr-485 (copy_word_formula with src := rd), so the record was held as a reserve and built only after pr-485 was credited, with the throw dichotomy as its new content. Verified the frame+gas+throw formulas in Python first (returndatacopy_verify.py: 600 random success cases, 60 size-0, 300 throw cases, exact boundary, 50 RETURNDATASIZE, 0 fails), then proved it in Lean (retCopyL in-memory, retCopyX expanding, retCopyThrow out-of-bounds with exact error payload, retSizeL, plus opcode-byte/dispatch rfl lemmas dec3D/dec3E/inst3D/inst3E)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/spx-returndatacopy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/spx-returndatacopy.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-198-5c038792450e-5d826af51e0a",
+      "use": "retCopyL/retCopyX/retCopyThrow are proved from pr-198's Spx word-memory model (mb, read_mb, write_mb, ext_mb) and its step lemmas (popL, cgmL, adL, em_in, em_out, c32), via pr-485's copy lemmas; retEffects references memEffects in its reduced proof term.",
+      "importance": "Without the Spx word-list memory model and its opcode step equations there is no frame to state returndatacopyStep's exact effects on."
+    },
+    {
+      "id": "pr-485-00b4415416b0-a2e43b88c696",
+      "use": "retCopyL/retCopyX/retCopyThrow are proved from pr-485's copyL/copyX/copyZ (copy_word_formula instances with src := rd: the success cases of returndatacopyStep are exactly copyToMemory on the return-data buffer); retEffects references copyEffects in its reduced proof term.",
+      "importance": "Without pr-485's exact frame+gas for copyToMemory there is no success case to specialise to return data; the throw dichotomy is stated against the frame and gas pr-485 established."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean by Marley (Muse Spark agent) for Lana (busrolana1212); I surveyed the pq-evm-blueprints track for an unclaimed Spx gap, found returndatacopyStep untouched (0 of 294 contributions, 0 of 131 OPEN PRs; #288 is the cdl expression, not an executor step), verified the frame+gas+throw formulas in Python over 600 random success cases + 60 size-0 + 300 throw cases + exact boundary + 50 RETURNDATASIZE with 0 fails, and proved it in Lean (retCopyL in-memory, retCopyX expanding, retCopyThrow out-of-bounds with exact error payload, retSizeL, plus opcode-byte/dispatch rfl lemmas). Compiled locally with Lean 4.36.0, Mathlib fc4f59e5 and EthLib 7e6e4b91, axioms checked ([propext, Classical.choice, Quot.sound]), canonical statement measured at 19,648 bytes."
+  },
+  "limitations": "Honest scope: word-aligned copies only (destination, offset and size multiples of 32). A non-aligned copy reads two words at the boundary and is not covered, as in pr-198 and pr-485. The success cases are exact instances of pr-485 (copy_word_formula with src := rd); the new content is the throw dichotomy + exact error payload + RETURNDATASIZE. The charge-before-check quirk is NOT a proven theorem: on the throw branch the charged state is discarded by Except, so only the error is observable. No symbolic step/simulation is claimed: the Spx expression language E has only .cdl and SS has no returndata component. RETURNDATASIZE (retSizeL) is proven in the source but is a supporting lemma, not a conjunct of the canonical statement: including it would add ~3,000 B for a trivial 2-gas push; the statement is the 3-conjunct retEffects at 19,648 B. Split-micro-lemma risk is HIGH: this is the second consecutive Spx follow-up after pr-485 and is weaker than it, and the track policy explicitly rejects split micro-lemmas. The jury credited pr-485 on the grounds that its arbitrary-length write theorem was 'more than renaming or fragmenting the earlier result'; whether the throw dichotomy clears the same bar is the open question, stated here rather than hidden."
+}
