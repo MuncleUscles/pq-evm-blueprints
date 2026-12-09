@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Across the PQ upgrade, pending deposits rely on EIP-8483 proof of possession alone: a registration of their derived key voids them (EthLib@7e6e4b91)",
+  "research_direction": "IV-G (EthLib#5566): safety of pending deposits across the upgrade to PQ against EIP-8483 PQ registrations made at Heze.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, write K for the BLS key of a legacy pending deposit that no validator holds at Heze, and L = computeLegacyXmssPubkey K = keccak256(K || 0x00), which anyone can compute. The selected theorem derivedKeyRegistration_voids_pendingDeposit proves three parts. (1) At Heze, processValidatorPqRegistrationRequest accepts a request of any validator that has not started to exit, has compounding credentials and sends from their address, for ANY 64 bytes of PQ data whose first 32 bytes no registration holds, so the data may start with L. EIP-8483 requires a leanXMSS proof of possession for the key, but checks it only in its execution-layer predeploy contract, which EthLib does not model; nobody holds a secret for L, so under the EIP such a request needs a forged proof of possession. (2) If such a registration of validator i with pqKey = L is in the Heze state, then upgradeToPq keeps the deposit unchanged in the queue (computePendingDeposits rewrites only deposits of known keys), gives validator i the key depositRegistryKey .pq K = requestPubkey L with its own withdrawal credentials, and applyPendingDeposit on the PQ state then finds validator i and, when the credentials differ, returns the state unchanged (a refused top-up): the deposit creates no validator and credits nothing. The upgrade's filter getValidatorPqRegistrations drops registrations of the legacy keys of validators, but not of the keys of pending deposits. (3) Control: with no registration of L, no validator after the upgrade holds the deposit's registry key, so it is processed as a deposit to a new key, as before the upgrade. Parts (2) and (3) hold unless two keys of K and the Heze registry derive one legacy key (a Keccak-256 collision), and (2) assumes distinct validator keys and distinct registrations, which Heze maintains. Axioms: propext, Classical.choice, Quot.sound; dependencies [].",
+  "novelty": "Checked on 2026-12-10 against open and merged PRs on pq-evm-blueprints and verified-ethereum and EthLib@7e6e4b91's Proofs tree. The closest prior work is #379 (using-system), which proves two other ways a legacy deposit is voided from PQ: an unsigned EIP-8205 preregistration of the derived key, and a prior PQ deposit to the derived key (the documented trade-off of topUpRefused, ethereum/EIPs#12817). Both act after the fork. This vector is different: it needs no attacker deposit and no preregistration, uses one EIP-8483 registration request at Heze, and hits deposits already queued when the fork happens, for which nobody can sign a protective preregistration at PQ. What it shows is a gap in EthLib's own consensus-layer defence: getValidatorPqRegistrations removes registrations of legacy keys of validators (its comment: anyone can compute a legacy key) but not of pending deposits, so for queued deposits the EIP-8483 execution-layer proof of possession is the only barrier, and EthLib's ValidatorKeysPq proofs (upgradeToPq_pubkeysDistinct) cover only validator keys. #339 (ours) proved registration soundness and key binding at Heze and did not consider pending deposits across the upgrade; #506, #507 and #511 (acastellana) prove other invariants across the upgrade (builder debt, activation/exit order, consolidations) and do not touch deposits. The proof is new code; no proof term is copied.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/379",
+      "relationship": "Two other ways a legacy deposit is voided from PQ (unsigned EIP-8205 preregistration; prior PQ deposit to the derived key). This submission adds a third, pre-fork vector through EIP-8483 registrations and the upgrade; it does not reuse #379's proofs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/339",
+      "relationship": "Our earlier EIP-8483 registration soundness and key-binding result at Heze; it does not consider pending deposits or the upgrade to PQ."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/UpgradePq.lean",
+      "relationship": "Defines getValidatorPqRegistrations (filters legacy keys of validators only), validatorPqData, computeValidators and computePendingDeposits, the upgrade analysed here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/PqRegistrations.lean",
+      "relationship": "processValidatorPqRegistrationRequest: accepts any PQ data with a fresh first 32 bytes, without a proof of possession (part 1)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "applyPendingDeposit and topUpRefused: from PQ a legacy deposit names the derived key, and tops up only a validator with the same credentials (part 2)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/ValidatorKeysPq.lean",
+      "relationship": "Upstream upgradeToPq_pubkeysDistinct and LegacyKeyCollision, used for the uniqueness of the holder after the upgrade."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-8483.md#consensus-layer",
+      "relationship": "Normative EIP-8483 PQ registration requests, as EthLib cites them."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#key-migration",
+      "relationship": "EIP-8530 key migration and legacy derived keys, as EthLib cites them."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read UpgradePq.lean, PqRegistrations.lean, DepositPubkey.lean and applyPendingDeposit at EthLib@7e6e4b91 and noticed that the upgrade filters registrations against legacy keys of validators but not of pending deposits; checked EIP-8483 (edba685d) and found its proof of possession is an execution-layer check; then proved the run end to end, with a control, in Lean written for this submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5566-pq-registration-voids-pending-deposit.json",
+    "reproduce": "Run pnp check research/submissions/ethlib5566-pq-registration-voids-pending-deposit.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol 18e5ad97). Selected theorem: EthLib5566_PqRegistrationVoidsDeposit.derivedKeyRegistration_voids_pendingDeposit."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the gap and wrote all Lean in the artifact: acceptance of an arbitrary-key registration at Heze, the upgrade run (deposit kept, holder rekeyed, refused top-up), the control run, and the list helpers. Uses upstream EthLib lemmas (upgradeToPq_ok_iff, computeValidators_ok, validatorPqData_getElem?, upgradeToPq_pendingDeposits, upgradeToPq_pubkeysDistinct).",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "This is not an attack on EIP-8483 as specified: its execution-layer contract rejects a registration without a leanXMSS proof of possession for the key, and nobody holds a secret for a derived key, so part (1) is reachable only if that check is missing or broken (or by an XMSS preimage of L). The result locates the consensus-layer gap that the check covers. The theorems are about EthLib's consensus state; the execution-layer deposit contract is not modelled, so that the voided deposit's ether is lost is an interpretation of the unchanged state, not a theorem. Part (2) is stated for applyPendingDeposit on the PQ state the upgrade returns, not for every later state, and the attack needs ordering: the registration lands at Heze before the fork while the deposit is queued. Part (2) assumes distinct validator keys and registrations, and both runs exclude a Keccak-256 collision of legacy keys. The attacker gains nothing: the deposit is voided, not redirected, because topUpRefused compares credentials. Repair, not proved: let the upgrade also drop registrations whose key is derived from the key of a pending deposit, as it does for validators."
+}
