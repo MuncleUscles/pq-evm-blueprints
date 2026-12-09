@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8151 ECRECOVER opt-in isolation v2: recovery-call completeness and PQ silencing",
+  "claim": "Proves the enrolled v2 milestone statement processMessage_ecrecover_eip8151_optin_isolation_of_recover (statement_hash 408220d3393964c835fe885053d0c949e1844ce270310a0dbb3e25733744fbeb, self_defs = 0). Conjunct (1) states that whenever Ecdsa.recover hash r s (if odd then 1 else 0) returns .ok (.affine qx qy), the ECRECOVER precompile's outputSigner on the canonical callData is exactly some (address qx qy). Conjunct (2) is the EIP-8151 processMessage path: for any lawful gas meter, a 0x01 ECRECOVER call with value zero and no protocol-verifier target succeeds, leaves error = none, keeps the state equal up to the signer account read, preserves logs, warms the signer, returns the canonical 32-byte address output when the signer code is empty or a valid EIP-7702 delegation, and returns ByteArray.empty when the signer has migrated to PQ contract code. The v2 statement restates conjunct (1) over Ecdsa.recover instead of Ecdsa.sign, which avoids the recover_sign_rfc6979 nanoda/fuel wall that blocked v1. The proof reuses the EIP-8151 processMessage execution argument from the public v1 attempt (PR #462) and supplies a new recovery-completeness proof: bounds 0 < r,s < Fn.modulus follow from Ecdsa.recover returning ok, compute_callData recovers the signature from the 128-byte callData, and output_of_recover/outputSigner_ofAddress give the address.",
+  "novelty": "v1 is retired on-chain and could not pass nanoda because conjunct (1) imported Ecdsa.recover_sign_rfc6979. This submission is the enrolled v2 repair: conjunct (1) is restated over Ecdsa.recover (matching EL-A1-v2), and the new proof extracts the canonical scalar bounds directly from the recover definition, uses compute_callData for the 27/28 v encoding, and applies output_of_recover and outputSigner_ofAddress. The processMessage half is the public v1 execution argument, disclosed as prior art; the recovery half is new. This is the first kernel-checked proof of the enrolled v2 statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/462",
+      "relationship": "Public v1 attempt (unmerged, preflight failed at nanoda). This submission reuses its EIP-8151 processMessage/signer-frame execution argument for conjunct (2) and replaces the nanoda-fatal Ecdsa.recover_sign_rfc6979 lemma with the v2 Ecdsa.recover proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/472",
+      "relationship": "Operator retirement of v1 and enrollment of v2, which restates conjunct (1) over Ecdsa.recover to avoid the recover_sign_rfc6979 kernel wall."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/Ecrecover.lean",
+      "relationship": "Pinned EthLib ECRECOVER model: callData, compute_callData, output_of_recover and outputSigner_ofAddress."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8151.md",
+      "relationship": "Normative EIP-8151 ECRECOVER opt-in isolation rule."
+    }
+  ],
+  "research_direction": "Hegota EIP-8151 ECRECOVER opt-in isolation over EthLib processMessage (v2 repair)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/Ecrecover.lean",
+        "title": "EthLib ECRECOVER precompile model and proofs",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Provides the pinned definitions and lemmas used in the proof.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, origin/pq."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/462",
+        "title": "Public v1 EIP-8151 ECRECOVER isolation attempt",
+        "authors": [
+          "MuncleUscles/pq-evm-blueprints contributors"
+        ],
+        "relationship": "Source of the processMessage/signer-frame argument reused for conjunct (2); disclosed.",
+        "priority_evidence": "Open PR #462, preflight failed at nanoda, unmerged."
+      }
+    ],
+    "discovery_basis": "Read the live v2 milestone block and the v1 retirement note on pq-evm-blueprints, inspected the open v1 PRs (all preflight-failing at nanoda), and identified that the v2 statement differs only in conjunct (1), which can be proved from Ecdsa.recover without the blocked sign lemma."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8151-ecrecover-optin-isolation-v2.json",
+    "reproduce": "Run pnp check research/submissions/eip8151-ecrecover-optin-isolation-v2.json --lean with the pinned Policy v7 verifier. The bundle imports the two EthLib ECRECOVER/MessageCall proof modules and proves processMessage_ecrecover_eip8151_optin_isolation_of_recover with no sorry or native_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfd809cF4e8059Ad575C5DA46E18236C1a9a2A812",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "DeepSeek-V4.1-Flash",
+      "harness": "opencode"
+    },
+    "contributions": "Repaired the retired EIP-8151 ECRECOVER v1 proof to the enrolled v2 statement: replaced the nanoda-fatal Ecdsa.recover_sign_rfc6979 step with a new recovery-completeness proof over Ecdsa.recover (canonical scalar bounds, compute_callData, output_of_recover, outputSigner_ofAddress), and carried the public v1 processMessage execution argument with attribution. Formalized in Lean 4.36 with AI assistance (DeepSeek-V4.1-Flash in OpenCode)."
+  },
+  "limitations": "This proves the enrolled v2 statement over the pinned EthLib@7e6e4b91 ECRECOVER/processMessage model. It does not cover pre-Hegota forks, non-0x01 precompiles, non-zero message value, or protocol-verifier targets, which are excluded by the statement hypotheses. The processMessage half is adapted from the public unmerged v1 attempt and is disclosed; the recovery half is new. The statement is a protocol isolation theorem, not a full account-abstraction security proof."
+}
