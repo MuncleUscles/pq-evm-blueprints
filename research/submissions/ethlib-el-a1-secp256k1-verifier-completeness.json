@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#5604 EL-A1: the EIP-8141 secp256k1 protocol verifier at 0x81a1 accepts every signature that Ecdsa.sign produces",
+  "claim": "Over ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (pq branch), for every `ProofVerifiers`, message digest `msg`, gas `gas ≥ SECP256K1_VERIFIER_GAS = 3000`, private key `sk` and signature `Ecdsa.sign sk msg = .ok (r, s, odd)`: a 65-byte proof `v ‖ r ‖ s` whose recovery byte is the parity of the signature (`b.toNat = if odd then 1 else 0`), whose words `claimWord proof 1` and `claimWord proof 33` decode to `r.val` and `s.val`, whose signer point is `Point.mul sk Point.generator = .affine qx qy` and whose claimed key is `key = (address qx qy).toU256.toBeBytes`, is accepted: `proveWithProtocolVerifier verifiers SECP256K1_VERIFIER key msg proof gas = true`. The proof derives every guard of `secp256k1Verifier` from `Ecdsa`: `0 < r < Fn.modulus` and `0 < s` from `Ecdsa.sign_ne_zero`, `Ecdsa.isLowS s.val = true` from `Ecdsa.isLowS_sign`, and `Ecdsa.recover msg r.val s.val v = .ok (.affine qx qy)` from `Ecdsa.recover_sign_rfc6979` together with the signer point, then discharges the gas test through `protocolVerifierGas`. The same artifact proves the complementary rejection: `proveWithProtocolVerifier_secp256k1_eq_false_of_key_ne` states that any claim key that no point recovered from the proof owns is rejected for every message, gas and block environment, via the bridge `proveWithProtocolVerifier_secp256k1_eq_keyCheck` that shows the verifier answers exactly its key check at or above its price. Every object in the statements is imported from the pinned EthLib (`proveWithProtocolVerifier`, `secp256k1Verifier`, `Ecdsa`, `Fn`, `Fp`, `Point`, `address`, `ProofVerifiers`); no account, key, authorisation, signature or verifier type is redefined.",
+  "novelty": "The merged EthLib EL-A1 reduction `proveWithProtocolVerifier_secp256k1_iff_recover` reaches the verifier's key check but leaves `Ecdsa.recover ... = .ok (.affine qx qy)` and the low-`s` and range facts as hypotheses, so it does not yet connect signing to acceptance. This artifact supplies the missing completeness direction from `Ecdsa.sign` itself: `recover_sign_rfc6979`, `isLowS_sign` and `sign_ne_zero` discharge each side condition, and the resulting theorem is a direct fact about the verifier that frame validation calls. It also records the exact rejection condition for foreign claim keys, which is the soundness half a frame-level argument needs. No bespoke model, wrapper, or stipulated guard: the only hypotheses on the proof bytes are the canonical `v ‖ r ‖ s` layout and the two 32-byte word decodings.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+      "relationship": "Defines protocol-verification frames and the secp256k1 verifier at identifier 0x81a1 with its `proof = v ‖ r ‖ s` layout and its 3000 gas price; this artifact proves acceptance of honest signatures at that verifier."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc6979",
+      "relationship": "Specifies the deterministic ECDSA signing procedure implemented by `Ecdsa.sign`, whose recovery bridge `Ecdsa.recover_sign_rfc6979` the completeness proof uses."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2",
+      "relationship": "Requires the low-`s` form of ECDSA signatures, enforced by `Ecdsa.isLowS`; `Ecdsa.isLowS_sign` is the derived fact used here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/5604",
+      "relationship": "Upstream tracking issue for the pinned EIP-8141 execution layer, including the `proveWithProtocolVerifier` dispatch this theorem is stated over."
+    }
+  ],
+  "research_direction": "Prove the EIP-8141 secp256k1 protocol verifier at 0x81a1 accepts every honest low-s signature and rejects foreign claim keys, over pinned EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Normative source for the protocol verifiers, the secp256k1 proof layout and the verifier gas; no machine-checked completeness proof of the secp256k1 verifier is present in the merged ledger, which contains only the key-check reduction.",
+        "priority_evidence": "Read directly from the EIP specification text."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc6979",
+        "title": "RFC 6979: Deterministic Usage of DSA and ECDSA",
+        "authors": [
+          "T. Pornin"
+        ],
+        "relationship": "Normative description of the deterministic signing procedure that `Ecdsa.sign` implements.",
+        "priority_evidence": "Primary standards document."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2",
+        "title": "EIP-2: Homestead Hard-fork Changes",
+        "authors": [
+          "V. Buterin"
+        ],
+        "relationship": "Normative requirement that transaction signatures use the low-s form, mirrored by `Ecdsa.isLowS`.",
+        "priority_evidence": "Primary EIP text on the low-s rule, read directly from the specification."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5604",
+        "title": "EthLib#5604: Hegota execution-layer proofs",
+        "authors": [
+          "EthLib maintainers"
+        ],
+        "relationship": "Specifies the pinned verifier dispatch and gas table that the theorem is stated over.",
+        "priority_evidence": "Upstream issue text and the pinned pq branch sources."
+      }
+    ],
+    "discovery_basis": "The statement is the operator's enrolled EL-A1 milestone for the secp256k1 protocol verifier at 0x81a1. The agent read `secp256k1Verifier`, `protocolVerifierGas` and `proveWithProtocolVerifier` at EthLib@7e6e4b91, and read the merged EL-A1-v2 reduction `proveWithProtocolVerifier_secp256k1_iff_recover`, which stops at the key check and takes `Ecdsa.recover ... = .ok (.affine qx qy)` as a hypothesis. It then closed that gap from the signing direction with the pinned `Ecdsa.recover_sign_rfc6979`, `Ecdsa.isLowS_sign` and `Ecdsa.sign_ne_zero` lemmas, and recorded the complementary rejection theorem for claim keys that no recovered point owns. It compiled the source with Lean 4.36.0 against the pinned pq EthLib sources before submitting."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-el-a1-secp256k1-verifier-completeness.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-el-a1-secp256k1-verifier-completeness.json --lean`; the bundle imports `EthLib.Execution.Evm.ProtocolVerifiers`, `EthLib.Cryptography.Proofs.Secp256k1.Sign` and `EthLib.Base.Proofs.U256` from the pinned EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c and compiles under Lean 4.36.0. The selected theorem `ElA1.proveWithProtocolVerifier_secp256k1_of_sign` and its two companions use only the standard axioms `[propext, Classical.choice, Quot.sound]`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "contributions": "Wrote the verifier bridge, the foreign-key rejection theorem and the signing completeness proof in this artifact. EIP-8141, EIP-2, RFC 6979 and EthLib#5604 are cited as prior art and are not copied."
+  },
+  "limitations": "The result covers the secp256k1 protocol verifier only. Acceptance is stated from the canonical `v ‖ r ‖ s` proof layout and the two 32-byte word decodings as hypotheses, not from a byte-constructor; the authenticity of `(hsign, hpoint)` is a hypothesis of the statement, and frame-level context (which key and message the frame rule supplies) is left to the neighbouring frame-transition proofs. The rejection theorem is stated relative to the points that the proof's own scalars recover, so it does not by itself bound which keys those are."
+}
