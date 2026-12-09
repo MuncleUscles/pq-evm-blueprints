@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exactly when the upgrade to PQ keeps EthLib's RegistryKept: every unregistered exiting validator must exit by the fork epoch (EthLib@7e6e4b91)",
+  "research_direction": "IV-G (EthLib#5566): carry EthLib's registry invariants across the upgrade to PQ, which its proofs stop before.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, EthLib's RegistryKept s t (RegistryLifecycle: assigned activation and exit epochs stay exactly; SlashedPersistence: a slash stays; WithdrawableKept: the withdrawable epoch of a key with an assigned exit only rises, and only when slashed) is proved along runs by Run.registryKept, which assumes PqUncrossed; its docstring: 'The run must not cross into PQ, whose upgrade lowers the exit epochs of unregistered validators.' Many fast-confirmation proofs (PinDriftBound) use it. The selected theorem upgradeToPq_registryKept proves, for every upgradeToPq config pre = .ok post: (1) SlashedPersistence pre post always holds; (2) every assigned activation epoch is kept (each position keeps its activationEpoch); (3) RegistryKept pre post holds if and only if every validator i with no PQ data ((validatorPqData pre)[i]? = none) whose exit is assigned has exitEpoch <= getCurrentEpoch pre and, unless slashed, withdrawableEpoch <= getCurrentEpoch pre + UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY. So the upgrade breaks RegistryKept exactly at unregistered validators that are mid-exit at the fork with an exit after the fork epoch, or unslashed with a withdrawable epoch beyond the fork epoch plus the delay (2^14 epochs on mainnet); registered validators and validators without an assigned exit never break it. Axioms: propext, Classical.choice, Quot.sound; dependencies [].",
+  "novelty": "Checked on 2026-12-10 against open and merged PRs on pq-evm-blueprints and verified-ethereum and EthLib@7e6e4b91's Proofs tree: no result states when RegistryKept survives upgradeToPq. EthLib excludes the PQ step in kept_upgradeNext (private) and Run.registryKept. #511 (acastellana) carries the pending-consolidation order across PQ and uses RegistryKept only below PQ; #507 (activation/exit order), #506 (builder debt), #494 (lookahead) and our #518/#519 (partial withdrawals, supply potential) concern other invariants. The exact iff, the slash and activation facts at PQ, and their proofs from PqMigrated are new code.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/RegistryKept.lean",
+      "relationship": "Defines RegistryKept and proves Run.registryKept for runs that do not cross into PQ; this submission gives the exact condition at the PQ step."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/RegistryLifecycle.lean",
+      "relationship": "RegistryLifecycle, ValidatorLifecycle and WithdrawableKept, the parts of RegistryKept."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/SlashedPersistence.lean",
+      "relationship": "SlashedPersistence, proved here for the upgrade to PQ."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/UpgradePq.lean",
+      "relationship": "Upstream upgradeToPq_ok_iff, computeValidators_ok and PqMigrated, used for the migration of each validator."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/UpgradePq.lean",
+      "relationship": "computeValidators: exit := min exit currentEpoch and, unless slashed, withdrawable := min withdrawable (currentEpoch + UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY) for validators without PQ data."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/511",
+      "relationship": "Carries a different invariant (pending-consolidation order) across PQ; does not characterize RegistryKept at the upgrade."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Listed EthLib@7e6e4b91 theorems whose docstrings say the run must not cross into PQ, picked Run.registryKept (used widely by fast-confirmation proofs), and derived from computeValidators the exact condition under which the PQ step keeps it; proved in Lean written for this submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5566-pq-upgrade-registry-kept.json",
+    "reproduce": "Run pnp check research/submissions/ethlib5566-pq-upgrade-registry-kept.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol 18e5ad97). Selected theorem: EthLib5566_PqUpgradeRegistryKept.upgradeToPq_registryKept."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: the per-position migration reading, the kept fields, the unregistered epochs, SlashedPersistence and activations at PQ, and both directions of the RegistryKept iff. Uses upstream EthLib lemmas (upgradeToPq_ok_iff, computeValidators_ok) and definitions (RegistryKept, PqMigrated, validatorPqData).",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The result is about the single upgradeToPq step; it does not restate Run.registryKept for whole runs that cross into PQ (that needs splitting a run at the crossing step, whose structure is internal to EthLib). The condition in part (3) is stated with validatorPqData, as PqMigrated is; it does not prove that real pre-fork states satisfy or violate it, only that the upgrade keeps RegistryKept exactly when it holds."
+}
