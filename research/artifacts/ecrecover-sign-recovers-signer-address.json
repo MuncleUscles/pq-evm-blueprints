@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Proofs.Secp256k1.Sign",
+    "EthLib.Execution.Proofs.Evm.Precompiles.Ecrecover"
+  ],
+  "source": "open EthLib.Base\nopen EthLib.Cryptography.Secp256k1\nopen EthLib.Execution.Evm\n\n-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nnamespace Eip8151RecoverProbe\n\ntheorem fn_val_lt (x : Fn) : x.val < 2 ^ 256 :=\n  Nat.lt_trans x.isLt (by decide)\n\n/-- An RFC 6979 signature, encoded as ECRECOVER call data with `v = 27 + odd`, recovers the\naddress of the signing key. -/\ntheorem outputSigner_callData_sign {sk r s : Fn} {odd : Bool} {hash : Bytes32} {qx qy : Fp}\n    (hQ : Point.mul sk Point.generator = .affine qx qy)\n    (hsig : Ecdsa.sign sk hash = .ok (r, s, odd)) :\n    Precompiles.Ecrecover.outputSigner\n      (Precompiles.Ecrecover.compute\n        (Precompiles.Ecrecover.callData hash (if odd then 28 else 27) r.val s.val)) =\n      some (address qx qy) := by\n  have hrec := Ecdsa.recover_sign_rfc6979 hsig\n  rw [hQ] at hrec\n  cases odd <;> simp only [Bool.false_eq_true, eq_self_iff_true, if_true, if_false, ↓reduceIte] at hrec ⊢\n  · rw [Precompiles.Ecrecover.compute_callData hash (by decide) (fn_val_lt r) (fn_val_lt s),\n      Precompiles.Ecrecover.output_of_recover hash (Or.inl rfl) (by exact hrec),\n      Precompiles.Ecrecover.outputSigner_ofAddress]\n  · rw [Precompiles.Ecrecover.compute_callData hash (by decide) (fn_val_lt r) (fn_val_lt s),\n      Precompiles.Ecrecover.output_of_recover hash (Or.inr rfl) (by exact hrec),\n      Precompiles.Ecrecover.outputSigner_ofAddress]\n\nend Eip8151RecoverProbe\n",
+  "theorem": "Eip8151RecoverProbe.outputSigner_callData_sign",
+  "dependencies": []
+}
