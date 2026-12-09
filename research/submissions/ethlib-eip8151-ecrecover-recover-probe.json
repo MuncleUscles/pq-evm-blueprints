@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Diagnostic probe: is referencing recover_sign_rfc6979 nanoda-fatal?",
+  "claim": "This is a diagnostic probe, not a claim on any milestone. Its artifact imports exactly the three enrolled modules of ethlib-eip8151-ecrecover-optin-isolation and proves one lemma whose statement is exactly Ecdsa.recover_sign_rfc6979's statement (a signature made with Ecdsa.sign recovers to the signer's public key), proved by direct application of that library theorem, with no simp, no omega, no decide and no rewriting. It establishes nothing new. Its only purpose is to bisect the Brick 1 preflight failure (PR #454, nanoda rejection after 305 s): if this probe passes, the failure lies in Brick 1's simp and omega steps; if it fails, referencing the sign-to-recover theorem itself is nanoda-fatal. The probe PR is closed unsigned once the preflight signal is read; no points are claimed.",
+  "novelty": "Brick 1 (PR #454) failed preflight with the opaque nanoda rejection also seen in PRs #405 and #406, while the trivial import probe (PR #453) passed in 25 s. The two candidate causes are the reference to Ecdsa.recover_sign_rfc6979, whose proof closure reaches the MulAdd commonJointTable_spec and Montgomery scanProductDiff_spec theorems (about 4.84M export nodes, per the EL-A1 #413 record), and the simp and omega proof terms in Brick 1's bounds. No prior probe separates these two causes. This probe varies exactly one factor: it references the recover theorem and nothing else, with a term-mode proof. The outcome decides whether part (a) of the enrolled milestone is provable at all under Policy v7, or only needs a reworked proof.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/454",
+      "relationship": "Brick 1 lemma (ECDSA correctness, part (a) of the enrolled milestone) failed preflight after 305 s with an empty nanoda rejection. This probe bisects that failure by isolating the recover_sign_rfc6979 reference from the simp and omega steps."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/453",
+      "relationship": "Diagnostic import probe with the same three enrolled imports and a trivial proof; preflight passed in 25 s. Shows the import closure is clean, so the Brick 1 failure is in proof content, not imports."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/405",
+      "relationship": "Open attempt at the full enrolled milestone; preflight failed after 287 s with an empty nanoda rejection. Its part (a) block references recover_sign_rfc6979 and uses simp and omega, the same two candidate causes this probe separates."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/414",
+      "relationship": "Lemma proving the processMessage signer-code-check half, preflight PASS. It never references any Sign or Recovery correctness theorem, which is consistent with the hypothesis that those references are the nanoda wall."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+      "relationship": "Pinned library defining Ecdsa.recover_sign_rfc6979 in Proofs/Secp256k1/Sign.lean; the probe references that theorem and nothing else from the cryptography proofs."
+    }
+  ],
+  "research_direction": "Determine whether referencing the sign-to-recover theorem is nanoda-fatal.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the three data points on this track: probe #453 (three enrolled imports, trivial proof) passed in 25 s; Brick 1 #454 (same imports, proof referencing recover_sign_rfc6979 plus simp and omega bounds) failed with an empty nanoda rejection after 305 s; #405 and #406 failed identically. Read the pinned EthLib source to confirm recover_sign_rfc6979's proof goes through sign_spec, signWith_spec, recover_sign and the joint-multiplication specs. The probe isolates the reference as the single variable. Search limits: the four related PRs, the diagnostic probe, and the pinned EthLib source."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8151-ecrecover-recover-probe.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip8151-ecrecover-recover-probe.json, then open the probe PR and run pnp preflight PR_NUMBER --wait; read whether the six-kernel suite passes or nanoda rejects the bare recover-theorem reference."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4bbB4F919628E295355980970a4447D7Ad870821",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the bisection after the Brick 1 preflight failure, wrote the probe artifact (three enrolled imports, one lemma restating recover_sign_rfc6979 proved by direct application, no tactics), and wrote the probe record. No proof text was copied from any prior PR."
+  },
+  "limitations": "Proves nothing new: the lemma is a restatement of a library theorem. A passing preflight only shows the recover reference is acceptable; it does not fix Brick 1, which would still need its simp and omega steps reworked. A failing preflight shows the reference is fatal but does not identify which theorem in the transitive closure exceeds which kernel budget. The probe PR is closed unsigned and claims no points."
+}

@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Proofs.Secp256k1.Sign",
+    "EthLib.Execution.Proofs.Evm.Call.MessageCall",
+    "EthLib.Execution.Proofs.Evm.Precompiles.Ecrecover"
+  ],
+  "source": "/-!\n# Diagnostic probe: is referencing `recover_sign_rfc6979` nanoda-fatal?\n\nBrick 1 (PR #454) failed preflight with the same opaque nanoda rejection as\nPRs #405 and #406, while the trivial import probe (PR #453) passed in 25 s.\nThis probe isolates the single variable: a lemma whose statement is exactly\n`Ecdsa.recover_sign_rfc6979`'s statement, proved by direct application, with\nno `simp`, no `omega`, no `decide`, no rewriting. If preflight rejects it,\nreferencing the sign-to-recover theorem (whose proof closure reaches the\nMulAdd and Montgomery specs) is itself the wall, and part (a) of the enrolled\nmilestone is unprovable under Policy v7. If it passes, the Brick 1 failure\nlies in its `simp` and `omega` steps, and the proof can be reworked.\n-/\n\nnamespace RecoverProbe\n\nopen EthLib.Base\nopen EthLib.Cryptography.Secp256k1\nopen EthLib.Execution.Evm\nopen EthLib.Execution.State\n\ntheorem recover_ref\n    {sk r s : Fn} {odd : Bool} {hash : Bytes32}\n    (h : Ecdsa.sign sk hash = .ok (r, s, odd)) :\n    Ecdsa.recover hash r.val s.val (if odd then 1 else 0) =\n      .ok (Point.mul sk Point.generator) :=\n  Ecdsa.recover_sign_rfc6979 h\n\nend RecoverProbe\n",
+  "theorem": "RecoverProbe.recover_ref",
+  "dependencies": []
+}
