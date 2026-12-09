@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "LeanDA commitment binds its row count: accepted openings at two different counts expose a Keccak-256 collision",
+  "claim": "Proves `PeerDasCountBinding.verifyCellWith_count_binding` directly over the pinned leanVM LeanDA definitions (`Statement.LeanDa`, leanEthereum/leanVM@b813e679), with no bundle-defined definition in the statement. The LeanDA commitment hashes `countDigest r`, the row count as a 32-byte little-endian word, beside the root of the padded blob tree, and `verifyCellWith` appends that digest to a cell's authentication path. For every function `π` on the Keccak state, every commitment `com`, every two row counts `r ≠ r'` with `r, r' ≤ maxRows` (32), and every pair of cells, positions and openings accepted by `Id.run (verifyCellWith (fun s => pure (π s)) r com p x τ) = true` and the same at `r'`, the two final hash inputs are distinct byte strings with the same Keccak-256 digest: `∃ a b, a ≠ b ∧ Id.run (keccak256With (fun s => pure (π s)) a) = Id.run (keccak256With (fun s => pure (π s)) b)`. The proof extracts the 7 + logMaxRows = 12-level climb from each acceptance, shows the final step hashes the climbed node together with the count word on the right (the position is below 2^12), and shows the two inputs differ because their last 32 bytes are the two count digests: `digestBytes` has length 32 and its first byte is the row count's first byte, so equal bytes force `r % 256 = r' % 256`, hence `r = r'` below `maxRows`, a contradiction. The conclusion is exactly the count-binding direction the LeanDA position-binding statement does not cover: it fixes one row count.",
+  "novelty": "leanVM@b813e679 proves LeanDA completeness (`LeanDaComplete`), position binding at a fixed row count (`LeanDaPositionBinding`: two openings of one position under one commitment differ only with probability (Q+1)^2*2^-256) and membership soundness. It never states that the commitment binds the row count, although `countDigest` is hashed into `commitCellsWith` and appended by `verifyCellWith` for exactly that purpose. The 211 records on `research` as of 2026-12-09 do not state it: the only formal LeanDA records are the EVM slice-opening verifier (a fixed-row characterization of `verifyCellWith`), the sibling-count and padded-elision lemmas, and the sampling records; none binds the row count, and none proves a collision from two accepted openings. This is not routine unfolding: the declaration of `r` versus `r'` changes the position type `Fin (r * cellsPerRow)`, and the proof needs the climb's last-step form, the 32-byte encoding of the count, and the injectivity of that encoding below `maxRows`. EIP-8479 permits variable-size blobs (2-512 KiB) with one 128-column layout, so a commitment that did not bind the row count could be re-read as a blob of another size; this bundle proves the binding for the pinned LeanDA commitment.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "Pinned definitions `commitCellsWith`, `countDigest`, `climb`, `verifyCellWith` and the stated end theorems `LeanDaComplete`, `LeanDaPositionBinding`, `LeanDaMembershipSound`; all fixed to one row count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/438",
+      "relationship": "Credited L1 LeanDA slice-opening verifier: characterizes `verifyCellWith` for contiguous slices at one fixed row count; it does not compare openings at two counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/13",
+      "relationship": "Credited DAS Keccak column opening: single-cell commitment/opening soundness at a fixed blob geometry; no row-count binding."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12604",
+      "relationship": "Normative EIP-8479 Post-Quantum PeerDAS draft (head 6884a13b): variable-size 2-512 KiB blobs over a 128-column layout, which needs the commitment to bind its row count."
+    }
+  ],
+  "research_direction": "IV-C EIP-8479 LeanDA: the commitment binds its row count, preventing re-reading a variable-size blob at another size",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "leanVM LeanDA statement: commitment, openings and end statements",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Directly imported pinned module; the theorem is proved about its `verifyCellWith`, `countDigest` and `keccak256With` without redefining them.",
+        "priority_evidence": "Pinned Policy v7 commit b813e679; the module predates this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/pull/12604",
+        "title": "EIP-8479: Post-Quantum PeerDAS",
+        "authors": [
+          "Francesco Risitano",
+          "Thomas Coratger",
+          "Tom Wambsgans",
+          "Benedikt Wagner"
+        ],
+        "relationship": "Normative draft for variable-size LeanDA blobs and the 128-column Keccak commitment whose row-count binding is proved here.",
+        "priority_evidence": "Pinned draft head 6884a13b."
+      }
+    ],
+    "discovery_basis": "Read the pinned EthLib@7e6e4b91 DataAvailability modules and their proofs (Blob, Column, Custody, Sampling) and found them complete for the Fulu KZG column pipeline; read the 211 records on `research` and the pinned leanVM LeanDa statement, and found the row-count binding absent while `countDigest` is part of the commitment."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-row-count-binding.json",
+    "reproduce": "Run `pnp check research/submissions/leanda-row-count-binding.json` and the hosted Policy v7 preflight; the selected theorem is `PeerDasCountBinding.verifyCellWith_count_binding` over `Statement.LeanDa` (leanVM@b813e679)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xABFa891aA655d031dE040EE3CCE2a8b67185f02D",
+    "contributions": "Proved that the pinned LeanDA commitment binds its row count: two accepted cell openings at different row counts (both at most maxRows) for one commitment expose a Keccak-256 collision on two distinct byte strings, over imported leanVM LeanDA definitions with no bundle-defined type in the statement.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The theorem is deterministic collision extraction: it does not bound the adversary's probability, and it assumes the two openings share one commitment and use the same hash function `π`; it does not prove that the collision is hard to find. It needs both row counts at most `maxRows = 32`, the deployed verifier's domain, and a cell position below `2^(7+logMaxRows)`; it does not cover the membership test or the code-binding composition. It is stated over the pinned leanVM LeanDA scheme, not over the EthLib@7e6e4b91 DataAvailability KZG pipeline, whose own upstream proofs are already complete."
+}
