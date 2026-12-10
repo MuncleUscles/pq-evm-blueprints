@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8298): init code adopting a template by SETCODEFROM deploys it with no code deposit, gas independent of code size; no template reverts (formal)",
+  "claim": "Theorem `SetcodefromAdopt.eip8298_initcode_adoption` (dependencies [], no definitions in its statement) over ethereum/EthLib@7e6e4b91 (pq), imports EthLib.Execution.Proofs.Evm.Instructions.SetCodeFrom, EthLib.Execution.Proofs.Evm.Logic.Reach, EthLib.Execution.Proofs.Evm.Logic.Callee, EthLib.Execution.Proofs.Transactions.FirstFrame, EthLib.Execution.Proofs.Transactions.Unfold, EthLib.Execution.Proofs.State.CodeAvailability, EthLib.Execution.Proofs.Evm.Machine.Memory, EthLib.Execution.Proofs.Evm.Machine.JumpDest, EthLib.Base.Proofs.Address. From Hegota, take a creation message (target none, code address none, value 0, not static, not pure, at an address a that is no system contract and that EthLib's accountDeployable accepts) whose code is the 30-byte adopter 0x73 ‖ t ‖ a7 60 1c 57 5f 5f fd 5b 00 (PUSH20 t SETCODEFROM PUSH1 28 JUMPI PUSH0 PUSH0 REVERT JUMPDEST STOP), for any template address t, any authorization list and paid set, run by processMessageCall with EthLib's EIP-8037 StateGasMeter. (1) If t holds an account with a non-empty code hash h whose code src does not start with 0xef, t is not created in the transaction, no code hash is pending at a, and the message gas covers N + C + 9117, then the message succeeds (error none), outputs src, and a ends with code hash h and getCode h = ok src; its gas left plus C + 9117 + N equals the message gas exactly, where C = externalBaseCost fork (t cold) is the access to the template and N = NEW_ACCOUNT_STATE_GAS - reservoir when a was empty before the transaction (else 0). No term depends on |src|: depositCode takes its EIP-8298 pending-hash branch and calls no chargeCodeDeposit (which from Glamsterdam charges 6 gas a word plus 1530 state gas a byte). (2) If t holds no code (getAccount t has the empty code hash) and the gas covers N + C + 20, the same message reverts (error some revert, empty output) and every account reads as in the state before it. The proof runs EthLib's interpreter step by step on the symbolic frame (prepareFirstFrame, prepareCreation, runFrame through EthLib's Reaches/runFrame_of_reaches, processMessage_map_val, depositCode, CallOutput.ofFrame, writePendingCode), with runsOwnCode true in the creation frame of an account with no code, the jump destination 28 proved through EthLib's BoundaryFrom walk over the symbolic PUSH20 data, and toAddressMasked_toU256 for the pushed template. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EIP-8298 motivates SETCODEFROM first by code reuse: initcode adopts deployed template code without paying the code deposit, so the cost of a deployment does not depend on the size of the code (sections Motivation, Contract Creation, Gas), and it tells initcode to revert when SETCODEFROM returns 0 (Security Considerations). EthLib@7e6e4b91 implements the pending-hash branch of depositCode and SETCODEFROM but proves no end-to-end statement that an adopting creation succeeds, what it costs, or what it leaves; its SetCodeFrom proofs are single-step lemmas. On this track #267 (merged) is an abstract frame algebra of pending hashes, #448 (merged) proves ECDSA retirement permanence, #620 (same author, open) proves that SETCODEFROM-free code is immutable, and #633 (same author, open) runs the EOA migration path (a delegate's SETCODEFROM in a call); none runs a creation, its deposit branch or its cost. No pq-evm-blueprints PR mentions initcode adoption, templates or the code deposit (title search 8298/SETCODEFROM/clone/template/adopt/deposit, 2026-12-10).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "Defines depositCode with the EIP-8298 pending-hash branch and chargeCodeDeposit; this result runs it for an adopting creation."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "Defines setcodefromStep, runsOwnCode and validSource, executed here in a creation frame."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/633",
+      "relationship": "EIP-8298 migration of an EIP-7702 delegated EOA by SETCODEFROM in a call (same author); disjoint path: no creation, no code deposit, no init code."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "getAccountOptional_writePendingCode, used for the end of the top-level frame."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/267",
+      "relationship": "EIP-8298 pending-hash frame algebra over abstract states; no EthLib creation, no gas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "ECDSA retirement permanence over EthLib chains; different property (retired accounts), no creation path."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/620",
+      "relationship": "Immutability of SETCODEFROM-free code (same author); disjoint statement: no creation, no adoption, no gas."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#motivation",
+      "relationship": "Code reuse by adoption in initcode without code-deposit gas; sections Contract Creation and Gas fix the deposit-free write and the output; the revision implemented by EthLib@7e6e4b91."
+    }
+  ],
+  "research_direction": "IV-H / EIP-8298 x EIP-8037: code reuse by SETCODEFROM in initcode, exact deployment cost over EthLib.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8298 at 06f4e92 (Motivation, SETCODEFROM, Contract Creation, Gas, Security Considerations) and EthLib@7e6e4b91 SetCodeFrom, MessageCall (depositCode, prepareCreation), Transactions/Process (prepareFirstFrame, CallOutput.ofFrame), Proofs/Evm/Logic (Reach, Callee), Proofs/Evm/Machine/JumpDest; checked all pq-evm-blueprints PR titles."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8298-initcode-adoption-deposit-free.json",
+    "reproduce": "pnp check research/submissions/eip8298-initcode-adoption-deposit-free.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports, inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and the adopter code, proved the step, run, first-frame, creation and deposit lemmas, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) One fixed adopter code (30 bytes, with the revert guard that EIP-8298 recommends), not every init code that adopts. (2) Top-level creation message (processMessageCall with target none, value 0), not a CREATE or CREATE2 from a factory, and not the whole transaction (intrinsic gas, fees and the refund are outside). (3) StateGasMeter only, the meter of every fork from Glamsterdam. (4) Part 2 covers a template with no code; a template whose code starts with 0xef or that is created in the same transaction also makes SETCODEFROM push 0 but is not stated. (5) EIP-8298 at EIPs master (43032fdb) and EthLib pq HEAD (SETSELFDELEGATE, EIP-7851) have moved; the result is about the pin 7e6e4b91 and EIP revision 06f4e92 that it implements."
+}
