@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EthLib#5604): gas held plus memory price never rises in a frame; from Fusaka no EIP-3155 trace entry has memSize above 2,941,344 B (formal)",
+  "claim": "Theorem `MemBound.frame_memory_within_gas` (dependencies [], no definitions in its statement, imports EthLib.Execution.Proofs.Evm.MemorySize, EthLib.Execution.Proofs.Evm.Gas.MemoryBound, EthLib.Execution.Proofs.Evm.Call.Observe, EthLib.Execution.Proofs.Transactions.Depth, EthLib.Execution.Proofs.Transactions.Inclusion, EthLib.Execution.Rpc.Trace) over ethereum/EthLib@7e6e4b91 (pq). Write P(f) = gasHeld f.gas + memoryGasCost f.memory.size. (1) Step: at every fork and for every lawful gas meter, if a frame's memory size is a multiple of 32, then step fork evm = ok (next after) implies P(after) <= P(evm); and step fork evm = ok (child caller message resume) implies message.gas <= P(evm) and, for every frame child with gasHeld child.gas <= message.gas, resume child = ok after implies P(after) <= P(evm). This covers every opcode, including the copies, logs, RETURN/REVERT, CALL family (memory grown for both ranges before the callee, output copied back), CREATE/CREATE2, SELFDESTRUCT, SETCODEFROM and the EIP-8141 frame opcodes (FRAMEDATACOPY, EVENTDATACOPY, APPROVE). (2) Message: for any observer that records run events into a state (modify (record e)) and any invariant Inv of that state, if each recorded step at a frame with P(frame) <= message.gas and whole-word memory keeps Inv, and each end of a message keeps Inv, then processMessageWith and processCreateMessageWith, with all nested messages, end in a state satisfying Inv. So no frame that the run ever steps, at any depth, has P above the gas of its root message. (3) Trace: if traceRun config env block included tx precompiles lifted = ok (output, tracer), every entry e of tracer.logs (the EIP-3155 / debug_traceTransaction struct logs) has e.gas + memoryGasCost e.memSize <= (allocateGas fork tx included.intrinsicGas lifted).execution and e.memSize % 32 = 0. (4) From Fusaka: if traceTransaction config env index before tx = ok trace, every entry of trace.structLogs has memSize <= 2,941,344, e.gas + memoryGasCost e.memSize <= 2^24 (TX_MAX_GAS_LIMIT, EIP-7825) and memSize % 32 = 0. Proof: a potential relation MP with a per-instruction lemma for each instruction group (chargeGasAndMemory pays memoryGasCost(new) - memoryGasCost(old) by EthLib's extendMemory_cost; each write after the charge fits by le_size_chargeGasAndMemory), lifted through EthLib's step dispatch, an induction on the run measure over runFrameWith and a strong induction on the message gas over the mutual processMessageWith / processCreateMessageWith, then EthLib's transaction plumbing (prepareFirstFrame keeps at most the message gas; allocateGas_execution_le_txMax with checkInclusion_ok). Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EthLib@7e6e4b91's Proofs/Evm/Gas/MemoryBound.lean proves that memory past 32 * isqrt(512 * g) halts a frame, where g is the gas the frame holds plus the price of its memory, and states in its header: 'That the gas held plus the price of memory stays within the gas of the frame is not yet proved.' EthLib pq HEAD (ccefb81ba, 2026-12-10) still has that sentence and no such theorem. EthLib's measure (Evm/Measure.lean) and MemorySize show only that gas held never rises and that memory stays whole words; neither bounds memory. This result closes the gap for every step, every message run and every observer, and turns it into a concrete, externally visible bound: no struct log of debug_traceTransaction / EIP-3155 ever reports more memory than the execution gas pays for, so from Fusaka no frame of any valid transaction holds more than 2,941,344 bytes of memory. On this track #235 (MCOPY expansion gas), #258 (MSTORE8 lowering) and #486 (RETURNDATACOPY step) are single instruction lemmas; no PR or EthLib theorem bounds the memory of a frame along a run.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Gas/MemoryBound.lean",
+      "relationship": "States the open gap ('not yet proved') and gives size_le_of_memoryGasCost_le_txMax, used for the 2,941,344-byte bound of part 4."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Measure.lean",
+      "relationship": "The per-instruction gas facts (Pays) and step_decreases; reused for instructions that keep memory, re-proved with the memory price for the others."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/MemorySize.lean",
+      "relationship": "Memory stays whole words (memoryAligned_step); used for the alignment that makes every write after a charge fit."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Observe.lean",
+      "relationship": "Observed runs (runFrameWith, processMessageWith with an observer); the run and message inductions here follow its structure."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Depth.lean",
+      "relationship": "Transaction-level invariant plumbing for observers and allocateGas_execution_le_txMax (EIP-7825), reused for parts 3 and 4."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Trace.lean",
+      "relationship": "The opcode logger (Tracer.record, traceRun, traceTransaction) whose memSize and gas fields parts 3 and 4 bound."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7825",
+      "relationship": "Transaction gas limit cap 2^24 from Fusaka, which turns the gas bound into 2,941,344 bytes of memory."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/235",
+      "relationship": "Exact memory expansion gas of MCOPY batches: one instruction, no bound along a run."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: resource bounds of EthLib frames (memory vs gas) along every run, made visible through the EIP-3155 trace.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched EthLib@7e6e4b91 for open premises and 'not yet proved' notes (MemoryBound.lean header); checked EthLib pq HEAD ccefb81ba (same note), Measure.lean, MemorySize.lean, Observe/Depth/Trace proofs, and pq-evm-blueprints PR titles for memory/expansion/trace bounds (#235, #258, #486 only)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-frame-memory-within-gas.json",
+    "reproduce": "pnp check research/submissions/ethlib-frame-memory-within-gas.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports (EthLib.Execution.Proofs.Evm.MemorySize, EthLib.Execution.Proofs.Evm.Gas.MemoryBound, EthLib.Execution.Proofs.Evm.Call.Observe, EthLib.Execution.Proofs.Transactions.Depth, EthLib.Execution.Proofs.Transactions.Inclusion, EthLib.Execution.Rpc.Trace), inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, proved the per-instruction potential lemmas, the step, run, message, transaction and trace theorems, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0); the per-instruction proofs follow the structure of EthLib's Measure.lean."
+  },
+  "limitations": "(1) The bound is per frame: each frame's gas plus memory price stays within the gas of its own message, so the memory of all frames of a call stack together is not bounded by one transaction's gas here (each level gets at most 63/64 of its caller's gas, which a sum would need). (2) Part 1 assumes memory of whole words, which every frame has from its start (EthLib MemorySize); parts 2-4 carry it. (3) Part 3 bounds by the execution gas the transaction allocates; the 2,941,344-byte bound of part 4 needs Fusaka and the validity check, so it is stated for traceTransaction (block body), not for simulations that lift the cap. (4) From Glamsterdam an entry's gas is the execution gas left; the theorem bounds it through the gas held (gas left plus what a rollback of state gas gives back), so there the bound on the entry is not tight. (5) Frames of precompiles and protocol verifiers run no steps and add no entries."
+}
