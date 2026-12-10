@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EthLib#5604): an EIP-8141 contract verifier's claim depends only on its code, key||msg||proof and gas limit, not on block, tx or state (formal)",
+  "claim": "Theorem `ContractVerifierPure.proveClaim_contractVerifier_pure_determined` (dependencies [], four EthLib imports: Proofs.Transactions.ProofFrame, Base.Proofs.Address, Proofs.Evm.Precompiles.Table, Proofs.Evm.Call.Run; no definitions in its statement) over ethereum/EthLib@7e6e4b91 (pq). EIP-8141 runs a contract verifier of a PROOF frame in a pure context so that its claim is a fixed function of its code, its input key || msg || proof and the frame's execution limit; that is what lets a claim be checked before execution, in a later block or inside an aggregate (EIP-8141 Pure verification, Aggregation). The theorem proves this for EthLib's proveClaim and its EVM interpreter: from Hegota, take two proof frames, each the frame at its own index of its own transaction, under any two block environments, frame-transaction environments (any sender, other frames, signature hash, receipts so far), gas prices, indices and transaction states, whose resolved targets are contract verifiers (no protocol verifier, no precompile, nonempty code hash) holding the same code, with equal execution limits and equal resolved claims (key, msg after zero-msg substitution, proof), and in whose states no precompile account holds code. If proveClaim returns (holds1, _) and (holds2, _), then holds1 = holds2. The verifier may sit at different addresses. The proof is a simulation over the whole pure-context EVM: every admitted opcode commutes with replacing the message, state and substate (arithmetic, KECCAK256, stack, memory, calldata, code, return data, control flow, GAS, PC, RETURN, REVERT); SSTORE, TSTORE, LOG0-4, SELFDESTRUCT, CREATE and CREATE2 fail in both static frames; STATICCALL is put in a normal form (cold or warm access fixed by the warm precompile set, no delegation, 63/64 rule, depth) and its precompile child gives the same output, gas and error from any state; the frame loop is related by runFrame_induct and the runFrame_of_* lemmas, and each message (the verifier's and its precompile children) is characterized through EthLib's processMessage_frame_byKind. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EthLib states the pure context (TransactionEnvironment.pure, Op.pureAdmitted, pureCallee, step_eq_impure, callStep_staticcall_impure) and proves that a claim only reads (proveClaim_sameWrites), but nothing says the claim is determined by code, input and limit. At pq HEAD a038327e (06:20Z) ProofFrame.lean adds proveClaim_of_contractVerifier and executeFrame_contract_proofFrame_isolation_of_frame (the claim is the call's error-freedom; the call is pure and static), HasClaim.lean and FrameWitness.lean, still with no determinism statement (EthLib#5864 keeps admission under proof replacement, a static property). EthLib's noninterference theorems (Evm/Noninterference, Call/NoninterferenceRun, Transactions/FrameNoninterference) fix the message and environment and need the states to agree on every read set; here message, block and transaction environment are arbitrary and the states unrelated. BP PR search (all PRs to #588, 06:20Z) for pure, determin, independ, aggregat, replay: #411 (contract proof-frame isolation, merged) and #565 (ours, block access list of a proof frame) are different properties; none states determinism.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "proveClaim, proofMessage, proofSubstate and proofFrameWarm, used unchanged: the claim decided by the theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Interpreter.lean",
+      "relationship": "stepWith, step and runFrameWith: the interpreter simulated here, with the pure-context guard of EIP-8141 (Op.pureAdmitted)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/Instructions.lean",
+      "relationship": "callStep, pureCallee, bindDelegation, payCall, finishCall and resumeCall: the STATICCALL path put in normal form here (callStep_staticcall_form)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Interpreter.lean",
+      "relationship": "runFrame_unfold and runFrame_induct, used for the run-level simulation; processMessage_unfold from Proofs/Evm/Call/MessageCall.lean."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "TransactionEnvironment.pure_of_proof, used; proveClaim_sameWrites shows a claim writes nothing, a different property."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#pure-verification",
+      "relationship": "The rationale checked: a verifier computes a function of key || msg || proof and its gas limit using only its own code and the active precompiles."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/411",
+      "relationship": "Merged contract proof-frame isolation (pure, static, SameWrites, warm sets): the frame runs isolated; this result adds that its verdict is input-determined."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Run.lean",
+      "relationship": "processMessage_frame_byKind, Entered, RunnerEnsures and ChildRelByKind, used unchanged to characterize how the verifier message and each precompile child end."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: EIP-8141 pure verification, a contract verifier's claim as a fixed function of code, input and gas limit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 (Pure Context, Pure verification, Aggregation) against EthLib@7e6e4b91 FrameProcess.lean, Evm/Interpreter.lean, Evm/Op.lean (pureAdmitted), Evm/Call/{Instructions,MessageCall}.lean and Proofs/Transactions/ProofFrame.lean; checked pq HEAD f2c4bec5 ProofFrame, HasClaim and FrameWitness; searched all pq-evm-blueprints PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-contract-verifier-pure-determined.json",
+    "reproduce": "pnp check research/submissions/eip8141-contract-verifier-pure-determined.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 -DwarningAsError=true on the artifact source with its four imports (EthLib.Execution.Proofs.Transactions.ProofFrame, EthLib.Base.Proofs.Address, EthLib.Execution.Proofs.Evm.Precompiles.Table, EthLib.Execution.Proofs.Evm.Call.Run) inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, built the context-swap simulation of the pure-context interpreter (instruction, STATICCALL, precompile child, frame loop and message levels) and machine-checked it. EVM, frame and transaction definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) Both states must hold no code at any precompile address. EthLib's call follows an EIP-7702 indicator stored at a precompile address (bindDelegation excludes only protocol verifiers), so a state with such an indicator would let a STATICCALL run state-chosen code; no real chain has one, since it needs an authorization signed for that address. (2) The precompile table is the identity (`some`), the one block processing uses; an RPC override that moves a precompile could route a pure precompile number to ECRECOVER, which reads the signer's code under EIP-8151. (3) Both frames run at the same fork, from Hegota. (4) The conclusion is the claim bit: a proof frame is charged its whole limit whatever the claim, and the reads a claim records (its state result) differ with the states. (5) Both targets must be contract verifiers with the same code; a protocol verifier, a precompile or a codeless target is outside the statement (EthLib decides those claims without running code). (6) The theorem is about EthLib's executable model at 7e6e4b91, not about a client."
+}
