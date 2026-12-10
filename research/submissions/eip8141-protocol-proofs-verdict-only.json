@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141): frame-transaction inclusion, processing and block application see protocol-verifier proofs only through their verdicts (formal)",
+  "claim": "Theorem `FrameProofAggregation.frameTransaction_proofSwap` (dependencies [], EthLib imports only, no definitions in its statement) over ethereum/EthLib@7e6e4b91 (pq). Block-level aggregation of EIP-8141 proofs replaces the PROOF-frame proofs of a block by one aggregate that fixes their verdicts. That is sound only if executing a transaction observes a proof solely through its verdict. The theorem proves this for EthLib's full frame-transaction pipeline. Take any fork, block environment and frame transaction `tx`, and a frame list `fs2` of the same length. Index by index, each frame of `fs2` either equals the frame of `tx` or is obtained from it by changing only the data of a PROOF frame whose proof is not committed by the signature hash (flag proofCommit unset) and whose resolved target is a protocol verifier (0x81a1 secp256k1, 0x81a2 P-256, 0x81a3 leanSPHINCS). The new data must have the same size and the same claim (first 64 bytes, key || msg). For the resolved claim and every gas value, the native verifier must return the same result (proveWithProtocolVerifier) on the new proof as on the old. Then (1) checkFrameInclusion gives the same result for every chain id, used block gas and state: signature hash, intrinsic gas, floor, reservations, fee and nonce checks, or the same error; (2) processFrameTransaction gives the same Except value for every frame-transaction environment of `tx` whose signature hash is frameSignatureHash tx, and every validation, fees, base fees, state and precompile table: every frame result, receipt, payer, settlement, log and post state including its EIP-7928 reads, or the same invalidity or abort; (3) applyFrameTransaction (block body, Except BlockError) gives the same body output or the same block error. No EVM frame can read the replaced bytes in a way that changes the run. TXPARAM, FRAMEDATA*, FRAMEPARAM, HASCLAIM, TXTRACE, EVENTDATACOPY, APPROVE, default code, contract verifiers, calls and creations see a proof frame only through its size, claim and verdict. Proof: a simulation that replaces the frame list in the frame view of a message. Every instruction group, the frame opcodes, the CALL family and CREATE/CREATE2 commute with the replacement. The interpreter loop follows by runFrame_induct (a reached frame keeps seeing the original list), and processMessage/processCreateMessage by strong induction on gas. The frame loop of the transaction compares the two lists frame by frame. The file also proves a non-vacuity witness: two distinct 5-byte proofs of one claim at the P-256 verifier satisfy the hypothesis at Hegota. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "No pq-evm-blueprints PR or EthLib lemma states that transaction execution is invariant under replacing proof bytes. #594 (merged) and #423 (merged) work at the hash level: the signature hash binds the claim and proof sizes and elides uncommitted proof bytes. They say nothing about execution, which could still read the bytes through FRAMEDATA*, TXTRACE, default code or a contract verifier. #612 (open, maintainer, 11:20Z) memoizes native verdicts keyed by the complete proof bytes in the leading PROOF prefix; it states explicitly that wire elision and cryptographic aggregation are outside its claim. Here the bytes are replaced by different bytes, so the result is the execution-level premise of that elision and aggregation. #477 (all-PROOF suffix outcomes), #589 (ours: contract-verifier claim determined by code and input), #565 (ours: block access list of a proof frame) and #595 (mempool prefix) are different properties. EthLib's noninterference theorems (Evm/Noninterference, Call/NoninterferenceRun, Transactions/FrameNoninterference) relate runs on state read sets, not on transaction frame data. The Padding SwapsCode framework (Proofs/Evm/Padding) swaps code, not frames. BP PR search (all PRs to #612, 11:25Z): aggregat, verdict, proof swap/replace/bytes, elision.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "processFrameTransaction, runFrames, executeFrame, proveClaim and proveWithProtocolVerifier dispatch, used unchanged: the pipeline the theorem relates."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameInclusion.lean",
+      "relationship": "checkFrameInclusion, frameSignatureHash, validateFrames and the intrinsic and floor gas, used unchanged: part (1)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Interpreter.lean",
+      "relationship": "runFrame_induct and runFrame_unfold, used for the run-level simulation; processMessage_unfold and processCreateMessage_unfold from Proofs/Evm/Call/MessageCall.lean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/594",
+      "relationship": "Merged: frameSignatureHash binds elided fields, claim bytes and proof sizes. Hash level only; this result covers the execution and is why same size and same claim are hypotheses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/423",
+      "relationship": "Merged: an uncommitted proof is elided from the signature hash, which keeps the sighash and claims; hash level."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/612",
+      "relationship": "Open: replays memoized native verdicts keyed by complete proof bytes in the leading PROOF prefix. Same bytes, deduplicated checks; here the bytes themselves are replaced."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/589",
+      "relationship": "Ours, open: a contract verifier's claim is determined by code, input and gas. Complementary: this result treats protocol verifiers and the whole transaction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+      "relationship": "PROOF frames, proofCommit elision, protocol verifiers and the aggregation rationale checked here."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: EIP-8141 proof frames under block-level proof aggregation; execution observes a protocol proof only through its verdict.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 (PROOF frames, proof elision, aggregation) against EthLib@7e6e4b91 FrameInclusion.lean, FrameProcess.lean, Evm/Frame opcodes, Call/Instructions and Blocks/Transition.lean. Grepped EthLib pq HEAD 64fcb79a for aggregation and proof-independence statements (none). Searched all pq-evm-blueprints PRs up to #612."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-protocol-proofs-verdict-only.json",
+    "reproduce": "pnp check research/submissions/eip8141-protocol-proofs-verdict-only.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its EthLib imports inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, built the frame-swap simulation (instructions, frame opcodes, calls, creations, interpreter loop, messages, frame loop, inclusion, block application) and machine-checked it. Frame, transaction, EVM and block definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) Only protocol-verifier proofs (0x81a1-0x81a3) may be replaced. A contract verifier receives the proof bytes as EVM input, so its proof is fixed here (see #589 for its determinism). (2) Only proofs not committed by the signature hash (proofCommit unset); a committed proof changes the signature hash. (3) The replacement keeps the data size and the 64-byte claim; size enters intrinsic gas, FRAMEDATASIZE and the signature hash, so an aggregate that drops proof bytes from the transaction is outside the statement. (4) The verdict hypothesis is required for the resolved claim at every gas value (stated for all gas, so it does not depend on how much gas the frame passes). (5) The non-vacuity witness is a pair of distinct 5-byte P-256 proofs, both rejected; it shows the hypothesis is satisfiable, not that valid proof pairs exist. (6) Part (2) is stated for environments whose signature hash is frameSignatureHash tx, as block processing builds them. (7) The theorem is about EthLib's executable model at 7e6e4b91, not about a client or about the soundness of any aggregation scheme."
+}
