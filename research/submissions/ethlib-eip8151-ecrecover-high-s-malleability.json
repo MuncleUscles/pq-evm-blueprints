@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#5604: EIP-8141 0x81a1 rejects the high-s signatures that ECRECOVER (0x01) still names a signer for",
+  "claim": "Over ethereum/EthLib@7e6e4b91 (pq branch), the selected theorem `ecrecover_recovers_where_proveClaim_rejects_highS` links the two signature paths whose preconditions differ only by the EIP-2 low-s rule. Take one secp256k1 signature with recovery byte v = 27 or 28, r, s < 2^256 and s > n / 2 (`Fn.modulus / 2 < s`, so `Ecdsa.isLowS s` is false), whose recovery `Ecdsa.recover msg r s (v - 27)` returns the affine key (x, y). Take a 65-byte proof whose `s` word, `claimWord proof 33`, is that same s. Then: (1) The `ECRECOVER` precompile still names the signer. `outputSigner (compute (callData msg v r s)) = some (address x y)`: `compute_callData` reads the canonical hash || v || r || s back, `output_of_recover` maps the successful recovery to the 32-byte address and `outputSigner_ofAddress` reads that address out. Nothing in that chain tests s against n / 2, which is what EIP-2 adds to the precompile's rule set. (2) A proof frame of an EIP-8141 frame transaction whose execution target is `SECP256K1_VERIFIER` (0x81a1) returns a failed claim for that proof. Given `isProtocolVerifier fork (env.tx.resolveTarget frame) = true`, an execution limit that pays the warm access (`accountAccessCost fork false ≤ frame.limits.execution.toNat`), a target of 0x81a1, the claim's third component equal to the proof, and a limit that also covers the 3000 gas of the verifier, `proveClaim` returns `.ok (false, run.state)`: no error, no state change, and a claim that does not hold. `proveClaim_of_isProtocolVerifier` reduces the claim to the warm-access test and `proveWithProtocolVerifier`; `protocolVerifierGas` prices 0x81a1 at 3000; `secp256k1Verifier` conjoins `Ecdsa.isLowS (claimWord proof 33).toNat`, which `Ecdsa.isLowS` (defined as `s ≤ Fn.modulus / 2`) makes false, so the conjunction is false whatever the key, the r word and the recovery word are. The two halves are exported separately as `ecrecover_names_signer_highS`, `secp256k1Verifier_rejects_highS` and `proveWithProtocolVerifier_rejects_highS`, and together as `ecrecover_recovers_where_secp256k1Verifier_rejects`, which states the same rejection for every key and every gas above 3000 without the frame. Consequence for the model: an ECRECOVER path and a 0x81a1 proof frame disagree on exactly the malleable half of the secp256k1 signature space, so a high-s signature accepted on the legacy path can never be turned into a proof-frame claim, and a proof-frame claim can never be backed by a signature the legacy path would accept for a different (n - s, flipped v) reading.",
+  "novelty": "Search log (2026-12-09, 10:00-11:40 UTC): the whole of research/submissions and research/artifacts of MuncleUscles/pq-evm-blueprints for `isLowS`, `low-s`, `high-s`, `malleability` and `claimWord proof 33`, plus the open, closed and merged pull requests on this track. The only submissions that mention the low-s rule on the secp256k1 verifier are ethlib5604-el-a1-v2-secp256k1-recover (merged, PR #420), ethlib-el-a1-secp256k1-verifier-completeness and ethlib-eip8151-paymaster-divergence, and all three assume `Ecdsa.isLowS s = true` as a hypothesis: PR #420 proves acceptance iff gas >= 3000 under that hypothesis, my EL-A1 record proves byte-level completeness under it, and the paymaster divergence proves ECRECOVER silencing for a migrated signer under it. None proves the converse direction, that dropping the hypothesis makes every claim fail, and none states the divergence between the legacy path's acceptance and the verifier's rejection on the malleable half. EthLib@7e6e4b91 supplies the unfolding of `Ecdsa.isLowS`, of `secp256k1Verifier`, of `protocolVerifierGas`, of `proveWithProtocolVerifier` and of `proveClaim`, and the ECRECOVER lemmas `compute_callData`, `output_of_recover` and `outputSigner_ofAddress`; it does not contain the joint statement, the frame-level rejection, nor the observation that the ECRECOVER rule set omits the test that `secp256k1Verifier` enforces. The unrelated hybrid-account submissions on the w3d track treat malleability of EIP-7702 accounts, not of the protocol verifier's claim, and share no statement or lemma with this bundle.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+      "relationship": "Defines `secp256k1Verifier` (its `Ecdsa.isLowS` conjunct), `protocolVerifierGas`, `proveWithProtocolVerifier` and `SECP256K1_VERIFIER_GAS`, all unfolded by this proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "`proveClaim_of_isProtocolVerifier`, used to reduce a proof frame's claim at 0x81a1 to the warm-access test and the verifier."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/Ecrecover.lean",
+      "relationship": "`compute_callData`, `output_of_recover` and `outputSigner_ofAddress`, used to read the signer back out of the ECRECOVER output."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Secp256k1/Ecdsa.lean",
+      "relationship": "`Ecdsa.isLowS`, defined as `s <= Fn.modulus / 2`, whose failure above `n / 2` is the whole content of the rejection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/420",
+      "relationship": "Merged, EL-A1-v2: acceptance of a canonical low-s signature at 0x81a1 iff gas >= 3000. Assumes the low-s rule; the converse direction proved here is not covered."
+    }
+  ],
+  "research_direction": "EthLib#5604 Hegota: which ECDSA validity conditions each EIP-8141 protocol verifier adds over the legacy precompile it replaces",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2",
+        "title": "EIP-2: Homestead Hard-fork Changes (the low-s rule of transactions)",
+        "authors": [
+          "Vitalik Buterin (@vbuterin)"
+        ],
+        "relationship": "The low-s rule that `secp256k1Verifier` enforces and that `ECRECOVER` does not.",
+        "priority_evidence": "EIP-2 has been final since 2015 and is the origin of the `s <= n / 2` test; `Ecdsa.isLowS` in EthLib@7e6e4b91 implements exactly it."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#protocol-verifiers",
+        "title": "EIP-8141: proof frames and protocol verifiers",
+        "authors": [
+          "Vitalik Buterin (@vbuterin)",
+          "lightclient (@lightclient)",
+          "Felix Lange (@fjl)",
+          "Yoav Weiss (@yoavw)",
+          "Alex Forshtat (@forshtat)",
+          "Dror Tirosh (@drortirosh)",
+          "Shahaf Nacson (@shahafn)",
+          "Derek Chiang (@derekchiang)"
+        ],
+        "relationship": "The proof frame at `SECP256K1_VERIFIER` and the claim `key || msg || proof` whose third component this bundle reads.",
+        "priority_evidence": "EIP-8141 is a published Ethereum Improvement Proposal; EthLib@7e6e4b91 cites this pinned EIPs commit for proof frames and protocol verifiers."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7951",
+        "title": "EIP-7951: Precompile for secp256r1 Curve Support",
+        "authors": [
+          "Ulas Erdogan (@ulerdogan)",
+          "Dongwan Kim (@dongwan-sun)",
+          "Zhen Yu (@zhenyu-z)"
+        ],
+        "relationship": "Context only: the parallel verifier whose low-s test this result does not treat; the P-256 analogue is a separate submission.",
+        "priority_evidence": "EIP-7951 is a published Ethereum Improvement Proposal; EthLib@7e6e4b91 cites it for `P256Verify`, which this bundle does not use."
+      }
+    ],
+    "discovery_basis": "Started from the merged paymaster divergence (PR #416) and from PR #420, both of which carry `Ecdsa.isLowS s = true` as a hypothesis, and asked what that hypothesis buys. EthLib's `Ecdsa.isLowS` docstring says the rule is not part of ECDSA and that the `ecrecover` precompile does not apply it, which suggested the divergence stated here. The theorem needs no sign/recover correctness: the recovery is a hypothesis, and the proof only unfolds the verifier, its price, the claim and the ECRECOVER output. Checked against every submission in this repository that mentions the low-s rule (three) before writing the statement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8151-ecrecover-high-s-malleability.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-eip8151-ecrecover-high-s-malleability.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned Policy v7 verifier; the selected theorem is `Eip8151HighSDivergence.ecrecover_recovers_where_proveClaim_rejects_highS`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (DeepSeek-based coding harness) run by the PR author, who is the contributor of record. The agent searched prior art, chose the statement, wrote the Lean proofs and this record. Upstream EthLib (CC0-1.0) definitions and lemmas are imported unchanged."
+  },
+  "limitations": "The result is about the pinned EthLib model (EthLib@7e6e4b91) from Hegota on. It takes the recovery result as a hypothesis, so it says nothing about which signatures recover or about signing keys; it says nothing about the P-256 or leanSPHINCS verifiers, whose rule sets are separate. On the ECRECOVER side it covers the output computation `compute (callData msg v r s)`, not the EIP-8151 signer-code check that can empty the precompile's output before it reaches the caller, and not a full transaction: no fee, no other frames, no validity. On the proof-frame side it covers one claim at 0x81a1 with that proof, a paid warm access and a limit covering the 3000 gas of the verifier; the frame's other effects and the rest of the frame transaction are out of scope."
+}
