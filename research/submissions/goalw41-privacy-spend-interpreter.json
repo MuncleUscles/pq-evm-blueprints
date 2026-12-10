@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Interpreter-level step refinement of the B=1 privacy-pool withdrawal kernel on EthLib Evm.step",
+  "claim": "Upgrades the meter-level 600000-gas envelope to a full end-to-end theorem about the real EthLib interpreter: kernel_full_ok is literally a statement about EthLib.Execution.Evm.step Fork.dencun on an Evm Fork.dencun StateGasMeter frame (the type Engine.runFrame advances). Given F.code = kernelCode, F.pc = 0, a non-static message, a 32-byte-aligned memory of at least 32 bytes, an existing target account, stack room (KP), and 600000 <= F.gas.gasLeft, there exist frames F1..F13 with step Fork.dencun F_i = .ok (.next F_{i+1}) for all thirteen instructions of the spend kernel (six PUSH1, KECCAK256 of the 32-byte witness, SSTORE of the nullifier, CALLDATALOAD, SLOAD, ADD, SSTORE, STOP), the final frame halts with running = false, the state-gas spill is unchanged end-to-end, and F.gas.gasLeft <= F13.gas.gasLeft + kernelGas, so 600000 gas suffices: the run spends exactly kernelGas = 6 * OPCODE_PUSH + OPCODE_KECCAK256_BASE + OPCODE_KECCAK256_PER_WORD + 2 * (COLD_STORAGE_ACCESS + STORAGE_SET) + OPCODE_CALLDATALOAD + COLD_STORAGE_ACCESS + OPCODE_ADD at pinned dencun prices (SLOAD/SSTORE at maximal cold prices), and kernel_gas_bound proves kernelGas <= 600000 by decide over the pinned GasCosts. Each per-opcode ingredient (step_push1_ok, step_keccak_ok, step_calldataload_ok, step_sload_ok, step_sstore_ok, step_add_ok, step_stop_ok) is an individual step Fork.dencun equation, and the composition threads pc, code, stack, state, message, and spill through all thirteen steps, so the kernel executes under the real interpreter -- not merely a contributor-defined charge list.",
+  "novelty": "No credited record proves gas bounds about EthLib.Execution.Evm.step itself; PR #542 was rejected because its theorems were about StateGasMeter charges disconnected from execution. This record proves a full end-to-end execution theorem: thirteen chained step Fork.dencun F_i = .ok (.next F_{i+1}) equations covering every instruction of the kernel bytecode to the halt, with exact total gas debit (kernelGas <= 600000) and unchanged spill, composed by threading pc, code, stack, state, message, and spill through per-opcode step refinements. It connects the pinned GasCosts prices to the interpreter instruction-table charge path (instruction/.push/.keccak256/.sload/.sstore/.add/.stop dispatch).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/542",
+      "relationship": "Prior meter-level envelope rejected as disconnected from execution; this record supplies the missing interpreter connection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/441",
+      "relationship": "Credited bytecode-refinement precedent this record imitates: theorems about the real interpreter machinery."
+    }
+  ],
+  "research_direction": "GoalW41 PostBn254PrivacyPool wave: interpreter-level gas refinement of the B=1 withdrawal.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Interpreter.lean",
+        "title": "EthLib Evm interpreter (step, runFrameWith, runFrame)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the step function and instruction dispatch the theorems execute; runFrame iterates step until halt.",
+        "priority_evidence": "Artifact imports EthLib.Execution.Evm.Interpreter; every theorem is a step Fork.dencun equation."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/Prices.lean",
+        "title": "Pinned gas prices",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pins OPCODE_PUSH, OPCODE_KECCAK256_BASE/PER_WORD, COLD_STORAGE_ACCESS, STORAGE_SET, OPCODE_ADD used in every Pays bound.",
+        "priority_evidence": "All gas constants in the statements are these pinned values."
+      }
+    ],
+    "discovery_basis": "Studied the Interpreter step/runFrame machinery and the prior rejected meter-envelope record, then proved per-opcode step-level acceptance and composed all thirteen kernel steps into one end-to-end execution theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/goalw41-privacy-spend-interpreter.json",
+    "reproduce": "Run pnp check research/submissions/goalw41-privacy-spend-interpreter.json --lean or hosted pnp preflight PR_NUMBER --wait."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51e6e53c5882e8f70123fd2ac513d3f8d3f5bcfb",
+    "contributions": "Hermes subagent authored and compiled the Lean proof against the pinned stock Policy v7 image, then prepared this record and artifact.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "SLOAD/SSTORE bounds use the maximal pinned cold prices, so the frame must start cold (no warm-access refinement). The theorem assumes the target account exists and the stack has room (KP); memory must be 32-byte aligned. The kernel code is a linear prefix of the withdrawal path, not a full bytecode deployment with JUMPI dispatch."
+}
