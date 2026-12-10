@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141): EthLib runs the expiry verifier's keyless deployment from Hegota: runtime at EXPIRY_VERIFIER in exactly 247,960 of 250,000 gas (formal)",
+  "claim": "Theorem `ExpiryDeploy.expiry_verifier_deployment` (dependencies [], no definition of its own in the statement) over ethereum/EthLib@7e6e4b91 (pq), for every fork from Hegota (Hegota, PQ). EIP-8141 (section Expiry Verifier Frame, Deployment) puts an ordinary contract at EXPIRY_VERIFIER = 0x81413f0cF12e9b6a49B1D0439E081c577D57FfFf that the protocol does not install: the EIP gives a keyless type-0 transaction (nonce 0, gas price 1000 gwei, gas 250000, no recipient, init code 0x601a8060095f395ff3 then the 26-byte runtime, v = 27, r = 0x539, s = 0x2332f8a31e207466), its sender 0xE514C70E18d981A9A72E83C30db9c13e05a50b97 and the address it creates. Statement, with tx the EIP's transaction and runtime its runtime byte for byte: (1) createAddress of that sender with nonce 0 is .ok EXPIRY_VERIFIER (Keccak-256 checked in the kernel). (2) For every env, chain id, block gas used, block state and every S, A: if EthLib's recoverSender fork tx = .ok S, createAddress S 0 = .ok A with A != S, the block has room for 250000 gas in both the execution and the state dimension, baseFeeOf env <= 10^12, S has nonce 0, no code and at least 0.25 ether, A had no account (getAccount = EMPTY_ACCOUNT), and the coinbase balance plus 0.25 ether stays below 2^256, then checkInclusion accepts tx with sender S, intrinsic gas 24552 and price 10^12, and processTransaction returns ok with no error, gasUsed = 247960, blockGas = (execution 26240, state 223380, blob 0), A's code hash = keccak256 runtime and getCode of that hash = runtime. The run is exact under EIP-8037: the first frame pays 120 x 1530 = 183600 state gas for the new account, the init code (PUSH1 DUP1 PUSH1 PUSH0 CODECOPY PUSH0 RETURN) uses 22 gas, the deposit 6 gas plus 26 x 1530 = 39780 state gas, and 2040 of the signed 250000 gas come back.",
+  "novelty": "Nothing on pq-evm-blueprints or in EthLib (pin and pq HEAD b1e2ef8f7, 2026-12-10) runs the deployment transaction: #561 (ours) proves what the canonical runtime does once it sits at EXPIRY_VERIFIER and takes that code as a premise; this result discharges the premise from the EIP's own transaction, through inclusion, the EIP-8037 state gas meter, the creation and the deposit, and the settlement. It also measures the margin of the keyless transaction: from Glamsterdam the signed 250000 gas cover the deployment with 2040 gas to spare (a cost per state byte above 1544 would make the frozen transaction fail forever, since its signature fixes the gas). An earlier scout (lane lbp39) dropped the target as needing ECDSA recovery and Keccak in the kernel; Keccak is in the kernel here, and the recovery is made a universally quantified premise (see limitations).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md#expiry-verifier-frame",
+      "relationship": "Source of the transaction, the sender, the address and the runtime that the theorem is about (Deployment section)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Process.lean",
+      "relationship": "runTransactionWith, processMessageCallWith and prepareFirstFrame: the run that the theorem evaluates; unfolded with EthLib's processTransaction_unfold, runTransaction_unfold and processMessageCall_unfold."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "processCreateMessage, prepareCreation, depositCode and chargeCodeDeposit (EIP-8037 code deposit); EthLib's processMessage_map_val and processCreateMessageWith_match_ok are used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "checkInclusion, checkBlockGas and checkSender, which the first conjunct of part (2) evaluates."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/561",
+      "relationship": "Our expiry verifier runtime result, which assumes the runtime at EXPIRY_VERIFIER; this result shows the EIP's deployment puts it there. Different object (deployment transaction vs runtime), no dependency."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: EIP-8141 contracts the protocol does not install, proved deployable by their own EIP transactions.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 Expiry Verifier Frame and Deployment, EthLib@7e6e4b91 Transactions/Process, Inclusion, Settlement, Evm/Call/MessageCall and EIP-8037 StateGas; checked the EIP constants with a pure-Python Keccak/secp256k1 mirror and with compiled EthLib (#eval) at Pectra to PQ; searched all pq-evm-blueprints PRs (to #634) and EthLib pq HEAD for the deployment (none)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-expiry-verifier-deployment.json",
+    "reproduce": "pnp check research/submissions/eip8141-expiry-verifier-deployment.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 -DwarningAsError=true on the artifact source with its imports, inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the target, checked the EIP constants, ran the init code, the creation, the first frame, the settlement and the inclusion checks in EthLib's interpreter, and machine-checked the result. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The ECDSA recovery of the keyless signature is not replayed in the kernel: EthLib's recover takes the generator path of Point.mulAdd (GLV with 2 x 4096-entry precomputed tables), whose kernel evaluation exhausts 32 GiB and whose correctness lemma (mulAdd_eq_jacobian) was OOM-killed at 48 GiB in the six-checker run, as in #459. Part (2) therefore holds for every sender S that recoverSender returns; that it returns 0xE514...0b97 is shown by compiled evaluation of EthLib and by an independent Python secp256k1/Keccak mirror, which also reproduce the EIP's transaction hash 0xf68c75d1...a9f14a. With S = 0xE514...0b97, part (1) gives A = EXPIRY_VERIFIER, and A != S is a closed fact. (2) Forks before Hegota are not covered; compiled evaluation gives 58774 gas there and the same code. (3) A is assumed to have had no account; a pre-funded EXPIRY_VERIFIER skips the 183600 new-account state gas, which the statement does not cover. (4) The coinbase balance bound is a hypothesis; block-level application (receipts, the access list) is not covered. (5) The EIP text is at commit f1bcca1b, the version EthLib's frame code cites."
+}
