@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141 mempool): once a batch-free validation prefix sets the payer, a body with no VERIFY frame never makes the transaction invalid (formal)",
+  "claim": "Theorem `FrameFinality.validation_prefix_finality` (dependencies [], no definitions in its statement) over ethereum/EthLib@7e6e4b91 (pq). EIP-8141, Mempool, \"Validation Prefix\": public mempool rules apply only to the validation prefix; \"once payer has been set, subsequent frames are outside public mempool validation and may be arbitrary\", under structural rules 5 (no atomic batch in the prefix), 7 (stop simulating once payer is set) and 8 (no VERIFY frame after the prefix). The EIP gives no proof that this is safe. Formally, part (1): let env.tx.frames = pre ++ body, no frame of pre has the atomic-batch flag, runFrames (EthLib's frame loop) over pre alone from FrameLoop.start env.tx state, with the same block, environment, gas price and precompile map, is ok r with r.st.payer = some p, and no frame of body is a VERIFY or PROOF frame (PROOF frames must lead the frame list by EthLib's validateFrames, so this is rule 8). Then, for every body (any targets, code, values, atomic batches, ASSERT and SENDER frames) and any validation, fees and base fees: (a) every ok run of runFrames over all frames ends with payer = some p and the sender approved; (b) processFrameTransaction is never .error (.invalid _), so the body can only succeed or abort with a state error, never invalidate the transaction; (c) when it succeeds, its output payer is p. Part (2), rule 8 is needed: if pre also has no ASSERT frame and the body is a single VERIFY frame with limits.execution = 0, processFrameTransaction = .error (.invalid (.verifyFailed pre.length)), at every fork. Proof: an interpreter-wide invariant Mono on the approval context (a set payer stays, an approved sender stays approved, and a payer is set only with the sender approved, since EthLib's attemptApproval refuses payment before execution approval) is shown for every step, call and creation by restating EthLib's StepRules framework with a static-step relation that also keeps senderApproved, and closing it with processMessage_rel_byKind; executeFrame keeps Mono for every frame mode. runFrames (pre ++ body) is split into a loop-returning run of pre followed by runFrames over body; over the batch-free prefix the loop keeps no batch, no skip and a prefix-end point with the same payer; over the body the loop state and every rollback point (atomic batch start, ASSERT rollback to the prefix end) keep payer p and the approved sender, so neither senderNotApproved, verifyFailed, claimFailed nor noPayer can occur. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EthLib (pin 7e6e4b91; pq HEAD 7fc1db1da, 2026-12-10) has no theorem that the execution body cannot invalidate a transaction: pq HEAD's FrameBatch (#5854) shows a failing batch after the prefix rolls back and resumes, and its frame-loop proofs are invariants of the state (FrameSteps), noninterference (FrameNoninterference) and gas or nonce facts, and its StepRules track the payer through static steps but not the approval of the sender, which this result needs for SENDER frames in the body. On pq-evm-blueprints, #599 (merged) proves that an accepted transaction's payer is an approving frame's target and conserves balances under ASSERT rollback; it assumes acceptance and says nothing about validity. #595 (ours) relates two simulations of a protocol-defined prefix; #587, #549, #582, #572 and #612 concern APPROVE dispatch, payer authorization, receipt statuses, suffix replay capacity and proof deduplication. None states that a mempool-valid prefix fixes the outcome to valid. The EIP justifies rule 8 by one sentence (a reverting VERIFY frame would make the whole transaction invalid); this proves the converse, that with rule 5 and rule 8 nothing else in the body can, including SENDER frames, atomic batches and failing ASSERT frames.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "executeFrame, runFrames, FrameLoop.start and processFrameTransaction, the definitions the statement is about; the invalidity reasons are those of runFrames and processFrameTransaction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/StepRules.lean",
+      "relationship": "Its FrameStepRules framework (relation kept by every step, with StaticStep tracking the payer) is restated here with a static-step relation that also keeps senderApproved; proofs follow it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameSteps.lean",
+      "relationship": "State invariants of the frame loop (LoopHas over batch and prefix-end points); the loop invariant here follows its shape but is about the approval context, and the prefix/body split is new."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#validation-prefix",
+      "relationship": "Source of the claim: validation prefix and execution body, \"may be arbitrary\", structural rules 5, 7 and 8, and the remark that a VERIFY frame after the prefix could make the transaction invalid."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/599",
+      "relationship": "Payer safety of accepted frame transactions (payer origin, balance conservation under ASSERT rollback); this result is about validity, before acceptance, and holds for any body."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/595",
+      "relationship": "Our dependency set of a protocol-defined validation prefix across two heads; this result is about what follows the prefix, in one run."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: EIP-8141 public mempool rules as theorems over EthLib's frame loop (validation prefix, execution body).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 Mempool (Validation Prefix, Structural Rules 5/7/8) and Behavior (validation prefix and execution body), EthLib@7e6e4b91 FrameProcess, FrameApproval.attemptApproval, Proofs/Evm/Call/StepRules and Proofs/Transactions/FrameSteps; searched EthLib pq HEAD for prefix/body validity results (none) and all pq-evm-blueprints PRs up to #612 for prefix, payer and body validity."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-mempool-prefix-payer-finality.json",
+    "reproduce": "pnp check research/submissions/eip8141-mempool-prefix-payer-finality.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports (EthLib.Execution.Proofs.Evm.Call.StepRules, .Run, .Escrow, EthLib.Execution.Proofs.Transactions.FrameSteps, .Deletion), inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, restated the step rules with the approval of the sender, proved the frame, loop and transaction lemmas and the rule 8 counterexample, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The prefix is given by a hypothesis on its own run (runFrames over pre ends with payer p), which is what a mempool node simulates; that a recognized prefix (self_verify, only_verify, pay) reaches it is not proved here. (2) The body result excludes PROOF frames; EthLib's static validity already forces PROOF frames to lead the frame list, but the theorem states it as a hypothesis rather than taking validateFrames. (3) Aborts (.aborted, state errors that no valid chain reaches) are not excluded. (4) The rule 8 counterexample uses an ASSERT-free prefix and a VERIFY frame with no execution gas; other failing VERIFY frames are not enumerated. (5) Inclusion-time checks (block gas, fees, nonces) are outside the statement; it is about processFrameTransaction after validation."
+}
