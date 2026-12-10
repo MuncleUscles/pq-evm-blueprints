@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ETHFALCON-512 fused core frontier (pq-ratchets PR 212, 4,039 B) in EthLib runFrame: falcon_core verdict in 398,271 gas, exact guards",
+  "claim": "Selected theorem `SpxC.core_runFrame`, over EthLib@7e6e4b91 at Fusaka with EthLib's Nat gas meter. `pgC` is the 4,039-byte Yul runtime of pq-ratchets PR 212 (`r-ethcore-202612091219`, banse), the merged frontier of target ethfalcon-core-evm (398,271 gas): ZKNox ETHFALCON `falcon_core` for Falcon-512 (n = 512, q = 12289) on three compact 32-word arrays s2, ntth, ch (core(uint256[32],uint256[32],uint256[32]), selector 0xce975f03). The statement's definitions (namespace S, written with Nat primitives so the canonical statement stays below 32 KB) are: laneA d a i = 16-bit lane i % 16 (lane 0 least significant) of word i / 16 of array a (call data offset 4 + 1024 a + 32 (i / 16)); lanesOk d a = every lane of array a below q; fwLayer k and invLayer k = layer k of the reference loops _ZKNOX_NTTFW_vectorized and _ZKNOX_NTTINV_vectorized position by position (twiddles psiF i = 49^brv9(i) mod q and psiI i = 49^(1024 - brv9(i)) mod q, checked equal to the reference's two psirev tables by psiF_table/psiI_table); s1Of s2 h = INTT(NTT(s2) * h) with n^-1 = 12265 (_ZKNOX_VECMULMOD between); coreNorm = sum over j < 512 of ctr((ch_j + q - s1_j) mod q)^2 plus ctr(s2_j)^2 with ctr x = q - x above 6144 (falcon_normalize); coreOk d = every s2 lane < q and coreNorm <= 34,034,726; callOk d v = (v = 0, at least 3,076 bytes, selector 0xce975f03). Ends r e hw g G P = runFrame returns ok ef with P ef and g + ef.gas = G; Rv = revert with empty output; Rt w = output is the one ABI word w. For all call data d (size < 2^256) and any fresh EthLib frame e of pgC with gas G (value v = e.message.value): (1) not callOk d v and G >= 51: Ends .. 51 G Rv; (2) callOk and not lanesOk d 2 (some ch lane >= q), G >= 2,547: Ends .. 2,547 G Rv; (3) callOk, lanesOk d 2, not lanesOk d 1 (ntth), G >= 2,574: Ends .. 2,574 G (Rt 0), i.e. ABI false; (4) callOk, lanesOk d 2, lanesOk d 1, G >= 398,271: Ends .. 398,271 G (Rt (coreOk d ? 1 : 0)). Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "First EthLib runFrame refinement of a whole fused PQ signature-verification core (forward NTT, pointwise product, inverse NTT, centred norm, three range checks) and of the current frontier rung of a pq-ratchets target written by a third party. The accept path is 103,913 instructions (vs 21k-24k for the standalone NTT rungs): it is run by the symbolic executor in 37 kernel-decided segments cut at loop heads, where every stack and memory entry becomes a variable carrying an abstract value. One verified abstract interpreter alpha replaces per-layer invariants: a word is a residue in a Nat interval congruent mod q to a linear form over the reference's intermediates (9 forward layers, the pointwise product, 9 inverse layers, n^-1); butterfly partners are lifted to the next layer with coefficients the kernel checks (alpha_sound needs only the two layer equations, proved once with grind ring identities); the centred square x' = x - q [x > 6144] squared mod 2^256 is recognized through three abstract values, sums of squares carry their index lists (each of the 512 squares of both kinds exactly once at the end), and the s2 range flag is tracked unconditionally, so the invalid-s2 case (false, never revert) is exact too. The executor gains ISZERO, DIV, MLOAD past MSIZE, ADDMOD/MULMOD constant folding and CALLVALUE (a variable, with ystep_sound carrying the frame's message), so non-payable rejection is part of the statement.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-ratchets#212, r-ethcore-202612091219 (banse)",
+      "relationship": "The object of the proof: its 4,039-byte runtime is embedded as pgC and run in EthLib. It was accepted on pq-ratchets by the evm-equivalence-v1 checker against the reference bytecode, outside Lean."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#381 (pr-381-4ce1e3a93b76-10776e5d029d), using-system",
+      "relationship": "Dependency: its revL REVERT step ends the reject paths (revV_runFrame)."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#198 and #214 (pr-198-5c038792450e-5d826af51e0a, pr-214-20e57052bed2-8cef7b3043cb), acastellana",
+      "relationship": "Used through #381: Pg, St, RW, Lead, runE, runE_frame, adv_of, decoders and step lemmas; ystep_sound/yrun_sound follow sstep_sound/srun_sound case for case."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#441 (pr-441-8e1cd137d07f-7e5b466da73a), using-system",
+      "relationship": "push0L, retN and ret_runFrame adapted with attribution."
+    },
+    {
+      "reference": "ZKNoxHQ/ETHFALCON@5d60fa17 src/ZKNOX_falcon_core.sol; pq-ratchets baselines/ethfalcon-core-evm/Reference.sol",
+      "relationship": "The specification the theorem restates. A Python port of Reference.sol agrees with the symbolic run on payloads with true, false and revert outcomes (research/artifacts/gen/check_conc.py)."
+    }
+  ],
+  "research_direction": "II-A / W3B.VerifierBytecodeRefinement: EthLib refinement of deployed PQ verifier bytecode (Falcon-512 fused core).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/212",
+        "title": "ETHFALCON-512 at 398,271 gas with Chinese-remainder twiddle records and shared middle-pass roots",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "The deployed runtime whose execution is formalized.",
+        "priority_evidence": "Merged and credited on pq-ratchets (2026-12-09 15:18Z); frontier of ethfalcon-core-evm."
+      }
+    ],
+    "discovery_basis": "Searched all pq-evm-blueprints PR titles (open, merged, closed) for falcon, ntt, core, normalize and runFrame: no PR covers the fused Falcon core. The executor extension, the abstract interpreter and its soundness, the cut machinery, the guard proofs and the theorem were written for this bundle; research/artifacts/gen/sym.py mirrors the executor (103,913 instructions, 398,271 gas) and gen/alpha.py mirrors alpha exactly; gen/gen_lean.py emits the cuts."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethfalcon-core-pr212-evm-runframe.json",
+    "reproduce": "pnp check research/submissions/ethfalcon-core-pr212-evm-runframe.json --lean (Policy v7, 6 checkers). Root over pr-381 (pr-214, pr-198 below). The accept run is decided by decide +kernel in 37 segments (845, then 737-4,212 instructions) checked by segChk/endChk (constant equality and alpha-implication at every stack and memory entry); the three exits (17, 838, 844 instructions) by endAt."
+  },
+  "dependencies": [
+    {
+      "id": "pr-381-4ce1e3a93b76-10776e5d029d",
+      "use": "revV_runFrame applies pr-381's revL to end both reject paths; the step lemmas and run plumbing come from pr-198/pr-214 in its closure.",
+      "importance": "It supplies the REVERT step and, through its closure, the RW/Lead/runE machinery the runs produce."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent wrote the executor extension (ISZERO, DIV, MLOAD past MSIZE, ADDMOD/MULMOD folding, CALLVALUE with message tracking, LeadV) and its soundness, the specification, the abstract interpreter and alpha_sound, the cut machinery, the guard proofs, the generated segments and the runFrame theorem, and ran the Policy v7 checks locally. Step lemmas and Lead are acastellana's (PR 198, 214); the REVERT step is PR 381's; push0L/retN/ret_runFrame adapt PR 441; the SWAR lane lemmas (lane_ok, gf_iff, gw_word) and the unaligned MLOAD window adapt this account's ETHFALCON NTT bundles."
+  },
+  "limitations": "(1) runFrame level: a fresh Fusaka frame of pgC (pc 0, empty stack and memory, running) with EthLib's Nat gas meter, not processMessage under every honest meter or fork. (2) Gas hypotheses: G >= 51, 2,547, 2,574 or 398,271; out-of-gas frames are not described. (3) Outputs: the reverts carry empty data (as the reference's bare revert()), the returns one 32-byte ABI bool word; call data beyond 3,076 bytes is ignored, as in the reference. (4) Fixed bytecode: the frontier rung of 2026-12-09; a new rung needs its own run, but the executor, alpha and the cut machinery carry over (only the segment data is regenerated). (5) hashToPoint, decompression and the salt/message handling of full Falcon verification are outside falcon_core and outside this theorem."
+}
