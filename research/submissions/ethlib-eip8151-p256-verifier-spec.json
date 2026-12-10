@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#5604: the exact specification of the EIP-8141 P-256 protocol verifier 0x81a2",
+  "claim": "Over ethereum/EthLib@7e6e4b91 (pq branch), the selected theorem `p256Verifier_eq_true_iff` fixes the acceptance semantics of the reserved EIP-8141 verifier `0x81a2`, which EthLib defines but never specifies. The 128-byte proof is `r ‖ s ‖ qx ‖ qy`, 32 bytes each, with `r = claimWord proof 0` and `s = claimWord proof 32` (hypotheses `hr` and `hs`). Then `p256Verifier key msg proof = true` holds exactly when:\n\n(1) the proof has 128 bytes, `proof.size = 128`;\n\n(2) both scalars are in range: `0 < r`, `r < Secp256r1.Fn.modulus`, `0 < s`;\n\n(3) `s` is low, `s <= Secp256r1.Fn.modulus / 2`, the malleability rule the definition applies to P-256;\n\n(4) the claimed key is the address of the proof's point, `key = (pointAddress proof).toU256.toBeBytes`, where `pointAddress proof` is the last 20 bytes of `keccak256 (proof.extract 64 128)`;\n\n(5) the EIP-7951 input check accepts the same bytes, `Precompiles.P256Verify.isValid (msg.toList ++ proof.data.toList) = true`, i.e. the precompile's reading of the five 32-byte words `h ‖ r ‖ s ‖ qx ‖ qy` with `h = msg` succeeds.\n\nThe proof `self_defs = 0` unfolds the verifier once in both directions: the forward direction extracts the size guard, the five-conjunct `if` and the `isValid` result; the backward direction rebuilds the guard and rewrites the input check. Four corollaries are exported: `p256Verifier_lowS` (every accepted claim has low `s`), `p256Verifier_rejects_highS` (no claim with `Fn.modulus / 2 < s` is accepted, for any key and any other field), `p256Verifier_rejects_wrong_size`, and `p256Verifier_key_eq_address` (an accepted claim's key is the address of the point in its proof).\n\nThe result is the P-256 counterpart of the merged `ethlib-eip8151-secp256k1-verifier-spec` (0x81a1), so downstream proof-frame proofs can rewrite acceptance at either reserved verifier into concrete scalar, address and EIP-7951 facts instead of unfolding the definitions. It is a specification, not a new cryptographic theorem; it does not prove ECDSA soundness or completeness of signing, and it does not relate the verifier to the precompile's success output on its own.",
+  "novelty": "Search log (2026-12-10, 08:45-09:10 UTC): the whole of research/submissions and research/artifacts of MuncleUscles/pq-evm-blueprints at the canonical `research` head, for `p256Verifier`, `P256_VERIFIER`, `P256Verify`, `isValid`, `Secp256r1`, plus every open, merged and closed PR of this track that mentions P-256, and the pinned EthLib@7e6e4b91 tree for every theorem about `p256Verifier`.\n\nEthLib states exactly one theorem about the P-256 verifier, and it is a one-directional completeness result from signing: `proveWithProtocolVerifier_p256_of_sign` in the merged `research/artifacts/ethlib-p256-protocol-verifier.json` (commit 3318d2a5) turns a low-`s` `Ecdsa.sign` output into acceptance. It assumes the signature and the key, and says nothing about the accepted set. The precompile module proves `P256Verify.isValid_eq_true_iff`, a characterization of the EIP-7951 input check on raw bytes, but no record links it to `p256Verifier`, and the generic `proveWithProtocolVerifier_eq_true_iff` treats every verifier as an opaque `Bool` operand.\n\nOn this track, `ethlib-eip8141-scheme-separation` (merged) uses P-256 only as an opaque branch, and the merged secp256k1 specification (PR #591) covers `0x81a1` on the other curve. No record states the exact accepted set of `0x81a2`. The claimed novelty is therefore the iff itself, its low-`s` and wrong-size corollaries, and the key-equals-point-address corollary, none of which follow from the merged completeness theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+      "relationship": "Defines `p256Verifier`, `P256_VERIFIER_GAS` (6900) and the P-256 address `0x81a2`; this is the definition the record specifies. EthLib states no theorem about it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/P256Verify.lean",
+      "relationship": "`P256Verify.isValid_eq_true_iff` characterizes the EIP-7951 input check on raw bytes; the record reuses it as limb (5) of the verifier's accepted set and adds the address, size and scalar limbs it does not cover."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3318d2a5/research/artifacts/ethlib-p256-protocol-verifier.json",
+      "relationship": "Merged completeness result `proveWithProtocolVerifier_p256_of_sign`: a signing output implies acceptance. It does not give the converse, the size guard, the scalar bounds in the shape of an iff, or the wrong-size and key-address corollaries."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/591",
+      "relationship": "Merged exact specification of the sibling secp256k1 verifier `0x81a1`. Same technique on a different definition and curve; it does not cover `p256Verifier`, `Secp256r1` or `isValid`."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "`proveWithProtocolVerifier_eq_true_iff` states the frame judgement as a disjunction with `p256Verifier` as an opaque operand; it supplies no property of that operand."
+    }
+  ],
+  "research_direction": "EthLib#5604 Hegota: the exact accepted set of each EIP-8141 protocol verifier, as an iff that other proofs can rewrite with rather than unfold",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame transactions (proof frames and reserved verifier addresses)",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Specifies the claim layout and the verifier addresses 0x81a1, 0x81a2 and 0x81a3 this record formalizes.",
+        "priority_evidence": "The reserved addresses and the claim semantics are stated in the EIP, which EthLib implements."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7951.md",
+        "title": "EIP-7951: P256VERIFY precompile",
+        "authors": [
+          "EIP-7951 authors"
+        ],
+        "relationship": "Gives the 160-byte input layout, the gas price and the checks that `P256Verify.isValid` implements.",
+        "priority_evidence": "EthLib's P256Verify module cites EIP-7951 for the input and the gas schedule."
+      }
+    ],
+    "discovery_basis": "The pinned EthLib tree `EthLib/Execution/Evm/ProtocolVerifiers.lean` defines `p256Verifier` with no theorem, while the merged P-256 record only proves acceptance from a signing output, and the precompile proof file keeps `isValid` at the byte level. The two definitions were read together to fix limbs (1)-(5)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8151-p256-verifier-spec.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-eip8151-p256-verifier-spec.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned Policy v7 verifier; the selected theorem is `P256VerifierSpec.p256Verifier_eq_true_iff`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (DeepSeek-based coding harness) run by the PR author, who is the contributor of record. The agent searched prior art, chose the statement, wrote the Lean proofs and this record. Upstream EthLib (CC0-1.0) definitions are imported unchanged."
+  },
+  "limitations": "The equivalence is a specification of the pinned `Bool` definition, proved by unfolding it; it proves no new cryptography and does not relate the verifier to `Ecdsa.sign` (the merged completeness record does that one direction). It also does not state when a valid proof makes the precompile return its 32-byte `VALID` output; limb (5) uses `isValid` on the 160 input bytes the verifier assembles, not `p256Verify` on the caller's data.\n\nCorollaries are conditional on the word equalities `hr`/`hs` naming `r` and `s` as read by `claimWord`; they are not restated for proofs whose size is not 128, where the definition returns `false` outright (that case is `p256Verifier_rejects_wrong_size`)."
+}
