@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EthLib#5604): in every processed EIP-8141 frame transaction the payer is the target of a payment-flagged frame; no other account ever pays (formal)",
+  "claim": "Theorem `PayerAuthorization.processFrameTransaction_payer_authorized` (self_defs = 0, dependencies [], ethlibLint clean) over ethereum/EthLib@7e6e4b91 (pq), for every fork, block environment, validation, frame transaction environment, fees, base fees, state and precompile map, with the single hypothesis processFrameTransaction fork blockEnv validation env fees baseFee blobBaseFee state precompiles = ok out (no validateFrameTransaction hypothesis is needed). (1) There is an index i with env.tx.frames[i]? = some frame, env.tx.resolveTarget frame = out.payer, frame.flags.approvePayment = true, frame.mode != proof and frame.mode != assert: the account that pays is the resolved target of a frame of the transaction that carries the payment flag. (2) Hence for every address p, if no frame of env.tx.frames with approvePayment resolves to p, then out.payer != p: no other account ever pays. The proof is a whole-interpreter invariant: attemptApproval_payer and approveStep_payer (APPROVE keeps the payer, or moves it from none to the resolved target of the frame of its view, whose flags allow payment and which is no ASSERT frame); processMessage_payer_all (EthLib's FrameStepRules.processMessage_of_incorporate: every step, call, creation, revert and SELFDESTRUCT of every depth keeps that relation, since StaticStep keeps the payer and a child's approval context is taken in only when it succeeds); executeFrame_payer (proof frames, the default code of VERIFY frames, failed value transfers, failed first frames, and frame calls); runFrames_payer with LoopPayer (atomic-batch openings, skips, batch rollbacks and the rollback of a failed ASSERT frame to the end of the validation prefix); processFrameTransaction_payer.",
+  "novelty": "EIP-8141 lets any frame grant payment, so whether a third party can be charged depends on the whole frame loop and the interpreter, not on one function. Upstream EthLib@7e6e4b91 proves the escrow arithmetic across a processed frame transaction (Proofs/Transactions/FrameSupply.lean processFrameTransaction_supply: supply plus escrow) but no theorem says WHO the payer can be: grep of Execution/Proofs for payer/approval theorems gives only supply, escrow, pool, rebuild and storage-invariant lemmas. On this track #357 (PowerVANO) proves payer binding for one call of attemptApproval; #461, #363, #498 and #541 are fee and settlement arithmetic that take the payer as given; #477 and #544 are about proof frames and HASCLAIM. This result lifts the local rule to the transaction: through nested calls, DELEGATECALL, reverts, creations, atomic-batch and ASSERT rollbacks, the payer is always the resolved target of a payment-flagged frame. That is the fee-payer isolation a paymaster or any EIP-8141 account relies on: it pays only in a frame aimed at it with the payment flag, and no contract the frames call (at any depth) can redirect the charge to itself or to another account.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameSupply.lean",
+      "relationship": "Structural template: executeFrame_escrow, LoopEscrow and runFrames_escrow carry supply plus escrow across one frame and the loop; here the same skeleton carries the identity of the payer."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Escrow.lean",
+      "relationship": "Template for the processMessage lift (frameStepRules_escrow, approveStep_escrow); reused lemmas frame_entered, frame_incorporateChild, depositCode_restores."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/StepRules.lean",
+      "relationship": "Used: FrameStepRules.processMessage_of_incorporate (every step, call and creation keeps a relation of frames, with a separate rule for APPROVE)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/FrameApproval.lean",
+      "relationship": "attemptApproval sets payer := resolveTarget (view.frame?) on a payment approval; attemptApproval_payer restates that exactly (no split of its matches)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/357",
+      "relationship": "attemptApproval authorization and payer binding for one call; this result is the transaction-level consequence over processMessage, executeFrame and runFrames."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/541",
+      "relationship": "Exact account-level fee settlement given the payer the loop returns; complementary (amount, not identity)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/544",
+      "relationship": "Soundness of HASCLAIM in processed frame transactions (proof frames); different property (claims, not payment)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md#behavior",
+      "relationship": "Normative source (the pin EthLib cites) of APPROVE, the approval scope flags and the payer."
+    }
+  ],
+  "research_direction": "IV-H: EIP-8141 frame transactions on EthLib#5604; fee-payer isolation of processed frame transactions (who can be charged).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 FrameApproval.attemptApproval, FrameData.approveStep, FrameProcess.executeFrame/runFrames/processFrameTransaction and the upstream escrow proofs, then searched Execution/Proofs for payer and approval theorems (none at transaction level) and the open, merged and closed pq-evm-blueprints PR titles for payer/paymaster/sponsor (#357 local binding; #422/#426 EIP-8151 paymaster ECRECOVER; #498/#541 settlement)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-payer-authorization-processed-frame-tx.json",
+    "reproduce": "pnp check research/submissions/eip8141-payer-authorization-processed-frame-tx.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its one import (EthLib.Execution.Proofs.Transactions.FrameSupply), inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, proved the approval, interpreter, frame and loop lemmas, and machine-checked them. Definitions come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The result fixes the identity of the payer, not who ran APPROVE: that only code whose current address is the payer can ask (APPROVE's guard currentTarget = resolved target, which covers DELEGATECALL'd code and an EIP-7702 delegate of the payer) is used inside the proof but not stated as a conclusion. (2) For a codeless EOA payer, the requirement that the default code of a VERIFY frame sees the payer's secp256k1 claim (with #544 an ECDSA proof over the signature hash) is not stated at transaction level: that needs a lemma that a frame call to empty code never approves, which this file does not prove. (3) Nothing here is about the amount: the escrow and refund arithmetic are upstream processFrameTransaction_supply and #541. (4) Several frames may carry the payment flag; the theorem names one that resolves to the payer, not which approval came first."
+}
