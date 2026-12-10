@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A replayed voluntary exit fails exactly with exitAlreadyInitiated: EthLib processVoluntaryExit on its own result, at every fork including PQ (EthLib@7e6e4b91)",
+  "research_direction": "IV-G (EthLib#5566): exact facts about pinned EthLib block operations at every fork, PQ included.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, for every preset, fork (PQ included), config with MIN_VALIDATOR_WITHDRAWABILITY_DELAY != 0, signature checks, state and signed voluntary exit: if processVoluntaryExit config checks state signed = .ok after, then processVoluntaryExit config checks after signed = .error (.exitAlreadyInitiated signed.message.validatorIndex). So a block cannot apply the same voluntary exit twice, and the replay is rejected at the exit-epoch check, not earlier: the helper processVoluntaryExit_started shows the validator is read back at the same index, the current epoch is unchanged, the validator is still active (the exit queue gives an exit epoch after current epoch + MAX_SEED_LOOKAHEAD), and its exit epoch is not FAR_FUTURE_EPOCH (because its withdrawable epoch is a checked nonzero delay later). Axioms: propext, Classical.choice, Quot.sound; dependencies []; no new definitions.",
+  "novelty": "Checked on 2026-12-10 against open and merged PRs on pq-evm-blueprints and verified-ethereum and EthLib@7e6e4b91's Proofs tree: EthLib proves processVoluntaryExit_checks/_initiates/_exited (one application) but nothing about a second application; no PR mentions processVoluntaryExit replay or exitAlreadyInitiated. The closest records (#354 EIP-8530 exit requests, #564 registration exit removal) are about other operations.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "processVoluntaryExit, the operation whose replay is characterized."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Operations.lean",
+      "relationship": "Upstream processVoluntaryExit_checks and processVoluntaryExit_initiates, used for the first application."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Mutators.lean",
+      "relationship": "Upstream initiateValidatorExit_ok, exitQueue_eq, setValidator_slot and getValidator_setValidator_self."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Committees.lean",
+      "relationship": "Upstream exitQueue_lt_removed: the exit epoch is after the current epoch plus MAX_SEED_LOOKAHEAD."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/575",
+      "relationship": "Same kind of replay fact for a different operation (attestation replay idempotence)."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Walked the pinned block operations of EthLib@7e6e4b91 for replay behaviour, found that upstream proves only single applications of processVoluntaryExit, and proved the exact replay error in Lean written for this submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-voluntary-exit-replay-rejected.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-voluntary-exit-replay-rejected.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol d6506014). Selected theorem: EthLibVoluntaryExitReplay.processVoluntaryExit_replay."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: the slot and exit-epoch facts after a voluntary exit, the still-active argument, and the exact replay error. Uses upstream EthLib lemmas named in prior_art.",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "Assumes MIN_VALIDATOR_WITHDRAWABILITY_DELAY != 0 (true in every Ethereum preset); with a zero delay an exit epoch of FAR_FUTURE_EPOCH is not excluded by this argument. The statement is about the same signed exit replayed directly on the result; it does not cover replays separated by other operations or epochs."
+}
