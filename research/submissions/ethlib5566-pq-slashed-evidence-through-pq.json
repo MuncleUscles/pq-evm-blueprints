@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Every slashed validator comes from evidence, along any run, also across the upgrade to PQ: EthLib's Run.slashed_evidence without PqUncrossed (EthLib@7e6e4b91)",
+  "research_direction": "IV-G (EthLib#5566): carry EthLib's direct-safety (accountability) results across the upgrade to PQ, which its proofs stop before.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, EthLib's DirectSafety theorem Run.slashed_evidence states that a slashed validator v of the last state of a run is slashed at its start under v.pubkey (SlashedAt) or a block of the run carries a proposer or attester slashing naming v.pubkey (Run.SlashingEvidence), but it assumes PqUncrossed: 'The run can start at any state, but must not cross into PQ, whose upgrade rewrites every key.' The selected theorem slashed_evidence_through_pq removes that hypothesis: for every Run x -> a (any forks) and every slashed v in a's registry, either SlashedAt x.state v.pubkey, or run.SlashingEvidence v.pubkey, or a.fork >= PQ and the run contains a slot step advanceSlotAcross y = .ok z with y.fork < PQ <= z.fork such that for some position j the validator w at j in z has w.pubkey = v.pubkey, the validator u at j in y is slashed, and u's pre-upgrade key has EthLib's evidence: SlashedAt x.state u.pubkey or run.SlashingEvidence u.pubkey. A corollary slashed_evidence_before_pq recovers EthLib's two cases for runs ending before PQ without the PqUncrossed hypothesis. The proof inducts on the run, uses EthLib's Run.slashed_evidence on each single non-crossing step, and EthLib's positional slashedFlagAt_advanceSlotAcross on the crossing slot. Axioms: propext, Classical.choice, Quot.sound; dependencies []; no new definitions in the statement.",
+  "novelty": "Checked on 2026-12-10 against open and merged PRs on pq-evm-blueprints and verified-ethereum and EthLib@7e6e4b91's Proofs tree: no prior record names Run.slashed_evidence or Run.SlashingEvidence, and EthLib states its theorem only for runs that do not cross into PQ. Records that carry other invariants across PQ (#494 lookahead activity, #506 builder debt, #507 activation/exit order, #511 pending consolidations, our #518-#520) do not touch slashing evidence. The induction, the crossing-step case (positions survive the key rewrite) and the reduction to EthLib's theorem on single steps are new code.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/DirectSafety/Evidence.lean",
+      "relationship": "Upstream Run.slashed_evidence, SlashedAt and Run.SlashingEvidence; this submission removes its PqUncrossed hypothesis and reuses the theorem on each single step."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/SlashedFlags.lean",
+      "relationship": "Upstream slashedFlagAt_advanceSlotAcross: a slot step, also one that crosses a fork, keeps the slashed flag at each position; used at the crossing slot."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Trace.lean",
+      "relationship": "Run, Step and Run.Contains, the run model used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/UpgradePq.lean",
+      "relationship": "upgradeToPq rewrites every validator key (computeValidators), which is why the key-based theorem stops at PQ."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/494",
+      "relationship": "Same approach (a run-level EthLib invariant extended across PQ) for lookahead activity; different property."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Listed EthLib@7e6e4b91 results whose docstrings say the run must not cross into PQ, picked the direct-safety theorem Run.slashed_evidence, noticed that the crossing slot keeps slashed flags by position (slashedFlagAt_advanceSlotAcross) while keys change, and proved the run-level extension in Lean written for this submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5566-pq-slashed-evidence-through-pq.json",
+    "reproduce": "Run pnp check research/submissions/ethlib5566-pq-slashed-evidence-through-pq.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol 18e5ad97). Selected theorem: EthLib5566_PqSlashedEvidence.slashed_evidence_through_pq."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: the induction over runs, the crossing-slot case by position, the transport of evidence and step containment along snoc, and the before-PQ corollary. Uses upstream EthLib results (Run.slashed_evidence, slashedFlagAt_advanceSlotAcross, Step.chainStep.fork_le).",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The crossed case links the slashed validator to its pre-upgrade position, not to its pre-upgrade key by a key equation; the key relation is the upgrade's migration (registered PQ key or the derived legacy key), which the statement does not restate. The run model is EthLib's Run (slot and block steps); slashing evidence is EthLib's SlashingEvidence (operations of blocks of the run), not network-level evidence. Nothing here bounds how many validators can be slashed."
+}
