@@ -1,0 +1,77 @@
+{
+  "attribution": {
+    "contributions": "Formalized the exact replay behaviour of EthLib's processSlashings: replay success, penalty invariance across replays (the total and the slashing sum read effective balances, the slashings vector and the epoch, never the balances), the double and triple saturated debits, and the balances-only frame, over the pinned EthLib library. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves processSlashings_replay in Lean 4.36.0 (imports EthLib.Consensus.Proofs.Transition.EpochUpdates and EthLib.Consensus.Proofs.Mutators; no credited dependencies) over EthLib at the pinned fork. EthLib proves the one-step facts processSlashings_frame and processSlashings_balances_toNat_of_electra / processSlashings_balances_toNat_of_lt_electra, pricing one application of the epoch slashing penalties, but it does not state what the step does on its own output. This proof shows the replay always succeeds and charges the same penalty again: if processSlashings s = .ok s1 on a registry whose positions fit 64-bit indices, then there are s2 and s3 with processSlashings s1 = .ok s2 and processSlashings s2 = .ok s3. The penalty of each validator is unchanged across the replays: getTotalActiveBalance and slashingsSum take the same values total and sum at s, s1 and s2, because the step changes only balances while the total sums effective balances of active validators, the sum reads the slashings vector, and the due test reads the validator record and the epoch. Each balance therefore loses the penalty once per application with saturation at zero: after one replay it is balance - 2 * penalty and after two replays balance - 3 * penalty in natural numbers, where penalty is the due penalty of the validator (the Electra per-increment formula from Pectra, the scaled-sum formula before it, and zero when no penalty is due). Balances past the registry and every field except balances are unchanged. The proof's obstacle is replay success: the penalty fold must be shown to succeed again from a state whose balances were just lowered, which holds because every read of the fold except the lowered balance itself is unchanged and lowering a balance succeeds exactly when its index names a balance, a condition on the number of balances that the first application preserves.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-slashings-replay-double-penalty.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-slashings-replay-double-penalty.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib processSlashings call at every fork, with the Electra penalty formula from Pectra and the scaled-sum formula before it, under the hypothesis that registry positions fit 64-bit indices (RegistryIndexable, needed by EthLib's Electra one-step balance lemma). The replays are applications of the transition function to its own output with no intervening transition, so the epoch, the slashings vector and the registry are those of the first step; no claim is made that a live chain applies the epoch slashing step twice at one epoch, where the epoch advances and the slashings vector rotates between epoch steps. The penalty is priced from the total and sum of the first step; no claim about the economic size of the penalty, about rewards or other epoch steps that move balances between slashings applications, or about validators added or removed between applications.",
+  "novelty": "EthLib's EpochUpdates proofs price one slashing application (the balances-only frame and the per-validator debit formulas for both fork regimes), and the credited slashing-window record prices the debit of the next epoch's slashing stage inside a block-free run from reconstructed window buckets, but no statement applies processSlashings to its own output. The new content is the replay law: the penalty is invariant under the step's own balance writes, so the debit repeats exactly and saturates, giving the closed forms balance - 2 * penalty and balance - 3 * penalty after one and two replays at every fork. The invariance is the obstacle: the total is a sum of effective balances, not of balances, and the fold's success on replay depends only on the unchanged registry, epoch, slashings vector and balance count, not on the lowered balance values. The mechanism differs from the credited replay records: the sync aggregate replay accumulates rewards and balances grow, the attestation replay saturates flags in one step, the proposer slashing replay fails exactly, and the RANDAO replay is a pre-PQ involution; here a due penalty is charged again at the same rate because its price never reads the balances it lowers.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited slashing-window-observability)",
+      "relationship": "Closest credited neighbour by topic: it reconstructs the slashing window from epoch totals across a block-free run and prices the exact per-validator debit at the next successful epoch's slashing stage (Electra or later, inside processEpoch). It prices one debit in a run whose epoch and slashings vector advance; it does not apply processSlashings to its own output, prove penalty invariance under the step's balance writes, or give the repeated saturated debits at a fixed epoch and window."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited ethlib-sync-aggregate-replay-double-reward)",
+      "relationship": "Closest credited neighbour by shape: operation-level replay for processSyncAggregate, where the replay pays the sync rewards again and balances strictly grow at a positive reward. The slashings replay instead repeats a debit priced from effective balances, saturates at zero, and is gated by the due test on slashed validators halfway to withdrawal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (open IV-G proposer slashing replay, PR 654)",
+      "relationship": "A replayed proposer slashing (processProposerSlashing, a block-level operation) fails exactly with notSlashable because the first application marks the proposer slashed. processSlashings is the epoch penalty step: it never marks anyone slashed, so its replay succeeds and charges the due penalty again; the two operations, mechanisms and conclusions are disjoint."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched the Blueprints credited corpus (336 records on the research branch) for processSlashings, slashingPenalty and slashingsSum: no credited record treats this operation. Open and closed pull requests were searched by operation name and by title concepts (slashing penalty, double penalty, replay slash, penalty twice, slashed twice, slashings epoch, withdrawableEpoch penalty, total slashing): the hits were the credited slashing-window record, the open proposer-slashing replay and attester-slashing records, all read to confirm the operations, mechanisms and conclusions differ. Read EthLib's pinned EpochUpdates transition and proofs in full: they price one application and prove the balances-only frame, but contain no replay or penalty-invariance statement.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Transition/EpochUpdates.lean",
+        "relationship": "The processSlashings definition this result is stated over: the total active balance, the scaled slashing sum, the fork-split penalty formulas and the fold of per-validator penalty steps.",
+        "title": "EthLib epoch updates transition (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; proof file read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/Transition/EpochUpdates.lean",
+        "relationship": "processSlashings_frame and the one-step debit formulas processSlashings_balances_toNat_of_electra and processSlashings_balances_toNat_of_lt_electra: the one-step facts this replay result builds on; the file contains no replay or penalty-invariance statement.",
+        "title": "EthLib epoch updates proofs (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definitions read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Accessors.lean",
+        "relationship": "getTotalActiveBalance as a sum of effective balances over the active validators: the read that makes the penalty price independent of the balances the step lowers.",
+        "title": "EthLib consensus accessors (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; proof file read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/Mutators.lean",
+        "relationship": "decreaseBalance_eq_ok_iff: lowering a balance succeeds exactly when the index names a balance, the fact that makes the penalty fold succeed again after balances were lowered.",
+        "title": "EthLib mutator proofs (pinned fork)"
+      }
+    ]
+  },
+  "research_direction": "Operation-level replay and frame theorems for EthLib consensus transitions",
+  "schema_version": 3,
+  "title": "Replaying EthLib's epoch slashing penalties charges the same penalty again: penalty invariance, double and triple saturated debits"
+}
