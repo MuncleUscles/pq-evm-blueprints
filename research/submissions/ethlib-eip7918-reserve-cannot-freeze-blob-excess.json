@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7918 reserve price cannot freeze the blob excess: empty blocks push the base fee below 16 wei, where the reserve stops binding, then drain it to 0",
+  "research_direction": "IV-H (EthLib#5604 execution layer on pq@7e6e4b91): exact properties of pinned execution-layer fee functions and their interaction.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, calcExcessBlobGas implements EIP-4844's excess update with EIP-7918's reserve price: from Fusaka, while BLOB_BASE_COST * baseFee > GAS_PER_BLOB * blobBaseFee, an empty parent leaves the excess unchanged (e + 0*(max-target)/max = e) instead of lowering it by the target. Taken alone this rule could hold the excess, and so the blob fee, fixed forever. Selected theorem ReserveDrain.result couples it with the EIP-1559 base fee: for every fork, blob schedule, gas limit with positive target, excess e and base fee f, iterate the empty block (e, f) -> (calcExcessBlobGas fork schedule e 0 f, calculateBaseFeePerGas gasLimit 0 f). Then (1) the excess never rises, and (2) it is exactly 0 after k0 + j blocks whenever 7^k0 (f - 7) <= 8^(k0+1) and e <= j * GAS_PER_BLOB * target. Key steps: k empty blocks give 8^k (fee - 7) <= 7^k (f - 7), so after k0 blocks the base fee is at most 15 wei; at a base fee of at most 15 wei, 2^13 * fee <= 122880 < 2^17 <= GAS_PER_BLOB * blobBaseFee (blob base fee >= 1, EthLib's le_getBaseFeePerBlobGas), so the reserve never binds and each empty block lowers the excess by the full target (calcExcessBlobGas_eq_sub). Axioms: propext, Quot.sound; dependencies []; the statement defines one abbreviation, EmptyStep, the pair of pinned updates.",
+  "novelty": "Checked on 2026-12-11 against EthLib@7e6e4b91's Proofs tree (Execution/Proofs/Fees/BlobBaseFee.lean, BaseFee.lean) and open and merged PRs on pq-evm-blueprints and verified-ethereum. EthLib proves the one-block cases of calcExcessBlobGas (of_lt, eq_sub, of_below, le_calcExcessBlobGas_of_below: below the reserve the excess does not fall) and single-block base fee facts, but never couples the two updates over several blocks. Blueprints PR 465 (open) compares excess orderings at a fixed execution fee; PRs 378/434 treat schedule changes. No record shows the reserve's no-fall region is escaped, or bounds the blocks to drain the excess.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Fees/BlobBaseFee.lean",
+      "relationship": "calcExcessBlobGas with the EIP-7918 reserve branch, and getBaseFeePerBlobGas (used unchanged)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Fees/BaseFee.lean",
+      "relationship": "calculateBaseFeePerGas, whose empty-block decay releases the reserve (used unchanged)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Fees/BlobBaseFee.lean",
+      "relationship": "Upstream one-block lemmas reused: calcExcessBlobGas_of_lt, _eq_sub, _of_below, le_getBaseFeePerBlobGas; it shows the excess does not fall below the reserve, which this record shows is temporary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/465",
+      "relationship": "Open: EIP-7918 excess order reversal at a fixed execution fee; a different, single-fee comparison."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7918",
+      "relationship": "The reserve price rule whose long-run effect on empty chains is characterized."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Noticed that EthLib's EIP-7918 branch keeps the excess constant on empty parents and that its proofs stop at one block; checked where the reserve condition fails (base fee at most 15 wei) and proved that the EIP-1559 decay always gets there, after which the excess drains."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip7918-reserve-cannot-freeze-blob-excess.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip7918-reserve-cannot-freeze-blob-excess.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol d6506014). Selected theorem: ReserveDrain.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: the monotone excess on empty parents, the no-reserve region at a base fee of at most 15 wei, the base fee contraction, the coupled iteration and the drain theorem. Work done by an AI coding agent (Claude) operated by the account holder. Uses upstream calcExcessBlobGas and base fee case lemmas.",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "Empty blocks only (no gas used, no blob gas used) under one fork and blob schedule and a fixed gas limit; with non-empty blocks the excess can rise. The bound k0 + j is sufficient, not exact. A schedule with target 0 has T = 0 and then j cannot drain a positive excess, as the hypothesis e <= j T reflects."
+}
