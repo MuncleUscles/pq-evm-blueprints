@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EthLib EVM refinement and 12,835-gas hot path for the W3-D hash-onion seed ratchet advanceSeed",
+  "claim": "Lean 4.36 + EthLib theorem W3D.advanceSeed_runFrame refines the advanceSeed(bytes32,bytes32) call of PqHashOnionSeedRatchet (pq-evm-blueprints main 1e38981dd, baselines/pq-rollup-consensus-and-accounts/contracts/PqSeedRatchetAndHybridAccount.sol, sha256 f86439cd...) to EthLib.Execution.Evm at .fusaka. The runtime is the 2,852-byte solc 0.8.30+commit.73712a01 output (optimizer 200, evmVersion prague). Starting at the ABI-decoded body entry PC 832 with the exact stack [0xacb3d3a3, 0x11b, queueId, preimage], standard memory [0,0,0x80], operatorTip[caller] = tip != 0 and queueSeed[queueId] = seed != 0 in cold slots, and keccak256(preimage) = tip, the kernel-checked run reaches the shared RETURN at PC 283 with operatorTip[caller] = preimage, queueSeed[queueId] = keccak256(SEED_DOMAIN || seed || preimage), and returns exactly that new seed. The body through the shared RETURN and its epilogue uses 12,515 execution gas; the dispatcher/ABI-decoder prefix is 320 gas, so the whole call uses 12,835 <= 15,000. The storage costs are the exact EthLib .fusaka prices: two cold SLOADs (2,100 each) and two warm non-zero->non-zero SSTOREs (2,900 each, each slot warmed by the SLOAD that precedes it), plus the LOG3 event (1,756). Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Credited #167 models advanceSeed as a state machine and its own limitations say: 'not EthLib.Execution.Evm execution of the bytecode, and no gas figure'. #115 was rejected with the review noting that it had no execution-trace theorem; #320 (open) formalizes the packed queue state but explicitly excludes gas; the baseline README's ~12.8k figure is an anvil measurement, not a proof. This is the first kernel-checked EthLib EVM refinement and exact gas of the reference advanceSeed hot path. It closes the single-tip execution/gas gap left by #167 and the gas half of the W3D.HashOnionSeedRatchet node title ('~12.8k Exec Gas'). The EIP-8037/Hegota slot-indexed <=15,000 obligation is separate and remains open: the reference slot-indexed path is 19,079 execution gas at depth 2 (README), and EIP-8037 raises the execution price of a write to at most 12,100, so that half needs a contract redesign, not just a proof of the baseline.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/167",
+      "relationship": "Credited state-machine model of the single-tip advanceSeed path; its limitations state that it is not EthLib EVM execution and gives no gas figure. This result supplies the missing refinement and gas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/115",
+      "relationship": "Rejected k! ordering count over an abstract assignSeeds image; the review noted no execution-trace theorem and no gas. This result is an execution-trace theorem with exact EthLib gas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/320",
+      "relationship": "Open formal packed 192-bit seed + 64-bit nextSlot refinement; it states that gas is abstracted or excluded. This result is the gas/execution refinement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/198",
+      "relationship": "Credited symbolic EVM step semantics reused as a dependency; it has no stateful SLOAD/SSTORE and no reference-contract call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/214",
+      "relationship": "Credited symbolic run soundness and Lead composition reused as a dependency; it is state-free, which this submission extends for the reference call."
+    }
+  ],
+  "research_direction": "Refine the W3-D hash-onion seed ratchet to EthLib EVM execution and exact gas",
+  "provenance": {
+    "discovery_basis": "Read the reference PqHashOnionSeedRatchet advanceSeed, the W3-D README gas table, credited #167 and #320, and the credited symbolic-EVM framework. #167 explicitly leaves EVM execution and gas out. I compiled the reference with solc 0.8.30, traced the call in an EthereumJS Prague EVM, and formalized the hot path in EthLib at .fusaka.",
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/1e38981dd71f2ea726b8bcc3200debea7205e9b0/baselines/pq-rollup-consensus-and-accounts/contracts/PqSeedRatchetAndHybridAccount.sol",
+        "title": "PqSeedRatchetAndHybridAccount.sol (pq-evm-blueprints main)",
+        "authors": [
+          "pq-evm-blueprints baseline contributors"
+        ],
+        "relationship": "The refined contract: the two checks, two writes and event of advanceSeed.",
+        "priority_evidence": "File on main at 1e38981dd, sha256 f86439cdcaa6a56395fb8ca9acc0644c396a14571b95010f640db66230a0e859; pragma ^0.8.30."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/1e38981dd71f2ea726b8bcc3200debea7205e9b0/baselines/pq-rollup-consensus-and-accounts/README.md",
+        "title": "W3-D baseline README gas table",
+        "authors": [
+          "pq-evm-blueprints baseline contributors"
+        ],
+        "relationship": "Records the measured ~12,802-gas advanceSeed hot path and the 19,079-gas depth-2 slot-indexed path that this submission formalizes and bounds.",
+        "priority_evidence": "README section 3 (Measurements), solc 0.8.30 / anvil prague."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/w3d-advance-seed-runframe-gas.json",
+    "reproduce": "pnp check research/submissions/w3d-advance-seed-runframe-gas.json, then the hosted preflight (Open-Mathematics-Check) for the six-kernel check of W3D.advanceSeed_runFrame."
+  },
+  "dependencies": [
+    {
+      "id": "pr-198-5c038792450e-5d826af51e0a",
+      "use": "Uses the symbolic EVM step semantics to execute the reference bytecode",
+      "importance": "Provides the instruction-level symbolic execution and cost model"
+    },
+    {
+      "id": "pr-214-20e57052bed2-8cef7b3043cb",
+      "use": "Uses runE, RW, Lead and Lead.seg to compose the body segments and close the runFrame gas result",
+      "importance": "Provides sound symbolic-run composition and the final runFrame extraction"
+    }
+  ],
+  "attribution": {
+    "wallet": "0xfd809cF4e8059Ad575C5DA46E18236C1a9a2A812",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "opencode"
+    },
+    "contributions": "canoalberto. Builds on the credited symbolic-EVM framework (#198 acastellana, #214 acastellana), the credited W3-D state-machine model (#167), and the W3-D contract/README baseline (PR #67)."
+  },
+  "limitations": "This is the single-tip advanceSeed success path, not the slot-indexed path. It assumes a steady state: operatorTip[caller] and queueSeed[queueId] are non-zero and their slots are cold at entry, and keccak256(preimage) = tip. Revert paths (tip = 0, wrong preimage) are not covered. The gas is EthLib .fusaka execution gas for the call body plus its dispatcher/decoder prefix; it excludes transaction intrinsic gas, calldata pricing and EIP-8037 state gas. The initial stack and standard memory are the ABI-decoded entry state, documented from an EthereumJS Prague trace. The slot-indexed <= 15,000-gas obligation remains open and needs a redesigned contract under EIP-8037; no QROM or probability statement is made."
+}
