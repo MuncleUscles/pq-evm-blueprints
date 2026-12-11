@@ -1,0 +1,68 @@
+{
+  "attribution": {
+    "contributions": "Formalized the exact replay dichotomy of EthLib's processInactivityUpdates: the success boundary in terms of the original scores (score + 2*BIAS < 2^64 + R') and the first-overflow error localization in eligible order, over the pinned EthLib library. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources and the credited inactivity-score history theorem.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves processInactivityUpdates_replay_overflow in Lean 4.36.0 (imports EthLib.Consensus.Proofs.Transition.EpochParticipation, EthLib.Consensus.Proofs.Transition.RewardDeltas, EthLib.Consensus.Proofs.Participation, EthLib.Consensus.Proofs.Accessors and EthLib.Base.Proofs.Uint64; no credited dependencies) over EthLib at the pinned fork. Take a successful inactivity update processInactivityUpdates config s altair = .ok s1 past the genesis epoch. The replay on s1 succeeds if and only if every eligible validator that missed the timely target satisfies score + 2*INACTIVITY_SCORE_BIAS < 2^64 + R' for its score in s, where R' is 0 in an inactivity leak and INACTIVITY_SCORE_RECOVERY_RATE outside one. The first successful step already excludes a first-addition overflow, so the second addition's boundary, composed through the truncated recovery subtraction, is exactly this two-bias inequality on the original score. When the replay fails, the error is exactly the addChecked overflow error (.accessor (.arith .overflow)) of the first missed validator, in eligible order, whose original score does not clear the boundary: every earlier eligible entry updates successfully and that entry's addition is the one that fails. The proof's obstacles are the failure direction of the eligible fold, which EthLib does not state (its processInactivityUpdates_scores is an ok-implies-scores form only), the prefix-success construction that localizes the first failing entry, and the composition of the two truncated-subtraction steps into the original-score boundary. The eligible list, the hitters and the leak test are the same at s1 as at s because the first step rewrites only the inactivity scores.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-inactivity-replay-overflow-dichotomy.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-inactivity-replay-overflow-dichotomy.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib processInactivityUpdates call past the genesis epoch (getCurrentEpoch s is not GENESIS_EPOCH; at genesis the update is the identity and the replay is trivial) with the same config and altair proof at the replay; no intervening transition, so the slot, registry, participation flags and finalized checkpoint of the replayed state are those of the first step. The statement is about the transition function on BeaconState values: it does not claim that a second inactivity update occurs in a live chain, where the epoch advances between epoch steps and the scores are read against a new previous epoch. It characterizes only whether the replay succeeds and which entry's overflow fails it; the replayed scores themselves are the one-step scores of EthLib's processInactivityUpdates_scores applied twice and are not restated. Scores of validators that hit the target never overflow (their update saturates), so the boundary constrains missed eligible validators only.",
+  "novelty": "The credited inactivity-score history theorem (beacon-inactivity-score-excursions, InactivityHistory.exactRecovery) quantifies over successful histories only: its Step relation exists only when the epoch step succeeds, its limitations state the result is conditional on successful transitions, and it contains no addChecked overflow or failure characterization; a replay of the same state is not a history in its framework, since a Step advances the epoch. EthLib's own processInactivityUpdates_scores is likewise one-directional (success implies the score formula) with no success-iff and no failure form. This submission proves the missing dichotomy for the replay: success holds exactly under the two-bias boundary on the original scores, and failure is localized to the first overflowing missed validator in eligible order with the exact overflow error. The first-error localization is the substantive step: it needs a prefix-success construction over the eligible fold (each earlier entry is shown to update successfully from the replayed scores, with entries preserved across the prefix) together with the step-level overflow at the named entry, a failure-direction argument that neither the history theorem nor EthLib's ok-implies form provides. The boundary is data-dependent (it turns on the magnitude of each original score), unlike the structural replay failures of the fails-exactly family, and the open rewards first-failing-write work concerns processRewardsAndPenalties balance writes, a different operation and mechanism.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited beacon-inactivity-score-excursions)",
+      "relationship": "Closest credited neighbour: exact inactivity scores over successful EthLib histories, with a reflection envelope and first-zero recovery. It quantifies only over histories whose steps succeed, states no overflow failure condition, and a same-state replay is not a Step sequence in its framework. This submission proves the replay success-iff and the first-overflow error that the history theorem excludes by hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited ethlib-sync-aggregate-replay-double-reward)",
+      "relationship": "Operation-level replay for processSyncAggregate, where the replay always succeeds and pays rewards again. The inactivity replay can fail, and its success turns on a per-validator score-magnitude boundary with an exact first-failure localization, a mechanism absent from the sync aggregate replay."
+    },
+    {
+      "reference": "ethereum/EthLib at the pinned fork (processInactivityUpdates_scores)",
+      "relationship": "EthLib's one-step characterization: a successful update gives each eligible validator the next score by the hit/miss formula less the recovery outside a leak. It is ok-implies only, with no converse, no replay statement and no failure form; this submission builds the replay dichotomy on it without restating its score formula as the result."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched the Blueprints credited corpus and all pull requests (open, closed and merged) by operation name (processInactivityUpdates) and by title concepts (inactivity score, inactivity replay, score overflow, leak replay, addChecked): the only inactivity-score record is the credited beacon-inactivity-score-excursions history theorem, whose artifact was read in full; it quantifies over successful histories, states no overflow failure condition, and a same-state replay is outside its Step framework. No closed-unmerged record states this dichotomy. Read EthLib's pinned EpochParticipation transition and proofs in full: processInactivityUpdates_scores is ok-implies only, with no success-iff, replay or failure form. The open rewards first-failing-write pull request concerns processRewardsAndPenalties balance writes, a different operation.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definitions read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Transition/EpochParticipation.lean",
+        "relationship": "The nextInactivityScore, updateInactivityScore and processInactivityUpdates definitions this result is stated over: the checked bias addition is the only overflow source, the leak test is read after it, and the eligible fold updates scores in index order.",
+        "title": "EthLib epoch participation transition (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; proof file read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/Transition/EpochParticipation.lean",
+        "relationship": "processInactivityUpdates_scores and nextInactivityScore_toNat: the one-step ok-implies score facts this replay dichotomy builds on; the file contains no success-iff, replay or failure statement.",
+        "title": "EthLib epoch participation proofs (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; proof files read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Base/Proofs/MapM.lean",
+        "relationship": "foldlM_exists_ok_of_distinct, foldlM_ok_invariant_of_mem and foldlM_ok_of_mem: the fold tools behind the prefix-success construction and the first-failure localization.",
+        "title": "EthLib fold proofs (pinned fork)"
+      }
+    ]
+  },
+  "research_direction": "Operation-level replay and frame theorems for EthLib consensus transitions",
+  "schema_version": 3,
+  "title": "Replaying EthLib's inactivity update succeeds exactly under the two-bias score boundary, and fails at the first overflowing miss"
+}
