@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "leanSPHINCS 144-bit WOTS+C leaf rung of pq-ratchets PR 183 (2,024 B) in EthLib runFrame: exact leaf and digit-sum flag in 5,716 gas; reverts in 27 or 261",
+  "claim": "Selected theorem `SpxL.wots_runFrame`, over EthLib@7e6e4b91 at Fusaka (Osaka) with EthLib's Nat gas meter. `pgL` is the 2,024-byte runtime of pq-ratchets PR 183 (`wotsc144-stack-chain-mask`, the merged 5,716-gas frontier of target leansphincs-144bit-wotsc-leaf-evm, verifyWotsC144(bytes32,uint256,bytes32,uint256,bytes32[16])). For all call data d (size < 2^256) and any fresh EthLib frame of pgL with gas G: (1) if d has fewer than 644 bytes and G >= 27, runFrame ends reverted with empty output after exactly 27 gas; (2) if d has at least 644 bytes but fails argsOk (selector 0x1b2cacbb; low 112 bits of the seed, the message digest and the 16 chain values zero; adrs & 0xffffffff00000000ffffffffffffffff = 0; counter < 2^32) and G >= 261, it reverts with empty output after exactly 261 gas; (3) otherwise, if G >= 5,716, it returns after exactly 5,716 gas the two words (otsLeaf d, validSum): enc = keccak256(seed18 || adrs | 7 << 96 || msg18 || uint32 counter); digit_i = bits [254 - 2i, 256 - 2i) of enc; chain i starts at the top 18 bytes of chain value i and, for s = 0, 1, 2, is replaced by the top 18 bytes of keccak256(seed18 || adrs | i << 32 | s || y) when digit_i <= s; otsLeaf = keccak256(seed18 || adrs | 1 << 96 || end_0 || ... || end_15) with the low 112 bits cleared; validSum = 1 exactly when the 16 digits sum to 24, else 0. This is Reference.sol of the target, stated in Lean. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "First EthLib runFrame refinement of a deployed leanSPHINCS WOTS+C rung and the first of any pq-ratchets rung with unaligned memory: the runtime builds its 68-byte seed || ADRS || value buffer with MSTOREs at offsets 18, 45 and 50 and MSTORE8s at 49, and packs the 16 chain ends in 18-byte strides. The executor of PR 198/214/381 has only word-aligned MSTORE; this bundle adds MSTORE and MSTORE8 at any offset with memory growth, as byte splices of memory words with soundness against EthLib's memoryWrite, a splice node that drops covered splices (so 48 nested masked steps stay linear), and byte provenance through splices so each Keccak input is decided by the kernel as runs of word bytes. The branch-free selection y ^ ((y ^ h) & mask), with full-width masks on chains 0-3 and d - (s + 1) masks on chains 4-15, is proved equal to the reference step on the 18 kept bytes, and the ADRS bytes 27-31 are proved to be i<<32 | s under the forbidden-bit check. #441 and #546 refine field-arithmetic rungs (GF(2^128), KoalaBear^5) with aligned memory; M1-M5 (#344-#433) refine a different, self-written leanSPHINCS runtime.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-ratchets#183, wotsc144-stack-chain-mask (evgk)",
+      "relationship": "The object of the proof: its 2,024-byte runtime is embedded as pgL and run in EthLib. pq-ratchets accepted it with the evm-equivalence-v1 checker (symbolic execution with z3 against the reference bytecode), outside Lean."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#381 (pr-381-4ce1e3a93b76-10776e5d029d), using-system",
+      "relationship": "Dependency. Its selected revert_runFrame (SpxU.result.2.2) ends both reject paths in runFrame, and its kecU gives the any-length KECCAK256 step."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#198 and #214 (pr-198-5c038792450e-5d826af51e0a, pr-214-20e57052bed2-8cef7b3043cb), acastellana",
+      "relationship": "Used through #381: Pg, St, RW, Lead, Lead.trans, runE_frame, adv_of, the decoders, mb/fl and the step lemmas. ystep_sound and yrun_sound follow sstep_sound and srun_sound case for case."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#441 (pr-441-8e1cd137d07f-7e5b466da73a), using-system",
+      "relationship": "A merged runFrame refinement of another rung (GF(2^128) coset-8 fold). Its xstep_sound shape, push0L, retN and ret_runFrame are adapted with attribution."
+    },
+    {
+      "reference": "MuncleUscles/pq-ratchets#235 (misaka-eth), leansphincs-wotsc-upstream-discrepancy",
+      "relationship": "Research note that the enrolled reference is a reduced profile (v = 16, T = 24, 32-bit encoding), not upstream otsLeaf. This theorem states the reduced profile explicitly and makes no upstream claim; in it the leaf and the flag read the message and the counter only through the 16 digits."
+    },
+    {
+      "reference": "pq-ratchets baselines/leansphincs-144bit-wotsc-leaf-evm/Reference.sol (LeanSphincs144BitWotsCLeafReference)",
+      "relationship": "The specification the theorem restates: the require checks, enc, digits (enc >> (254 - 2i)) & 3, stepChain with keep = (s + 4 - d) / 4, packedEnds and the final leaf hash masked to 144 bits, validSum = (digitSum == 24)."
+    }
+  ],
+  "research_direction": "II-A / IV-I: EthLib-level refinement of deployed leanSPHINCS verifier bytecode (WOTS+C leaf) with byte-level memory.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/183",
+        "title": "leansphincs-144bit-wotsc-leaf-evm: 5,716 gas (stack chain mask)",
+        "authors": [
+          "evgk"
+        ],
+        "relationship": "The deployed runtime whose execution is formalized.",
+        "priority_evidence": "Merged and credited on pq-ratchets for target leansphincs-144bit-wotsc-leaf-evm."
+      }
+    ],
+    "discovery_basis": "Searched merged and open pq-evm-blueprints PRs (open 164, merged 286, 2026-12-10) for WOTS, leaf, runFrame and bytecode: WOTS+C PRs are wallet.yul lemmas or model-level (M4 #361); runFrame refinements cover only GF(2^128) and KoalaBear^5 rungs. The byte-splice executor, the generators (gen_segs.py, gen_inst.py) and every proof were written for this bundle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/wotsc144-leaf-pr183-evm-runframe.json",
+    "reproduce": "pnp check research/submissions/wotsc144-leaf-pr183-evm-runframe.json --lean (Policy v7, 6 checkers). Root over pr-381 (pr-214, pr-198 below). The 1,143-instruction accept run, the 8- and 84-instruction reject runs, the 50 Keccak input layouts and the JUMPDEST walk are decided by decide +kernel."
+  },
+  "dependencies": [
+    {
+      "id": "pr-381-4ce1e3a93b76-10776e5d029d",
+      "use": "rejectL1 and rejectL2 apply the selected theorem SpxU.result.2.2 (revert_runFrame) to the Lead from pc 0 to the REVERT; kecA wraps its kecU for KECCAK256 of 68, 72 and 338 bytes; the run plumbing comes from pr-198/pr-214 in its closure.",
+      "importance": "It is the credited REVERT and any-length KECCAK256 step for this executor family; without it neither reject half has a runFrame statement and no hash input could be read, and its closure supplies the Lead/RW/runE machinery."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent wrote the byte-splice executor extension and its soundness proof, the provenance and run lemmas, the generators, the ADRS, mask, digit and checksum lemmas and the runFrame theorem, and ran the Policy v7 checks locally. The step lemmas and run plumbing are acastellana's (PR 198, 214); the REVERT and KECCAK256 steps are PR 381's; push0L, retN and ret_runFrame are adapted from PR 441 with attribution. The runtime is evgk's (pq-ratchets PR 183)."
+  },
+  "limitations": "(1) runFrame level: a fresh Fusaka frame of pgL (pc 0, empty stack and memory, running) with EthLib's Nat gas meter, not processMessage under every honest meter or fork. (2) Gas hypotheses: G >= 27, 261 or 5,716; out-of-gas frames are not described. (3) Keccak-256 is EthLib's keccak, opaque here; no hash property is used. (4) The specification is the enrolled reduced WOTS+C profile of Reference.sol (v = 16, T = 24, 3 steps per chain, 32-bit encoding), which pq-ratchets #235 shows differs from upstream leanSPHINCS; no upstream or security claim is made. (5) Fixed bytecode: PR 183's rung only. (6) Revert payloads are empty."
+}
