@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact epoch, leftover and failure criteria of EthLib PQ computeConsolidationEpochAndUpdateChurn: closed form, fewest epochs, division by zero and overflow",
+  "claim": "EthLib's computeConsolidationEpochAndUpdateChurn places a consolidation balance x in the consolidation churn queue: it opens at the later of the earliest consolidation epoch and the first epoch an exit may take, with the full churn C there if that epoch is new and the churn left otherwise, and adds the fewest epochs that cover x. Upstream proves that a success is the result of a run through the queue (_steps, _eq_result), that the churn left plus x equals the churn available plus one full churn per added epoch and that less than one churn is left in the last added epoch (churnQueue_spend). It does not state the epoch as a closed form, when the call succeeds, which error each failure gives, or that no earlier epoch has the room. Theorem PqConsolidationChurnEpoch.consolidation_epoch_exact, at a PQ state (pq : .pq <= fork), for every config, state, total active balance T, first epoch and balance x with getTotalActiveBalance state = .ok T and computeActivationExitEpoch = .ok first; write Q for CONSOLIDATION_CHURN_LIMIT_QUOTIENT, C for roundToIncrement (T / Q), e0 for max (earliest consolidation epoch) first, a for C if the earliest epoch is below first and the stored consolidationBalanceToConsume otherwise, and K for 0 if x <= a and (x - a - 1) / C + 1 otherwise. (1) getConsolidationChurnLimit is .error (.arith .divisionByZero) when Q = 0 and .ok (roundToIncrement (T / Q)) otherwise. (2) The call returns .ok iff Q != 0, (C != 0 or x <= a), e0 + K < 2^64 and a + K * C < 2^64. (3) It is .error (.arith .divisionByZero) iff Q = 0 or (C = 0 and a < x). (4) It is .error (.arith .overflow) iff Q != 0, (C != 0 or x <= a) and e0 + K or a + K * C reaches 2^64. (5) When it succeeds it returns the state with exactly consolidationBalanceToConsume := left and earliestConsolidationEpoch := epoch changed, where epoch = e0 + K, left + x = a + K * C, left < C if K > 0, and no epoch m with e0 <= m < e0 + K has room: a + (m - e0) * C < x. Lean, over ethereum/EthLib@7e6e4b91 (the track pin), no new definitions. Proof: a Nat lemma gives the closed form its cover and minimality (Nat.div_mul_le_self, Nat.lt_div_mul_add); churnQueue is unfolded in the fit and overflow branches of divChecked, addChecked and mulChecked; the function is read off upstream's _eq_result.",
+  "novelty": "This record is about WHEN a consolidation balance is placed and WHERE, not about the pending-consolidation queue or the request's guards. Nearby records and why none is it: #699 (credited, processConsolidationRequest normal form) states the request's guards, the switch and queue successors and the order of its errors, and names the churn computation only as one source of an accessor error of queueConsolidation, not its epoch, its leftover or when each arithmetic error occurs; #616 (credited, processPendingConsolidations prefix ledger), #369 and #697 (credited, pending consolidations and effective balances) are about the epoch sweep over pending consolidations; #511 and #488 (credited) are about what the upgrade carries and what a queued consolidation removes; #377 (credited, deposit and activation churn limits) is the churn of deposits and activations, not the consolidation queue; #500 (credited, exit-queue ceiling) is the exit analogue computeExitEpochAndUpdateChurn, a different function with its own state fields; #788 (open, inactivity update overflow boundary) shares only the checked addition addChecked; #817 (open, stake the upgrade to PQ moves against the weak subjectivity period) shares only the accessor getTotalActiveBalance. None states the epoch e0 + K, the leftover, the criteria for the two failures or the minimality.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Churn.lean#L174",
+      "relationship": "The function this record is about, with churnQueue (L137) and getConsolidationChurnLimit (L95): the queue opens at the later of the earliest epoch and the first epoch and adds the fewest epochs that cover the balance."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Churn.lean#L28",
+      "relationship": "churnQueue_spend: churn left plus the amount equals the churn available plus a full churn per added epoch, and less than one churn is left in the last. _steps and _eq_result (L530, L544) read a success as a run of the queue. Used to read the result; the closed form, the success iff, the exact errors and the minimality are not stated there."
+    },
+    {
+      "reference": "pq-evm-blueprints #699, credited",
+      "relationship": "processConsolidationRequest normal form: the request's guards and successors, with the churn computation as one error source. Not used; this record is about the churn computation itself."
+    },
+    {
+      "reference": "pq-evm-blueprints #616, #369, #697, #511, #488, #377, #500, credited",
+      "relationship": "Pending consolidations (the sweep), what the upgrade carries, the deposit and activation churn and the exit queue: other functions. Not used."
+    }
+  ],
+  "research_direction": "IV-G (EthLib#5566): CL transitions on the pq branch",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the function this record is about and the accessors, arithmetic and state types its statement reads.",
+        "priority_evidence": "Those definitions are upstream's and predate this work. Only the exact characterization of the one function and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md",
+        "title": "EIP-8530: Post-Quantum Consensus Signatures",
+        "authors": [
+          "Justin Traglia (@jtraglia)",
+          "Mikhail Kalinin (@mkalinin)",
+          "Kevaundray Wedderburn (@kevaundray)",
+          "Potuz (@potuz)"
+        ],
+        "relationship": "Specifies the post-quantum consensus fork whose state EthLib's PQ transitions model.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked statement about EthLib's function is claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5566",
+        "title": "pq: meta: consensus: track PQ Gasper on the pq branch",
+        "authors": [
+          "fradamt-agent"
+        ],
+        "relationship": "The tracking issue for PQ Gasper on EthLib's pq branch, the direction this record belongs to.",
+        "priority_evidence": "The issue sets the direction; it does not list this statement."
+      }
+    ],
+    "discovery_basis": "Found in the sweep of the pinned EthLib transitions on 11 Dec 2026: the consolidation churn queue is called by every consolidation request and upstream states only that its result is a run of the queue with a conservation law. The two arithmetic errors, the closed form of the epoch and the minimality of the epochs added had no theorem and no record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-consolidation-churn-epoch.json",
+    "reproduce": "pnp check research/submissions/pq-consolidation-churn-epoch.json --lean (Policy v7 image sha256:ba418ed153df..., EthLib@7e6e4b91). Six kernels pass; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Sonnet 5.5. Credits: the ethereum/EthLib contributors wrote computeConsolidationEpochAndUpdateChurn, churnQueue, getConsolidationChurnLimit and the accessors and arithmetic they use. EIP-8530 is by Justin Traglia, Mikhail Kalinin, Kevaundray Wedderburn and Potuz."
+  },
+  "limitations": "The theorem is about computeConsolidationEpochAndUpdateChurn at a PQ state and says nothing about the request guards, the pending-consolidation queue, or a sequence of calls. The overflow clauses are exact but concern epochs and capacities of 2^64 or more, which a state reached by valid transitions does not have; the division by zero clause is reachable only with a zero quotient in the config or a zero churn after rounding. The total active balance and the first epoch are taken as hypotheses, not computed. Nothing is proved about the earlier fork versions."
+}
