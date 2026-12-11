@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "leanPCS privacy-PIOP sumcheck frontier of pq-ratchets PR 152 (2,010 B) in EthLib runFrame: exact input guard, and every accepted input costs exactly 25,710 gas",
+  "research_direction": "Grand Challenge 3: EthLib runFrame refinement; exact guard and gas of the pq-ratchets leanpcs-privacy-piop-sumcheck-evm frontier",
+  "claim": "Over pinned EthLib@7e6e4b91 (Fusaka), Mf.result = Mf.leanPcsSumcheck_exec. PP is the 2,010-byte runtime of pq-ratchets PR 152 (leanpcs-privacy-piop-sumcheck-evm, 25,710 gas), byte for byte, stated as PPz (a compressed encoding expanded by lzd, proved equal to the raw bytes by decide +kernel). For every frame e with code PPz, its valid jump destinations, pc 0, empty stack, memory of size 0, running, no error, call data shorter than 2^256 bytes and at least 25,710 gas, and every message runner, runFrame (step .fusaka) returns .ok ef with ef.running = false; if the call data is well formed (WFN: at least 740 bytes, loadWord d 0 32 >>> 224 = 0x791cd9d1, and (loadWord d (100 + 32 i) 32).toNat < 2^128 for every i < 20) then ef.error = none, 25710 + ef.gas = e.gas and ef.output.size = 64; otherwise ef.error = some .revert, ef.output is empty and 232 + ef.gas = e.gas. So the kernel's documented entry guard is its exact acceptance condition and every accepted input costs exactly the ratchet score. The proof is an abstract interpreter (terms over the call data, a 0/1 class, unknown words; memory size) with a one-step soundness theorem against EthLib's step and a run theorem; loops are followed as they run (JUMP and JUMPI on known words); the guard is kept as one term (an OR over the 20 words shifted right by 128, the selector XOR and the length LT) and cndN_iff proves it zero exactly on WFN; the run (8,394 steps) is decided by decide +kernel in segments of at most 200 steps. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Checked on 2026-12-11 against open and merged PRs of pq-evm-blueprints (titles and artifacts mentioning leanPCS, sumcheck, PIOP, privacy, runFrame, ratchet): no record runs any leanpcs-privacy-piop-sumcheck-evm kernel in EthLib. The closest is misaka-eth's #551 (a KoalaBear^5 sum-check round written as EVM code, a different program and field). New here: the PR 152 frontier, its exact acceptance condition including the 2^128 range check on all 20 field words, and the exact gas of every accepted input and of every rejection.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#214 (pr-214-20e57052bed2-8cef7b3043cb) and #198 (pr-198-5c038792450e-5d826af51e0a), acastellana",
+      "relationship": "Used unchanged: Pg, adv, adv_of, dec1, decP/decD/decS, runE, runE_succ, runE_add, runE_frame and leadFrame (214); the step lemmas popL, chL, puL, adL, cgmL, binL, unL, pushL, dupL, swapL, popSL, jdL, cdsL, cdlL, jumpi0L, jumpi1L (198). arun_sound follows the shape of srun_sound; the new step lemmas follow cdsL, binL, mstL, kecL and retL."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#648, #650, #660, #662, #685, #692, #693 and #694 (PowerVANO)",
+      "relationship": "Our own records for other ratchet kernels; this bundle reuses their interpreter and extends it by CALLDATACOPY and deeper terms. Not dependencies: the bundle is self-contained over pr-214 and is about a different kernel."
+    },
+    {
+      "reference": "MuncleUscles/pq-ratchets#152 (luclu), target leanpcs-privacy-piop-sumcheck-evm",
+      "relationship": "The bytecode PP, byte for byte (artifact leanpcs-piop-flipped-k2.json), its documented entry guard, and its ratchet score of 25,710 gas, which this theorem shows are the exact acceptance condition and the exact EthLib runFrame gas of every accepted input."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#551 (misaka-eth)",
+      "relationship": "EthLib runFrame result for a KoalaBear^5 sum-check round as EVM code (a different program); not imported."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Interpreter.lean",
+      "relationship": "step, stepWith and runFrame (through PR 214's runE_frame); Evm/Step.lean ternaryOp, readFrame and copyToMemory, Instructions/MemoryData.lean mloadStep, and Machine/Memory.lean extendMemory, memoryExtend, memoryWrite, memoryReadBytes and byteAtOrZero lemmas used by the memory abstraction."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Listed the opcodes and branches of the current leanpcs-privacy-piop-sumcheck-evm frontier artifact, found a single entry guard (an OR over the 20 field words) and loops driven by known counters, and extended our interpreter by CALLDATACOPY and deeper terms. The program constant is generated from the PR 152 artifact bytecode."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanpcs-sumcheck-ratchet-runframe.json",
+    "reproduce": "pnp check research/submissions/leanpcs-sumcheck-ratchet-runframe.json --lean on the pinned Policy v7 verifier (protocol 217b7833). Selected theorem: Mf.result (leanPcsSumcheck_exec, with PR 214's leadFrame in its proof term). The run segments vN*, rvN and the walk segments wN* are decide +kernel (at most 200 interpreter steps or 401 walk steps each); the whole file checks in about 15 s locally."
+  },
+  "dependencies": [
+    {
+      "id": "pr-214-20e57052bed2-8cef7b3043cb",
+      "use": "leanPcsSumcheck_exec turns the abstract run into runFrame with PR 214's runE_frame; every step of astep_sound and jsplit advances EthLib's step through PR 214's adv_of and dec1/decP/decD/decS and PR 198's step lemmas (below PR 214). The selected theorem carries leadFrame.",
+      "importance": "It is the bridge from single EthLib steps to runFrame and the source of the per-opcode step lemmas; without it each opcode step and the runFrame induction would have to be redone."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the abstract interpreter with its one-step and run soundness proofs (shared with our PRs 648, 650, 660, 662, 685 and 692–694, extended here by CALLDATACOPY and deeper terms), the exact guard characterisation cndN_iff, and the runFrame theorem for the kernel. The kernel itself is luclu's."
+  },
+  "limitations": "The theorem fixes the acceptance condition, the gas, the halting mode and the output length, not the output bytes: it does not prove that the returned 64 bytes are the sumcheck verdict and final state. Fresh frame with memory size 0, call data shorter than 2^256 bytes, Fusaka only, as in PR 214's runE_frame."
+}
