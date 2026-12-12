@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8037 reservoir meter is a two-counter machine across nested calls, reverts and halts",
+  "claim": "Proves `EthLibReservoirTwoCounter.stateGasMeter_twoCounter` over the pinned EIP-8037 `StateGasMeter` of `ethereum/EthLib@7e6e4b91` (axioms propext, Classical.choice, Quot.sound). Call frames are lists of steps, run by mutually structural `step`/`run` (execution charge, state charge, state refill, revert, and a call that pays `gas` and runs a nested list), run with exactly the pinned meter operations in the order of the interpreter: `charge`, `chargeState`, `refill`, `halt` on a failed charge, `restore` on a revert, `enter` (drain plus `start`) for a call, and `absorb caller child succeeded` after the child has rolled back. The six-field meter, through any nesting, is shown to be exactly a two-counter machine `astep`/`arun` over the gas held `H` (gas left plus spill) and the net state gas `U` of a frame with reservoir grant `r`: the meter is always `meterOf r ⟨H, U⟩`, with gas left `H - (U - r)⁺`, reservoir `(r - U)⁺`, spill `(U - r)⁺`, baseline and grant `r`, nothing committed. In the machine, execution gas `a` fits iff `a + (U - r)⁺ ≤ H`, state gas `a` fits iff `U + a ≤ H + r`, a refill lowers `U`, a call passes the grant `(r - U)⁺` to its child, a child that succeeds adds its two counters to the caller, a child that fails returns only its held gas and leaves `U` unchanged, and a frame that fails ends with `U = 0`. Consequences proved: from any fresh frame `StateGasMeter.start gas r` the final meter satisfies `Repaid` (reservoir or spill empty) at every depth, including after failed children; its `stateGasUsed` equals `U`; a failed frame has `stateGasUsed = 0` and reservoir `r`; and (supporting theorem `run_refill_state`) moving a refill ahead of a state charge that fits gives the same final meter. Per-operation lemmas give each pinned operation in closed form on `meterOf`.",
+  "novelty": "EthLib@7e6e4b91 `Proofs/Evm/Gas/StateGas.lean` proves one-step facts: each charge and refill keeps `Repaid` when it holds, `refill_chargeState` under `Repaid`, and `repaid_absorb` only for a child that succeeded (`absorb ... true`). It has no statement about a failed child, about runs of more than one step, or about nesting, and no closed form of the meter. This submission proves the invariant and the exact closed form for whole call trees, including the failed-child merge, which needs the separate fact that a failed frame ends at `U = 0` with reservoir equal to its grant. It also characterizes feasibility of every charge by two linear conditions in `H` and `U`. No merged pq-evm-blueprints submission mentions the reservoir, `chargeState`, `refill` or `absorb` of EIP-8037 (searched the research branch on 2026-12-10). The only merged submission over a general meter, `honest-meter-processmessage-subset-lift`, lifts Nat-gas runs of an opcode subset to any lawful meter and does not describe the reservoir's state.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/StateGas.lean",
+      "relationship": "Pinned EIP-8037 StateGasMeter and its operations, imported directly; this result proves new properties of their composition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Gas/StateGas.lean",
+      "relationship": "Pinned one-step lemmas (Repaid, refill_chargeState, repaid_absorb for a successful child); this result composes over call trees, adds the failed-child case, and gives the closed form."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/Child.lean",
+      "relationship": "Pinned incorporateChild merges a child with GasMeter.absorb caller child succeeded, the merge the model uses."
+    },
+    {
+      "reference": "research/submissions/honest-meter-processmessage-subset-lift.json",
+      "relationship": "Credited lift of Nat-gas runs to any lawful meter; does not describe the EIP-8037 reservoir, spill or their closed form."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8037#transaction-level-gas-accounting-reservoir-model",
+      "relationship": "Normative EIP-8037 reservoir model that the pinned meter formalizes."
+    }
+  ],
+  "research_direction": "EIP-8037 state gas reservoir (Glamsterdam meter): exact two-counter semantics across nested calls and reverts.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/StateGas.lean",
+        "title": "EthLib Execution Evm Gas: StateGas",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Directly imported upstream definitions; the call-tree model, the two-counter machine, all theorems and proofs are original to this submission.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8037#transaction-level-gas-accounting-reservoir-model",
+        "title": "EIP-8037: State Creation Gas Cost Increase",
+        "authors": [
+          "EIP-8037 authors"
+        ],
+        "relationship": "Normative reservoir model that the upstream meter formalizes.",
+        "priority_evidence": "Cited by the pinned upstream module."
+      }
+    ],
+    "discovery_basis": "Read EthLib@7e6e4b91 StateGas.lean, its proof module, and the call code (callerFrame, MessageCall rollback and exhaust, incorporateChild), noticed that the upstream invariant is proved for successful merges only, and found the closed form by solving the invariant reservoir - spill = grant - U with reservoir or spill empty. Proofs written for this submission and checked locally with Lean 4.36.0 against EthLib@7e6e4b91."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8037-reservoir-two-counter.json",
+    "reproduce": "Run `pnp check research/submissions/eip8037-reservoir-two-counter.json --lean` on the pinned Policy v7 verifier; selected theorem `EthLibReservoirTwoCounter.stateGasMeter_twoCounter`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE4077390fc54DE126a64F57aEFDcCDC36646893d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Defined the call-tree run over the pinned EIP-8037 meter and the two-counter machine, and proved their exact equivalence and its consequences, written by an AI agent (Claude Code) acting for the wallet owner."
+  },
+  "limitations": "The call-tree run is a model built from the pinned meter operations, not the full interpreter: it abstracts call pricing (a call pays `gas` and passes exactly `gas`, with no 63/64 rule or stipend), omits calls that run no message (`credit`) and commits (used only by the top frame for EIP-7702 delegations), and treats steps as given rather than produced by bytecode. It says nothing about which state charges an instruction makes. It does not cover the frame-transaction meter of EIP-8141 (`FrameGasMeter`)."
+}
