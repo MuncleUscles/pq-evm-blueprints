@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7002/7251: exact FIFO service deadlines and output bytes across system calls",
+  "claim": "For the pinned withdrawal and consolidation predeploys, the selected theorem proves a temporal FIFO service guarantee over actual EthLib systemCall executions, including their committed block storage. It handles both contracts in one result: capacity 16 / record width 76 bytes for EIP-7002 and capacity 2 / width 116 bytes for EIP-7251.\n\nGiven a Pectra-or-later fixed fork, initial deployed code, bounded counters at each service opportunity, an explicit no-wrap storage extent, and arbitrary successful additions between calls, it constructs the successful native call outputs. Intervening storage must equal the fold of afterAdd with exactly 3 or 4 words per request; every prefix of the fold has a checked extent preventing request slots from wrapping into metadata or earlier records. Intervening execution must preserve the contract code.\n\nFor every k, the concatenation of the first k actual output byte arrays, truncated at the initial backlog byte length, equals the bytes of exactly the first min(initialLength,k*capacity) original records in their original order. For each original zero-based position j, call j/capacity emits that original record at byte interval [(j%capacity)*width, (j%capacity+1)*width). Thus its one-based service deadline is floor(j/capacity)+1, independently of the number and contents of later safely appended requests. Before that call the cumulative capacity is at most j, so that service position cannot yet have been reached. All original records are emitted within ceil(initialLength/capacity) service calls.\n\nThe proof derives append preservation from concrete afterAdd slot writes and derives dequeue from the existing bytecode refinement. It accounts for head/tail reset when the queue empties; it does not assume globally increasing indices or abstract FIFO as a premise. Native calls succeed with no EVM error, and each committed output preserves code availability and bounded dequeue counters.",
+  "novelty": "Standard FIFO arithmetic is not claimed as new mathematics. The contribution is its verified connection to EIP-7002/7251 storage layout, actual systemCall byte outputs, committed block states and safe intervening request additions. The new selected result composes the pinned single-call refinements into an exact per-request temporal and byte-offset guarantee.\n\nPrior-art research on 2026-12-12 checked the pinned RequestQueue/WithdrawalRequests/ConsolidationRequests modules, current research through 76af5780a96517100e2e2fdcd7ceb9493adfafef, open blueprint PRs and archived records, and upstream EthLib queue/system-call activity. Upstream #1833/#1815 and #4861/#4869/#4887 provide or refactor single-call dequeue refinement; they do not state arbitrary-arrival multi-call service deadlines or original-prefix output bytes. Blueprint #579 concerns one-block FIFO settlement of the consensus builder-withdrawal queue, a different queue. The CL pending-consolidation ordering result also concerns validator state across PQ, not these EL storage queues. Bounded keyword searches found no direct duplicate; this is not an exhaustive literature claim.\n\nAll storage locality, append, sequence and byte-composition lemmas needed for the guarantee are included in one contribution, with no credited bundle imports.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/RequestQueue.lean",
+      "relationship": "Reuses afterAdd, afterDequeue, dequeued, Bounded and generic systemCall refinement. Adds no-wrap record locality, composition over additions, and temporal service results."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/WithdrawalRequests.lean",
+      "relationship": "Imports the EIP-7002 concrete record encoding and native single-call bytecode refinement unchanged, then derives multi-call exact output positions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/ConsolidationRequests.lean",
+      "relationship": "Imports the EIP-7251 encoding and single-call refinement unchanged; handles its four storage words, 116-byte records and capacity two."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/579",
+      "relationship": "Related FIFO work for the consensus builder-withdrawal queue within one block. It does not refine these two EL request contracts or bound multi-call service."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/4869",
+      "relationship": "Prior single-call request-contract proof work, acknowledged as the refinement foundation; no claim of independently proving that bytecode execution."
+    }
+  ],
+  "research_direction": "EthLib execution-layer request-contract bytecode refinement: FIFO across safe additions and exact service deadlines",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/745181a246d369f417fdf1f5bc07ca01a494bd68/EIPS/eip-7002.md#system-call",
+        "title": "EIP-7002: Execution layer triggerable withdrawals",
+        "authors": [
+          "Danny Ryan",
+          "Mikhail Kalinin",
+          "Ansgar Dietrichs",
+          "Hsiao-Wei Wang",
+          "lightclient",
+          "Felix Lange"
+        ],
+        "relationship": "Normative request enqueue/dequeue rules, three storage words, record encoding and maximum sixteen per system call.",
+        "priority_evidence": "Read the pinned EIP request-contract operations and system-call queue processing alongside the pinned EthLib implementation."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/745181a246d369f417fdf1f5bc07ca01a494bd68/EIPS/eip-7251.md#system-call",
+        "title": "EIP-7251: Increase the MAX_EFFECTIVE_BALANCE",
+        "authors": [
+          "mike (@michaelneuder)",
+          "Francesco (@fradamt)",
+          "dapplion",
+          "Mikhail (@mkalinin)",
+          "Aditya (@adiasg)",
+          "Justin (@justindrake)",
+          "lightclient",
+          "Felix Lange"
+        ],
+        "relationship": "Normative consolidation-request enqueue/dequeue rules, four storage words, 116-byte records and maximum two per system call.",
+        "priority_evidence": "Read the pinned consolidation request-contract operations and queue storage layout."
+      }
+    ],
+    "discovery_basis": "Read pinned definitions, bytecode refinement and state-commit lemmas. Separately proved generic arbitrary-arrival FIFO service, concrete slot separation/no-wrap append preservation, exact byte concatenation, and transport to native systemCall traces. Compiled the combined Lean development against the exact verifier image. Novelty searches distinguish the EL request queues from CL builder withdrawals and pending consolidations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7002-7251-fifo-service.json",
+    "reproduce": "Run pnp check research/submissions/eip7002-7251-fifo-service.json --lean with pinned Policy v7 tools. The selected theorem RequestQueueService.systemCall_fifo_service contains actual native calls, original-prefix output bytes and each original record's service-call byte interval."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.1-sol",
+      "harness": "codex",
+      "effort": "ultra"
+    },
+    "contributions": "The contributor directed Codex to research the target, implement and verify the full composition. Two Codex child agents developed and reviewed the generic queue/byte lemmas and concrete storage locality/append lemmas. The main agent connected them to native systemCall and committed block states. Existing EthLib CC0 definitions and single-call bytecode refinement are imported unchanged and attributed above."
+  },
+  "limitations": "Conditional EL service guarantee, not canonical-chain or CL liveness: indices count consecutive successful service opportunities, and interpretation as block latency requires one such call in each indexed block. The fixed fork is Pectra or later. Deployed code must initially match the pinned predeploy and intervening execution preserve it. Counter boundedness is required at each opportunity; safe prefix-fold extent bounds prevent address wrap. The theorem models successful additions using native afterAdd and assumes the next storage equals those additions; it does not prove fee payment, transaction inclusion, or user-call admission. New arrivals may keep the queue nonempty after all initial records are emitted. It proves EL request bytes, not validator withdrawal or consolidation acceptance by consensus. No cryptographic, gas-optimization, PQ migration or enrolled milestone claim is made."
+}
