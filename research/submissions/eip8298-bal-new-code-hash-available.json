@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8298/7928): every new_code_hash in a block access list names bytecode held before the block or recorded at a lower index (formal)",
+  "claim": "Theorem `Eip8298BalAvailability.eip8298_bal_new_code_hash_available` (dependencies [], only EthLib definitions in its statement; imports EthLib.Execution.Proofs.Blocks.BodyFollow, EthLib.Execution.Proofs.Transactions.FrameSteps, EthLib.Execution.Proofs.Evm.Call.CodeOrigin, EthLib.Execution.Proofs.Evm.Instructions.SetCodeFrom, EthLib.Execution.Proofs.Transactions.KeepsNonceOrCode, EthLib.Execution.Proofs.Transactions.Codes) over ethereum/EthLib@7e6e4b91 (pq). From Hegota, take a block with stateTransition chain block checkSeal = ok post, under exactly the premises of EthLib's stateTransition_rebuild_of_wipeAllowed (nonce manager ready for keyed nonces, IndicatorsApartIn, every pre-block code under its Keccak-256 hash, DelegationsHaveNonce, fewer than 2^32-1 transactions, wipes allowed). Then the body output whose builder.build the header's blockAccessListHash commits to satisfies: for every entry of that list and every CodeChange c of it with c.codeHash = some h (EIP-8298's form [index, b\"\", new_code_hash] for code that SETCODEFROM adopted), either (1) some account holds code hash h in the state before the block, or (2) some entry of the same list has a two-element code change c' (c'.codeHash = none) with c'.index < c.index and keccak256 c'.code = h, or (3) h is the hash of an EIP-7702 delegation indicator (keccak256 (delegationIndicator d)). Case (3) needs a Keccak-256 second preimage of an indicator, since a valid SETCODEFROM source holds code not starting with 0xef. So no adopted hash refers to bytecode recorded at the same or a higher block access index, the rule of EIP-8298 section Block-Level Access Lists. Proof: an invariant of each call's state relative to the set S of hashes available at its position (codes under their hashes; every account not created by the call or by an earlier call at its position (txEnv.createdEarlier) holds no code or a hash in S; pending and adopted hashes nonempty in S), kept by EthLib's StepRules for every step, by a custom creation case (step_eq_child_deployable: a deposit never lands on an adopter, tracked by nonces), through processMessage_rel_byKind, processTransaction (authorizations set indicator hashes; Hegota deletes nothing) and processFrameTransaction (EthLib's frame loop replayed with rollbacks that keep the block and created accounts), system calls, withdrawals and EIP-8253 nonces. The builder records an adopted hash at the current position only for an adopter of the call; at each new position EthLib's Tracks (code FieldTracks) puts every account's hash before the block or at a lower position. The body follows EthLib's applyBody_tracks. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EIP-8298 (section Block-Level Access Lists) requires that the bytecode behind new_code_hash be in the pre-block state or in the new_code of a code change at a lower block access index; EIP-8189 snap sync relies on it. EthLib@7e6e4b91 builds the hash form (AccessListBuilder adoptedCodeChanges) and proves that the list rebuilds the code hashes after the block (stateTransition_rebuild), and that every code hash comes from the block or from a write within one transaction (CodeOrigin), but nothing places the bytecode behind an adopted hash at an earlier position; CodeOrigin even allows a hash written in the same transaction. Upstream EthLib pq HEAD has no such statement. On this track no PR touches EIP-8298 block access lists: #620 (ours) is immutability of SETCODEFROM-free code, #448 ECDSA retirement, #267 abstract pending-hash algebra; #565/#601 (ours) are EIP-7928 reads of proof frames / ECRECOVER, not code changes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/AccessListRebuild.lean",
+      "relationship": "stateTransition_rebuild and applyBody_tracks: the list rebuilds code hashes; the body induction here follows applyBody_tracks (its helpers are private) and reuses Tracks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/BodyFollow.lean",
+      "relationship": "stateTransition_rebuild_of_wipeAllowed premises and keepsFollowable_rebuildReady, reused verbatim to discharge the builder's Followable obligations."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/AccessListBuilder.lean",
+      "relationship": "recordAccountWrite_adopted_at / _code_at: what one account write records; lifted here to a whole call (RecordsFrom)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/CodeOrigin.lean",
+      "relationship": "Per-transaction origin of code hashes (block hash, read account, or written code); the invariant here is finer (excludes written codes for non-created accounts) and is lifted to the block and its list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameSteps.lean",
+      "relationship": "Frame-transaction step framework; its loop is replayed with a rollback that also knows the block and created accounts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/620",
+      "relationship": "Ours: SETCODEFROM-free code is immutable (pending-code premise of the storage invariant); different property, no block access list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "ECDSA retirement permanence over EthLib chains; no statement about access lists."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#block-level-access-lists",
+      "relationship": "Normative availability rule formalized here, in the revision that EthLib@7e6e4b91 implements."
+    }
+  ],
+  "research_direction": "IV-H / EIP-8298 x EIP-7928: code adopted by SETCODEFROM in block access lists and the bytecode availability that sync needs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8298 at 06f4e92 (SETCODEFROM, Deferred Effect, Block-Level Access Lists) and EIP-7928; EthLib@7e6e4b91 SetCodeFrom (validSource, runsOwnCode), Tracker, AccessListBuilder/Follow/Rebuild, BodyFollow, CodeOrigin, FrameSteps, StepRules, Call/Run; checked EthLib pq HEAD 620cda689 and all pq-evm-blueprints PR titles for 8189/8298/SETCODEFROM/adopt/BAL/7928."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8298-bal-new-code-hash-available.json",
+    "reproduce": "pnp check research/submissions/eip8298-bal-new-code-hash-available.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports, inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, designed the invariant, proved the step, message, transaction, frame-transaction, builder and body lemmas, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0); the body induction and the frame loop re-run EthLib's applyBody_tracks and FrameSteps proofs (private there) with the extra invariant."
+  },
+  "limitations": "(1) Case (3) of the conclusion (an indicator hash) is not excluded: it needs a Keccak-256 second preimage of a delegation indicator among stored or deposited codes, which the theorem does not assume away. (2) The premises are those of EthLib's stateTransition_rebuild_of_wipeAllowed (incl. hash-consistent pre-block codes, IndicatorsApartIn and allowed wipes); only Hegota and later, only successful transitions. (3) Case (1) names an account that holds h before the block, not that the node's downloaded ranges include it; EIP-8189's GetByteCodes caveat for changed holders is outside the statement. (4) The statement is about EthLib's builder and its build at 7e6e4b91 with EIP-8298 at 06f4e92 (own-code rule); EIPs master and EthLib pq HEAD (EIP-7851 SETSELFDELEGATE) moved on. (5) Codes recorded at a lower index are named by their Keccak-256 hash equality; that the bytes behind a two-element change are the bytes a node stores is EthLib's rebuild result, not restated."
+}
