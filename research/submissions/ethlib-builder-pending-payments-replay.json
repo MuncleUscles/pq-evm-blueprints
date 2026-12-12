@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Replaying EthLib's EIP-7732 builder pending payments step: two applications empty every payment, the third exposes the exact quorum-zero batch",
+  "claim": "Proves processBuilderPendingPayments_replay in Lean 4.36.0 (imports EthLib.Consensus.Proofs.Transition.BuilderPayments and EthLib.Consensus.Proofs.Builders; no credited dependencies) over EthLib at the pinned fork. EthLib proves the one-step specification processBuilderPendingPayments_spec, the success form processBuilderPendingPayments_eq_ok_of_quorum and the frame processBuilderPendingPayments_eq, but it does not state what the epoch step does on its own output. This proof shows the replay always succeeds twice more with the same quorum: the quorum threshold is invariant because it reads only the slot and validator registry, never the withdrawal queue or pending payments being written. After the second application the withdrawal queue is exactly the original queue, then the released payments of the old previous epoch, then the released payments of the old current epoch (the drop of the first SLOTS_PER_EPOCH entries), each filtered by the same quorum, and every one of the 2*SLOTS_PER_EPOCH payment positions is BuilderPendingPayment.empty. The third application keeps every payment empty and appends exactly SLOTS_PER_EPOCH empty withdrawals if the quorum is zero, and nothing otherwise; so the third state equals the second exactly when the quorum is nonzero or an epoch has zero slots. Under preset.PaymentQuorumPositive (which EthLib proves for the mainnet and minimal presets) the state after two applications is therefore already a fixed point. The proof also gives the exact one-step identity criterion: processBuilderPendingPayments state gloas = .ok state exactly when every payment is already empty and the degenerate quorum-zero, positive-slot case is absent. Slot, validators and balances are unchanged throughout.",
+  "novelty": "No credited Blueprints record mentions processBuilderPendingPayments, shiftPayments or releasedPayments, and no open pull request on research treats this operation; the neighbouring open EIP-7732 work is bid re-recording and parent-payment settlement, which settle or overwrite individual payments rather than replay the epoch step. EthLib's own BuilderPayments proofs characterize one step (released first half, shifted payments, frame) and its debt proofs use the shift only inside owed-amount invariants, without a replay, collapse, fixed-point or identity statement. The new content is the exact multi-step normal form: quorum invariance under the step's own writes, the second release identified as the old current epoch rather than an abstract shifted list, complete emptying after two shifts, the sharp quorum-zero obstruction to idempotence (a full batch of empty withdrawals on every further application), the fixed-point criterion, and the one-step identity criterion. This differs from the credited replay records by mechanism: the sync committee update collapses by rotation plus a deterministic redraw, the RANDAO replay is an involution, and the eth1data replay turns on a threshold flip; here a two-epoch payment window drains in exactly two steps and only a degenerate zero quorum keeps appending empty withdrawals.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited pq-epoch-builder-payment-schedule)",
+      "relationship": "Closest credited neighbour by subject: when PQ epoch builder-payment settlement commutes with effective-balance refresh, comparing two orders of adjacent passes and their quorums. It does not replay processBuilderPendingPayments on its own output, empty the payment window, or characterize the fixed point and identity cases."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited ethlib-sync-committee-updates-collapse)",
+      "relationship": "Closest credited neighbour by shape: operation-level replay collapsing in at most two steps. That collapse is rotation plus a deterministic redraw with balances and queues untouched; the builder payments replay drains a two-epoch window into the withdrawal queue and has a quorum-zero case that never reaches a fixed point."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/905",
+      "relationship": "Open EIP-7732 parent-payment settlement work: idempotence of settling one parent payment in-window and duplication out-of-window. It concerns settleBuilderPayment for a single position, not the epoch step processBuilderPendingPayments or its replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/923",
+      "relationship": "Open EIP-7732 bid re-recording work: a zero-value bid leaves a stale payment settleable and a positive bid erases its weight. It concerns recording bids into payment positions, not the epoch step that releases and shifts the whole window."
+    }
+  ],
+  "research_direction": "Operation-level replay, collapse and identity theorems for EthLib consensus transitions",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Transition/BuilderPayments.lean",
+        "relationship": "The releasedPayments, shiftPayments and processBuilderPendingPayments definitions this result is stated over: quorum-filtered release of the first epoch, shift of the second epoch into the first, and the withdrawal-queue append.",
+        "title": "EthLib builder pending payments epoch step (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; proof file read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/Transition/BuilderPayments.lean",
+        "relationship": "getElem_shiftPayments_early, getElem_shiftPayments_late, processBuilderPendingPayments_spec, processBuilderPendingPayments_eq_ok_of_quorum and processBuilderPendingPayments_eq: the one-step facts this replay result builds on; the file contains no replay or fixed-point statement.",
+        "title": "EthLib builder pending payments proofs (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definitions and quorum proofs read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Builders.lean",
+        "relationship": "getBuilderPaymentQuorumThreshold: six tenths of the active balance of one slot, computed from the total active balance, hence from the slot and validator registry only.",
+        "title": "EthLib builder payment quorum (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; quorum positivity proof read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/Builders.lean",
+        "relationship": "getBuilderPaymentQuorumThreshold_pos and paymentQuorumPositive_presets: under a positive-quorum preset, including mainnet and minimal, the computed quorum is at least one gwei, which discharges the fixed-point corollary.",
+        "title": "EthLib builder proofs (pinned fork)"
+      }
+    ],
+    "discovery_basis": "Searched the credited corpus on the research branch (524 records listed by pnp list) for processBuilderPendingPayments, shiftPayments, releasedPayments and BuilderPendingPayments: no credited record treats this operation, and GitHub search of open pull requests against research returned no processBuilderPendingPayments, shiftPayments or builder-payments replay work; the open EIP-7732 neighbours are bid re-recording (#923) and parent-payment settlement (#905). Read the pinned EthLib transition, its proofs, the quorum definition and its positivity proof in full: they characterize one step and the quorum but contain no replay, collapse, fixed-point or identity statement. The credited pq-epoch-builder-payment-schedule and sync-committee replay records were read to confirm the operations, mechanisms and conclusions differ."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-builder-pending-payments-replay.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-builder-pending-payments-replay.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2e79c242e8935125b38E130F50B4d55dE30e1991",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Formalized the exact replay behaviour of EthLib's processBuilderPendingPayments: quorum invariance under the step's own writes, the two-step draining of the previous- and current-epoch payments into the withdrawal queue, complete emptying of the payment window, the exact quorum-zero empty-withdrawal batch on the third application, the fixed-point criterion and positive-quorum corollary, the one-step identity criterion, and the slot/registry/balance frame, over the pinned EthLib library. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources."
+  },
+  "limitations": "Covers the pinned EthLib processBuilderPendingPayments call from Glamsterdam onward (gloas : .glamsterdam <= fork) with the same gloas proof at each application and no intervening transition, so the slot, registry and quorum are those of the first step. The statement is about the transition function on BeaconState values: it does not claim that the epoch step runs repeatedly without an epoch advancing in a live chain, where new bids refill the current-epoch half between steps. The quorum-zero batch is characterized for arbitrary presets; under PaymentQuorumPositive presets, including mainnet and minimal, it cannot occur. No claim about builder debt coverage, withdrawal sweep order after release, bid recording, or payment settlement at individual positions."
+}
