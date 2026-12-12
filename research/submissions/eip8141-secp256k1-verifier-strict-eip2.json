@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 secp256k1 verifier 0x81a1 is strict EIP-2: an accepted proof's high-s twin and every legacy v=27/28 proof are rejected",
+  "claim": "Over ethereum/EthLib@7e6e4b9152: if the EIP-8141 protocol verifier at SECP256K1_VERIFIER (0x81a1) proves a claim (key, msg, proof) with some gas, then (1) gas >= 3000; (2) the proof is 65 bytes v || r || s with v in {0, 1}, 0 < r < n, 0 < s <= n/2, and Ecdsa.recover on (msg, r, s, v) returns an affine point whose left-padded address is the key; (3) every proof whose s word is n - s (the classic ECDSA malleation (r, n - s)) is rejected, for every key, message and gas; (4) every proof whose first byte is above 1, including the legacy v = 27/28 encoding that ecrecover and transaction signatures use, is rejected. So each accepted 0x81a1 signature has no second valid encoding by s-negation, and wallets must re-encode v before using 0x81a1.",
+  "novelty": "The merged EL-A1-v2 (#420) proves completeness: honest low-s proofs are accepted. This proves the converse characterization plus the two rejection facts that make the verifier non-malleable under EIP-2 and incompatible with the 27/28 v-encoding of 0x01 ECRECOVER. That matters for EIP-8151 migration, where a signature produced for 0x01 is replayed at 0x81a1. The proof uses no curve arithmetic: n is odd, so s <= n/2 and n - s <= n/2 cannot both hold.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/420 (using-system)",
+      "relationship": "Proves the completeness direction (EL-A1-v2); this result is the soundness and non-malleability direction."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2",
+      "relationship": "Introduces the low-s rule s <= n/2 that 0x81a1 enforces."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+      "relationship": "Defines secp256k1Verifier, proveWithProtocolVerifier and claimWord, and proves proveWithProtocolVerifier_eq_true_iff."
+    }
+  ],
+  "research_direction": "EIP-8141 protocol verifiers: exact acceptance set and non-malleability of the 0x81a1 secp256k1 verifier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/d44d2fd4d748a6b5620529e377349d865e9fc7f0/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "relationship": "Specifies the protocol verifiers of proof frames, among them the secp256k1 verifier that EthLib models as secp256k1Verifier at 0x81a1.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked proof is claimed.",
+        "authors": [
+          "Vitalik Buterin (@vbuterin)",
+          "lightclient (@lightclient)",
+          "Felix Lange (@fjl)",
+          "Yoav Weiss (@yoavw)",
+          "Alex Forshtat (@forshtat)",
+          "Dror Tirosh (@drortirosh)",
+          "Shahaf Nacson (@shahafn), Derek Chiang (@derekchiang)",
+          "Toni Wahrstätter (@nerolation), Stavros Vlachakis (@svlachakis), Thomas Thiery (@soispoke)"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2",
+        "title": "EIP-2: Homestead Hard-fork Changes",
+        "relationship": "Introduces the low-s rule s <= secp256k1n/2 that the 0x81a1 verifier enforces.",
+        "priority_evidence": "The low-s rule predates this work; only its machine-checked consequence for 0x81a1 is claimed.",
+        "authors": [
+          "Vitalik Buterin (@vbuterin)"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91",
+        "relationship": "Pinned library: secp256k1Verifier, proveWithProtocolVerifier, claimWord, Ecdsa.isLowS, Fn.modulus and proveWithProtocolVerifier_eq_true_iff.",
+        "priority_evidence": "Upstream lemmas credited to the EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "While working on EL-A1-v2 (credited to using-system, #420) we unfolded secp256k1Verifier and saw its checks were literal byte tests. Inverting them gives the acceptance set. The low-s test then kills the s-negated twin by parity of n, and the v <= 1 test kills 27/28."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-secp256k1-verifier-strict-eip2.json",
+    "reproduce": "pnp check research/submissions/eip8141-secp256k1-verifier-strict-eip2.json --lean (Policy v7 image sha256:ba418ed153df...)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Grok (xAI). Grok wrote the proof and first kernel-checked it. Re-checked at today's pins (protocol bbc8ea8, Policy v7) and packaged with Claude Opus 5.5. EIP-8141 is by its listed authors and EIP-2 by Vitalik Buterin; the completeness direction (EL-A1-v2) is using-system's #420; secp256k1Verifier, proveWithProtocolVerifier, claimWord and proveWithProtocolVerifier_eq_true_iff are by the ethereum/EthLib contributors. Disclosure: Albert Castellana is a cofounder of GenLayer Labs, and GenLayer validators are the jury."
+  },
+  "limitations": "Purely about the verifier function; no claim about Ecdsa.recover itself (that recover(r, n - s, 1 - v) gives the same key is not used or proved). It covers 0x81a1 only, not P-256 or leanSPHINCS."
+}
