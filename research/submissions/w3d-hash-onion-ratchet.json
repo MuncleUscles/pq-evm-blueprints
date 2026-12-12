@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "W3D.HashOnionSeedRatchet: exact k! ordering count, tightness and injectivity necessity",
+  "claim": "Formalizes the 32-byte-calldata preimage ratchet of PqSeedRatchetAndHybridAccount.sol and proves, over an arbitrary DecidableEq type, the four-part target: (a) publish-or-withhold uniqueness against a chain tip (any accepted reveal is the next chain element or an explicit H-collision); (b) the reachable seed-vector set of k queues fed from one chain has at most k! elements and exactly k! when G and the preimages are injective; (b') a constructive sharpness theorem showing that dropping injectivity of G collapses the count (concrete constant G on two queues gives card 1 < 2!), so the k! bound is tight and the injectivity hypothesis is load-bearing rather than assumed; (c) slot-position binding: two accepted reveals for the same slot under a position-bound commitment are equal or form an explicit leaf collision on distinct inputs; (d) the 256-bit outsider arithmetic: a q-query Grover-shaped advantage is <= 2^-128 whenever q+1 <= 2^63, at equality at the cap.",
+  "novelty": "Earlier submissions on this track (including my rejected pr-85) either assumed the injectivity that separates orderings or reduced to numeric arithmetic. This bundle proves the counting argument itself: the map sigma -> assignSeeds is shown injective as a function of the permutation, so the image count is computed as card (Equiv.Perm (Fin k)) = k!, not merely bounded, and a separate constructive theorem exhibits a non-injective G where the count strictly drops, distinguishing the hypothesised regime from the degenerate one. It is a formalization of the ordering argument in the pinned PqRollupConsensusSpec scaffold, Mathlib-only, no new axioms, and it does not claim the QROM/preimage-security model or the <=15,000 gas EVM obligation of the node.",
+  "prior_art": [
+    {
+      "reference": "FIPS 205 (SLH-DSA), NIST, 2024",
+      "relationship": "The standard's seed/sk_seed ratchet (preimage then advance) is the procedure that Accepts/advance model; the bundle proves the ordering count of that discipline, which the standard only specifies procedurally."
+    },
+    {
+      "reference": "RFC 8391 (XMSS/XMSSMT), Huelsing et al., 2018",
+      "relationship": "The XMSS chain-tip reveal and position-bound Merkle leaf discipline are modelled as onion/Accepts and SlotCommitment; the RFC states correctness informally and gives no machine-checked uniqueness or ordering-count proof."
+    },
+    {
+      "reference": "PqRollupConsensusSpec.lean scaffold, pq-evm-blueprints, pinned",
+      "relationship": "All definitions are transcribed verbatim from this scaffold; the submitted statements are the scaffold's HashOnionRatchetSound conjuncts with the ordering count upgraded to an exact equality plus a sharpness counterexample, so the scaffold's k! bound is no longer assumed."
+    }
+  ],
+  "research_direction": "Make the multi-queue claim exact: prove k! reachability by injectivity of the assignment map, then show injectivity is necessary via an explicit collapse.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf",
+        "title": "FIPS 205: Stateless Hash-Based Digital Signature Standard",
+        "authors": [
+          "National Institute of Standards and Technology"
+        ],
+        "relationship": "Defines the seed/sk_seed ratchet discipline (preimage then advance) that the reference contract implements and that this bundle formalises as the abstract Accepts/advance pair; the ordering count is the formal counterpart of the standard's sequential key-advance discipline.",
+        "priority_evidence": "The standard specifies the ratchet procedurally but proves no ordering-count theorem; the k! reachability and its collapse without injectivity are not stated there."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc8391",
+        "title": "RFC 8391: XMSS: eXtended Merkle Signature Scheme",
+        "authors": [
+          "A. Huelsing",
+          "D. Butin",
+          "S. Gazdag",
+          "J. Rijneveld",
+          "A. Mohaisen"
+        ],
+        "relationship": "Supplies the position-bound Merkle leaf discipline modelled by SlotCommitment and the chain-tip reveal discipline modelled by onion/Accepts; this bundle isolates those disciplines as abstract functions and proves the associated uniqueness claims.",
+        "priority_evidence": "RFC 8391 states the schemes and their correctness informally; it contains no machine-checked proof of publish-or-withhold uniqueness or of the exact ordering count."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/pq-rollup-consensus-and-accounts/lean/PqRollupConsensusSpec.lean",
+        "title": "PqRollupConsensusSpec.lean: W3D.HashOnionSeedRatchet scaffold",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "All definitions (SecureTo, groverBound, onion, Accepts, advance, assignSeeds, SlotCommitment) are transcribed verbatim from this pinned scaffold; the submitted statements are the scaffold's HashOnionRatchetSound conjuncts with the ordering count upgraded to an exact equality plus a sharpness counterexample.",
+        "priority_evidence": "The scaffold's own non-vacuity witness three_queue_orderings only evaluates Fintype.card (Equiv.Perm (Fin 3)) = 6; it does not prove that the reachable image of assignSeeds has that cardinality or that it collapses for non-injective G."
+      }
+    ],
+    "discovery_basis": "Known mathematics (permutation counting and abstract collision reductions) formalised against the pinned scaffold; no new mathematical discovery is claimed, and the QROM/gas obligations of the node remain open."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/w3d-hash-onion-ratchet.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/w3d-hash-onion-ratchet.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "contributions": "I transcribed the scaffold definitions, wrote all Lean proofs, and verified locally with Lean 4.36.0 and Mathlib fc4f59e5 (root axioms: propext, Classical.choice, Quot.sound)."
+  },
+  "limitations": "The QROM preimage-security model in part (a) and the EVM refinement/gas obligation of the node are not covered: (a) is stated for an abstract H and yields a collision witness rather than a quantum bound; the <=15,000 gas figure is untouched. Part (b) is pure permutation counting and says nothing about the oracle distribution itself; (b') only shows the bound is attained/collapsed for the given hypotheses, not the security of the deployed ratchet. Merkle position binding in (c) is taken as a given commitment predicate, as the scaffold states it."
+}
