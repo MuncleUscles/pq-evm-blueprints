@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib CREATE/CREATE2 exact: init-code/static precedence flip, nonce +1 on collision, unchanged on skip",
+  "claim": "For pinned EthLib@7e6e4b91 over the native Nat gas meter at every EVM fork, CREATE and CREATE2 admission is exact: from Shapella an init code over maxInitCodeSize (49152 bytes, 131072 from Glamsterdam) makes genericCreate fail out-of-gas before the static check, while a fitting init code in a static frame fails writeInStaticContext, and from Glamsterdam createStep instead fails writeInStaticContext before popping any operand, so the init-code/static precedence flips across forks. Every successful paid creation (launchCreateUsing with the collision handler) is exactly one of four outcomes: a preflight skip when the sender balance is below the value, the sender nonce is MAX_NONCE (2^64-1), or the child depth would exceed 1024, pushing 0, advancing pc, keeping gas and substate, clearing return data and leaving the sender account, hence its nonce, untouched; a child message at a computed deployable address (nonce 0 and empty code hash) with depth one more than the parent and at most 1024, non-static, carrying exactly the createMessageGas grant, the caller keeping gas minus the new-account state gas minus the grant; a collision at a computed non-deployable address, pushing 0, naming the address and the burned grant, and leaving the caller with gas minus the new-account state gas minus the grant; or an exceptional halt with running false, gas 0 and a recorded error. In the child and collision cases the sender nonce grows by exactly one, and never on a skip. The guards are also sufficient: with no preflight failure, a computed address, and enough gas for the new-account state gas plus the grant, a deployable address launches exactly that child, and a non-deployable address with stack room gives exactly that collision. Downstream, clients and wallets can predict the exact creation error, sender-nonce movement and burned grant before submitting, instead of inferring them from a pushed zero.",
+  "novelty": "The new content is the exhaustive admission frontier as one theorem, not a restatement of individual EthLib lemmas: EthLib Proofs Call.Create proves only necessary conditions for a successful creation (non-static frame, init code fits), the preflight skip outcome, and that a collision names a non-deployable address. No existing lemma states the init-code-before-static precedence of genericCreate against the static-before-pops precedence of Glamsterdam createStep, the four-way skip/child/collision/halt classification of every successful paid creation, the sender-nonce dichotomy (unchanged on skip, exactly +1 on child and on collision, including the collision case where no account is created), the exact caller gas after the new-account state gas and the burned or granted message gas, or the sufficiency of the guards for both the child and collision outcomes. The classification is over launchCreateUsing with its collision handler, so the collision address and burned grant are named by the theorem itself rather than inferred from a pushed zero. Downstream, clients and wallets can predict the exact creation error, sender-nonce movement and burned grant before submitting, instead of inferring them from a pushed zero.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/Create.lean",
+      "relationship": "Pinned upstream createStep/genericCreate/launchCreate definitions whose admission guards are characterized here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Create.lean",
+      "relationship": "Imported upstream proof module: necessary conditions for success, preflight skip and collision address lemmas; it states no exhaustive classification, precedence flip, nonce dichotomy or sufficiency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/915",
+      "relationship": "CREATE+SELFDESTRUCT same-transaction lifecycle and end-of-transaction account outcome; starts after a creation is prepared and states no admission guards, collision or nonce dichotomy."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/745",
+      "relationship": "CREATE/CREATE2 address domain separation (EIP-1014); address derivation only, no init-code/static precedence, deployability, gas grant or nonce outcome."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/792",
+      "relationship": "Hegota CALL ladders gas thresholds and conservation; call gas forwarding, not CREATE/CREATE2 admission."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EVM creation admission, collision and nonce laws in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/Create.lean",
+        "title": "EthLib Execution EVM Call Create",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned createStep, genericCreate and launchCreate definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/State/Tracker.lean",
+        "title": "EthLib Execution Proofs State Tracker",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Imported upstream accountDeployable and incrementNonce lemmas composed here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 creation code and pq-evm-blueprints pull requests on 2026-12-12: the last 300 PRs (to #920) contain no CREATE/CREATE2 admission, init-code-limit, collision or sender-nonce result; searches for launchCreate and genericCreate return 0 hits (initcode only incidental in #712/#785, no admission result), and the nearest results are the CREATE+SELFDESTRUCT lifecycle (#915), CREATE/CREATE2 address domain separation (#745) and Hegota CALL gas ladders (#792), all disjoint from the admission frontier proved here."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/create-create2-admission-frontier.json",
+    "reproduce": "Run pnp check research/submissions/create-create2-admission-frontier.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the Nat-meter CREATE/CREATE2 admission frontier over pinned EthLib@7e6e4b91, including the init-code/static precedence flip between genericCreate and Glamsterdam createStep, the exhaustive skip/child/collision/halt classification of successful paid creations via launchCreateUsing, the sender-nonce dichotomy, exact caller gas and burned grant on collision, child depth/static/gas fields, and sufficiency of the guards for the child and collision outcomes. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope boundary: Nat GasMeter only; the Glamsterdam reservoir StateGasMeter is outside this statement. Covers creation admission over the Nat GasMeter at every fork, so from Glamsterdam new-account state gas is charged to the same single counter and its refill on collision is a no-op on that counter; the reservoir StateGasMeter is not covered. The classification is for paid creations (launchCreateUsing/genericCreate) plus the Glamsterdam static-before-pops check of createStep; operand popping, memory expansion and the base/init-code/hash charges of createStep before payment are not restated, and the child message caller/value/code/data fields are not restated in the statement. The creation address enters through creationAddress, so CREATE/CREATE2 address derivation itself is not reproved."
+}
