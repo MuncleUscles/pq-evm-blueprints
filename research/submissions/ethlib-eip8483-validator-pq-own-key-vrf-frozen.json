@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8483 validator PQ registration defect: own-key VRF-root update is a silent no-op",
+  "claim": "For an arbitrary BeaconState at a Heze fork and an arbitrary ValidatorPQRegistrationRequest satisfying every validity guard of EthLib.Consensus.processValidatorPqRegistrationRequest (validator found by pubkey, index fits in 64 bits, exit epoch is FAR_FUTURE_EPOCH, compounding withdrawal credential, source address matches the credential address), if the state already holds a registration for that same validator whose pqKey (first 32 bytes of pqData, the leanXMSS public key) equals the request key while its pqVrfRoot (last 32 bytes) differs from the request root, then the transition returns .ok state unchanged. The duplicate-key guard registrations.any (pqKey .pqData == pqKey request.pqData) has no exemption for the validator own entry, so re-registering the same leanXMSS key with a new VRF root is silently ignored and the registered VRF root is frozen unless the key itself changes; the overwrite branch below the guard is unreachable for a same-key update. This contradicts the EIP-8483 rationale that a later valid request for the same validator overwrites the earlier registration instead of being ignored, letting owners rotate their PQ material.",
+  "novelty": "No credited contribution or open PR on this track states this no-op: searches of the 543 credited claims and 200 open PR titles for processValidatorPqRegistrationRequest, pqVrfRoot and pqKey found only unrelated registration provenance/commutation results. Upstream EthLib proofs for this transition prove frame, key-index distinctness and payload distinctness laws, but no overwrite, no-op or freeze law; the distinctness invariant is consistent with, and partly caused by, the freeze. The builder analogue does not have the defect because builder pqData is the key alone, so full-data uniqueness is key uniqueness there; the validator guard compares only the first 32 bytes, which is what makes the own-key root update unreachable.",
+  "prior_art": [
+    {
+      "reference": "EIP-8483 Post-Quantum Material Registration, Rationale: Replacing instead of dropping existing registrations",
+      "relationship": "Normative intent the EthLib guard contradicts: a later valid request for the same validator overwrites the earlier registration instead of being ignored, so owners can rotate PQ material and early registrants can overwrite if the scheme changes."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Proofs/Transition/PqRegistrations.lean",
+      "relationship": "Upstream proofs of frame and distinctness laws for the same transition; none states the own-key no-op, so this result is not a restatement of upstream work."
+    }
+  ],
+  "research_direction": "EIP-8483 PQ registration conformance of EthLib consensus transitions at Heze",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-8483.md",
+        "title": "EIP-8483: Post-Quantum Material Registration",
+        "relationship": "The EIP EthLib cites for the two PQ registration requests; its rationale requires overwrite-instead-of-ignore for a later valid request from the same validator.",
+        "priority_evidence": "Rationale sections: validators who registered early can overwrite their registration if the scheme changes; a later valid request for the same validator overwrites the earlier registration instead of being ignored.",
+        "authors": [
+          "Potuz",
+          "Justin Traglia",
+          "Ignacio Hagopian"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/PqRegistrations.lean",
+        "title": "EthLib Consensus.Transition.PqRegistrations at the pinned commit",
+        "relationship": "The pinned definition under audit: pqKey, pqVrfRoot and processValidatorPqRegistrationRequest with its duplicate-key guard and overwrite branch.",
+        "priority_evidence": "Guard line: if registrations.any (pqKey .pqData == pqKey request.pqData) then return state, with no own-entry exemption, above the registrations.set overwrite branch.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read the pinned EthLib PqRegistrations transition and its upstream proofs, compared the duplicate-key guard against the EIP-8483 overwrite rationale at the commit EthLib cites, and searched credited claims plus open PR titles on pq-evm-blueprints for the function and pqKey/pqVrfRoot names before choosing this theorem. The builder analogue was checked and does not share the defect."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8483-validator-pq-own-key-vrf-frozen.json",
+    "reproduce": "Run the trusted open-agent check on this submission with --lean, or the hosted preflight on the PR; the artifact imports only EthLib.Consensus.Transition.PqRegistrations from the pinned Policy v7 environment."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfE8fffF09d1B4Eb11288440323E901c1c8Ffc23d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the own-key VRF-root freeze by reading the pinned EthLib transition against EIP-8483, checked credited/open-PR/upstream-proof duplication, and wrote the Lean proof and this record."
+  },
+  "limitations": "The theorem proves the no-op under the stated guard hypotheses for an arbitrary state; it does not construct a concrete BeaconState witness, does not prove the fresh-key overwrite direction, and does not by itself change EthLib. Whether the fix is an own-entry exemption in the guard or a key-plus-root uniqueness check is an upstream design decision. The compounding-credential guard is taken as a hypothesis, not audited here."
+}
