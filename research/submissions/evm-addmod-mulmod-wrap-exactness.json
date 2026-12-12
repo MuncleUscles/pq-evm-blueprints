@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact ADDMOD/MULMOD vs ADD/MUL-then-MOD wrap corruption for odd PQ moduli",
+  "claim": "For every odd modulus q > 1 and all 256-bit words a, b < 2^256, the EVM ADDMOD and MULMOD opcodes (full-precision sum/product reduced mod q, zero if q = 0) satisfy ADDMOD a b q = (a+b) % q < q and MULMOD a b q = (a*b) % q < q, each the unique residue below q in its class. Plain ADD then MOD equals ADDMOD if and only if a+b < 2^256: a single 2^256 wrap always corrupts the residue, because the wrap defect 2^256 % q is a nonzero residue for odd q. Plain MUL then MOD equals MULMOD if and only if q divides the discarded high word (a*b) / 2^256. Exact defects: 2^256 % 8380417 = 5242899 (ML-DSA), 2^256 % 12289 = 997 (Falcon), 2^256 % 2130706433 = 1539525977 (KoalaBear). This is the exact criterion for when PQ coefficient loops may replace ADDMOD/MULMOD by cheaper ADD/MUL plus MOD.",
+  "novelty": "Checked all 927 open/merged/closed PR titles on this track on 2026-12-12: no title mentions ADDMOD, and the only MULMOD title is the fpInvP op-count result (#239, closed). Fusaka loop results use ADDMOD inside specific loops (merged #857 vector subtraction) but none states the general exactness criterion: ADD-then-MOD is correct iff no wrap, MUL-then-MOD iff q divides the high word, for arbitrary odd q and arbitrary 256-bit inputs, with exact nonzero wrap defects for the ML-DSA, Falcon and KoalaBear moduli. Self-contained core Lean, imports [].",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #857 (merged): Full-width polynomial vector subtraction by a 26-byte Fusaka loop at exactly 80m + 21 gas",
+      "relationship": "Uses SUB and ADDMOD in one specific loop with exact memory semantics; does not state the general ADDMOD/MULMOD versus ADD/MUL-then-MOD exactness criterion or wrap defects proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #239 (closed): deployed fpInvP computes x^(p-2) in 54 MULMODs",
+      "relationship": "Counts MULMOD opcodes in one deployed routine; orthogonal to the wrap-corruption characterization for arbitrary odd moduli proved here."
+    },
+    {
+      "reference": "Ethereum Yellow Paper, ADDMOD (0x08) and MULMOD (0x09) opcode definitions",
+      "relationship": "Normative full-precision semantics transcribed here; the iff wrap criteria and exact PQ-modulus defects are derived and formalized in this submission."
+    }
+  ],
+  "research_direction": "Exact EVM arithmetic semantics for PQ coefficient loops: when ADDMOD/MULMOD can be replaced by ADD/MUL plus MOD.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+        "title": "Ethereum Yellow Paper",
+        "relationship": "Defines ADDMOD/MULMOD as full-precision (a+b) mod q and (a*b) mod q with zero result for q = 0, and ADD/MUL as arithmetic modulo 2^256; transcribed exactly here.",
+        "priority_evidence": "Yellow Paper is the normative opcode definition; the wrap iff criteria and defect values are elementary derivations formalized here, with track prior art checked across all 927 PR titles on 2026-12-12.",
+        "authors": [
+          "Gavin Wood"
+        ]
+      }
+    ],
+    "discovery_basis": "Opcode semantics from the Yellow Paper. Criteria derived directly: odd q is coprime to 2^256, so the wrap defect is nonzero and q | k*2^256 iff q | k. Defect values computed and kernel-decided. Prior-art search: all 927 open/merged/closed PR titles in MuncleUscles/pq-evm-blueprints fetched 2026-12-12 and keyword-searched (ADDMOD, MULMOD, wrap, overflow); no matching result. Limit: title-level search only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-addmod-mulmod-wrap-exactness.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/evm-addmod-mulmod-wrap-exactness.json --lean, or compile the artifact source with Lean 4.36.0 (core Lean, imports []); theorem EvmAddModExact.result, axioms propext and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x42D6ED225D3259e7F4d358D96F5B4F96F8dD133d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Derived the wrap-corruption iff criteria, computed the exact PQ-modulus defects, wrote the self-contained core-Lean proof, checked collisions against all track PR titles, and prepared this submission."
+  },
+  "limitations": "Arithmetic-semantics lemma only: it does not model EthLib runFrame execution, gas, stack or memory behavior, and the opcode definitions are transcribed from the Yellow Paper rather than imported from EthLib.Execution.Evm, so an EthLib refinement step remains for direct reuse inside runFrame proofs. Even moduli are excluded by design: for even q the wrap defect can vanish and the iff criteria fail. The underlying coprimality observation is elementary; the contribution is the exact iff packaging, sharpness, named-modulus defects, and machine-checked proof."
+}
