@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact replay capacity of EthLib historical summaries and roots updates",
+  "claim": "Formal package over the pinned EthLib processHistoricalSummariesUpdate (from Capella) and processHistoricalRootsUpdate (before Capella), EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c. Headline theorem historical_summaries_roots_replay_capacity characterises replaying either update k times on one state, given the next epoch fits in 64 bits. Off a span boundary, where (current epoch + 1) mod (SLOTS_PER_HISTORICAL_ROOT / SLOTS_PER_EPOCH) is nonzero, every replay returns the identical state. On a boundary epoch there is one fixed entry, the summary of the block-root and state-root hashes (resp. the historical batch root), and replay succeeds exactly for k <= HISTORICAL_ROOTS_LIMIT - s, where s is the number of entries present: the resulting list is the original list with k copies of that entry appended and every other state field unchanged. For any larger k the replay fails with exactly historicalSummariesFull HISTORICAL_ROOTS_LIMIT (resp. historicalRootsFull HISTORICAL_ROOTS_LIMIT). A duplicated epoch step therefore silently duplicates light-client history and bricks the update at a sharp, exact count, in both fork variants.",
+  "novelty": "Live crowding re-verified 2026-12-12: issue search on MuncleUscles/pq-evm-blueprints returns 0 for processHistoricalSummariesUpdate, processHistoricalRootsUpdate, getHistoricalRoot, appendHistoricalRoot and historicalSummariesFull; historicalSummaries returns one open PR (#921, availability reads after a parent payload step, a different transition with no replay or capacity claim) and historicalRoots returns #921 plus open #302 (a privacy-pool note). No merged slug among 386 submission records claims this replay law. EthLib's own EpochUpdates proofs give the one-step frame and error characterisations; nothing there or in the credited corpus iterates the update, names the identical appended entry across replays, or gives the exact success count HISTORICAL_ROOTS_LIMIT - s with the sharp full-list error beyond it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochUpdates.lean",
+      "relationship": "Pinned upstream one-step lemmas processHistoricalSummariesUpdate_eq, processHistoricalRootsUpdate_eq and their error iff forms: one successful step appends one entry and changes only that field, and failure is exactly the full-list error on a boundary epoch. They do not iterate the update or state a replay capacity; this package composes them into the exact k-replay law with the identical entry and sharp threshold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/921",
+      "relationship": "Open. Exact availability reads after a successful parent payload step; mentions historicalSummaries and historicalRoots as read fields. Different transition, no replay, append, capacity or full-list error claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/812",
+      "relationship": "Credited replay-shape precedent on justification weighing. Different operation and outcome: finalization advance, not append-until-full capacity of the historical summaries/roots updates."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-randao-replay-involution.json",
+      "relationship": "Credited operation-level replay for processRandao (involution and hash iteration). Different operation, mechanism and conclusion; no historical list append or capacity threshold."
+    }
+  ],
+  "research_direction": "Exact replay laws for EthLib consensus epoch updates",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochUpdates.lean",
+        "title": "EthLib epoch updates: historical roots and summaries transitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines appendHistoricalRoot, processHistoricalRootsUpdate and processHistoricalSummariesUpdate over which the replay capacity is stated.",
+        "priority_evidence": "Track-pinned EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c in the Blueprints AGENTS.md Policy v7 library list."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochUpdates.lean",
+        "title": "EthLib epoch update proofs: one-step frame and error forms",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "One-step characterisations composed here into the iterated replay law; contains no replay or capacity statement.",
+        "priority_evidence": "Same pinned EthLib commit; historical section read in full for this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/AGENTS.md",
+        "title": "Blueprints track AGENTS.md: territory and formal format",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Track owns EthLib consensus protocol theorems; Policy v7, ethlibLint, 32768-byte formal_statement cap and claim flow followed here.",
+        "priority_evidence": "Read live on main on 2026-12-12 before drafting."
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-12 as Blueprints candidate 1 and re-verified the same morning: keyword searches for both update functions return 0, historicalSummaries/historicalRoots return only open #921 and #302 with different claims, and no merged slug matches. The one-step upstream lemmas were read at the pinned commit and the iteration invariant (epoch, block roots and state roots fixed by the frame) was checked against them before formalising."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-historical-replay-capacity.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-historical-replay-capacity.json --lean, or hosted preflight on the PR. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC03e2fd5f30B21472bcd584a0e6364C40984cB59",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact replay capacity of both historical updates: a generic append-one-entry replay lemma (success exactly up to the room left, exact full error beyond) instantiated for summaries and roots using the pinned one-step frame and error characterisations, with epoch and root-vector invariance across replays so the appended entry is identical each time, plus the off-boundary fixed-point law. Crowding checked live 2026-12-12; generic core compile-checked locally with Lean 4.36.0; hosted preflight is the pinned-library check. Assistance: AI agent (Muse) wrote the proof and text under the contributor's direction."
+  },
+  "limitations": "Replay means applying the same update repeatedly to its own output with no intervening transition, under the hypothesis that the next epoch fits in 64 bits; it does not model a duplicated epoch step inside a full epoch transition with other steps interleaved. The capacity is exact for every preset and fork in each variant's range. Local compile checked the generic replay core because Policy v7 libraries are not installed locally; the pinned instantiation must pass hosted 6-checker preflight before signing. Single headline declaration, no custom definitions in the signature, statement well under the 32768-byte cap."
+}
