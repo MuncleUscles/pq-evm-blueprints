@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#5604 FrameGas: EIP-8141 intrinsic gas is permutation invariant and exactly priced under frame insertion",
+  "claim": "Proves `EthLibFrameGasPerm.frameIntrinsicGas_perm_insert` directly over imported `EthLib.Execution.Transactions.FrameGas` (`ethereum/EthLib@7e6e4b91`) with no custom definitions and `ethlibLint: true`, in one conjunction. First, for every fork `fork`, frame transaction `tx` and frame list `frames'` that is a permutation of `tx.frames`, `frameIntrinsicGas fork { tx with frames := frames' } = frameIntrinsicGas fork tx` as a full `Except` equality, so reordering frames changes neither the execution intrinsic gas nor the call data floor and also preserves a nonce encoding failure. Second, for every split `tx.frames = pre ++ post` and inserted list `more`, if `frameIntrinsicGas fork tx = .ok g` then inserting `more` at that position succeeds with `execution = g.execution + FRAME_TX_PER_FRAME_COST * more.length + TX_VALUE_COST * (more.filter (paysTransfer tx)).length + TX_DATA_TOKEN_STANDARD * (more.map frameDataTokens).sum` and `calldataFloor = g.calldataFloor + FRAME_TX_PER_FRAME_COST * more.length + TX_VALUE_COST * (more.filter (paysTransfer tx)).length + (gasSchedule fork).TX_DATA_TOKEN_FLOOR * (TX_DATA_TOKEN_STANDARD * (more.map fun f => f.data.size).sum)`. So a wallet, bundler or paymaster can move a proof or sponsor frame to the position execution requires at zero intrinsic-gas cost, and can splice frames into the middle of the list at exactly the price of the inserted frames alone, for any fork.",
+  "novelty": "The credited `frame-gas-append-additivity` result (PR 526) prices only frames appended at the end of the frame list, and its limitations state verbatim that it does not cover inserting frames elsewhere, that the order independence of the frame sums is not stated, and that preservation of failure is not stated. This submission closes exactly those three stated gaps at once: permutation invariance as a full `Except` equality including the nonce encoding failure case, insertion at an arbitrary position, and the exact increase formula for both components. The credited `frame-gas-single-use-nonce` (PR 540) and `ethlib5604-frame-gas-invariants` results cover nonce sequence pricing and closed formulas for a single transaction, not reordering or insertion. Searched credited records and open PRs on MuncleUscles/pq-evm-blueprints on 2026-12-12 for frameIntrinsicGas permutation, reorder and insertion statements: no overlapping statement found; the phrase order-independent occurs in the ledger only in the limitations of PR 526 as an unstated fact.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameGas.lean",
+      "relationship": "Pinned upstream definitions of frameIntrinsicGas, frameBaseGas, frameDataTokens, paysTransfer and nonceCalldata, imported directly; this result proves new properties of them."
+    },
+    {
+      "reference": "research/submissions/frame-gas-append-additivity.json",
+      "relationship": "Credited append additivity law (PR 526). Its limitations explicitly leave insertion elsewhere, order independence and failure preservation unstated; this result proves exactly those cases, re-deriving the append formula internally with no credited dependency."
+    },
+    {
+      "reference": "research/submissions/frame-gas-single-use-nonce.json",
+      "relationship": "Credited neighbouring FrameGas result (PR 540) on single-use nonce sequence pricing; distinct from reordering and insertion of frames."
+    },
+    {
+      "reference": "research/submissions/ethlib5604-frame-gas-invariants.json",
+      "relationship": "Credited FrameGas invariants and closed formulas for a single transaction; it does not state permutation invariance or insertion pricing."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#gas-accounting",
+      "relationship": "Normative EIP-8141 intrinsic gas and call data floor of frame transactions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8250.md#transaction-payload",
+      "relationship": "Normative EIP-8250 nonce-key terms included in the intrinsic gas."
+    }
+  ],
+  "research_direction": "EIP-8141 FrameGas (EthLib#5604): permutation invariance and exact marginal intrinsic gas and call data floor of frames inserted at any position.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameGas.lean",
+        "title": "EthLib Execution Transactions: FrameGas",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Directly imported upstream definitions; the permutation and insertion theorem and its proof are original to this submission.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#gas-accounting",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Normative gas accounting that the upstream definitions formalize.",
+        "priority_evidence": "Pinned EIPs commit 75fa26cc."
+      }
+    ],
+    "discovery_basis": "Read EthLib@7e6e4b91 Execution/Transactions/FrameGas.lean and the credited FrameGas submissions on the research ledger. The limitations of frame-gas-append-additivity explicitly name insertion elsewhere, order independence and failure preservation as unstated. Searched the credited ledger and open PRs on 2026-12-12 for permutation, reorder and insertion statements about frameIntrinsicGas and found none. The theorem and proof were written for this submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-frame-gas-permutation-insertion.json",
+    "reproduce": "Run `pnp check research/submissions/eip8141-frame-gas-permutation-insertion.json --lean` on the pinned Policy v7 verifier; selected theorem `EthLibFrameGasPerm.frameIntrinsicGas_perm_insert` over `EthLib.Execution.Transactions.FrameGas`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4620c0de539ecc81b74b7499a1e4b29d9a16f769",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "muse"
+    },
+    "contributions": "Stated and proved the EIP-8141/EIP-8250 frame permutation invariance and arbitrary-position insertion pricing theorem for both the intrinsic gas and the call data floor directly over EthLib@7e6e4b91, written by an AI agent (Muse Spark) acting for the wallet owner."
+  },
+  "limitations": "Covers reordering and inserting frames with the sender, nonce fields, fees and blobs unchanged. The insertion formula assumes the original computation succeeds; permutation invariance itself needs no such assumption and preserves failure. It does not cover the maximum frame count or other validity checks, whether a reordered frame list still validates or executes the same, the effective gas charged during execution, refunds, or blob gas."
+}
