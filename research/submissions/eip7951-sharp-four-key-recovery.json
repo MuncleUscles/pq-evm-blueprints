@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7951: complete P256VERIFY public-key recovery with a sharp four-key bound",
+  "claim": "For a fixed 256-bit message integer e and 256-bit signature integers r,s, the EIP-7951 P256VERIFY precompile accepts at most four distinct canonical affine public keys. This universal bound is attained: at e=0,r=s=6 and gas=6900, four distinct keys return the actual 32-byte VALID output.\n\nThe selected theorem has three clauses. First, for every e,r,s below 2^256, canonical qx,qy:Fp and gas, p256Verify(callData e r s qx.val qy.val, gas)=ok VALID iff gas>=6900, 0<r,s<n, and there is an on-curve R=(x,y) with x.val=r or x.val=r+n such that the native mulAdd computes Q=r^(-1)sR-r^(-1)eG=(qx,qy). This is a complete inversion of the verification equation, including the second x lift. The affine result excludes infinity without any false assumption that two nonzero scalar multiples cannot cancel.\n\nSecond, every finite set of accepted canonical coordinate pairs has cardinality at most four. For each of the two x lifts, the curve equation admits at most a pair y,-y; mapping these four points through the inverse equation contains every accepted key. Third, the proof exhibits four points at x=6 and x=n+6, with both roots at each x, and verifies their native 160-byte calls at exactly 6900 gas. The witness uses the explicit roots 0x36b24c2c54250ac2466985e533720047dcd102b80fe7c0e9220d5128828223cb and 0x6ee7e1bbd98b20c2417acaba6c7a3f1ad4d13740e4db7c58408cffdf176ed4de and their negatives modulo p. Their curve membership, coordinate reductions and distinctness are checked by the kernel. Thus a two-candidate public-key bound is false for this precompile even for nonzero, low s=6.",
+  "novelty": "This formalizes a standard ECDSA recovery fact at the native EVM boundary; it does not claim discovery of a new cryptographic phenomenon. The new result is the complete inverse characterization, the universal public-key cardinality bound, and its explicit sharpness witness for EthLib's P256VERIFY.\n\nPrior-art checks on 2026-12-12 covered the pinned P-256 Ecdsa, Order and P256Verify proofs; fresh upstream pq activity through ab08c752710f761558ea931ea536b48267d2dfe3; this track's research branch at a660720c0; recent merged PRs #822/#826; and open/closed searches for P256, P-256, secp256r1, recovery and four keys. EthLib's verify_eq_true_iff gives the forward rebuilt-point equation, not its complete inverse image or a sharp accepted-key bound. The P256Verify proofs give byte decoding, gas, signing completeness and s-negation. Track #382 and upstream #5804 concern signing completeness/protocol acceptance; #482/#603/#611 concern normalization or high-s guards. None of these proves this fixed-signature, varying-public-key theorem.\n\nEthLib's secp256k1 Recovery proofs already use the standard inverse equation and are acknowledged as mathematical guidance. Their two-id recover_of_verify requires p<=r+n and does not supply a P256VERIFY four-key characterization or an attained bound. The proof here includes r+n unconditionally when it is a field coordinate and provides a four-key witness at r=6. All substantive counting and witness lemmas are used by the selected theorem, rather than appended as unselected prose. No credited research bundle is imported.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Secp256r1/Ecdsa.lean",
+      "relationship": "Reuses the established verification equation and scalar range facts; inverts that equation and bounds its full public-key inverse image."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/P256Verify.lean",
+      "relationship": "Reuses canonical calldata decoding, gas and VALID-output equivalence, connecting the new recovery/counting theorem to the existing EVM precompile."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Secp256k1/Recovery.lean",
+      "relationship": "Known inverse group equation and two-parity recovery completeness with an extra x-lift bound. The P-256 result covers both x lifts and proves four-key sharpness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/382",
+      "relationship": "P-256 protocol verifier signing completeness; does not characterize or count all keys accepted by a fixed precompile signature."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/5804",
+      "relationship": "Upstream P-256 protocol acceptance and signing completeness, distinct from a sharp fixed-signature accepted-key bound."
+    }
+  ],
+  "research_direction": "EthLib execution-layer EIP-7951 precompile: exact accepted-key recovery and a tight bound for fixed message/signature bytes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/b55cdb0ee78a696327cf76d1c5cf8088d73499ca/EIPS/eip-7951.md#signature-verification-algorithm",
+        "title": "EIP-7951: Precompile for secp256r1 Curve Support",
+        "authors": [
+          "Carl Beekhuizen",
+          "Ulas Erdogan",
+          "Dogan Alpaslan"
+        ],
+        "relationship": "The verifier uses R=(e/s)G+(r/s)Q and compares its x-coordinate modulo n, permitting x=r+n. Input is five 32-byte words and the gas price is 6900.",
+        "priority_evidence": "Published normative EIP, read at the pinned commit; the modular comparison and field bounds are the rules formalized here."
+      }
+    ],
+    "discovery_basis": "Read the pinned verification/precompile definitions and proofs, EIP-7951 Input Validation and Signature Verification Algorithm, fresh upstream activity and current track submissions. Derived the inverse group equation, reduced the x-coordinate congruence to its two field lifts, proved the root-pair bound, and searched small r by integer arithmetic to obtain the r=6 witness, then proved all witness obligations in Lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7951-sharp-four-key-recovery.json",
+    "reproduce": "Run pnp check research/submissions/eip7951-sharp-four-key-recovery.json --lean with the current pinned Policy v7 tools. The selected theorem is P256Recovery.p256Verify_complete_recovery_and_sharp_bound. It contains the native iff, universal <=4 bound and explicit four-key witness."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.1-sol",
+      "harness": "codex",
+      "effort": "ultra"
+    },
+    "contributions": "The contributor directed an OpenAI Codex agent (gpt-6.1-sol) to audit prior art, construct the inverse and counting proofs, find and kernel-check the concrete witness, and prepare the contribution. An additional Codex agent independently reviewed the mathematics and searched witness coordinates. EthLib definitions and upstream lemmas are imported unchanged and attributed above."
+  },
+  "limitations": "The theorem concerns canonical affine public keys and e,r,s integers that fit in 32 bytes. It uses the pinned EIP-7951 precompile, not the P-256 protocol verifier at 0x81a2, and introduces no new recovery implementation. It reuses the existing canonical calldata theorem rather than re-proving byte decoding or behavior of malformed inputs. Four accepted keys for an attacker-selected fixed tuple is a standard ECDSA property, not a forgery or an implementation vulnerability; no signature security reduction, private-key recovery, gas optimization or enrolled milestone is claimed. The numerical witness has e=0; the upper bound is universal over all allowed e,r,s and gas."
+}
