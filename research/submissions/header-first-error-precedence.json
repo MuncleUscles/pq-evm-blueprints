@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib checkHeader first-error precedence: excess blob gas before gas, base fee and timestamp, parent hash last (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, checkHeader's first-error precedence is characterized exactly for the named rules at every fork, with the exact error value returned in each case: from Paris a pre-London parent (parentBeforeLondon) beats every other rule, then a genesis number beats the rest. From Dencun the excess blob gas is checked third, before gas used, the gas-limit move, the base fee, the timestamp, the number, extra data over 32 bytes, the fixed proof-of-work fields and the parent hash, so a header with the wrong excess reports wrongExcessBlobGas, carrying the expected and actual values, even when it also points at the wrong parent. After that the order is gasUsedAboveLimit, invalidGasLimit, wrongBaseFee, timestampNotAfterParent, extraDataTooLong, and from Paris nonzeroDifficulty, each reported exactly when every earlier named rule passes and it fails. The parent hash is checked last at every fork: a header whose parentHash is wrong, or whose parent has no RLP encoding at all, reports any other failing rule first, and wrongParentHash resp. encoding only when everything else passes. From Paris validateHeader adds nothing to checkHeader: proof of work is never consulted. Downstream, this fixes the deterministic diagnostic that header import, sync and block-builder preflight code can rely on when several rules fail at once: the reported error is the first failure in this order, fixing it can reveal a masked later failure, and a wrong-parent report certifies that every earlier local header rule already passed.",
+  "novelty": "The new content is which error is returned when several header rules fail at once, not when a header passes. Upstream checkHeader_eq_ok_iff already characterizes success, but no lemma states the precedence between failing rules, that blob excess masks gas, base-fee, timestamp and parent-hash failures from Dencun, or that the parent hash and the parent's RLP encoding are checked last at every fork. That masking order is the operationally visible part of validation: clients importing headers, sync code diagnosing a rejected header, and builders preflighting a candidate header all act on the first reported error, so an unspecified order would leave the diagnostic, and the fix it prompts, implementation-defined. This record pins that order exactly, including the expected-versus-actual values carried by wrongExcessBlobGas and wrongBaseFee, and shows validateHeader adds no proof-of-work check from Paris. No checkHeader, headerChecks, wrongParentHash, parentBeforeLondon or wrongExcessBlobGas result in the last 300 PRs (checked 2026-12-12, through #967); the nearest header work is validateHeader realizability for blob-gas intervals (#700) and slot finality of a successful header (#780), neither of which states error precedence or masking.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Validate.lean",
+      "relationship": "Pinned upstream headerChecks, checkHeader and validateHeader definitions characterized here; the definitions alone state no precedence theorem between simultaneously failing rules."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/Validate.lean",
+      "relationship": "Imported upstream proofs: checkHeader_eq_ok_iff characterizes exactly when a header passes; it does not state which error is returned first, blob-excess masking, or parent-hash-last."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/700",
+      "relationship": "Multi-block blob-gas excess interval and validateHeader realizability: about which excess values are attainable over successive headers, not which single-header error checkHeader reports first when excess and other rules fail together."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/780",
+      "relationship": "Slot finality of a successful EthLib block header: assumes a header that already validates and says nothing about first-error precedence against a parent or about rejected-header diagnostics."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder (#829): same proof pattern, but a different function with different rules, fork conditions and masking order; it does not cover header validation."
+    }
+  ],
+  "research_direction": "Upstream-ready exact header-validation error precedence in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Validate.lean",
+        "title": "EthLib Execution Blocks Validate",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned headerChecks/checkHeader/validateHeader definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 header validation and pq-evm-blueprints PRs on 2026-12-12: checkHeader/headerChecks/wrongParentHash/parentBeforeLondon/wrongExcessBlobGas searches return no PRs in the last 300, and upstream proofs state the success iff but no first-error precedence, blob-excess masking, or parent-hash-last order."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/header-first-error-precedence.json",
+    "reproduce": "Run pnp check research/submissions/header-first-error-precedence.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved checkHeader first-error precedence over pinned EthLib@7e6e4b91: parentBeforeLondon and genesisNumber first, wrongExcessBlobGas third from Dencun masking gas, base-fee, timestamp and parent-hash failures, then gasUsedAboveLimit, invalidGasLimit, wrongBaseFee, timestampNotAfterParent, extraDataTooLong over 32 bytes and nonzeroDifficulty from Paris in order, wrongParentHash and parent encoding error last at every fork, and validateHeader equal to checkHeader from Paris. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Characterizes checkHeader with the default blob schedule of the fork; a chain-specific schedule changes the expected excess value but not the precedence. It states precedence for the named rules in order, not the internal order of the remaining fixed proof-of-work fields (nonce, ommers hash) or the pre-Paris difficulty and proof-of-work errors, and does not cover body, ommer or state-root checks after the header."
+}
