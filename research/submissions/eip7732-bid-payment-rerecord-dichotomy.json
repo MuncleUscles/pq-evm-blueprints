@@ -1,0 +1,59 @@
+{
+  "attribution": {
+    "contributions": "Formalized the exact re-recording dichotomy of EthLib's EIP-7732 bid-payment recording (recordBidPayment): a zero-value second bid for the same slot leaves the first bid's pending payment untouched and settleable, while a positive second bid replaces it with a fresh zero-weight payment. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves recordBidPayment_rerecord_dichotomy in Lean 4.36.0 (imports EthLib.Consensus.Proofs.Transition.Payload and EthLib.Consensus.Builders; no credited dependencies) over EthLib at the pinned fork. For every preset with SLOTS_PER_EPOCH at most 2^63, every fork from Gloas on, and two execution payload bids for the same slot where the first has positive value and records successfully to s1, the theorem is an exact dichotomy on the second bid's value. The first payment sits at the current-epoch position SLOTS_PER_EPOCH + slot mod SLOTS_PER_EPOCH and equals bidPayment of the first bid to the slot proposer. If the second bid has value zero (the self-build case), recording it returns s1 exactly: the first builder's pending payment survives bid replacement untouched, and settling that position then queues exactly one builder pending withdrawal of the first bid's full value to its fee recipient and clears the position, so a stale payment remains settleable after a zero-value bid supersedes it. If the second bid has positive value and records successfully to s2, the payment at the same position is exactly bidPayment of the second bid with weight zero: re-recording replaces the payment wholesale and erases any attestation weight the first payment had accumulated toward the builder-payment quorum. The obstacle is the interaction of the slot-position computation shared by bid recording and payment settlement with the two recording branches: the zero branch is the identity on the whole state, which is what makes the stale payment's survival and later settlement exact, while the positive branch writes through the rooted payment vector at a position that must be shown to coincide for both bids.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/eip7732-bid-payment-rerecord-dichotomy.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip7732-bid-payment-rerecord-dichotomy.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib recordBidPayment and settleBuilderPayment operations at every fork from Gloas on, including Heze and PQ, as state-transition steps applied in sequence for one slot; it does not model the surrounding block processing (bid checks, attestation weight accrual between the two recordings, or epoch payment release), which in a full chain run records at most one bid per slot. The stale-payment clause therefore characterizes the recording and settlement operations themselves and any path that re-records a bid for a slot whose payment is still pending, not a claim that honest block processing double-pays. The preset bound SLOTS_PER_EPOCH at most 2^63 only ensures the payment position fits a 64-bit settlement index. Canonical statement 24,306 bytes and proof-reference ticks about 9,318 measured locally with the hosted assembly replica.",
+  "novelty": "EthLib proves one-step facts about recordBidPayment (a zero-value bid records nothing; a positive bid records one payment to the proposer) and the credited CL-A4 record shows an external builder bid passing its checks from PQ. Neither composes two recordings for the same slot nor connects recording to settlement: the exact zero-versus-positive re-recording dichotomy, the survival and settleability of the first payment after a zero-value bid supersedes it, and the wholesale weight erasure on positive re-recording are new. This is the EIP-7732 external-builder payment frontier named in the track objective (builder bids and their pending payments), not a generic epoch-transition replay: both branches exist only because Gloas builder bids record pending payments at an epoch-window slot position that settlement later reads.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited ethlib5566-external-payload-bid-pq)",
+      "relationship": "Closest credited neighbour: from PQ an external builder bid passes processExecutionPayloadBid and keeps attestation reads (CL-A4). It concerns one valid bid and read preservation; it does not characterize re-recording a second bid for the same slot, stale-payment survival, or weight erasure."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (PR 905, eip7732-parent-payment-settlement-dichotomy)",
+      "relationship": "Exact idempotence-versus-duplication dichotomy for settleParentPayment replay. It settles the parent payment through the epoch-window position; it does not treat how bid recording writes, preserves, or replaces the payment at that position."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited pq-builder-debt-at-upgrade)",
+      "relationship": "Builder debt coverage across the PQ upgrade, where pending payments of unregistered builders are cleared and quorum-reaching ones queued. It is about the upgrade step, not about same-slot bid re-recording or stale payments."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched the Blueprints credited corpus (385 records on the research branch, refreshed 2026-12-12) for recordBidPayment and bidPayment: zero hits; processExecutionPayloadBid hits only the credited CL-A4 record, read to confirm its claim differs. Open, closed and merged pull requests were searched by operation name and title concepts (recordBidPayment, bidPayment, processExecutionPayloadBid, bid payment overwrite, zero-value bid): no recordBidPayment work; the open PR 829 covers checkBidBuilder checks, a different operation. Neighbouring builder-exit and registry-placement topics were rejected as occupied (open PRs 674 and 831; credited initiateBuilderExit normal form). The topic hooks the EIP-7732 external-builder payment frontier named in the track objective, following the merit rejection of PR 791 for generic replay unconnected to a frontier.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Transition/Payload.lean",
+        "relationship": "The recordBidPayment, bidPayment and bidPaymentPosition definitions this result is stated over: positive bids record a zero-weight payment at the slot position, zero-value bids record nothing.",
+        "title": "EthLib payload transition (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Builders.lean",
+        "relationship": "The settleBuilderPayment definition used for the stale-payment settlement clause: queueing the payment withdrawal and clearing its position.",
+        "title": "EthLib builders (pinned fork)"
+      }
+    ]
+  },
+  "research_direction": "EIP-7732 builder bid payments: exact dichotomies for recording and settling pending payments",
+  "schema_version": 3,
+  "title": "EIP-7732 bid re-recording: a zero-value bid leaves the stale payment settleable, a positive bid erases its weight (formal)"
+}
