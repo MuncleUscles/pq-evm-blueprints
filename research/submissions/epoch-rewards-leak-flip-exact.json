@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib epoch rewards exact: leak pays full base pre-Altair, 0 Altair; head miss free, leak target hit pays 4b-b/8 pre-Altair (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, the inactivity leak flips sign at Altair and the epoch-reward components read the leak, the base reward and the score in one exact masking order, for every preset, fork, state and config. Before Altair a matched vote in a leak earns the whole base reward b for that component (componentDelta = (b, 0)), while from Altair a set participation flag in a leak earns exactly nothing and leaves both delta arrays unchanged; outside a leak the matched component earns the exact increment-scaled share and a set flag the exact weight-scaled share with weights [14, 26, 14] over denominator 64. A missed vote before Altair pays the whole b and never reads the leak, so a finality-delay leak error is reported by a matched component and masked by a missed one. From Altair a missed head flag (index 2) pays nothing, while a missed source or target flag pays floor(b*w/64); but addFlagDelta reads the base reward first, so a base-reward error masks even those Altair zero cases, whereas the leak is read only for a set flag. The inactivity side flips too: before Altair a target-matched validator in a leak still pays back 4b less the proposer share (mainnet 4b-b/8), a target miss adds the exact delay term, and outside a leak there are no inactivity deltas at all; from Altair a target hit pays no inactivity penalty and reads neither validator nor score, while a miss reads the validator before the score entry, so a validator error masks a missing score and a missing score is then the exact index error. A client that carries the pre-Altair leak rule across the fork, charges for a missed head flag, or orders these reads differently diverges from EthLib on exactly the validators a leak is meant to penalize, and every reward-accounting consumer reading these deltas inherits the difference.",
+  "novelty": "The new content is the unified cross-fork leak flip with its exact masking order, not any single successful delta. Upstream Proofs.Transition.EpochRewards and RewardDeltas state per-entry values under a success hypothesis (componentDelta_unmatched, addFlagDelta_reward/penalty, the head-flag and timely-target cases, getD entry lemmas); no lemma states that the same leak pays the full base reward before Altair and exactly zero from Altair in one classification, that a missed pre-Altair component masks a leak error a matched one reports, that a base-reward error masks the Altair leak/head zero cases while the leak is read only for a set flag, that a pre-Altair target hit in a leak still pays the 4b-b/8 payback while an Altair target hit reads neither validator nor score, or the validator-before-score masking with the exact missing-score index error. Those are the operationally visible parts at the Altair fork boundary and in any state whose finalized epoch is inconsistent: fork-transition code, reward accounting and diagnostics that order the reads differently report a different first error and a different delta for exactly the leaking validators.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochRewards.lean",
+      "relationship": "Pinned componentDelta, addFlagDelta, addInactivityPenalty, addInactivityScorePenalty and getInactivityPenaltyDeltas characterized here; the definitions alone state no cross-fork flip or masking theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochRewards.lean",
+      "relationship": "Upstream componentDelta_unmatched, addFlagDelta reward/penalty, head-flag, timely-target and leak-iff lemmas give successful cases separately; none states the leak flip, leak-error masking by a missed component, or base-reward masking of the Altair zero cases."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/RewardDeltas.lean",
+      "relationship": "Upstream per-entry getD lemmas for flag, component and inactivity deltas under success hypotheses; no unconditional error classification, no validator-before-score masking, and no pre-Altair payback for a target hit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/799",
+      "relationship": "Merged epoch-rewards application law: sequential Altair penalties forgive the max prefix drawdown when deltas are applied to balances. This submission is about how the deltas are computed and which read fails first, before any application or saturation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1024",
+      "relationship": "Open inactivity-score update precedence (nextInactivityScore overflow frontier and short marks). Different function: this submission never updates a score; it classifies the reward/penalty deltas that read the leak, base reward and score entry."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder: same masking shape, different domain, functions and fork flip; no epoch-reward content."
+    }
+  ],
+  "research_direction": "Upstream-ready exact cross-fork inactivity-leak flip and read-masking order for EthLib epoch reward components",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochRewards.lean",
+        "title": "EthLib Consensus Transition EpochRewards",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned epoch-reward component definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochRewards.lean",
+        "title": "EthLib Consensus Proofs Transition EpochRewards",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Upstream successful-case lemmas differentiated here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transition.EpochRewards and pq-evm-blueprints PRs through #1048 on 2026-12-13 via gh search: processRewardsAndPenalties, getAttestationDeltas, getFlagIndexDeltas, addFlagDelta, componentDelta and getInactivityPenaltyDeltas return 0 PRs; processRegistryUpdates returns only merged #779 and processSlashings only open #791 and merged #799, both disjoint from delta computation; upstream proofs state successful per-entry cases only, with no leak flip or masking classification."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/epoch-rewards-leak-flip-exact.json",
+    "reproduce": "Run pnp check research/submissions/epoch-rewards-leak-flip-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact cross-fork inactivity-leak flip and read-masking order of EthLib epoch reward components over pinned EthLib@7e6e4b91: leak pays full base pre-Altair and zero Altair, missed component masks leak error, head miss free against weights [14,26,14]/64, base-reward error masks Altair zero cases, pre-Altair leak target hit pays 4b-b/8 payback, Altair target hit reads neither validator nor score, validator-before-score masking. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the per-validator epoch-reward components of pinned EthLib (componentDelta, addFlagDelta, addInactivityPenalty, addInactivityScorePenalty) plus the pre-Altair no-leak inactivity deltas: it does not cover applying deltas to balances, eligibility or participation-set computation, inclusion-delay rewards, or later fork changes; within that scope it proves exactly what each component pays in and out of a leak on each side of Altair and which read's error is reported first."
+}
