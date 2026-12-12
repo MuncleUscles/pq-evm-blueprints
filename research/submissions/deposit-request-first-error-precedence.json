@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib depositRequestOfEvent exact: 5 wrong offsets mask 5 wrong sizes, 64 padding bytes unchecked (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions and 0 hypotheses beyond the stated word values, the first-error precedence of EIP-6110 deposit parsing is characterized exactly, with the exact error value returned in each case. For every byte string: wrongLength beats every other rule. Then all five head offsets are checked in field order 0 to 4 (160, 256, 320, 384, 512) before any field size, so the first wrongOffset masks every later wrongOffset and every wrongSize; only then are the five sizes checked in field order 0 to 4 (48, 32, 8, 96, 8), each wrongSize reported exactly when the length, all five offsets and every earlier size pass and it fails. The parser is padding-blind, a defect against the ABI layout: any two 576-byte logs agreeing on the ten checked words and the five field byte strings parse identically, so the 64 ABI padding bytes (16 after the public key, 24 after the amount, 24 after the index) may be nonzero and still enter the EIP-7685 type-0 request list. At block level isDepositLog reads only the first topic: extra topics after the deposit signature hash are ignored, an empty or wrong first topic is never a deposit, and in depositRequests the first bad deposit log masks every later log. The classification ends exactly: with the length and all ten words right, the request is the five fields concatenated, 48 + 32 + 8 + 96 + 8 = 192 bytes. Downstream, client and builder code importing deposit logs gets a deterministic diagnostic: a wrongSize report certifies the length and all five offsets already passed, and nonzero padding is provably not a validity signal either way.",
+  "novelty": "The new content is which error is returned when several layout rules fail at once and which bytes are never checked, not when a deposit log parses. Upstream depositRequestOfEvent_eq_ok_iff characterizes success and size_of_depositRequestOfEvent gives the 192-byte request, but no lemma states that every wrongOffset masks every wrongSize, the field order inside each phase, padding blindness over the 64 ABI padding bytes, extra-topic blindness of isDepositLog, or first-bad-log masking in depositRequests. That order and blindness are the operationally visible part of EIP-6110/EIP-7685 request extraction: importers and builders act on the first reported error, and a padding check added by one client would fork validity against this parser. No depositRequestOfEvent, depositRequests, isDepositLog or requestsHash result in pq-evm-blueprints PRs (searched 2026-12-12); nearest work is disjoint: #674 is builder-exit requests, #529 and #932 are system-contract address/type results for EIP-8282, none parses deposit log data.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Requests.lean",
+      "relationship": "Pinned upstream depositRequestOfEvent, isDepositLog and depositRequests definitions characterized here; the definitions alone state no precedence or padding-blindness theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/Requests.lean",
+      "relationship": "Upstream proofs: depositRequestOfEvent_eq_ok_iff characterizes exactly when a log parses and size_of_depositRequestOfEvent gives 192 bytes; neither states which error is returned first, offset-before-size masking, or that padding bytes are unchecked."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/674",
+      "relationship": "Builder-exit request normal form and error precedence (EIP-8282 type 4): a different request type and parser; it does not cover EIP-6110 deposit log layout, offsets, sizes or padding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/529",
+      "relationship": "EIP-7685/EIP-8282 system-contract address disjointness and ascending request types: about which contracts and type bytes, not how deposit log data is parsed or which DepositError is reported first."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder: same proof pattern, different function, rules and masking order; it does not cover deposit parsing."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EIP-6110 deposit-parsing error precedence and padding blindness in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Requests.lean",
+        "title": "EthLib Execution Blocks Requests",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned depositRequestOfEvent/isDepositLog/depositRequests definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Blocks.Requests and pq-evm-blueprints PRs on 2026-12-12: depositRequestOfEvent/depositRequests/isDepositLog/requestsHash searches return 0 PRs, and upstream proofs state the success iff and 192-byte size but no first-error precedence, offset-before-size masking, padding blindness, extra-topic blindness or first-bad-log masking."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/deposit-request-first-error-precedence.json",
+    "reproduce": "Run pnp check research/submissions/deposit-request-first-error-precedence.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved depositRequestOfEvent/depositRequests first-error precedence and padding blindness over pinned EthLib@7e6e4b91: wrongLength first, five wrongOffsets in field order masking all five wrongSizes, sizes in field order, invariance under the 64 unchecked ABI padding bytes, extra-topic blindness of isDepositLog, first-bad-deposit-log masking, and the exact 192-byte request when all ten words pass. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the EIP-6110 deposit parser and its block-level extraction in pinned EthLib: it does not cover builder deposit/exit requests (EIP-8282 types 3 and 4), the requests hash, or whether nonzero padding should be rejected as a matter of specification; it proves this parser accepts it. Word values are stated through EthLib wordAt/fieldAt over the log bytes, exactly as the parser reads them."
+}
