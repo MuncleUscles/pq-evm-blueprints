@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib calldata floor threshold: floor binds iff extras <= 6*tokens pre-Glamsterdam, 60*zero+48*nonzero from Glamsterdam (EthLib@7e6e4b91)",
+  "claim": "Exact threshold comparing calldataFloor against intrinsicGas over pinned EthLib@7e6e4b91, zero validity hypotheses, every fork, sender and transaction. With extras = creation charge if tx.to.isNone, plus accessListCost, plus authorizationCost per authorization (accessListDataCost deliberately outside extras): from Istanbul to before Glamsterdam, calldataFloor + extras = intrinsicGas + 6*tokens(data) exactly, because the EIP-7623 floor prices a token at 10 while intrinsic data costs 4 per token and the shared baseCost cancels. From Pectra to before Glamsterdam, minimumGas = intrinsicGas + (6*tokens - extras) in saturating Nat subtraction, the floor binds (intrinsicGas <= calldataFloor) iff extras <= 6*tokens, and binds strictly iff extras < 6*tokens. From Glamsterdam (EIP-7976/7981/2780), calldataFloor + extras = intrinsicGas + 60*zeroBytes + 48*nonzeroBytes exactly, the EIP-7981 accessListDataCost appearing on both sides and cancelling, minimumGas = intrinsicGas + ((60*zero + 48*nonzero) - extras), and the floor binds iff extras <= 60*zero + 48*nonzero, strictly iff extras is below that bound. Example: a 1000-nonzero-byte Pectra call with no extras has floor exceeding intrinsic by 24000; one authorization (extras 25000) flips the binding side, intrinsic exceeding floor by exactly 1000. Verified in Python first (28,144 checks, TOTAL FAILS: 0).",
+  "novelty": "Search 2026-12-12 pq-evm-blueprints open+merged, titles and bodies: minimumGas, baseCost, accessListCost, dataCost, intrinsicGas and authorizationCost each 0 hits; calldataFloor only frame Cm11w #916/#917/#928, block-gas #728 and frame-floor #531, none comparing floor against intrinsic gas. Upstream Proofs/Transactions/Validity proves intrinsicGas_eq, dataCost_eq_tokens and the two separate bounds intrinsicGas_le_minimumGas and calldataFloor_le_minimumGas, but never compares floor with intrinsic, and states no binding iff or closed-form minimumGas. Differentiator: the exact two-regime threshold identity with saturating closed form and binding/strict-binding iff in both regimes, including the Glamsterdam accessListDataCost cancellation. This is not our rejected #881 precompile dispatch frontier (price/ok-error composition, judged non-novel) nor our submitted #930 alt_bn128 error taxonomy: no dispatch, no error encoding, a gas-threshold characterization of pinned Validity definitions. No counterexample or defect is claimed, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Validity.lean",
+      "relationship": "Pinned upstream calldataFloor, intrinsicGas, minimumGas, tokens and extras component definitions characterized exactly."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Validity.lean",
+      "relationship": "Upstream proofs bound intrinsicGas and calldataFloor separately against minimumGas; no floor-vs-intrinsic comparison or binding threshold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/728",
+      "relationship": "Merged Glamsterdam block-gas accounting using calldataFloor against the tx gas limit; header excess, not the intrinsic-gas binding threshold."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7623",
+      "relationship": "EIP-7623 calldata floor at 10 gas per token from Pectra, encoded in pinned EthLib."
+    }
+  ],
+  "research_direction": "Exact EthLib transaction gas thresholds; EIP-7623/7976 calldata floor binding",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Validity.lean",
+        "title": "EthLib Execution Transactions Validity",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned calldataFloor, intrinsicGas breakdown, minimumGas, tokens, zeroBytes and extras definitions.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/Prices.lean",
+        "title": "EthLib Execution EVM Gas Prices",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned gasSchedule token prices: nonzero byte 16 from Istanbul, floor token 10 then 16 from Glamsterdam.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7623",
+        "title": "EIP-7623 Increase calldata cost",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Calldata floor of 10 gas per token and minimum gas as max of intrinsic and floor from Pectra.",
+        "priority_evidence": "Canonical EIP text; as encoded in pinned EthLib."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7976",
+        "title": "EIP-7976 Increase calldata floor cost",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Glamsterdam floor repricing to 16 gas per floor token with 4 tokens per byte, giving the 60/48 split.",
+        "priority_evidence": "Canonical EIP text; as encoded in pinned EthLib."
+      }
+    ],
+    "discovery_basis": "HUNT38 scout of EthLib Transactions fees found upstream Proofs/Validity bounds floor and intrinsic separately but never compares them; novelty recheck 2026-12-12 showed minimumGas/baseCost/accessListCost/dataCost/intrinsicGas 0 hits and calldataFloor only in frame/block-gas records. Verified the two-regime identity, saturating closed form and binding iff in Python first (28,144 checks, TOTAL FAILS: 0), then proved in Lean from pinned definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/calldata-floor-threshold.json",
+    "reproduce": "Run pnp check research/submissions/calldata-floor-threshold.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): exact calldata floor binding threshold in both fork regimes over pinned EthLib@7e6e4b91."
+  },
+  "limitations": "Threshold identity only: no claim about validateTransaction acceptance, frame transactions beyond their neutral field values, or which side binds for any concrete transaction without evaluating extras and tokens. Pre-Istanbul forks are excluded because the nonzero byte price is 68 there. No counterexample or spec defect is claimed."
+}
