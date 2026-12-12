@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-7928 x EIP-7702): EIP-7702 authorizations add exactly their loaded authorities to the block access list; a halt never loads the recipient (formal)",
+  "claim": "Selected theorem `Eip7928AuthorizationReads.eip7928_eip7702_authorization_bal_footprint` over EthLib@7e6e4b91 (Shape A, no dependencies). Recovered chainId l x means that some authorization of l is in scope (authorizationInScope) and recovers x (recoverAuthority). Kept x s s' means that x has the same account (or no account), the same storage words and the same storage reads in s and s'. For every fork, chain id, gas meter, state and authorization list: (1) if applyAuthorizations returns done, then x is in done.state.accountReads iff x was read at the start or Recovered chainId auths x; the same holds for done.accessed against the start accessed set; and Kept x holds for every x that is not Recovered. (2) If it returns an error (e, st), the list splits as pre ++ auth :: post, where auth is in scope and recovers some a. Then x is in st.accountReads iff x was read at the start, Recovered chainId pre x, or x = a; Kept holds outside those authorities; post adds nothing. (3) For processMessageCall with a recipient, whose authorizations end with such an error that does not abort (out of gas from Glamsterdam), the call returns ok with error e. Its state has the start's accounts and storage and exactly the reads of (2). So the recipient is in the block access list only if it was read before or is one of those authorities. Axioms propext, Classical.choice, Quot.sound; Policy v7, 6 checkers.",
+  "novelty": "EIP-7928's normative 'EIP-7702 Delegations' edge case has five rules. The authority is included after a successful authorization. It is also included when authorization fails after the load. A failure before the load adds nothing by itself. The delegation target is not included when a delegation is created or changed. Under 'Exceptional halts', a transaction that halts during EIP-7702 authorization processing never loads its recipient. EthLib records these reads in Transactions/Authorization.lean and Process.lean (prepareFirstFrame) but proves none of the rules. Its lemmas cover only the accessed set growing (mem_accessed_foldlM_applyAuthorization), gas, nonces and codes. This proof gives the read set exactly, in both directions, over the whole list and every fork. It covers every in-scope authorization that the authority refuses (wrong nonce, real code) and the Glamsterdam out-of-gas stop. It lifts the halt to processMessageCall, where the recipient is provably absent. Nearest prior work: #796 (Lord-Bogdanoff, open) gives the exact gas frontier of the list and an existential first-error state, with no read set. #762 (merged) covers nonce frontiers under reordering. #687 (closed) covers refunds and replay. #696 (merged) covers the delegation indicator and the exclusion of PROOF and SETCODEFROM sources. #760 (merged) is the transaction footprint of the BAL over frames, without the authorization prefix. #1010 covers payAuthorization charges and #989 the indicator code. None states which accounts authorization processing puts in the block access list.",
+  "prior_art": [
+    {
+      "reference": "EIP-7928 at edba685d (Edge Cases: EIP-7702 Delegations; Exceptional halts)",
+      "relationship": "The normative inclusion and exclusion rules that the theorem formalizes for EthLib."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91: Execution/Transactions/Authorization.lean, Transactions/Process.lean, Proofs/Transactions/{Authorization,Process}.lean, Proofs/State/{Tracker,Frame}.lean",
+      "relationship": "The modelled functions, and the upstream lemmas used inside the proof: applyAuthorization case lemmas, delegate_isOk, sameOutside_delegate, reads_setCode, reads_incrementNonce, state_payAuthorization, prepareFirstFrame_of_applyAuthorizations_error, processMessageCall_of_halt."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#796 (Lord-Bogdanoff, open)",
+      "relationship": "Exact gas budgets of authorization lists and an existential first-error state; no read or BAL characterization. Disjoint."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#762, #696, #687, #1010, #989, #760",
+      "relationship": "EIP-7702 nonce frontier, delegation indicator and SETCODEFROM source exclusion, refund law, payAuthorization charges, indicator code, BAL transaction footprint over frames. None characterizes authorization-time reads. Disjoint."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1076, #1069, #636, #601 (ours)",
+      "relationship": "Other EIP-7928 / EIP-7702 properties: storage keys paid by gas, held code fixed in a frame, SETCODEFROM code changes available, ECRECOVER signer read. Not reused."
+    }
+  ],
+  "research_direction": "IV-H x EIP-7928: exact block access list footprints of EthLib's transaction prefix (EIP-7702 authorizations, recipient load) toward BAL completeness",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-7928.md#edge-cases-normative",
+        "title": "EIP-7928: Block-Level Access Lists, Edge Cases (Normative)",
+        "authors": [
+          "EIP-7928 authors"
+        ],
+        "relationship": "The informal rules (authority included after a successful or after-load failed authorization, nothing before the load, no delegation target at creation, recipient not loaded on a halt during authorization processing) that the theorem formalizes.",
+        "priority_evidence": "EIP text at the commit EthLib@7e6e4b91 cites."
+      }
+    ],
+    "discovery_basis": "Read EIP-7928's EIP-7702 edge case and EthLib's applyAuthorization / prepareFirstFrame. EthLib proves only that the accessed set grows. Searched pq-evm-blueprints PRs on 2026-12-12 (all 1,101 titles with 7702/authoriz/delegat, and full text for authorization, access list, accountReads), and read #796, #762, #696 and #687: none states the read set."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7928-eip7702-authorization-bal-footprint.json",
+    "reproduce": "pnp check research/submissions/eip7928-eip7702-authorization-bal-footprint.json --lean (Policy v7, 6 checkers). Imports EthLib Proofs.Transactions.Authorization and Proofs.Transactions.Process; no dependencies. Per-authorization lemmas (step_ok, step_error, step_accessed) are folded over the list (fold_ok, fold_error, fold_accessed); part 3 composes fold_error with prepareFirstFrame_of_applyAuthorizations_error and processMessageCall_of_halt."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the target from EIP-7928's edge cases. It wrote the Recovered / Kept predicates, the per-authorization footprint lemmas, the list induction for the success and error paths, and the processMessageCall lift, and ran the Policy v7 check. It uses EthLib's public lemmas only."
+  },
+  "limitations": "(1) Authorization prefix only: success-path reads of the recipient and of its delegate when the first frame starts, and everything the call itself reads, are not characterized. On success, only the authorization list's contribution is exact; the later rule that the delegate is included only when it is loaded as an execution target is not proved here. (2) Part 3 needs the authorization error not to abort (EvmError.aborts = false); aborting errors (a missing code in the state) invalidate the block in EthLib, and are covered only by parts 1-2. (3) Account reads, accessed addresses, accounts, storage and storage reads are stated; transient storage, code store, refunds, meter and paid writes are not (gas is #796's subject). (4) EthLib's reads are the addresses of the block access list before its assembly (accessListHashOf); the assembly itself is not re-proved. (5) Authority recovery is EthLib's recoverAuthority (secp256k1 ECDSA) as given."
+}
