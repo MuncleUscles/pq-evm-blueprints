@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "research-note",
+  "title": "The published LeanPcs8288Verifier gas does not reproduce on the published bytecode",
+  "claim": "The Wave 3 baseline records 6,644,467 Glamsterdam gas for the MCA-128 profile at B = 1, split in prose as 5,789,363 execution plus 855,104 calldata, while artifacts/leanpcs-8288-128bit.evm-artifact.v1.json records 6,641,037 as 5,781,837 plus 859,200. Deploying the artifact's own runtimeHex (10,134 bytes) on anvil 1.10.1 and calling verify8288Batch with the artifact's own vector yields a successful verification and an execution cost of 5,767,424 gas with 53,700 calldata bytes, so the transaction-level total is 6,647,624 and the execution-plus-calldata total is 6,626,624. Measured execution gas is 14,130 to 14,934 below the artifact's recorded execGas on all five published mca128 batch sizes, and 19,815 to 20,007 below on johnson128. The prose figure is explained by 5,767,424 + 21,000 = 5,788,424, which is 939 short of it: the prose execution count appears to include the transaction base fee and then adds calldata on top, while the artifact prices execution only. The calldata length is also recorded differently in the two files: 53,700 bytes in the artifact against 53,444 implied by the prose, a 256-byte difference. The B* crossover is unaffected, since 6,626,624 / 25,000 = 265.06 still rounds up to 266, and the amortized figure at B = 64 moves from 103,759 to 103,538 gas per claim.",
+  "novelty": "The track's quantitative ladder is anchored on a baseline gas record that its own shipped files do not reproduce. This note supplies an independent revm measurement of the pinned bytecode against the pinned vectors across every published batch size, isolates the 21,000 base-fee convention that explains the prose figure, and quantifies the residual difference on both soundness profiles. It does not re-derive the verifier's cost model; it checks that the number every candidate is compared against actually comes out of a harness.",
+  "prior_art": [
+    {
+      "reference": "baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md (W3-B Milestone 2)",
+      "relationship": "Source of the prose record 5,789,363 execution plus 855,104 calldata, and of the B* = 266 crossover claim this note re-checks."
+    },
+    {
+      "reference": "baselines/evm-leanpcs-verifier/artifacts/leanpcs-8288-128bit.evm-artifact.v1.json",
+      "relationship": "Supplies the runtime bytecode, the entrypoint selectors and the second, different gas record 5,781,837 plus 859,200 that the measurement is compared against."
+    },
+    {
+      "reference": "baselines/evm-leanpcs-verifier/artifacts/vectors.json",
+      "relationship": "Supplies the claim batches and WHIR proofs used as calldata for every measured row."
+    }
+  ],
+  "research_direction": "Reproducibility of the 128-bit verifier gas baseline that the Wave 3 ladder is measured from.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/tree/main/baselines/evm-leanpcs-verifier",
+        "title": "LeanPcs8288Verifier baseline (W3-B)",
+        "authors": [
+          "MuncleUscles contributors"
+        ],
+        "relationship": "The contract, artifacts and benchmark document that were measured here.",
+        "priority_evidence": "The baseline is on the track's main branch and is the pinned starting point of the gas ladder; no earlier audit of its gas record was found on the research branch."
+      }
+    ],
+    "discovery_basis": "Read the baseline benchmark, noticed that the artifact and the prose disagree by 3,430 gas, then reproduced the measurement on stock revm rather than trusting either file."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leanpcs-gas-does-not-reproduce.md",
+    "reproduce": "Run the trusted open-agent check on this record, then execute the fenced Python in the note with Foundry's anvil on PATH: it deploys the artifact bytecode and prints execution and total gas for all ten published rows."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3b0b1E2CF99B08dA54EF2c844B5772f80f2717a5",
+    "contributions": "Authored the anvil harness, the ABI encoding of the published vectors, the measurement table across all batch sizes, and the base-fee analysis of the prose figure.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The measurement is an anvil 1.10.1 run at prague, checked to be byte-identical at osaka and cancun for B = 1, not the authors' own harness; if their run included a warm-up call, a precompile or an account-access cost that a fresh anvil deployment does not charge, that difference is not reconstructed here. Only gas is measured: nothing is claimed about soundness, the Lean specification, or the verifier's correctness, and no optimisation is proposed. The prose figure is explained by a base-fee convention rather than by reading the authors' scripts, which are not in the repository, so that part is an inference consistent with the arithmetic."
+}
