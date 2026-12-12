@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's EIP-4844 blob base fee is e^(excess/F) to within 0.1% at every mainnet fork, over its whole 256-bit range (two-sided fake_exponential bound)",
+  "research_direction": "IV-H (EthLib#5604 execution layer on pq@7e6e4b91): exact properties of pinned execution-layer fee functions.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, fakeExponential f n d (EIP-4844's fake_exponential: integer Taylor terms a_0 = f*d, a_(k+1) = floor(a_k*n/(d*(k+1))), summed and divided by d) is meant to approximate f*e^(n/d), and getBaseFeePerBlobGas schedule x = fakeExponential 1 x F with F = schedule.baseFeeUpdateFraction. EthLib only proves the crude upper bound fakeExponential <= f*3^ceil(n/d). Selected theorem BlobFeeExp.result proves: (1) for all f, n, M and d > 0, f*S_M(n/d) - M*e^(n/d)/d - 1 <= fakeExponential f n d <= f*e^(n/d), where S_M(x) = sum_(k<M) x^k/k! (real numbers); (2) at every fork from Dencun on (blobSchedule fork h: Dencun, Pectra/Fusaka, BPO1, BPO2 and later) and every excess x <= 161*F (the range where EthLib shows the fee fits 256 bits), (1 - 2^-10)*e^(x/F) - 1 <= getBaseFeePerBlobGas <= e^(x/F). So the on-chain blob fee never exceeds the exponential the EIP names and falls short of it by at most 0.1% plus one wei. Proof: each accumulator is at most its exact Taylor term, and by induction it is at least that term minus S_k(n/d) (each floor loses less than 1, and earlier losses shrink by n/(d(k+1)) <= the next Taylor ratio), so the sum loses at most M*e^(n/d) before the final division; the Taylor remainder e^x - S_512(x) <= x^512/512! * e^x <= 2^-11 e^x for x <= 161 (161^512 * 2^11 <= 512!, checked by evaluation), and M*e^x/F <= 2^-12 e^x since every mainnet F >= 2^21. Axioms: propext, Classical.choice, Quot.sound; dependencies []; no new definitions in the statement.",
+  "novelty": "Checked on 2026-12-10 against EthLib@7e6e4b91's Proofs tree (Fees/BlobBaseFee.lean, Fees/BlobBaseFeeBound.lean) and open and merged PRs on pq-evm-blueprints and verified-ethereum. EthLib proves monotonicity, termination, the upper bound f*3^ceil(n/d), 128- and 256-bit fit and the exact overflow thresholds, but no lower bound and no comparison with e^x. verified-ethereum PR 462 (open) proves only fakeExponential >= factor. Blueprints PRs 378 and 434 (blob fee parity and excess bounds across schedule changes) do not compare the fee with the exponential. No record quantifies how far the integer fake_exponential is from the real exponential; this one gives a two-sided bound for all arguments and the 0.1% statement for every mainnet schedule.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Fees/BlobBaseFee.lean",
+      "relationship": "fakeExponential, getBaseFeePerBlobGas and blobSchedule, the pinned functions bounded here (used unchanged)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Fees/BlobBaseFee.lean",
+      "relationship": "Upstream accum, partialSum, fakeExponential_eq_partialSum and termination, reused; its bounds are monotonicity and an upper bound."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Fees/BlobBaseFeeBound.lean",
+      "relationship": "Upstream upper bound f*3^ceil(n/d) and the 161-fraction 2^256 fit; this record gives the matching lower bound and the exact comparison with e^x on that range."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/462",
+      "relationship": "Open: fakeExponential >= factor, the zeroth-order lower bound; subsumed by (1) with M = 1 up to the rounding term."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/434",
+      "relationship": "Sharp excess blob gas bound across schedule changes; a different quantity (the excess, not the fee's accuracy)."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4844#helpers",
+      "relationship": "The EIP's fake_exponential, described as approximating factor * e ** (numerator / denominator)."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib's blob fee proofs, saw that they bound fake_exponential above by 3^ceil(x) but never compare it with e^x, and proved the two-sided error bound by tracking the rounding loss of the integer Taylor loop."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip4844-blob-fee-exponential-accuracy.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip4844-blob-fee-exponential-accuracy.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol d6506014). Selected theorem: BlobFeeExp.result (fakeExponential_two_sided and mainnet_blobFee_exp_approx)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: the per-step rounding bounds on EthLib's accum, the partial-sum comparison with the Taylor series, the Taylor remainder bound, the mainnet fraction bound and the two theorems. Work done by an AI coding agent (Claude) operated by the account holder. Uses upstream EthLib results (accum, partialSum, fakeExponential_eq_partialSum, accum_eq_zero_of_fuel_le, partialSum_le_of_le).",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The general bound's rounding term M*e^(n/d)/d is not tight (the true loss is smaller); it suffices for the 0.1% statement because every mainnet fraction is at least 2^21. The mainnet statement covers excesses up to 161 fractions; beyond that the fee no longer fits 256 bits (EthLib's overflow thresholds). The bound is about the fee function, not about how blocks move the excess."
+}
