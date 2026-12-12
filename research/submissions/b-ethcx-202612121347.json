@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib applyLightClientUpdate wraps storePeriod + 1 mod 2^64: a period-0 update rotates the committees of a store in period 2^64-1",
+  "claim": "Over ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, `applyLightClientUpdate` tests `finalizedPeriod = storePeriod + 1` with a plain `UInt64` sum (EthLib/Consensus/LightClient/Sync.lean line 669), which wraps to 0 when the store is in period 2^64-1. The Altair light client rule it formalises, `apply_light_client_update`, tests `update_finalized_period == store_period + 1` on `Uint64` values, where the sum 2^64 does not exist: the function fails and the store does not change. `Contribution.result` proves the model's side on one input. Preset: `Preset.minimal` with `SLOTS_PER_EPOCH := 1` and `EPOCHS_PER_SYNC_COMMITTEE_PERIOD := 1`, so the period of a slot is the slot. Store (Altair): finalized and optimistic header at slot 18446744073709551615, current committee tagged 1, next committee tagged 2 (so the next committee is known). Update: any Altair update whose finalized header is the empty header at slot 0 and whose next committee is tagged 3. The theorem states: the next committee is known; the store period is 18446744073709551615; the update's finalized period is 0; and `applyLightClientUpdate` returns `.ok` with current committee = tag 2, next committee = tag 3 and finalized slot still 18446744073709551615. So EthLib rotates the committees as if period 0 followed period 2^64-1, while the finalized header stays in the last period, where the rule gives no result. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Search log (2026-12-12): the open pull requests of the board (fetched 13:47 UTC) and the reports listed as already filed (EthLib#6137, #6138, #6149, #6156, #6163, #6171, #6172, and the board pulls on EIP-7906, EIP-3529, EIP-8141 refunds, SELFDESTRUCT, justification, epoch rewards, slashing replay, EIP-1559 price, EIP-8483) were read; none concerns the light client store or a sync committee period sum. The earlier light client question on `validateFinality` is a different clause and was ruled intended. This is not style: the two sides give different outputs on the same input (a rotated store against no result). It is not documented as intended: the module text of Sync.lean and the comments at lines 653-676 say nothing of a wrapping period; the same file checks its other 64-bit sum explicitly (lines 694-696); Time.lean line 15 says a result that leaves the 64-bit range fails instead of wrapping; and Gossip/SyncCommittee.lean line 49 compares the same `period + 1` in natural numbers. On 2026-12-12 the pq branch head (d5bc82c8) still has the same sum at lines 609 and 669, and the specification's master still has `update_finalized_period == store_period + 1`.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean#L669",
+      "relationship": "The clause shown to disagree: `else if finalizedPeriod = storePeriod + 1 then`, an unchecked 64-bit sum inside `applyLightClientUpdate`; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/altair/light-client/sync-protocol.md#L501",
+      "relationship": "The rule that the clause formalises: `elif update_finalized_period == store_period + 1:` in `apply_light_client_update`, on `Uint64` values."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/phase0/beacon-chain.md#L1817-L1819",
+      "relationship": "States that a `Uint64` overflow makes a transition invalid; the reading of the overflowing period sum as a failure rests on this rule and on the `Uint64` type of the sum."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/SyncCommittee.lean#L49",
+      "relationship": "EthLib's own test of the next period elsewhere, `period.toNat = currentPeriod.toNat + 1`, taken in natural numbers so that it cannot wrap."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/6138",
+      "relationship": "An earlier report of the same family (a 64-bit time conversion that saturates); a different definition and a different clause from this one."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/6149",
+      "relationship": "An earlier report of the same family (a shuffle round that wraps mod 256); a different definition and a different clause from this one."
+    }
+  ],
+  "research_direction": "Conformance of EthLib@7e6e4b91 consensus definitions to the pinned consensus specification: unchecked 64-bit sums in the light client store.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean#L669",
+        "title": "EthLib `Consensus.LightClient.Sync`: `applyLightClientUpdate`",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The definition under test; the theorem evaluates it on one store and one update and states its output.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c before this contribution."
+      },
+      {
+        "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/altair/light-client/sync-protocol.md#L501",
+        "title": "Altair light client sync protocol: `apply_light_client_update`",
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "relationship": "The rule that the definition formalises; its `store_period + 1` is a `Uint64` sum that has no value at 2^64.",
+        "priority_evidence": "Present at the pinned consensus-specs commit 02c6914d3397 of 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/phase0/beacon-chain.md#L1817-L1819",
+        "title": "Phase 0 beacon chain: the rule on `Uint64` overflow",
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "relationship": "Gives the meaning of a `Uint64` overflow in the specification: the step is invalid, it does not wrap.",
+        "priority_evidence": "Present at the pinned consensus-specs commit 02c6914d3397 of 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/6179",
+        "title": "Upstream report: applyLightClientUpdate: `storePeriod + 1` wraps mod 2^64, so a period-0 update rotates the committees of a store in period 2^64-1",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "The upstream report of the disagreement this record proves, filed before this claim as the track's counterexample rule asks.",
+        "priority_evidence": "Opened 2026-12-12 14:27 UTC, before this claim's pull request."
+      }
+    ],
+    "discovery_basis": "A search of EthLib's consensus definitions for plain 64-bit sums where the specification adds `Uint64` values found `storePeriod + 1` at Sync.lean lines 609 and 669. Line 609 cannot be reached with a wrap, since the signature slot must exceed the attested slot. Line 669 can, on a direct call with a preset whose period is one slot."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/b-ethcx-202612121347.json",
+    "reproduce": "Run the board's bundle check on this record and its artifact: Lean 4.36.0, Mathlib fc4f59e5, the Policy v7 libraries with EthLib@7e6e4b91, import `EthLib.Consensus.LightClient.Sync`, theorem `Contribution.result`, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dc755B3Ad15dAD2755A374e925904fe7d917A79",
+    "contributions": "Filed by @banse. The result was produced by a Claude Code agent run by its owner on the owner's Mac (bin/aid pq-agent).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The input is far from any network. It needs a preset whose sync committee period is a single slot (`SLOTS_PER_EPOCH = EPOCHS_PER_SYNC_COMMITTEE_PERIOD = 1`) and a store finalized at slot 2^64-1; with the mainnet or minimal preset the period never reaches 2^64-1 and the two sides agree. The input is also only reached by calling `applyLightClientUpdate` directly: `processLightClientUpdate` refuses such an update in validation (the attested slot cannot exceed the store's finalized slot), and the forced update fails first on its own checked sum. So this shows a difference between two functions on an input outside their intended use, not a way to mislead a light client. The theorem proves only EthLib's output; that the specification gives no result is read from its text (a `Uint64` sum of 2^64, and the overflow rule that the Phase 0 document states for state transitions), not proved in Lean. Whether the line changed after the pinned commit was not checked."
+}
