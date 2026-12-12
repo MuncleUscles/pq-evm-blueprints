@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib sync committee keys exact defect: 256 of 512 sign raw, 257 subtract, 512 unchecked (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, the keys a sync aggregate is checked against are classified exactly by how many of the committee signed, and only one of the three regimes validates any key. When every member signed (512 of 512 on mainnet, 32 of 32 on minimal), syncParticipantPubkeys returns the stored aggregate key alone, unchecked: neither the member keys nor the aggregate key itself is validated or even decompressed. When at most half signed, exactly half included (256 of 512), it returns the signing keys raw in committee order, again unchecked, and no bit set returns the empty list. Only in the strict-majority regime (257 to 511 of 512) does it validate, and there it validates the absent members, not the signers: success holds exactly when the absent keys sum under ethAggregatePubkeys, the aggregate key decompresses, and the absent sum decompresses, and the result is the single key aggregate minus absent. Failure there is exactly invalidSyncCommitteeKey, in first-error order: a bad absent key is named by its position among the absent, every other failure -- an absent-sum error of any other kind, an aggregate key that does not decompress, or an absent sum that does not -- names the aggregate key, each masking the later steps; and no other regime can fail at all. Downstream, a client or light-client verifier that validates the signing keys, validates the aggregate key when all signed, or switches to subtraction at exactly half accepts and rejects sync aggregates differently from EthLib on exactly the boundary blocks.",
+  "novelty": "The new content is the total three-regime classification with its validation asymmetry, not that a successful sync aggregate step checked some key list. Upstream processSyncAggregate_ok and processSyncAggregate_signed state that a successful step computed a key list by syncParticipantPubkeys and the wrapper accepted it, syncAggregateVerify_empty states the empty-list wrapper rule, and a private lemma in Proofs/HonestBlock states that no bit set checks the empty list; no lemma states the regime boundaries (at most half raw with exactly half included, strict majority subtracts, all signed returns the stored aggregate), that the all-signed and at-most-half regimes return keys with no validation or decompression at all, that the majority regime validates the absent keys and never the signers, or the exact first-error classification of invalidSyncCommitteeKey with which key each failure names and what it masks. Those are the operationally visible parts: the boundary at 256/257 of 512 and the unchecked aggregate at 512 decide which sync aggregates a verifier accepts, and none of it is stated upstream.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/SyncAggregate.lean",
+      "relationship": "Pinned syncParticipantPubkeys, syncAggregateVerify and processSyncAggregate definitions characterized here; the definitions alone state no three-regime classification, validation asymmetry or first-error naming theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/SyncAggregate.lean",
+      "relationship": "Upstream processSyncAggregate_ok, processSyncAggregate_signed and syncAggregateVerify_empty state that a successful step computed and checked some key list and the empty-list wrapper rule; none classifies syncParticipantPubkeys by signer count, states the unchecked regimes, or the invalidSyncCommitteeKey first-error order."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/HonestBlock.lean",
+      "relationship": "Private upstream syncParticipantPubkeys_none states only that no bit set checks the empty list; it does not state the half boundary, the majority subtraction success/error iffs, or that the all-signed aggregate key is returned unchecked."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/731",
+      "relationship": "Merged replay of a successful sync aggregate paying the sync rewards again: about reward replay and idempotence, not which keys the aggregate is checked against or key validation by regime."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/824",
+      "relationship": "Open light-client sync committee rotation with adjacent checks and last-edge recovery: about committee rotation in the light client, not syncParticipantPubkeys regimes or invalidSyncCommitteeKey errors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/769",
+      "relationship": "Merged sync committee update collapsing to a fixed point in at most two steps: about light-client update replay, not the signer-count key classification or its validation asymmetry."
+    }
+  ],
+  "research_direction": "Upstream-ready exact three-regime sync committee key classification and validation asymmetry in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/SyncAggregate.lean",
+        "title": "EthLib Consensus Transition SyncAggregate",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned syncParticipantPubkeys definition characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Consensus.Transition.SyncAggregate and pq-evm-blueprints PRs on 2026-12-12: syncParticipantPubkeys, invalidSyncCommitteeKey and syncAggregateVerify searches return 0 PRs; nearest sync work is #731 (merged sync aggregate reward replay), #824 (open light-client committee rotation) and #769 (merged committee update fixed point), all disjoint; upstream proofs state a successful step checked some key list but no regime classification or first-error naming."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sync-committee-keys-three-regimes.json",
+    "reproduce": "Run pnp check research/submissions/sync-committee-keys-three-regimes.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact three-regime classification of EthLib syncParticipantPubkeys over pinned EthLib@7e6e4b91: all signed returns the stored aggregate key unchecked, at most half (256 of 512 included) returns the signing keys raw and unchecked with the empty list at zero, and strict majority (257 to 511) succeeds exactly when the absent keys sum and both points decompress, failing exactly with invalidSyncCommitteeKey in first-error order naming the first bad absent key or the aggregate key. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is which keys syncParticipantPubkeys returns and which failures it reports, for every preset: it does not cover whether the stored aggregate key actually equals the sum of the member keys, whether the resulting key list verifies the aggregate signature, the sync rewards, or committee selection and rotation; it proves exactly the regime boundaries, the validation asymmetry and the error naming a verifier must reproduce."
+}
