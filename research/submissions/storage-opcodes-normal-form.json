@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib SLOAD/SSTORE persistent-storage operational normal form with static, underflow, sentry and halt precedence (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91 over the native Nat gas meter at every EVM fork, the persistent-storage opcodes SLOAD and SSTORE dispatched by storageStep satisfy an operational normal form: exact dispatch; exact SLOAD price by fork and cold/warm access and exact SSTORE execution price by fork and original/current/new slot values; SLOAD success pays exactly that price, replaces the key by the stored word and advances pc by one, with out-of-gas as its only failure once the key is present; stack underflow precedes gas for both opcodes, except that from Glamsterdam SSTORE in a static frame fails with writeInStaticContext before reading the stack; from Istanbul SSTORE with at most 2300 gas fails out-of-gas at the sentry; past those checks SSTORE success pays execution plus state gas, pops both words, advances pc, moves the refund counter by sstoreRefund, writes the new word at the slot and leaves every other slot unchanged, while running out of gas or writing in a static frame halts the frame (running false, gas zero, output empty, stack popped, pc unchanged) with the recorded read kept, and a missing current account aborts with a state noAccount error; a second access to the same slot is warm.",
+  "novelty": "Extends the individual EthLib Proofs Storage lemmas (sloadStep_cons, sstoreCost_eq, the accessStorageKey cold/warm lemmas, the Glamsterdam static and Istanbul sentry lemmas) and the transaction-state setStorage read/write lemmas into one Nat-meter operational normal form for the whole storageStep dispatch, capturing the error precedence between the Glamsterdam static check, stack underflow, the 2300 sentry and out-of-gas, and the distinction between SSTORE failures that halt the frame with reads kept (out-of-gas and pre-Glamsterdam static writes, via keepReads) and the missing-account failure that aborts with a state error, which no single existing lemma states.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/Storage.lean",
+      "relationship": "Pinned upstream storageStep dispatch and sloadStep/sstoreStep definitions formalized here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/Storage.lean",
+      "relationship": "Imported upstream proof module supplying sloadStep_cons, sstoreCost_eq, accessStorageKey and static/sentry lemmas composed here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/717",
+      "relationship": "Credited TLOAD/TSTORE normal form in the same opcode normal-form family; transient storage, disjoint opcode set from persistent SLOAD/SSTORE."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/798",
+      "relationship": "SSTORE gas path-independence; a net-cost identity over writes, not the operational success/halt/error normal form of sstoreStep proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/904",
+      "relationship": "Environment opcode normal forms; disjoint opcode set from SLOAD/SSTORE."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EVM opcode normal forms and storage isolation laws in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/Storage.lean",
+        "title": "EthLib Execution EVM Storage",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned storageStep dispatch and SLOAD/SSTORE steps formalized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/Storage.lean",
+        "title": "EthLib Execution EVM Proofs Storage",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Imported upstream storage proof lemmas composed here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 storageStep dispatch and pq-evm-blueprints pull requests on 2026-12-12: environment opcodes are taken by #904 and SSTORE gas path-independence by #798, and no SLOAD/SSTORE operational normal form appears in the last 300 PRs; credited TLOAD/TSTORE (#717) covers transient storage only. No open or merged PR states the persistent-storage normal form proved here."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/storage-opcodes-normal-form.json",
+    "reproduce": "Run pnp check research/submissions/storage-opcodes-normal-form.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the Nat-meter operational normal form for SLOAD and SSTORE dispatched by storageStep over pinned EthLib@7e6e4b91, including the exact dispatch and prices, SLOAD success/out-of-gas characterization, static/underflow/sentry precedence, SSTORE success with exact gas, stack, pc, refund counter and written slot, halted-frame out-of-gas and static-write outcomes, the missing-account state error, and warm second access. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Covers storageStep over the Nat GasMeter at every fork, so from Glamsterdam state gas is charged to the same single counter and a state-gas refill is a no-op on that counter; the reservoir StateGasMeter is not covered. The refund and state-gas amounts enter through sstoreRefund and sstoreStateGas in the success characterization rather than as restated fork-by-fork formulas, cold/warm is tied to accessStorageKey without a separate accessed-keys membership clause, and memory/message/code preservation is not restated in the statement."
+}
