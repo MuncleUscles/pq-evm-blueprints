@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The upgrade to PQ drops the queued partial withdrawals of every validator that did not register its PQ data at Heze (EthLib@7e6e4b91)",
+  "research_direction": "IV-G (EthLib#5566): what the upgrade to PQ does to the EIP-7251 queue of pending partial withdrawals.",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, the selected theorem upgradeToPq_partialWithdrawals takes upgradeToPq config pre = .ok post, a Heze validator v at position p, and a current epoch below FAR_FUTURE_EPOCH. If no PQ registration that the upgrade keeps names p, then the migrated validator has exitEpoch <= the current epoch (so it has started to exit), getPendingPartialWithdrawals on the PQ state pays it nothing, for any electra proof, withdrawal index and prior withdrawals, and the loop of that function, on a queue whose head entry names p, either stops before the entry (not yet withdrawable, or at the limit) with the withdrawals unchanged, or continues with the rest of the queue, the same withdrawals and one more entry counted as read: the entry is dropped, not postponed. If a kept registration names p, the migrated validator keeps its exit epoch and effective balance, so its eligibility is unchanged. Two general lemmas carry it: every withdrawal the queue loop adds pays a validator with exitEpoch = FAR_FUTURE_EPOCH, and an entry of a validator that has started to exit is read and dropped. So partial withdrawals requested at Heze by validators that do not register are cancelled by the fork; their balance waits for the full withdrawal at the withdrawable epoch the upgrade sets (at most the current epoch plus UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY = 2^14 epochs for an unslashed one, per upgradeToPq_exit_of_unregistered). Axioms: propext, Classical.choice, Quot.sound; dependencies [].",
+  "novelty": "Checked on 2026-12-10: no PR on pq-evm-blueprints or verified-ethereum treats pending partial withdrawals across the upgrade to PQ. EthLib@7e6e4b91 proves upgradeToPq_exit_of_unregistered (exit epochs set by the upgrade) and getPendingPartialWithdrawals_pays (what a payment of the queue is, for an eligible validator) separately; neither states that the upgrade makes queued entries of unregistered validators unpayable, nor that the loop drops (not postpones) such an entry. #511 (acastellana) treats pending consolidations across the upgrade, #507 activation/exit order, #506 builder debt; none touches the partial-withdrawal queue. The Lean is new code.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/UpgradePq.lean",
+      "relationship": "computeValidators: an unregistered validator exits by the current epoch; the upgrade carries the queue of pending partial withdrawals unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+      "relationship": "getPendingPartialWithdrawals and isEligibleForPartialWithdrawals: an entry pays only a validator with exitEpoch = FAR_FUTURE_EPOCH; any other entry is read and dropped."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/UpgradePq.lean",
+      "relationship": "Upstream upgradeToPq_exit_of_unregistered and upgradeToPq_validator, used here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/WithdrawalAmounts.lean",
+      "relationship": "Upstream getPendingPartialWithdrawals_pays describes each payment; this result adds the exit-epoch consequence and the drop step, and composes them with the upgrade."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/511",
+      "relationship": "Pending consolidations across the upgrade to PQ; a different queue. Not reused."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#key-migration",
+      "relationship": "EIP-8530 key migration: validators without PQ registration exit at the fork, as EthLib cites it."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read computeValidators in UpgradePq.lean and getPendingPartialWithdrawals in Withdrawals.lean at EthLib@7e6e4b91 and composed the forced exit with the eligibility rule of the partial-withdrawal queue; the Lean is written for this submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5566-pq-upgrade-drops-partial-withdrawals.json",
+    "reproduce": "Run pnp check research/submissions/ethlib5566-pq-upgrade-drops-partial-withdrawals.json and pnp preflight PR_NUMBER --wait on the pinned 8-library Policy v7 verifier (protocol 18e5ad97). Selected theorem: EthLib5566_PqUpgradeDropsPartialWithdrawals.upgradeToPq_partialWithdrawals."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: the queue-loop payment and drop lemmas and their composition with the upgrade to PQ, with the registered control. Uses upstream EthLib lemmas upgradeToPq_validator, upgradeToPq_exit_of_unregistered and validatorPqData_getElem?_eq_none.",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The theorem is about the PQ state the upgrade returns. That the forced exit lasts in later states (so the entries stay unpayable until read) follows from the exit epoch never returning to FAR_FUTURE_EPOCH, which is not proved here. The drop step is stated for the loop of getPendingPartialWithdrawals; that updatePendingPartialWithdrawals then removes the entries read is by its definition, not restated. It assumes the current epoch is below FAR_FUTURE_EPOCH. It says nothing about the validator sweep, which may still pay excess balance above the maximum effective balance, or about the full withdrawal at the withdrawable epoch. The behaviour follows EIP-8530's forced exit and is not claimed to be a bug: the result makes its consequence for queued partial withdrawals explicit."
+}
