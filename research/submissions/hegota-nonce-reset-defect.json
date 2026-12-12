@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8253 bumpNonces exact defect: nonce >1 falls to 1, absent account created, 28 mainnet accounts (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions and 0 hypotheses, the EIP-8253 Hegotá nonce bump is characterized exactly as an unconditional reset, not an increment. For every fork, block state and account list, bumpNonces never fails: a listed address ends with some {pre with nonce := 1}, so its nonce rises exactly from 0 to 1, stays exactly at 1, and falls to 1 from every nonce above 1, while balance and code hash are kept; an unlisted address keeps its optional account exactly; and every storage word of every address is kept. A listed address that had no account gains one, the account ⟨1, 0, EMPTY_CODE_HASH⟩, alive and not deployable, rather than being deleted by the Paris empty-account rule, because nonce 1 is not empty. The result depends only on membership in the list: duplicates and reordering change no account, and bumpNonces itself has no fork gate, the same reset happening at every fork if called. The gate lives only in zeroNonceAccountsAt: the configured list is used exactly at a Hegotá-or-later block whose parent is before Hegotá, and is empty for a parentless block, a pre-Hegotá block and every later block; bumpBody on an empty list is the identity. Mainnet configures exactly 28 such accounts, active exactly at the first Hegotá block. Downstream, a client or builder treating the bump as max nonce 1, as nonce + 1, or as a no-op on absent accounts diverges from EthLib on exactly the zero-nonce storage accounts EIP-8253 targets, and must predict the created alive, non-deployable account in the fork block state root.",
+  "novelty": "The new content is the defect trichotomy and its boundary cases, not the resulting account formula. Upstream getAccount_bumpNonces states that a listed account reads as {pre with nonce := 1} and bumpNonces_ne_error that the writes never fail, but no lemma states that nonce above 1 therefore falls, that an absent listed address is created alive and non-deployable instead of deleted or skipped, that every storage word is kept, that duplicates and order are irrelevant, that bumpNonces has no fork gate of its own, or that zeroNonceAccountsAt admits the configured list at exactly one block position with exactly 28 mainnet accounts. Those are the operationally visible parts of EIP-8253 at the Hegotá fork block: importers and builders must reproduce the created accounts and the lowered nonces in the state root, and a max-nonce or absent-skipping implementation forks validity there. No bumpNonces, bumpBody, zeroNonceAccounts or zeroNonceStorageAccounts result in pq-evm-blueprints PRs (searched 2026-12-12); the only EIP-8253 hit, #448, is Hegotá ECDSA retirement gates and does not touch the nonce bump.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/SystemCall.lean",
+      "relationship": "Pinned upstream bumpNonces/bumpBody definitions characterized here; the definitions alone state no trichotomy, absent-account creation, storage, order or gating theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall.lean",
+      "relationship": "Upstream getAccount_bumpNonces gives the resulting account of a listed address and bumpNonces_ne_error that the writes never fail; neither states nonce falling above 1, absent-account creation alive/non-deployable, storage preservation, duplicate/order invariance, fork-gate absence, or the exact zeroNonceAccountsAt gate."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Transition.lean",
+      "relationship": "Pinned zeroNonceAccountsAt definition: this submission proves it admits the configured list exactly at a Hegotá-or-later block with a pre-Hegotá parent and nowhere else, which the definition alone does not state as a classification."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Base/ChainConfig.lean",
+      "relationship": "Pinned mainnet zeroNonceStorageAccounts list of EIP-8253; this submission proves it has exactly 28 accounts and is active exactly at the first Hegotá block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Merged Hegotá ECDSA retirement gates mentioning EIP-8253 in passing: about signature/default-code gates staying closed, not the nonce bump, its defect trichotomy or absent-account creation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/856",
+      "relationship": "Accepted defect-characterization pattern for settlement inputs: same proof pattern, different function and defect; it does not cover EIP-8253, bumpNonces or Hegotá fork-block state."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EIP-8253 Hegotá nonce-reset defect characterization in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/SystemCall.lean",
+        "title": "EthLib Execution Blocks SystemCall",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned bumpNonces/bumpBody definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Blocks.SystemCall/Transition and pq-evm-blueprints PRs on 2026-12-12: bumpNonces/bumpBody/zeroNonceAccounts/zeroNonceStorageAccounts searches return 0 PRs and EIP-8253 only #448 disjoint; upstream proofs state the resulting account and non-failure but no falling-nonce trichotomy, absent-account creation, storage preservation, order invariance, fork-gate absence or exact gating classification."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/hegota-nonce-reset-defect.json",
+    "reproduce": "Run pnp check research/submissions/hegota-nonce-reset-defect.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the EIP-8253 bumpNonces/bumpBody exact defect characterization over pinned EthLib@7e6e4b91: unconditional nonce reset to 1 with falling nonce above 1, absent listed account created alive and non-deployable, balance/code hash and every storage word kept, duplicate/order/fork invariance of the account result, exact zeroNonceAccountsAt Hegotá gating, bumpBody empty-list identity, and exactly 28 mainnet accounts. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the EIP-8253 nonce writes and their Hegotá gating in pinned EthLib: it does not cover the block access list recording of the bump, the state root computation over the created accounts, or whether the configured mainnet list matches live chain state; it proves what EthLib does with the list it is given, at every fork and list."
+}
