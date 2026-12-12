@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BLS12 pairing 0x0f exact defect: 384B length before gas, all padding before decode, empty invalid unlike bn254 (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, the first error of the BLS12-381 pairing precompile at 0x0f is classified exactly, and its masking order is the defect a client must reproduce. Length comes before gas: an empty input or one whose size is not a whole number of 384-byte pairs reports invalidInputLength at every gas, empty included, while the alt_bn128 pairing at 0x08 accepts the empty input with the word 1 once 100000 gas is given, and a 1-byte BLS input at zero gas is a length error, not out-of-gas. Gas comes next at the exact price 37700 + 32600*k for k pairs, masking every padding and decoding defect. Padding comes next for every pair before any point is decoded: in a two-pair 768-byte call at 102900 gas, the first pair's bad padding is reported whatever the second pair holds, and the second pair's bad 16-byte field padding is reported even when the first pair would fail to decode; a concrete witness has first-pair x coordinate all 255 bytes, at or above the field modulus, yet the reported error is the second pair's invalidPadding. Only then are pairs decoded in order, G1 before G2 inside a pair: the first pair's decode error masks the second pair, and the second pair's decode error is reported after the first pair decodes. Inside the padding stage a G1 point checks its x padding before its y padding, and inside G1 decoding the exact error order is x field element, y field element, curve equation, then subgroup check, with the all-zero infinity encoding bypassing curve and subgroup errors. A client that decodes each pair as it reads it, or copies alt_bn128 empty-input behaviour, diverges from EthLib on the first error every diagnostic consumer sees.",
+  "novelty": "The new content is the total first-error masking order across stages and pairs, not that a well-formed pairing call succeeds. Upstream Proofs.Evm.Precompiles.Bls12381.Pairing proves the length rejection, the gas rejection and an ok-iff in terms of the two mapM stages, but states no error taxonomy: no padding-before-decode masking across pairs, no decode order between pairs, no padding order inside a point, and no exact field/curve/subgroup error classification for bytesToG1. No searched pq-evm-blueprints PR states bls12Pairing, bls12G1Add, invalidPadding or notInSubgroup content. The reachable witness matters downstream: a builder or diagnostic client that validates pair by pair reports invalidFieldElement on the first pair where EthLib reports invalidPadding from the second, so error attribution, test-vector generation and client conformance checks built on per-pair validation disagree with EthLib exactly on malformed multi-pair calldata, the inputs such tooling exists to classify.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/Pairing.lean",
+      "relationship": "Pinned bls12Pairing characterized here: length check, gas charge, unpadding of every pair, then decoding of every pair; the definition alone states no masking or first-error theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/Encoding.lean",
+      "relationship": "Pinned unpadFp/unpadG1/unpadG2 and bytesToG1/bytesToG2 decoders classified here; no upstream theorem states the padding order inside a point or the exact bytesToG1 error order field, curve, subgroup."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Precompiles/Bls12381/Pairing.lean",
+      "relationship": "Upstream bls12Pairing_invalidInputLength, bls12Pairing_outOfGas and bls12Pairing_eq_ok_iff give length, gas and success conditions separately; none states which error is reported when several defects coexist, across pairs or inside a point."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/698",
+      "relationship": "Open EIP-2537 G1/G2 MSM gas-optimality and calldata admission result: different precompiles at 0x0c/0x0e and a gas-split classification, no pairing first-error or padding masking content."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/930",
+      "relationship": "Open alt_bn128 error taxonomy at dispatch 0x06/0x07/0x08: the bn254 family whose empty pairing input succeeds, used here only as the contrast; it states no BLS12-381 padding, subgroup or cross-pair masking."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/968",
+      "relationship": "Open BLAKE2F dispatch taxonomy at 0x09: same first-error pattern, different precompile, errors and stages; no BLS12-381 content."
+    }
+  ],
+  "research_direction": "Upstream-ready exact BLS12-381 pairing first-error masking: length, gas, all padding, then decode",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/Pairing.lean",
+        "title": "EthLib Execution Evm Precompiles Bls12381 Pairing",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned bls12Pairing characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/Encoding.lean",
+        "title": "EthLib Execution Evm Precompiles Bls12381 Encoding",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned padding and point decoders classified here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Bls12381 Pairing/Encoding and pq-evm-blueprints PRs through #1048 on 2026-12-13 via gh search: bls12Pairing, bls12G1Add, invalidPadding and notInSubgroup return 0 PRs; nearest open work is #698 MSM gas optimality, #930/#936 alt_bn128 dispatch taxonomy and #968 BLAKE2F taxonomy, all disjoint; upstream proofs state length, gas and ok-iff separately with no cross-pair masking."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bls12-pairing-padding-masking-exact.json",
+    "reproduce": "Run pnp check research/submissions/bls12-pairing-padding-masking-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact BLS12-381 pairing first-error masking over pinned EthLib@7e6e4b91: 384-byte length before gas with empty invalid unlike alt_bn128, exact 37700+32600*k price, all-pairs padding before any decode with a concrete reachable witness, decode order between pairs, G1 padding order, and the exact bytesToG1 field/curve/subgroup error classification. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the first reported error of pinned EthLib bls12Pairing and its G1 decoder alone: it does not evaluate the pairing product on well-formed inputs, classify G2-internal field order beyond the pair decode stage, or cover later EIP-2537 changes; it proves exactly which defect is reported first, what it masks, and that the masking is reachable on concrete 768-byte calldata."
+}
