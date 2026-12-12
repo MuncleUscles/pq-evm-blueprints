@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib CREATE+SELFDESTRUCT same-transaction lifecycle: end-of-transaction account outcome across forks (EthLib@7e6e4b91)",
+  "claim": "End-of-transaction lifecycle composite over pinned EthLib@7e6e4b91: an account prepared by prepareCreation (storage wiped, recorded in createdAccounts, nonce incremented from Spurious Dragon) whose frame then pays the exact SELFDESTRUCT price and state gas and whose selfdestructTransfer succeeds, followed by Transactions.deleteAccounts over the resulting accountsToDelete with no touched accounts. The account is marked for deletion iff fork < Hegota: pre-Cancun always, Cancun..pre-Hegota by EIP-6780 same-transaction creation, and never under Hegota SENDALL (EIP-4758). Final account outcome is exact per fork: before Glamsterdam the account is destroyed (empty account read, accountExists false, every storage slot 0); from Glamsterdam to pre-Hegota it is cleared preserving balance (nonce 0, empty code hash, every storage slot 0, EIP-8246); from Hegota the post-step state is unchanged. Balance consequences: a distinct beneficiary leaves the originator at 0 at every fork; a self-beneficiary burns to 0 before Glamsterdam and keeps exactly its prepared balance from Glamsterdam. Verified in Python first (fork x created x self-beneficiary table, TOTAL FAILS: 0).",
+  "novelty": "Search 2026-12-12 pq-evm-blueprints open+merged: prepareCreation 0 hits, CREATE SELFDESTRUCT lifecycle 0 hits, deleteAccounts only incidental #448, createdAccounts only incidental #818/#578. #844 (our SELFDESTRUCT/SENDALL step normal form, submitted) stops at the accountsToDelete flag on the step substate; it does not compose prepareCreation, does not run deleteAccounts, and states no end-of-transaction account outcome. #733 (merged, 150 pts) proves Glamsterdam/Hegota spec fragments over finishSelfdestruct/selfdestructTransfer; no creation preparation, no deletion pass, no destroyed-vs-cleared-vs-untouched trichotomy. Differentiator: the prepareCreation -> SELFDESTRUCT -> deleteAccounts lifecycle outcome iff across all forks. No counterexample or defect is claimed, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/844",
+      "relationship": "Our submitted SELFDESTRUCT/SENDALL step normal form across forks; stops at the step substate accountsToDelete flag, no prepareCreation or deleteAccounts composition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/733",
+      "relationship": "MERGED 150 pts. EIP-4758/8246/7928/8037 spec fragments at Glamsterdam/Hegota; no lifecycle composite or end-of-transaction outcome."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "Pinned upstream prepareCreation definition: storage wipe, createdAccounts marking, EIP-161 nonce increment."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Process.lean",
+      "relationship": "Pinned upstream Transactions.deleteAccounts end-of-transaction deletion pass and CallOutput."
+    }
+  ],
+  "research_direction": "Exact EVM opcode normal forms in EthLib; SELFDESTRUCT/SENDALL lifecycle",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+        "title": "EthLib Execution EVM MessageCall",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned prepareCreation definition composed at the start of the lifecycle.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Process.lean",
+        "title": "EthLib Execution Transactions Process",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned deleteAccounts end-of-transaction pass composed at the end of the lifecycle.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-6780",
+        "title": "EIP-6780 SELFDESTRUCT only in same transaction",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Same-transaction creation deletion gate in the exact lifecycle outcome.",
+        "priority_evidence": "Canonical EIP text; as encoded in pinned EthLib."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8246",
+        "title": "EIP-8246 SELFDESTRUCT balance preservation",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Glamsterdam clear-preserving-balance outcome in the exact lifecycle.",
+        "priority_evidence": "Canonical EIP text; as encoded in pinned EthLib."
+      }
+    ],
+    "discovery_basis": "Follow-up survey 2026-12-12 after our #844 step normal form: it stops at the accountsToDelete flag, and prepareCreation/deleteAccounts had no characterization in the track (0 lifecycle hits). Verified the fork x created x self-beneficiary outcome table in Python first (TOTAL FAILS: 0), then proved the composite lifecycle outcome in Lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/create-selfdestruct-lifecycle.json",
+    "reproduce": "Run pnp check research/submissions/create-selfdestruct-lifecycle.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): CREATE+SELFDESTRUCT same-transaction lifecycle composite across forks over pinned EthLib@7e6e4b91."
+  },
+  "limitations": "Covers the Nat gas meter, a fresh accountsToDelete substate, and deleteAccounts with no touched accounts; transfer success is stated relative to selfdestructTransfer on the read-recorded state. The Glamsterdam state-gas reservoir meter and touched-empty deletion are not covered; no counterexample or spec defect is claimed."
+}
