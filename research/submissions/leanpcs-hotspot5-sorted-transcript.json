@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Work in this contribution: static opcode counting on the pinned Yul source (exact dedup comparison counts 1,212 MCA / 3,196 Johnson; expected insertion-sort shifts 606 / 1,598); a minimal Foundry harness built from the published vectors (the repo checkout ships no Foundry project); measured forge validation: baseline 10/10 pass, literal 3-step fix 0/10 pass (refutation with the leaf-pairing and transcript causes), sound hash-set dedup fix 10/10 pass with the measured saving (78,249-79,137 MCA / 221,260-222,824 Johnson); the corrected per-comparison cost (~65-70 gas, loop overhead dominates); the conclusion that lever (5) cannot move any rung standalone; the written note. Baseline gas figures, query schedules, soundness formulas and contract source are the track's own published work, cited in the note. No part of the note is copied from another contribution.",
+    "wallet": "0x481e404e4b737cd311227f6c564591dbea8dc157"
+  },
+  "claim": "README lever (5) of the LeanPCS-8288 gas ladder (pre-sorted query transcript and multiproof deduplication) as originally framed (sort the sampled indices once, dedup by adjacent comparison, drop the insertion sort in verifyMultiproof) is unsound as specified: implemented literally and run against the published vectors it fails all 10 verification tests with custom error 0x8288000e. The proof's leaves sit in calldata in Fiat-Shamir sampling order and the per-query loop pairs leaf q with index q positionally, so sorting the index array re-pairs each leaf with the wrong index and the Merkle root check fails; removing the dedup scan also changes the Fiat-Shamir hash consumption on collisions, diverging the transcript. The sound version is a transcript-preserving O(1) hash-set dedup inside squeezeIndices (128-slot open-addressing set, one fresh 4KB region per round above the 0x63ff memory map, bounded probe), with the insertion sort in verifyMultiproof kept. Measured with forge test (solc 0.8.37 --via-ir --optimize-runs 3000, Osaka) on the published vectors, it saves 78,249-79,137 gas per call on MCA-128 (1.35-1.37% of the 5,789,363 published execution gas) and 221,260-222,824 gas on Johnson-128 (2.36-2.38% of 9,364,772), flat across B = 1, 32, 64, 128, 256. That is ~7.3x below the ladder's 10% minimum step on MCA (578,936 gas) and ~4.2x below on Johnson (936,477 gas), so this lever cannot move any rung on its own. The first draft's static intervals (net 6,290-26,344 MCA / 18,179-70,401 Johnson) were wrong the other way: the real per-comparison cost is ~65-70 gas, not 6-15, because loop control flow dominates the bare opcodes. The note's value is the corrected ceiling plus the refutation: it closes lever (5) as a standalone target.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/leanpcs-hotspot5-sorted-transcript.md",
+    "kind": "research-note",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanpcs-hotspot5-sorted-transcript.json. To reproduce the measured validation: copy baselines/evm-leanpcs-verifier to a Foundry project (solc 0.8.37, optimizer_runs 3000, via_ir true, evm_version osaka); 10 tests (2 profiles x B = 1, 32, 64, 128, 256) calling verify8288BatchProfile with artifacts/vectors.json; gas via gasleft() around the external call. Baseline callGas: MCA B1 6679472, B32 6679400, B64 6666084, B128 6668680, B256 6682817; Johnson B1 10797382, B32 10733760, B64 10777680, B128 10818573, B256 10825302. Sound hash-set fix callGas: MCA B1 6600585, B32 6600263, B64 6587729, B128 6590275, B256 6604568; Johnson B1 10574558, B32 10512500, B64 10555122, B128 10596789, B256 10602744. Savings: MCA 78887, 79137, 78355, 78405, 78249; Johnson 222824, 221260, 222558, 221784, 222558. Literal 3-step fix: 0/10 pass (0x8288000e)."
+  },
+  "kind": "research-note",
+  "limitations": "Non-formal. Measured, not proved: the saving is a forge test measurement on the published vectors (solc 0.8.37 --via-ir --optimize-runs 3000, Osaka, gasleft() around the external call, ~0.89M gas of call/harness overhead identical on both sides so the delta is exact), not a formal bound. The insertion-sort shift count uses the n(n-1)/4 random-input expectation and its gas is a static estimate only; the sort cost is not recovered by this fix and was not separately measured. The repo checkout ships no Foundry project (no foundry.toml, no tests/leanpcs.test.mjs), so the 18 Foundry tests named in BENCHMARK-128BIT.md could not be run from this checkout; the 10 vector tests are the measured suite. The result is a ceiling on one lever only; it does not move any gas-ladder rung and does not change proof size, query schedule, soundness bits, or any parameter.",
+  "novelty": "No credited record quantifies the dedup-scan sub-cost inside squeezeIndices, proposes the hash-set dedup, or refutes the sort-first fix. The credited gas-profile record (pr-20) attributes section totals (multiproof 442,441 gas) and the fpInvP unroll micro-improvement, and explicitly leaves the setup/sampling/round-overhead residual (21.5%) undecomposed; this note decomposes the sampling part of that residual and measures it. The credited round-0 leaf-packing record (pr-32) reports measured multiproof sibling counts and dedup rates, which are proof-byte/calldata counts, not the in-verifier quadratic memory scans. Open PRs do not touch lever (5): PR #27 (fpInvP batch inversion, lever 3), PR #26 (Rung 1 analytical, levers 3+4), PR #21 (KoalaBear^5 Kronecker reduction), PR #17 (query sampler memory cap / proof-byte model), and the 5 Dec foldButterfly audit note (lever 4). New here: the exact dedup comparison counts (1,212 MCA / 3,196 Johnson), the measured refutation of the sort-first fix (0/10 tests, 0x8288000e, leaf-pairing and transcript causes), the sound hash-set dedup fix (including the 0x3800 scratch trap), the measured saving (78,249-79,137 MCA / 221,260-222,824 Johnson), the corrected per-comparison cost (~65-70 gas), and the conclusion that lever (5) cannot move any rung standalone.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The analyzed contract (843 lines of Yul). squeezeIndices lines 331-355, verifyMultiproof lines 357-379; all counts in this note are taken from this exact source at protocol commit 20d4440."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+      "relationship": "The published baselines this note builds on: MCA-128 execution gas 5,789,363 and Johnson-128 9,364,772 at B=256; query schedules MCA [36, 27, 22] and Johnson [56, 45, 37]."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/leanpcs-8288-gas-profile.json",
+      "relationship": "Credited gas-profile record (pr-20): section-level in-context gas attribution and the fpInvP unroll. It does not decompose the sampling/round-overhead residual and does not cover lever (5)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/27",
+      "relationship": "Open PR (lever 3, fpInvP batch inversion). Disjoint from lever (5)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/26",
+      "relationship": "Open PR (Rung 1 analytical, levers 3+4). Disjoint from lever (5)."
+    },
+    {
+      "reference": "https://ethpq.org/",
+      "relationship": "Challenge II gas ladder open problems and the 5 Dec 2026 assignment list, used for the non-overlap check."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the pq-evm README section 1 five levers and BENCHMARK-128BIT.md; listed the 25 open PRs on MuncleUscles/pq-evm-blueprints (base research) on 5-6 Dec 2026 and the 32 native records via pnp list; lever (5) had no open PR and no credited record. Static opcode counting on the pinned Yul source, then measured forge validation on 6 Dec 2026 (baseline 10/10 pass; literal fix 0/10, refuted; sound hash-set fix 10/10 with the measured saving). No prior art found quantifying the dedup-scan sub-cost or refuting the sort-first fix.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "MuncleUscles"
+        ],
+        "priority_evidence": "Protocol commit 20d4440, baselines/evm-leanpcs-verifier.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "relationship": "The analyzed contract; the fix modifies its squeezeIndices and verifyMultiproof functions.",
+        "title": "LeanPcs8288Verifier.sol (baseline)"
+      },
+      {
+        "authors": [
+          "MuncleUscles"
+        ],
+        "priority_evidence": "Protocol commit 20d4440, baselines/evm-leanpcs-verifier.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20d4440eff75def39d638b2137382fc80233df3e/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+        "relationship": "Source of the transcribed baseline gas totals and query schedules used in the note.",
+        "title": "BENCHMARK-128BIT.md"
+      },
+      {
+        "authors": [
+          "pobblyboo"
+        ],
+        "priority_evidence": "Credited native record pr-20 on pq-evm-blueprints.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/leanpcs-8288-gas-profile.json",
+        "relationship": "Prior gas-profile work this note distinguishes itself from: section totals and fpInvP unroll, sampling residual left undecomposed.",
+        "title": "LeanPCS-8288 verifier gas profile (pr-20)"
+      }
+    ]
+  },
+  "research_direction": "Challenge II gas ladder: measured ceiling of lever (5) via a sound hash-set dedup fix",
+  "schema_version": 3,
+  "title": "Hotspot 5 measured: hash-set dedup in LeanPcs8288Verifier saves ~79k gas (MCA-128) / ~222k (Johnson-128)"
+}
