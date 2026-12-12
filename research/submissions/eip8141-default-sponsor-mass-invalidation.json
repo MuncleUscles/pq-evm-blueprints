@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141 mempool): one balance drop of a default-code sponsor invalidates every frame transaction it sponsors, exposure rule or not (formal)",
+  "claim": "Theorem `DefaultSponsorInvalidation.default_sponsor_balance_invalidates` (dependencies [], only EthLib definitions in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame and .FrameSteps @7e6e4b91). EIP-8141, Mempool, Replacement and Eviction, says that a pay frame whose target has the empty code hash (a default-code sponsor) \"is governed by the per-payer exposure rule alone\" (no MAX_PENDING_TXS_USING_NON_CANONICAL_PAYMASTER cap), and that this rule (pending max_fee sum at most the payer's balance) \"bounds aggregate exposure so that a single balance change cannot invalidate an unbounded set of pending transactions\". The theorem refutes that over EthLib's processFrameTransaction. Part (1): fix a block environment, a precompile map and S, no precompile and no protocol verifier at the fork. For every validation, frame environment env, fees, base fees and state: if env.tx.frames = pre ++ pay :: body, every frame of pre has no atomic batch flag and is a PROOF frame or a VERIFY frame that may not approve payment and whose resolved target has the empty code hash in the state (no precompile, no protocol verifier), pay is a VERIFY frame with the payment flag and no batch flag whose resolved target is S, S has the empty code hash and its balance is below env.maxCost, then processFrameTransaction never returns ok, whatever body is. The recognized prefix [only_verify, pay] of a sender with no code, after any proof frames, is such a prefix. Part (2): for any list of such transactions sponsored by S (validation, env, fees each), however long, whose escrows sum to at most some B (each escrow is then at most B: the exposure rule admits them all at balance B), every state in which S has no code and a balance below each escrow makes every one of them invalid: one change of S's balance invalidates the whole set, which only S's balance bounds. Proof: the prefix keeps S's account (a proof frame keeps the writes, proveClaim_sameWrites; a non-paying default-code approval keeps the state), and the pay frame's default code reaches attemptApproval with a payment scope, whose balance guard refuses, so the VERIFY frame fails (verifyFailed) or the run aborts. No new definitions; checked by the six Policy v7 kernels.",
+  "novelty": "The EIP states the safety of default-code sponsorship as a design claim with no argument; this is the first formal check of it, and it is false. A canonical paymaster cannot drop its balance at once (12-hour withdrawal delay) and a non-canonical one is capped at one pending transaction, but a default-code sponsor's balance moves with one ordinary transfer, so a node following the rules admits balance/max_fee transactions that one change kills. On pq-evm-blueprints, #595 (ours) gives the dependency set of a protocol-defined prefix and #621 (ours, draft) shows the body never invalidates once the payer is set; #847, #754, #800, #906 (Lord-Bogdanoff, open) price one sponsor's escrow, ledger and capital along a given fee trace; #599 shows the payer is an approving frame's target. None states or refutes the mempool exposure rule. EthLib has no mempool model for frame transactions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md#replacement-and-eviction",
+      "relationship": "The claim refuted: default-code sponsors governed by the per-payer exposure rule alone, said to stop one balance change from invalidating an unbounded set."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "runFrames, executeFrame, defaultVerifyCode and processFrameTransaction, the definitions the statement is about."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/FrameApproval.lean",
+      "relationship": "attemptApproval and its balance guard on the escrow, which refuses the pay frame."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "executeFrame_of_proof and proveClaim_sameWrites, used for the proof frames of the prefix."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameSteps.lean",
+      "relationship": "The loop-unfolding pattern of FrameSteps.runFrames, followed by the one-frame step lemma here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/595",
+      "relationship": "Ours: the dependency set of a protocol-defined validation prefix; a different object (two heads, not one sponsor's balance across many transactions)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/847",
+      "relationship": "Open, Lord-Bogdanoff: exact result of one terminal default-code payment VERIFY after an aligned prefix; single transaction, no mempool rule."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: EIP-8141 public mempool rules (validation prefix, paymasters, exposure) as theorems over EthLib's frame loop.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 at f1bcca1b and master 2a8d5a46 (Mempool: Paymasters, Acceptance, Replacement and Eviction; Default code; APPROVE), EthLib@7e6e4b91 FrameProcess, FrameApproval, ProofFrame, FrameSteps, StaticMessage; checked all open, merged and closed pq-evm-blueprints PRs for sponsor, exposure, paymaster, mempool and invalidation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-default-sponsor-mass-invalidation.json",
+    "reproduce": "pnp check research/submissions/eip8141-default-sponsor-mass-invalidation.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports, inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the gap in the EIP's mempool argument, chose the statement, proved the approval, default-code, frame-step, prefix and transaction lemmas, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The prefix allows proof frames and non-paying VERIFY frames whose targets have no code; a sender whose only_verify frame runs code (a smart account) is not covered, since the static run would need EthLib's static-message theorem extended to pending code hashes. Deploy and expiry-verifier frames are not covered. (2) The conclusion is \"never ok\": it does not say which error (verifyFailed at the pay frame, an earlier verifyFailed or claimFailed, or an abort). (3) The balance change is a state hypothesis; that S can make it by one transaction of its own is the usual EVM transfer and is not proved here. (4) The mempool rule is arithmetic on escrows (max_cost); the EIP uses max_fee, which bounds max_cost, so its admission implies the hypothesis. (5) Validity at the higher balance is not proved; the theorem shows that the balance guard is what fails."
+}
