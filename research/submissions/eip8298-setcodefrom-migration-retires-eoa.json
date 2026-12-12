@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8298): a SETCODEFROM migration retires an EIP-7702 delegated EOA: the transaction leaves it holding the source's regular code (formal)",
+  "claim": "Theorem `SetcodefromMigration.eip8298_setcodefrom_migration_retires` (dependencies [], no definitions in its statement, imports EthLib.Execution.Proofs.Transactions.Unfold, EthLib.Execution.Proofs.Evm.Call.MessageCall, EthLib.Execution.Proofs.Evm.Instructions.SetCodeFrom, EthLib.Execution.Proofs.Evm.Interpreter, EthLib.Execution.Proofs.State.CodeAvailability, EthLib.Execution.Proofs.Transactions.Failed, EthLib.Execution.Proofs.Transactions.Settlement, EthLib.Execution.Proofs.Transactions.Deletion, EthLib.Execution.Proofs.Transactions.Process, EthLib.Execution.Proofs.Transactions.StorageInvariant) over ethereum/EthLib@7e6e4b91 (pq), at every fork from Hegota. Take processTransaction env block included tx for a transaction with tx.to = some A and value 0, any authorization list, buyGas succeeding with state st0, and `done` = EthLib's applyAuthorizations result on st0 with the transaction's start substate, meter and paid writes. Suppose that in done.state A holds an EIP-7702 indicator to M (A has a nonce and is neither a system contract nor a protocol verifier), M holds the 4-byte code 5f 35 a7 00 (PUSH0 CALLDATALOAD SETCODEFROM STOP) under its Keccak-256 hash and is no precompile or protocol verifier, and the source S = low 160 bits of tx.data word 0 holds a code cS under its hash, hash not EMPTY_CODE_HASH, first byte not 0xef, S not created in the transaction. If done.meter holds accountAccessCost(cold M) + 5 + externalBaseCost(cold S) + WARM_ACCESS + write gas (write = ACCOUNT_WRITE when the hash replaces another; cold flags are EthLib's accessed-address tests), then either processTransaction = ok out with out.error = none, A's code hash in out.state equal to S's and its code there equal to cS, or the only failure left: processTransaction = error (state (balanceOverflow a)) from the gas settlement. In both cases cS is not empty and delegatedAddress cS = none, so A ends the transaction with a regular code: the hypothesis of the merged permanence result #448 (EIP-3607, EIP-7702, EIP-8141 default-code and EIP-8151 gates closed). With the authorization list delegating A to M this is the EIP's flow for an EOA with no delegation, in one transaction; with an earlier delegation it is the flow for an EOA under one. Proof: symbolic execution of EthLib's definitions: runTransaction (messageTarget, buyGas, transactionMessage), prepareFirstFrame (delegation resolved, delegate access charged), processMessage, runFrame over the four steps (SETCODEFROM: runsOwnCode true because the frame runs its delegate's code by hash, validSource true, pending hash set), CallOutput.ofFrame's writePendingCode, then EthLib's settleGas_accounts, error_settleGas, deleteAccounts_ne_error, getAccount_deleteAccounts and getCode_deleteAccounts. A message-level lemma also gives the exact gas of the call. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EIP-8298 names EOA migration as a motivation: an EOA delegates to migration code with EIP-7702, adopts regular wallet code in one transaction, and from then on its ECDSA key cannot originate transactions or redelegate. The merged #448 proves the safety half over EthLib (a retired account stays retired) and states in its limitations that it does not prove that a SETCODEFROM migration makes an account retired. EthLib@7e6e4b91 proves SETCODEFROM step facts that assume the step succeeded (setcodefromStep_of_valid) and the write lemma for pending hashes, but no theorem that any migration succeeds. #267 and #92 (merged) are abstract frame algebras, not EthLib execution; #34 is an open abstract model; #620 (open) proves the converse direction, that code without 0xa7 never gets a pending hash. New here: a liveness theorem over EthLib's interpreter and transaction processing: a concrete migrator run by a delegated EOA succeeds and leaves the account with the source's regular code, for any authorization list, including the one that installs the delegation, at the level of processTransaction.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "SETCODEFROM, runsOwnCode (a delegated account owns its delegate's code) and validSource: the definitions executed here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Process.lean",
+      "relationship": "processTransaction/runTransaction, prepareFirstFrame (EIP-7702 delegation resolution), processMessageCall and CallOutput.ofFrame (end-of-frame writePendingCode): the statement's subject."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "getAccountOptional_writePendingCode, used for the commit; its step lemmas assume success, this result proves success."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Interpreter.lean",
+      "relationship": "step_of_instruction, runFrame_of_step_eq_next and runFrame_of_running_eq_false, used to run the four steps."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Merged ECDSA retirement permanence over EthLib chains; its limitations leave open that a migration retires an account. Its hypothesis (code neither empty nor an indicator) is this result's conclusion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/267",
+      "relationship": "EIP-8298 pending code-hash semantics over an abstract frame algebra, not EthLib; no liveness over the interpreter."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/620",
+      "relationship": "Open: SETCODEFROM-free code is immutable (no pending hash ever). Opposite direction: when code is replaced, not when it is not."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#motivation",
+      "relationship": "Migration of EOAs (Motivation) and the migrator flow in Rationale; the revision that EthLib@7e6e4b91 implements."
+    }
+  ],
+  "research_direction": "IV-H / EIP-8298: SETCODEFROM migration liveness over EthLib's transaction processing (the key is actually retired).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read #448's limitations (liveness of migration unproved), EIP-8298 at 06f4e92 (Motivation, SETCODEFROM, Rationale: migrating an EOA), EthLib@7e6e4b91 SetCodeFrom, Interpreter, MessageCall, Transactions/Process and Proofs/Evm/Instructions/SetCodeFrom; searched pq-evm-blueprints PRs for SETCODEFROM, 8298 and migration (#23 #34 #92 #141 #267 #448 #620)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8298-setcodefrom-migration-retires-eoa.json",
+    "reproduce": "pnp check research/submissions/eip8298-setcodefrom-migration-retires-eoa.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports, inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, wrote the migrator, proved the step, frame, message and first-frame lemmas by symbolic execution of EthLib's definitions, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The gas settlement can fail with a balance overflow (2^256 wei), which the theorem leaves as the only alternative to success; the block-level composition with #448 (applyBody, stateTransition, chains) is not done here. (2) The migrator is the minimal 4-byte one: it writes no wallet state, does not revert when SETCODEFROM pushes 0, and does not check its caller; the EIP advises a migrator that accepts only the account itself or parameters signed by its key, because anyone can include a signed authorization. (3) Hypotheses: codes of M and of the source are stored under their Keccak-256 hashes (true of every real state), buyGas succeeds, the source is not created in the transaction, the call moves no value, A has a nonce; they are stated on EthLib's applyAuthorizations result, so any authorization list is allowed. (4) The statement is about EthLib's model at 7e6e4b91 and EIP revision 06f4e92; EthLib's later pq head replaced SETCODEFROM by EIP-7851 SETSELFDELEGATE. No claim about clients, signatures or quantum hardness."
+}
