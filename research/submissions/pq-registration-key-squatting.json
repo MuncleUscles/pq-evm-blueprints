@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's consensus-layer key guard for EIP-8483 registrations is first-come: another validator's request can void an included one (EthLib@7e6e4b91)",
+  "claim": "EthLib's processValidatorPqRegistrationRequest ignores a request whose key (the first 32 bytes of its PQ data) some registration already holds, and a validator's later request replaces its own registration. This record proves what that allows when only the consensus-layer rule stands between requests: another validator's request can take a key just before an included valid request for it and release it just after, so the included request has no effect. Lean, over ethereum/EthLib@7e6e4b91 (the track pin), no new definitions in the statement.\n\nPqKeySquatting.key_squatting: for a Heze state s with PqRegistrationsDistinct s (upstream's Run.pqRegistrationsDistinct gives it along every run); a request mine whose key finds position i, which would change s on its own, while no registration names i; another position j != i below 2^64 whose validator vj has exitEpoch = FAR_FUTURE_EPOCH and compounding credentials, and a request take whose key finds j, sent from vj's credential address, with mine's PQ data; and data other whose key differs from mine's and is held by no registration: processValidatorPqRegistrationRequest succeeds on s with take, giving a; mine on a returns a unchanged; j's refresh {take with pqData := other} on a gives t; no registration of t holds mine's key or names i; mine on t alone would register i; and if upgradeToPq config t = .ok post, i's validator in post has exitEpoch = min(exit, getCurrentEpoch s).\n\nprocessParentPqRegistrations applies a payload's validator requests in this way, one after another, so the three can be one payload. What rules the scenario out in EIP-8483 is the execution layer: its contract queues a request only with a leanXMSS proof of possession by the key over the requesting validator's BLS key, so j cannot request mine's key. EIP-8483 itself does not state the consensus-layer checks, and the request the consensus layer receives does not carry the proof; EthLib models that consensus-layer processing and not the contract. So the consensus-layer guard alone does not protect an included request, and any EthLib theorem that registrations reached along a run belong to their keys' holders needs the contract's check as an assumption.\n\nProof: the request is characterised on the four conditions it reads (exit, credentials, address, key), with the last match cased by hand; the three steps follow, upstream's processValidatorPqRegistrationRequest_indices_nodup shows j's taken entry is gone after the refresh, and upstream's upgradeToPq_exit_of_unregistered gives the exit.",
+  "novelty": "New: that the key guard of EthLib's consensus-layer processing of EIP-8483 requests is first-come, so that a request from another validator, with a refresh after it, voids an included request that would register its validator, after which the key is free again and that validator exits at the upgrade; and that the execution-layer contract's proof of possession, which EthLib does not model, is what rules this out. At the pin, EthLib proves the registration keys and owners distinct (processValidatorPqRegistrationRequest_keys_nodup, _indices_nodup, Run.pqRegistrationsDistinct) and what the upgrade does to an unregistered validator (upgradeToPq_exit_of_unregistered); it states nothing about two requests for one key. On the track, #339 (credited) proves what one successful request implies (its guards, key uniqueness among them, and that it installs its entry); this record uses the single-request behaviour, re-proved here, and adds what #339 does not state: an interleaving of three requests in which an included, admissible request is voided, the key is released, and the voided validator is unregistered at the upgrade. #505 (credited) proves a batch of refreshes order-independent when the keys are distinct and absent; this record is about a different batch, a new registration and another validator's request for its key, and does not build on #505; #484 (credited) the provenance of the payload's registrations; #379 (credited) a different consensus-layer gap, legacy deposits voided through unsigned preregistrations. Index and open PRs (9 Dec 2026): no record states two requests for one key.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/PqRegistrations.lean#L40",
+      "relationship": "processValidatorPqRegistrationRequest: the guards (an unassigned exit, compounding credentials, the credential address, no registration with the same key) and the replace-or-append write. The record is about this function."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/PqRegistrations.lean#L172",
+      "relationship": "processValidatorPqRegistrationRequest_indices_nodup and PqRegistrationsDistinct (L233): used to show the taken entry is replaced by the refresh."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/UpgradePq.lean#L313",
+      "relationship": "upgradeToPq_exit_of_unregistered: used for the exit at the upgrade."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-8483.md",
+      "relationship": "EIP-8483's contract checks a leanXMSS proof of possession by pq_data[0:32] over the validator's BLS key (Specification and Rationale), so on the real chain j cannot request mine's key. Not modelled in EthLib; the record names it as the assumption the consensus layer relies on."
+    },
+    {
+      "reference": "pq-evm-blueprints #339, #505, credited",
+      "relationship": "#339: what one successful request implies, key uniqueness among them; #505: a batch of refreshes with distinct absent keys is order-independent. Here a new registration and another validator's request share a key, and the result is the voided request and the exit at the upgrade. Not used in the proof."
+    },
+    {
+      "reference": "pq-evm-blueprints #488, #475, #474, #383, #380, #377, #369, #507, #506, #494, merged",
+      "relationship": "Other merged records that name the spec functions this proof unfolds (upgradeToPq, exitEpoch, getCurrentEpoch, processParentPqRegistrations), none about two requests for one key: #488 (zuoji-dev: a queued consolidation removes the source's registration), #475 and #474 (DaveDave-infosec: Beacon API statuses and pending-deposit failure from PQ), #383 and #380 (using-system: an unregistered builder's last bid at the fork; a parent payload's requests and attestations), #377 and #369 (tf7846: pending deposits and consolidations from PQ), #507, #506 and #494 (ours: activation and exit order, builders' debt, lookahead proposers across the upgrade). Not used."
+    }
+  ],
+  "research_direction": "IV-G (EthLib#5566): EIP-8483 registrations before EIP-8530's key migration",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the registration requests, PqRegistrationsDistinct and upgradeToPq, and proves the nodup and upgrade lemmas the proof uses.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the three-request statement is claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-8483.md",
+        "title": "EIP-8483: Post-Quantum Material Registration",
+        "authors": [
+          "Potuz (@potuz)",
+          "Justin Traglia (@jtraglia)",
+          "Ignacio Hagopian (@jsign)"
+        ],
+        "relationship": "Specifies the registration requests and the execution-layer proof of possession that rules the scenario out; EthLib models the consensus-layer part.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked consensus-layer statement is claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5566",
+        "title": "pq: meta: consensus: track PQ Gasper on the pq branch",
+        "authors": [
+          "fradamt-agent"
+        ],
+        "relationship": "The tracking issue for PQ Gasper on EthLib's pq branch, the direction this record belongs to.",
+        "priority_evidence": "The issue sets the direction; it does not list this statement."
+      }
+    ],
+    "discovery_basis": "Found by asking what EthLib's key guard does with two requests for one key: the first wins and the second is silently ignored, and a refresh releases the key. EIP-8483's Specification and Rationale then showed the execution-layer contract's proof of possession, outside EthLib, is what prevents another validator from requesting the key."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-registration-key-squatting.json",
+    "reproduce": "pnp check research/submissions/pq-registration-key-squatting.json --lean (Policy v7 image sha256:ba418ed153df..., EthLib@7e6e4b91). Six kernels pass; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Opus 5.5. Claude wrote the Lean proof and this record and ran the six-kernel check at the track pins (protocol 18e5ad97, Policy v7). The ethereum/EthLib contributors wrote the registration requests, PqRegistrationsDistinct, processValidatorPqRegistrationRequest_indices_nodup, liftCount_ok_iff, upgradeToPq and upgradeToPq_exit_of_unregistered. EIP-8483 is by Potuz, Justin Traglia and Ignacio Hagopian. #339's and #505's authors gave the related single-request and batch facts. Disclosure: Albert Castellana is a cofounder of GenLayer Labs, and GenLayer validators are the jury."
+  },
+  "limitations": "Not an attack on EIP-8483 as specified: its execution-layer contract queues j's request only with a leanXMSS proof of possession by the key over j's BLS key, so j cannot request a key it cannot sign with. The theorem is about EthLib's consensus-layer processing, which models neither the contract nor the proof. It is one payload's three requests at one Heze state, with i holding no registration (a validator that holds one keeps it); the upgrade clause supposes the upgrade runs on the state the three requests leave, while on a chain later payloads and slots come first. The registrations are assumed distinct, as along every run."
+}
