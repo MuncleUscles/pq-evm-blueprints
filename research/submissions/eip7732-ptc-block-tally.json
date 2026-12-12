@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7732: from an accepted payload aggregate to exact fork-choice seat gains",
+  "claim": "For one payload attestation, processPayloadAttestation succeeds exactly with the unchanged state, parent-root and previous-slot checks, and a valid indexed vote. The theorem identifies the nonempty sorted signer list, including repeated selected seats, and characterizes membership by a set bit at a seat held by that validator. It also proves what the actual notifyPtcMessages fold does with that aggregate. Given a stored parent, a different parent slot leaves the store unchanged. For a matching slot, the same committee lookup and two initialized vote vectors suffice for delivery to succeed. The two resulting maps agree at every root with a single recordPtcVotes on the concatenated signer positions. Only the vote maps can change. Each ballot writes every seat of each indexed signer and preserves all other entries. Support for the written value increases by exactly the number of those seats not already voting that value, so an existing strict majority for it survives.",
+  "novelty": "Indexing and tallying use different notions of multiplicity. If a validator holds three seats and one bit selects it, it appears once in the aggregate check but all three seats receive the ballot. Selecting it twice repeats the handler without doubling the gain. The proof follows the nested block-delivery fold, proves success rather than assuming it, and counts new support over physical seats, not signatures or write operations. This also distinguishes a valid previous-slot aggregate from a vote that can affect fork choice after a skipped slot.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1ade090fd315895461fc3e249cb1a675aeb55a9/EIPS/eip-7732.md#fork-choice-changes",
+      "relationship": "Normative source for the payload timeliness committee, aggregate processing and fork-choice ballots. No protocol discrepancy is claimed."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/PayloadTimeliness.lean",
+      "relationship": "Proves state preservation, indexing and indexed validity facts. Reused to relate the validation guards to the exact bit witnesses for delivery."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/Handlers.lean",
+      "relationship": "Proves individual seat writes, the vote-only frame, and facts conditional on one successful message. Here the whole signer fold is shown to succeed and agree extensionally with a bulk write, with a support equation for each ballot."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/543",
+      "relationship": "Counts indexed signers lost when the PQ upgrade cuts a committee. This result follows one accepted aggregate into fork choice at one fork."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/747",
+      "relationship": "Studies permutations of independently validated PQ wire messages, not block indexing, skipped slots or exact gains from one aggregate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/643",
+      "relationship": "Studies possible head and proposal decisions under vote completions. The present delivery can overwrite opposing votes as well as fill holes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/926",
+      "relationship": "Relates PTC decisions to builder payments, rather than deriving the vote maps from block processing."
+    }
+  ],
+  "research_direction": "Ethereum consensus, EIP-7732: validate block-carried payload votes and account for both fork-choice ballots before the EIP-8530 change to wire-only delivery.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/PayloadTimeliness.lean",
+        "title": "Committee lookup, seat selection and aggregate validation",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "Imports the transition, indexed check and bitfield selection without redefining them.",
+        "priority_evidence": "The pinned implementation zips seats with bits and sorts the selected indices. The new proof derives the exact position witness used in the delivery theorem."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "Block notification and vote recording",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "Uses the actual store handlers, position filter and vector writes. The induction over indexed signers and comparison to one bulk write are original.",
+        "priority_evidence": "The handler looks up the state of the named root, not the state used to index the aggregate. The theorem separates these lookups and the slot mismatch case."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/PayloadVotes.lean",
+        "title": "Payload committee majority",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "Uses the upstream strict majority predicate on each resulting vector.",
+        "priority_evidence": "The threshold is upstream. The proof derives the support increment from the original vector and the signer set without counting a repeated seat twice."
+      }
+    ],
+    "discovery_basis": "Compared the pinned transition and handler proofs with open and merged blueprint PR descriptions and artifact sources. The related results address fork migration, wire order, vote completions or payment thresholds. No proof from block acceptance through the notification fold to both support increments was found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7732-ptc-block-tally.json",
+    "reproduce": "Run pnp check --lean research/submissions/eip7732-ptc-block-tally.json with the reviewed Policy v7 tools. The target is Eip7732.processPayloadAttestation_tally_iff."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the acceptance equivalence, signer-fold proof, exact seat accounting and submission with AI assistance. Ethereum EthLib contributors supplied the imported implementation and supporting lemmas."
+  },
+  "limitations": "One aggregate and its singleton notification, not a whole block execution or a chain reachability proof. The matching-slot update requires committee agreement and both map entries, not fresh or consistent old votes. The majority guarantee concerns the written value, not the opposing side or the final head. Validity is relative to SignatureChecks. The functions are fork-polymorphic, but BeaconBlockBody.payloadVotes carries aggregates only from Gloas until PQ; this is not a PQ wire authentication theorem."
+}
