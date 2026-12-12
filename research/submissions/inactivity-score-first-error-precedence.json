@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib inactivity score exact defect: miss overflows from 2^64-4, recovery 16 never rescues, short marks read as miss (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions and for every config, the Altair inactivity score update nextInactivityScore/updateInactivityScore is characterized exactly by which failure it reports first. A miss first adds INACTIVITY_SCORE_BIAS with checked arithmetic, so at the sharp frontier 2^64 <= score + bias the result is exactly the overflow error, masking any leak-test error; outside a leak the recovery subtraction never rescues it, because the checked addition runs first -- on mainnet, bias 4 against recovery 16, a miss overflows exactly from score 2^64-4 even though the net change would be -12. A hit never overflows: it loses exactly 1, then the recovery rate outside a leak, both saturating at 0, and a leak-test error is reported as-is, so the update fails exactly when a miss overflows or, otherwise, exactly when the leak test fails. One level up the masking is total: updateInactivityScore reports a hit-marks error before it ever looks at the index, masking an out-of-range index and the leak test; with marks present an out-of-range index is reported next, masking the leak test; and a marks array too short to cover the index is not an error at all -- it reads as a miss, exposing that validator to the bias addition and its overflow frontier. Downstream, a client that nets recovery against bias before checking overflow, treats a missing mark as an error, or validates the index before the marks diverges from EthLib on exactly the validators nearest ejection, where the score decides the penalty.",
+  "novelty": "Upstream proves the value of a successful nextInactivityScore, that a success needs a leak-test result, and that one update keeps the number of scores; none of it classifies a failure. This proves the total first-error order the upstream lemmas omit: miss-overflow at 2^64 <= score + bias masks the leak test and is not rescued by the later recovery subtraction (mainnet frontier exactly 2^64-4, bias 4 versus recovery 16), a hit is overflow-free with saturating -1 then -recovery, and failure is exactly miss-overflow or else leak-test failure. At the update level it adds the two silent/masking behaviours no upstream lemma states: a hit-marks error masks an out-of-range index, which in turn masks the leak test, and a short marks array reads as a miss instead of failing. Nearest credited/closed work is disjoint: #659 is score excursions over successful histories, #788 (closed) is replaying the whole epoch update under a two-bias boundary; neither states the single-validator masking order, the short-marks miss, or the recovery-never-rescues frontier. Searches for nextInactivityScore and updateInactivityScore in pq-evm-blueprints PRs return 0 hits (2026-12-12).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochParticipation.lean",
+      "relationship": "Pinned nextInactivityScore and updateInactivityScore definitions characterized here; the definitions alone state no first-error precedence, masking order, overflow frontier or short-marks behaviour theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochParticipation.lean",
+      "relationship": "Upstream nextInactivityScore_toNat gives the value on success, nextInactivityScore_leak that success needs a leak result, and updateInactivityScore_size the score count; none classifies which error is reported, what it masks, or that a short marks array reads as a miss."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Config.lean",
+      "relationship": "Pinned mainnet config with INACTIVITY_SCORE_BIAS = 2^2 = 4 and INACTIVITY_SCORE_RECOVERY_RATE = 2^4 = 16, giving the exact mainnet overflow frontier 2^64-4 proved here; the config values alone state no update behaviour."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/659",
+      "relationship": "Merged exact inactivity-score excursions and first-zero recovery across successful EthLib histories: about score trajectories that succeed, not the single-validator first-error order, masking, or short-marks miss."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/788",
+      "relationship": "Closed replay of the whole processInactivityUpdates epoch step under a two-bias score boundary, failing at the first overflowing miss in eligible order: a whole-epoch replay dichotomy, not the per-validator next/update masking order, hit-marks-before-index precedence, short-marks-as-miss defect, or recovery-never-rescues frontier for one update."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder: same proof pattern, different function, errors and masking; it does not cover inactivity scores."
+    }
+  ],
+  "research_direction": "Upstream-ready exact first-error precedence, overflow frontier and short-marks defect for the EthLib Altair inactivity score update",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochParticipation.lean",
+        "title": "EthLib Consensus Transition EpochParticipation",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned nextInactivityScore/updateInactivityScore definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transition.EpochParticipation and pq-evm-blueprints PRs on 2026-12-12: nextInactivityScore and updateInactivityScore searches return 0 PRs; nearest work #659 (merged score excursions over successful histories) and #788 (closed whole-epoch replay two-bias dichotomy) is disjoint from single-validator first-error masking, the short-marks miss and the recovery-never-rescues frontier; upstream proofs state success values only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/inactivity-score-first-error-precedence.json",
+    "reproduce": "Run pnp check research/submissions/inactivity-score-first-error-precedence.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact first-error precedence of the EthLib Altair inactivity score update over pinned EthLib@7e6e4b91: a miss overflows exactly at 2^64 <= score + bias (mainnet 2^64-4) masking the leak test and unrescued by the recovery 16, a hit saturates -1 then -recovery, failure is exactly miss-overflow or else leak-test failure, a hit-marks error masks an out-of-range index which masks the leak test, and a short marks array reads as a miss. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is one validator's score update (nextInactivityScore/updateInactivityScore) for every config, preset and fork: it does not cover which validators are eligible, how the hit marks or leak test are computed, the fold over the registry in processInactivityUpdates, or the penalty the score later drives; it proves exactly which failure one update reports first, what it masks, where the overflow frontier lies, and that a short marks array reads as a miss."
+}
