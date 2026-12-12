@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EthLib#5604): EIP-8141's canonical paymaster contract in EthLib moves ether only by its pay path or by the owner's withdrawal after a 12-hour delay",
+  "claim": "Theorem `PaymasterSafety.canonical_paymaster_ether_out` (self_defs = 0 in the statement, dependencies []) over ethereum/EthLib@7e6e4b91. Object: the runtime of EIP-8141's reference `CanonicalPaymaster.sol` (ethereum/EIPs@75fa26cc), compiled by solc 0.8.37 (optimizer on, 200 runs; 1,392 bytes). The statement inlines its bytes, with the two immutables `payHelper` = `helper` and `secp256k1Verifier` = `verifier` as free addresses at the four positions solc reports. Hypotheses: `.hegota <= fork`; any gas meter `[GasMeter Meter]`; any message (caller, value, call data, current account `P`), state, substate and meter, with `message.code` = that runtime; any runner of messages `runChild`; `evm` reachable from `startFrame message state substate meter` by EthLib's `StepBy fork bound runChild`. Conclusion, for every such frame: (1) every message-free `Step` keeps every account (`getAccountOptional`, so every balance), and changes a storage word only at `P`, only when `message.caller` is the owner (low 20 bytes of slot 0), and only in slots 1, 2, 3; slot 3 (`pendingWithdrawalReadyAt`) becomes 0 or exactly `timestamp + 43200` (no wrap-around). (2) every message that a running frame sends (`step = .ok (.child caller m res)`) is either the pay path, `m.shouldTransferValue = false`, `m.value = 0`, same caller and current account, running the code at `helper` (or its EIP-7702 delegate), or the withdrawal: `m.shouldTransferValue = true` from `P` to `toAddressMasked slot1` with value `slot2`, sent only when the caller is the owner, `slot3 != 0` and `slot3 <= timestamp`, and with slots 2 and 3 already 0 in the state that the message starts from. Together with the slot-3 writes this is the EIP's design claim that ether leaves an instance only as payment or after a delay period. Proof: a kernel-checked certificate of 922 abstract frames (program counter, stack of terms over the start of the frame, facts from the branches taken, storage written so far), closed under an abstract step; each abstract step proved sound against EthLib's `step` for every meter, including CALL/DELEGATECALL via EthLib's `callStep_eq` and `StaticStep` lemmas; the code bytes checked segment by segment with the immutables symbolic.",
+  "novelty": "EIP-8141 lets public-mempool nodes admit a pay frame aimed at a canonical paymaster instance by code match, without tracing it, and reserve only `balance - reserved - pending_withdrawal_amount` against it. That rule is sound only if the contract's ether can leave only as payment or through the delayed withdrawal, which the EIP asserts ('designed such that ether which enters it cannot leave except in the form of payment for a transaction, or after a delay period'). No proof about the contract exists: our #563 covers only the 85-byte Yul pay helper and lists the Solidity wrapper as a limitation; verified-ethereum#244 models the pay path at text level with abstract ECDSA. This is the first machine-checked result about the deployed CanonicalPaymaster.sol code, and the first EthLib bytecode proof that is generic in the gas meter (so it covers both Hegota meters, StateGasMeter for ordinary calls and FrameGasMeter for frames) and in the runner of messages (so it covers re-entrancy and any callee).",
+  "prior_art": [
+    {
+      "reference": "ethereum/EIPs@75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0 EIPS/eip-8141.md (#paymasters, #canonical-paymaster) and assets/eip-8141/CanonicalPaymaster.sol",
+      "relationship": "States the design claim and gives the reference implementation. The theorem is about the solc 0.8.37 runtime of that source; nothing but the bytes is transcribed."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#563 (ours, open): EIP-8141's canonical paymaster pay helper approves payment only on the owner's proved claim",
+      "relationship": "Proves the 85-byte Yul pay helper that this contract DELEGATECALLs. This theorem is about the other code, the Solidity wrapper: its receive path is shown to send only the zero-value DELEGATECALL to the helper, and its withdrawal path is new. No dependency."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#244 (merged, akrusz): EIP-8151 does not reach EIP-8141's canonical paymaster",
+      "relationship": "Text-level model of the pay path (core Lean, abstract ECDSA), scoped by its author as not about client code or bytecode. Complementary."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 Execution/Evm/Interpreter.lean (step, stepWith), Evm/Call/Instructions.lean (callStep_eq, callMessage, resumeCall), Proofs/Evm/Logic/Message.lean (StepBy), Proofs/Evm/Logic/Reach.lean (Step, Reaches), Proofs/Evm/Call/StaticStep.lean",
+      "relationship": "The interpreter, call semantics and step relations are EthLib's; StaticStep lemmas are reused for the reads-only parts of CALL."
+    }
+  ],
+  "research_direction": "IV-H: EIP-8141 canonical paymaster code proved against EthLib's interpreter.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141's paymaster section at 75fa26cc for the claim that the public mempool relies on, compiled CanonicalPaymaster.sol with solc 0.8.37 (standard JSON gives the immutable positions 173/438 for secp256k1Verifier and 232/564 for payHelper), and ran a Python mirror of the abstract interpreter to find the facts at its SSTORE, CALL and DELEGATECALL. PR-title searches of pq-evm-blueprints and verified-ethereum for 'paymaster' found only #563, #422/#426 and verified-ethereum#244."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-canonical-paymaster-ether-out.json",
+    "reproduce": "pnp check research/submissions/eip8141-canonical-paymaster-ether-out.json --lean (Policy v7, six checkers). Standalone: lean --trust=0 on research/Main.lean against EthLib@7e6e4b91 in the pinned v7 full-lean image. Bytes: solc-0.8.37 --optimize --bin-runtime CanonicalPaymaster.sol (immutables zero in that output)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the target, compiled the contract, designed the abstract domain and wrote the generator of the certificate, wrote the meter-generic soundness proofs of each instruction, the call lemma, the decoding of the code with symbolic immutables, the claims and the statement, and machine-checked them. The code is the EIP's (CC0); the interpreter is EthLib's."
+  },
+  "limitations": "(1) The theorem is about the frames that run the paymaster's own code at its account. The pay helper runs in a child frame through DELEGATECALL; its behaviour is our #563 and is not composed here, and a chain-level statement (every frame at the paymaster's account runs one of these two codes) is not proved. (2) The solc output is one compilation of the reference source (0.8.37, optimizer on, 200 runs, default metadata); the EIP fixes the source, and canonical instances are recognized by the exact runtime bytes, so another compiler setting gives other bytes. (3) Payment itself is charged by the protocol after APPROVE, outside any frame; the theorem shows only that the paymaster's own frames move no ether except the withdrawal CALL. (4) The withdrawal's data is not claimed to be empty, and its call is allowed to fail; the claim is about the message that is sent. (5) Out-of-gas, static and pure contexts are covered only as halts: the claims hold on every path, not that a path completes."
+}
