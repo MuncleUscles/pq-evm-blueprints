@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-7928): from Glamsterdam every storage key an EthLib message adds to the block access list costs at least 2100 gas, through reverts and halts (formal)",
+  "claim": "Selected theorem `Eip7928StorageItemsPaid.eip7928_storage_key_items_paid` over EthLib@7e6e4b91 (Shape A, no dependencies, no definition of the bundle in its type). For every fork from Glamsterdam (Hegotá included), every lawful gas meter, every message, state, substate and start meter, and every ended frame: if processMessage or processCreateMessage returns ended, then for every finite set S of pairs (address, key) such that each pair is outside the storage of the EIP-8250 NONCE_MANAGER, its key is in ended's storageReads or storageWrites at that address, and it is in neither the start state's storageReads nor its storageWrites nor the start substate's accessedStorageKeys, we have COLD_STORAGE_ACCESS * S.card + gasHeld ended.gas <= gasHeld meter. So the storage keys that a message adds to the EIP-7928 block access list (EthLib records written keys as reads too) number at most the gas it consumed divided by 2100, the cold SLOAD price that EIP-7928's size-constraint rationale names as the cheapest item, at every call depth, whether the message ends normally, reverts or halts. Axioms propext, Classical.choice, Quot.sound; Policy v7, 6 checkers.",
+  "novelty": "First EthLib proof of the cost side of EIP-7928's size rule. The EIP sets ITEM_COST = 2000 below COLD_SLOAD_COST = 2100 on the argument that every item costs at least a cold SLOAD, so honest blocks fit bal_items <= gasLimit / 2000 with a buffer for system calls and withdrawals; EthLib checks the cap (BlockAccessList.check, accessListHashOf) but proves nothing that relates items to gas. Here the storage-key half of that argument is proved for the whole EVM of EthLib, including the Hegotá instructions (EIP-8141 APPROVE and frame data, EIP-8298 SETCODEFROM, the EIP-8151 code check of ECRECOVER) and nested calls and creations. The proof is a potential 2100 * new keys + gas held, carried through EthLib's processMessage_frame_byKind/rel_runFrame; the key universally quantifies the set of known keys, so child returns and rollbacks (where reads stay and writes are restored) are absorbed by taking the known set to include the caller's keys. It shows that the bound depends on EIP-7928's gas-before-state-access rule: SSTORE records its read only after the EIP-2200 stipend check (gas left > 2300), so a halt right after the read still burns at least 2100. Nearest prior work: #760 (Lord-Bogdanoff, merged) proves the exact transaction footprint and the minimal item budget of the standalone check and states explicitly that it does not show the gas limit suffices; #1019 (open) orders the check's errors; #933 (open) is a one-instruction SLOAD/SSTORE normal form; #565 and #601 (ours) are what a PROOF frame and an ECRECOVER check add to the list, not their cost.",
+  "prior_art": [
+    {
+      "reference": "EIP-7928 at edba685d (Block Access List Size Constraint; Gas Validation Before State Access)",
+      "relationship": "The rationale proved here (items paid at >= COLD_SLOAD_COST) and the ordering rule the proof relies on."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91: Execution/Proofs/Evm/Call/LogsPaid.lean, Run.lean, Reads.lean, StaticMessage/StepRules, Instructions/*",
+      "relationship": "Proof technique (a gas potential through processMessage_frame_byKind and rel_runFrame, as LogsPaid does for log weight) and the upstream step, reads, SameContext and Pays lemmas used inside the proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#760 (Lord-Bogdanoff, merged)",
+      "relationship": "Exact footprint and minimal item budget of the standalone check; no gas side. Disjoint."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1019 (xallendx, open), #933 (DikaCream, open)",
+      "relationship": "Error precedence of BlockAccessList.check; one-instruction SLOAD/SSTORE normal form. Disjoint."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#571, #565, #601 (ours)",
+      "relationship": "EIP-7975 receipt size of frame transactions (log weight paid by gas, a different quantity); what a PROOF frame and an ECRECOVER check add to the list. Not reused in the proof."
+    }
+  ],
+  "research_direction": "IV-H x EIP-7928: block access list items paid by gas in EthLib's EVM, toward block-level BAL size completeness",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-7928.md#block-access-list-size-constraint",
+        "title": "EIP-7928: Block-Level Access Lists, size constraint rationale",
+        "authors": [
+          "EIP-7928 authors"
+        ],
+        "relationship": "The informal claim (the cheapest item is a cold SLOAD at 2100 gas) that the theorem formalizes for storage keys.",
+        "priority_evidence": "EIP text at the commit EthLib@7e6e4b91 cites."
+      }
+    ],
+    "discovery_basis": "Read EthLib's BlockAccessList.check and accessListHashOf (the cap is enforced, not justified) and EIP-7928's rationale; searched pq-evm-blueprints PRs (all states, 1,066 titles plus full-text search for ITEM_COST, COLD_STORAGE_ACCESS, cold SLOAD, accessStorageKey) on 2026-12-12: no result on items paid by gas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7928-storage-key-items-paid.json",
+    "reproduce": "pnp check research/submissions/eip7928-storage-key-items-paid.json --lean (Policy v7, 6 checkers). Imports EthLib LogsPaid, Reads, WritesRead and Mathlib.Data.Finset.Card; no dependencies. The headline applies processMessage_paid_induction (processMessage_frame_byKind with rel_runFrame) at the known set of the start keys."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the target, wrote the key sets and potential, the per-instruction key lemmas, the SLOAD/SSTORE payment proofs, the call/create/message induction (adapted from EthLib's LogsPaid and our #571 skeleton), and ran the Policy v7 check. It uses EthLib's public step, reads and gas lemmas only."
+  },
+  "limitations": "(1) Storage keys only: account items (addresses) are not counted; they cost at least a cold access of 3000 except for warm precompiles, the coinbase and delegates re-read by SETCODEFROM, which need other invariants. (2) Message level: the bound is against the gas held by the message (EthLib's gasHeld, which includes spilled EIP-8037 state gas), not the block's execution-gas counter; the transaction and block levels (intrinsic access-list keys, system calls, withdrawals, the gasLimit / 2000 cap itself) are not proved. (3) Keys of the EIP-8250 nonce manager are excluded: APPROVE writes the nonce slots of its frame transaction, which the transaction's intrinsic KEYED_NONCE_ACCESS_COST pays. (4) Keys read, written or warm at the message's start count as known (e.g. warmed by an EIP-2930 access list). (5) From Glamsterdam only; the SSTORE argument uses the EIP-2200 stipend check and the Glamsterdam SSTORE prices."
+}
