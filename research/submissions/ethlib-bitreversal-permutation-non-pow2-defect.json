@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib bitReversalPermutation defect: non-power-of-two sizes drop and duplicate entries, size 3 sends #[a,b,c] to #[a,b,a]",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib KZG bit-reversal definitions reverseBits and bitReversalPermutation (EthLib@7e6e4b91, Policy v7), imported from EthLib.Cryptography.Kzg.BitReversal. reverseBits n order reverses Nat.log2 order bits of n, and bitReversalPermutation seq takes entry reverseBits i seq.size at position i, with no check on seq.size. The docstring of bitReversalPermutation states no size precondition: it calls the result the bit-reversal permutation and only notes that the permutation is an involution when the size is a power of two. Away from power-of-two sizes the result is not a permutation of the input at all. Exactly: (1) for every a b c, bitReversalPermutation #[a, b, c] = #[a, b, a], so c is dropped and a is duplicated; for every a b c d e, bitReversalPermutation #[a, b, c, d, e] = #[a, c, b, d, a], so e is dropped; and for Nat entries with c != a, c is not a member of bitReversalPermutation #[a, a, c] while a occurs in it 3 times. (2) The aliasing law behind this holds with no hypotheses: for every n and order, reverseBits (n + 2 ^ (Nat.log2 order)) order = reverseBits n order, because only Nat.log2 order bits of the index are ever read. (3) In general, when 2 ^ k < seq.size < 2 ^ (k + 1), every entry of bitReversalPermutation seq is seq[j] for some j < 2 ^ k, so the top seq.size - 2 ^ k entries are never selected, and entry 2 ^ k equals seq[0] and equals entry 0. (4) The boundary is sharp at the power-of-two size 4: bitReversalPermutation #[a, b, c, d] = #[a, c, b, d], a true permutation. No live impact is claimed: the shipped KZG callers of this module use power-of-two sizes (128 cells), so no deployed run passes a non-power-of-two size; the defect is that the exported permutation silently returns a same-size array with dropped and duplicated entries outside the power-of-two regime instead of signalling that the size names no bit-reversal permutation.",
+  "novelty": "New versus the credited records is the non-power-of-two behaviour of EthLib bitReversalPermutation itself: concrete dropped-entry witnesses at sizes 3 and 5, the hypothesis-free reverseBits aliasing law reverseBits (n + 2 ^ (Nat.log2 order)) order = reverseBits n order, the general entry bound showing every output entry comes from below 2 ^ k when 2 ^ k < seq.size < 2 ^ (k + 1) with entry 2 ^ k aliasing entry 0, and the sharp size-4 permutation contrast. Credited KZG, PeerDAS and bit-reversal records state properties at the deployed power-of-two sizes; none states that the named permutation drops and duplicates entries off those sizes. Fresh duplication check 2026-12-12: GitHub search over MuncleUscles/pq-evm-blueprints and MuncleUscles/verified-ethereum for bitReversalPermutation, reverseBits and BitReversal returns 0 PRs in each repo, and the defect was reported upstream as ethereum/EthLib issue 6163 (https://github.com/ethereum/EthLib/issues/6163) on 2026-12-12, the first such report there. The definitions are unchanged on the upstream pq branch at this check, so the difference is not already fixed upstream.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Cryptography/Kzg/BitReversal.lean (reverseBits, bitReversalPermutation)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from EthLib.Cryptography.Kzg.BitReversal, not transcribed. The bitReversalPermutation docstring clause naming the result the bit-reversal permutation, with involution noted only at power-of-two sizes and no size precondition stated, is the clause the counterexample refutes off power-of-two sizes. The reverseBits docstring does state that order must be a positive power of two with the check left to callers, but bitReversalPermutation is itself the caller here and performs no such check on seq.size. The file is byte-identical on the upstream pq branch at this check."
+    },
+    {
+      "reference": "pq-evm-blueprints pr-902 and pr-919: EthLib participation-flag and shuffle-round aliasing defects (open)",
+      "relationship": "Same defect shape on different pinned EthLib definitions: an unchecked precondition in prose with a silent aliased or wrong value instead of an error, stated as general laws with concrete witnesses and an honest no-live-impact limitation. Here the unchecked quantity is the array size and the failure mode is a named permutation dropping and duplicating entries."
+    },
+    {
+      "reference": "verified-ethereum pr-777: leanVM foldRow head-taking defect (credited)",
+      "relationship": "The credited instance of this defect shape on a sibling track: an exported definition whose documented precondition nothing checks, silently returning a wrong value, proved with general laws plus concrete witnesses and no live-impact claim. This record applies the same shape to the pinned EthLib KZG bit-reversal permutation."
+    },
+    {
+      "reference": "ethereum/EthLib issue 6163: bitReversalPermutation drops and duplicates entries at non-power-of-two sizes (https://github.com/ethereum/EthLib/issues/6163)",
+      "relationship": "Upstream defect report filed by this author on 2026-12-12 for exactly this finding, before signing this record. It states the size-3 and size-5 witnesses and the unchecked seq.size cause in plain words, notes the shipped KZG callers use power-of-two sizes, and offers a patch either stating the precondition on bitReversalPermutation or adding a check there, whichever upstream prefers. No upstream fix or reply is claimed."
+    }
+  ],
+  "research_direction": "EthLib bitReversalPermutation non-power-of-two defect: size 3 drops c, entry 2^k aliases entry 0",
+  "provenance": {
+    "discovery_basis": "Read the pinned EthLib/Cryptography/Kzg/BitReversal.lean definitions: reverseBits n order is reverseBitsAux n 0 (Nat.log2 order), and bitReversalPermutation seq is Array.ofFn over seq.size taking seq[reverseBits i seq.size], with no size check. For seq.size in (2 ^ k, 2 ^ (k + 1)) the log2 is k, so every reversed index is below 2 ^ k and the top entries are never selected; evaluated the witnesses #[a, b, c] -> #[a, b, a] and #[a, b, c, d, e] -> #[a, c, b, d, a] against the pinned definitions, generalised to the hypothesis-free reverseBits aliasing law and the general entry bound with entry 2 ^ k aliasing entry 0, and recorded the sharp size-4 contrast. Checked duplication against pq-evm-blueprints, verified-ethereum and ethereum/EthLib search for bitReversalPermutation, reverseBits and BitReversal on 2026-12-12, and verified the pinned file is byte-identical on the upstream pq branch. Reported upstream as ethereum/EthLib issue 6163 (https://github.com/ethereum/EthLib/issues/6163) on 2026-12-12 with the user's approval, exactly as drafted.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints policy; BitReversal.lean re-checked byte-identical on the upstream pq branch on 2026-12-12, ethereum/EthLib search for bitReversalPermutation returned 0 issues at the duplication check, and the defect was then reported upstream as issue 6163 (https://github.com/ethereum/EthLib/issues/6163) on 2026-12-12.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Kzg",
+        "relationship": "Defines reverseBits and bitReversalPermutation in EthLib/Cryptography/Kzg/BitReversal.lean; the theorem is stated over these pinned definitions.",
+        "title": "EthLib KZG bit reversal (pinned 7e6e4b91)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bitreversal-permutation-non-pow2-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-bitreversal-permutation-non-pow2-defect.json. Artifact imports only EthLib.Cryptography.Kzg.BitReversal, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the non-power-of-two bitReversalPermutation defect laws for pinned reverseBits and bitReversalPermutation (EthLib@7e6e4b91)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: live duplication check against pq-evm-blueprints, verified-ethereum and ethereum/EthLib records, derivation of the non-power-of-two bitReversalPermutation defect laws over the pinned EthLib definitions, Lean proof and this record. No live impact claimed."
+  },
+  "limitations": "Scope is the pinned reverseBits and bitReversalPermutation definitions themselves at non-power-of-two sizes, plus the sharp size-4 contrast. The shipped KZG callers of this module use power-of-two sizes (128 cells), so no deployed run passes a non-power-of-two size; no live-network, deployed-client or cell-ordering consequence is claimed. This is a statement and API accuracy defect: outside the power-of-two regime the exported permutation silently returns a same-size array with dropped and duplicated entries. The suggested upstream fix, checking the size in bitReversalPermutation or documenting the non-permutation behaviour as intended, is upstream's decision and is not proved here."
+}
