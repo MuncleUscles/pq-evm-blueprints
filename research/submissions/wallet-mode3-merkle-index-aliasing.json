@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mode 3 Merkle branch acceptance depends exactly on claimIdx modulo 2^depth",
+  "claim": "In the pinned wallet verifyMode3Eip8288, the Merkle subMode (0x01) checks depth<=24 and exact length and climbs by the low bits of claimIdx, but never checks claimIdx < 2^depth, unlike the flat subMode (0x02) which checks claimIdx < batchCount. This formalizes the exact consequence: (1) Merkle acceptance is invariant under replacing claimIdx by any index with the same residue modulo 2^depth, for arbitrary hash, leaf, siblings and depsHash; (2) every claimIdx has an in-range alias claimIdx % 2^depth with identical acceptance, distinct from claimIdx when out of range; (3) within the 32-bit claimIdx field each residue class has exactly 2^(32-depth) representatives, characterized as r + m*2^depth for m < 2^(32-depth); (4) sharpness: distinct residues are distinguishable by some hash/leaf/siblings, so the quotient is exact and cannot be coarsened; (5) contrast: depth=1, claimIdx=2 is accepted by the Merkle branch while the flat guard with batchCount=2 rejects it.",
+  "novelty": "Credited #245/#296 cover the flat branch and DepClaim96 leaf of the same Mode 3 function, and #250 the Merkle climb sibling order; none asks which bits of claimIdx the Merkle acceptance actually binds. The new content is the exact quotient characterization: residue invariance by induction over the sibling list, the full 32-bit alias-class count, and a sharpness construction (a tree-recording list hash with outermost-layer peeling) proving distinct residues are separable. The guard asymmetry is in the pinned source itself (Merkle branch has no claimIdx bound; flat branch checks claimIdx < batchCount), so this is not a model artifact, and the increment is the precise aliasing structure rather than the mere observation that a check is absent.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/245",
+      "relationship": "Credited flat-branch DepClaim96 hash input in the same Mode 3 function; this work covers the Merkle branch index binding instead."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/296",
+      "relationship": "Credited epoch store preserving the flat hash; same function, different branch and question."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/250",
+      "relationship": "Credited wallet Merkle branch sibling reads and hash order; this work determines which claimIdx bits that order depends on."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leansphincs-wallet/src/wallet.yul#L464-L491",
+      "relationship": "Pinned source: Mode 3 Merkle subMode, depth/length checks and index-driven climb with no claimIdx bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leansphincs-wallet/src/wallet.yul#L493-L520",
+      "relationship": "Pinned source: Mode 3 flat subMode with the explicit claimIdx < batchCount guard used as contrast."
+    }
+  ],
+  "research_direction": "Index binding in the leanSPHINCS wallet Mode 3 dependency-claim branches.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ac780403a2f0ab10934b9eeff24bc1e72cc19bda/baselines/evm-leansphincs-wallet/src/wallet.yul",
+        "title": "Pinned wallet implementation",
+        "authors": [
+          "Upstream contributors"
+        ],
+        "relationship": "Defines both Mode 3 branches, the claimIdx field width, depth bound and climb order modeled by the theorem.",
+        "priority_evidence": "Public immutable implementation revision ac780403 precedes this formalization."
+      }
+    ],
+    "discovery_basis": "Compared the two Mode 3 branches in the pinned Yul and found the guard asymmetry; searched open PRs and research submissions for claimIdx/aliasing work and found none; checked credited #245/#296/#250 statements for overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/wallet-mode3-merkle-index-aliasing.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 --trust=0 and audit WalletMode3IndexAlias.mode3_merkle_index_aliasing (axioms: propext, Classical.choice, Quot.sound)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the residue invariance, alias-class characterization and sharpness construction for halihalibt, core only with no imports."
+  },
+  "limitations": "Hash, leaf, siblings and depsHash are abstracted over an arbitrary type, which strengthens the invariance (it holds for every hash) but does not model keccak256 collision behavior, transient storage, or the exact calldata byte parsing beyond depth, length and climb order transcribed from the pinned Yul. Whether out-of-range claimIdx values are reachable through the full frame dispatch and caller conventions is outside this branch-level model; the theorem characterizes branch acceptance exactly, not end-to-end exploitability."
+}
