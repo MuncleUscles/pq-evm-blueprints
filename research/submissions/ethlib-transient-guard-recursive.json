@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Native EIP-1153 held-lock preservation through recursive calls and rollback",
+  "claim": "For the native Pectra processMessage interpreter, a message tree preserves a deployed 14-byte guard and its already-held transient lock at key zero. The proof follows the native RunBurns certificate through CALL-family instructions, creation, selfdestruct, return, and failed-message rollback; it derives child preservation recursively. Premises are initial code/lock ownership, RunsCode for the initial message, and the imported NoCollision condition on reachable code outputs. A second theorem proves that the actual guard startFrame errors for every gas amount when its lock is one, including out-of-gas prefixes; with at least 120 gas the locked path reverts after exactly 120 gas. A constructive native entry-state and 120-gas execution witness discharges code/lock consistency.",
+  "novelty": "Composes owner-aware transient writes, native message dispatch/resumption, code continuity, and rollback into a recursive held-lock invariant. No premise assumes that arbitrary children preserve the lock, that steps preserve it, or that the concrete guard rejects. Unlike #717 opcode normal forms and #588 paid frame-transaction noninterference, this result follows one protected account through a native recursive call/creation tree and proves all-gas rejection of its concrete locked frame.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/0904d24b579a008831f7a0e3ef2f1381dd8d28d1/EIPS/eip-1153.md#specification",
+      "relationship": "Normative transient ownership, CALL/DELEGATECALL context, revert restoration and 100-gas TLOAD/TSTORE rules. The bytecode is a small local guard example, not EIP-mandated code."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/StorageInvariant.lean",
+      "relationship": "Imports HoldsCode, CodeHyp, NoCollision, RunsCode, and persistent-code preservation. This proof extends the native run argument to a transient lock."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/BurnRun.lean",
+      "relationship": "Imports the native RunBurns certificates and their connection to processMessage, used for structural recursive induction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/TransientStorage.lean",
+      "relationship": "Imports native TLOAD/TSTORE field lemmas; adds owner-aware word preservation and composes them through native interpreter execution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/717",
+      "relationship": "Credited TLOAD/TSTORE operational normal forms and word isolation. The submission does not import its bundle and proves recursive execution/rollback beyond its opcode scope."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/588",
+      "relationship": "Credited noninterference across paid EIP-8141 frame resets and settlement. This submission instead preserves a held word within one native Pectra message tree."
+    }
+  ],
+  "research_direction": "Native EVM bytecode refinement: transient ownership and recursive held-lock invariants",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/0904d24b579a008831f7a0e3ef2f1381dd8d28d1/EIPS/eip-1153.md#specification",
+        "title": "EIP-1153 Specification",
+        "authors": [
+          "Alexey Akhunov",
+          "Moody Salem"
+        ],
+        "relationship": "Defines transient ownership and rollback; motivates the held-lock property.",
+        "priority_evidence": "Pinned EIPs revision 0904d24b579a008831f7a0e3ef2f1381dd8d28d1."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/StorageInvariant.lean",
+        "title": "Pinned EthLib native code and storage invariants",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Supplies the imported execution framework and code-continuity predicates. The transient-lock recursion and concrete guard proofs are added here.",
+        "priority_evidence": "Pinned EthLib 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c."
+      }
+    ],
+    "discovery_basis": "Inspected pinned interpreter dispatch, state ownership, native certificates and rollback proofs; compared credited #588 and #717, and searched open transient/reentrancy guard contributions. The submitted result is one combined recursive invariant with its concrete guard-rejection premise discharged."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-transient-guard-recursive.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-transient-guard-recursive.json and the pinned hosted Policy v7 six-checker preflight. The artifact theorem TransientGuard.Recursive.result combines native message held-lock preservation and all-gas locked-frame rejection."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.1-sol",
+      "harness": "Codex",
+      "effort": "ultra"
+    },
+    "contributions": "Original Lean composition of owner-aware transient-word preservation, native recursive call/creation and rollback induction, concrete all-gas guard rejection, and kernel-checked guard code hypotheses. EthLib contributors authored the imported semantics and proof framework."
+  },
+  "limitations": "Pectra and the native Nat gas meter only; assumes a lock value of one already exists. The guard unlocked branch writes one and stops: there is no protected body, unlock path, liveness, or end-to-end reentrancy-guard lifecycle theorem. NoCollision excludes reachable output with different bytes and the guard hash; it is not a global collision-resistance axiom. RunsCode constrains initial execution at the protected address; Pectra predates pure proof context, and simulation/precompile dispatch may bypass bytecode. The rejection claim concerns actual startFrame execution, not every processMessage dispatch. No transaction-boundary reset or gas/gate optimization claim."
+}
