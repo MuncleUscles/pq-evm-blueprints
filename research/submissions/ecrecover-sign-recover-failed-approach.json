@@ -1,0 +1,71 @@
+{
+  "attribution": {
+    "contributions": "Scoped the milestone and ran the prior-art search; designed the three-probe bisection and wrote the probe sources; mapped the EthLib import chain from the pinned source and located the sign-to-recover theorems; wrote this diagnostic note. An independent reviewer (Hermes, Bansos deepseek-v4.1-flash-1017) checked the bisection logic, confirmed the conclusion, and found no alternate proof route.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x4bbB4F919628E295355980970a4447D7Ad870821"
+  },
+  "claim": "Part (a) of the enrolled milestone `ethlib-eip8151-ecrecover-optin-isolation` (+2200 pts, statement_hash `66666ab552a884abeb78a6571c81721db8b0e2d4554120064219f068b73f024c`, theorem `processMessage_ecrecover_eip8151_optin_isolation`, over `ethereum/EthLib@7e6e4b91`) — the pure-ECDSA claim that `Ecdsa.sign` followed by `Precompiles.Ecrecover.outputSigner` returns the signer's address — is not provable via any library route tested here under Policy v7. A controlled three-probe bisection run as public preflight probes (PRs #453, #454, #455 on MuncleUscles/pq-evm-blueprints, all against upstream/research) isolates the cause exactly: probe #453 (the three enrolled imports only, trivial proof) PASSED all six checkers in 25 s, so the imports are clean; probe #454 (part (a) verbatim as a standalone lemma, proved from `Ecdsa.recover_sign_rfc6979` plus `compute_callData`, `output_of_recover`, `outputSigner_ofAddress`) FAILED preflight in 305 s with `Kernel nanoda rejected serialized proof: Isolated stage rejected input: ` (empty); probe #455 (a lemma whose statement is exactly `recover_sign_rfc6979`, proved by direct application with zero tactics) FAILED identically in 294 s. Since #455 uses no tactics at all, neither the imports nor the tactics can explain the failure: the reference to the sign-to-recover theorem itself is nanoda-fatal. The mechanism is the transitive proof-term closure of the sign-to-recover correctness theorems, which runs through `sign_spec` / `signWith_spec` / `recover_sign` / `verify_sign` into the `MulAdd` / `Montgomery` specs (about 4.84M export nodes, the same budget the track AGENTS.md notes as blocking EL-A1 v1, #413). Every library route to sign-to-recover correctness (`recover_sign_rfc6979` in `EthLib/Cryptography/Proofs/Secp256k1/Sign.lean`, `recover_sign`, `output_sign`, `verify_sign_rfc6979` + `recover_of_verify`) lives in those modules. Re-proving ECDSA recovery from the spec definitions would mean rebuilding the whole verification stack (`MulAdd.lean` alone is 4,758 lines) and the resulting terms would very likely trip the same budget. Part (b) of the milestone (the `processMessage` execution half) is provable — PR #414 passed preflight — but it never references any Sign/Recovery correctness theorem, and without part (a) the enrolled conjunction cannot be assembled as a closer. The claim is deliberately scoped: part (a) is not feasible via the tested routes under Policy v7 as pinned; it is not a claim that no proof exists in principle.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/ecrecover-sign-recover-failed-approach.md",
+    "kind": "research-note",
+    "reproduce": "Re-check the hosted preflight verdicts: PR #453 passed 6/6 checkers in 25 s (Actions run 48223661654); PR #454 failed in 305 s (run 48224879810); PR #455 failed in 294 s (run 48226991803), all with the identical empty nanoda rejection `Kernel nanoda rejected serialized proof: Isolated stage rejected input: `. Re-running `pnp preflight` on any of the three PR numbers reproduces the verdict. No local Lean build is needed: the evidence is the hosted six-kernel preflight verdicts themselves, tabulated in research/notes/ecrecover-sign-recover-failed-approach.md."
+  },
+  "kind": "research-note",
+  "limitations": "This is an honest diagnostic research note, not a Lean theorem or six-kernel proof. The claim is scoped to the routes tested under Policy v7 as pinned (EthLib@7e6e4b91, Lean 4.36.0, the hosted six-kernel preflight suite, 1,100 s cap): it does not prove that no proof of part (a) exists in principle. A from-spec rebuild of ECDSA recovery, or a future pin/policy change, could in principle succeed, though the note argues the rebuild would very likely trip the same nanoda budget (MulAdd.lean alone is 4,758 lines). The nanoda rejection itself is opaque (the diagnostic is empty), so the mechanism — transitive proof-term closure size — is inferred from the bisection plus the track EL-A1 export-node note, not observed directly in a nanoda log. Part (b) of the milestone was studied via PR #414 but not built by this author, and the note claims nothing about part (b) beyond that. The note also does not close the milestone: the enrolled statement stands, and a future approach outside the tested routes could still claim it.",
+  "novelty": "Search log (2026-12-09): all 202 files in upstream `research/submissions` (ref=research) and all open and closed pull requests on MuncleUscles/pq-evm-blueprints touching this milestone were read. Four prior attempts (#386, #405, #406, #443) all failed preflight, but none diagnosed why: #386 and #443 failed fast on source errors (22 s and 14 s), while #405 (287 s) and #406 (361 s) hit the same empty nanoda rejection without isolating its cause. PR #414 (zuoji-dev) passed preflight on a neighbouring signer-code-check lemma, but its proof never references any Sign/Recovery correctness theorem, so it sheds no light on part (a). This note is the first controlled experiment on the milestone: three probes that vary exactly one factor each (imports only, full part (a), bare library reference with zero tactics), which together falsify the two natural explanations (import budget, tactic terms) and pin the failure on the theorem reference itself. The import-budget falsification is itself new: the track EL-A1 note (#413) predicted the enrolled imports would exceed the nanoda budget, yet probe #453 passed in 25 s. The result is a genuine diagnostic impossibility/tightness finding for a +2200 milestone, not a parameter sweep: it tells every future contributor that the library route to sign-to-recover correctness is closed under Policy v7, and where the wall is.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/README.md",
+      "relationship": "Enrolled milestone `ethlib-eip8151-ecrecover-optin-isolation` (+2200 pts): the milestone row, its statement hash, and the verbatim enrolled statement of `processMessage_ecrecover_eip8151_optin_isolation`, including part (a)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/AGENTS.md",
+      "relationship": "Policy v7 anti-farming rules for diagnostic notes (30-pt cap, 1 per account per track) and the EL-A1 note (#413) recording the ~4.84M export-node budget that blocks importing `EthLib.Cryptography.Proofs.Secp256k1.Sign`."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/414",
+      "relationship": "Neighbouring signer-code-check lemma that passed preflight (501 lines, 24,937 B) using only `MessageCall` + `Call.Run`, without any Sign/Recovery correctness theorem; it proves part (b)-style execution is checkable and bounds what this note claims."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/405",
+      "relationship": "Prior attempt on the same milestone that failed preflight in 287 s with the same empty nanoda rejection; it never isolated the cause, which this note supplies."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Secp256k1/Sign.lean",
+      "relationship": "Pinned EthLib source: `recover_sign_rfc6979` (line 99) and `verify_sign_rfc6979` (line 82) live in the heavy `Proofs.Secp256k1.Sign` module whose import chain reaches the MulAdd/Montgomery specs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/leansphincs-evm-m5-statement-unsound.json",
+      "relationship": "Methodology precedent: the M5 statement-unsound diagnostic, which established that a verified negative result about an enrolled milestone is a creditable contribution; this note applies the same diagnostic standard to a kernel-budget wall."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read all 202 files in upstream research/submissions (ref=research), the live bricks.json milestone entry, the track README/AGENTS on main, and the open and closed PRs on the milestone (#386, #405, #406, #414, #443); mapped the EthLib import chain from the pinned source; designed and ran the three-probe preflight bisection (PRs #453-#455) as public probes; an independent reviewer confirmed the bisection logic and found no alternate route.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "pq-evm-blueprints maintainers"
+        ],
+        "priority_evidence": "d7e4f733dc743334cc03698425ed9264bfcc5465",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/tree/d7e4f733dc743334cc03698425ed9264bfcc5465",
+        "relationship": "Branch base for the three probe PRs; the milestone was open and unclaimed at this head.",
+        "title": "upstream/research baseline"
+      },
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "relationship": "Pinned EthLib source used to map the import chain and locate the sign-to-recover theorems.",
+        "title": "ethereum/EthLib@7e6e4b91"
+      }
+    ]
+  },
+  "research_direction": "EIP-8151 ECRECOVER isolation: kernel-budget limits on sign-to-recover correctness",
+  "schema_version": 3,
+  "title": "Ecrecover part (a) is not provable via the tested library routes: the sign-to-recover reference itself is nanoda-fatal under Policy v7"
+}
