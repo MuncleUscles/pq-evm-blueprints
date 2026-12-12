@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141: exact tip overstatement from pooling transaction escrows",
+  "claim": "For any finite batch with successful EthLib frameFees and realized gas within each limit, compare total actual frameDisbursement priority fees with the smaller of aggregate uncapped priority bids on gas used and aggregate escrow after burn. The pooled amount equals actual tips plus the minimum of total payer refunds and total unpaid priority bids. Equality with the actual payout holds iff all refunds vanish or all bids on gas used are paid in full.",
+  "novelty": "A block accounting implementation might aggregate gas bids and net escrows before taking the cap. This loses per-payer isolation. The statement gives the exact excess and a necessary and sufficient criterion for this optimization to preserve coinbase revenue. For instance take two admitted fee records with no blob fee, a base fee of 1, a priority bid of 1 per unit and gas limits 50000 each. A fee cap of 100000 and use of 25000 in the first gives a refund of 50000. A cap of 50000 and use of 50000 in the second leaves its whole bid unpaid. Pooling gives 75000 versus 25000 actually paid, a gap of 50000.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameFees.lean",
+      "relationship": "Defines fee admission, escrow and individual frame disbursement. The pooled comparator is a hypothetical simplification evaluated against those per-transaction outputs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameFees.lean",
+      "relationship": "Provides the single-transaction conservation and priority bounds used to prove two batch sum invariants."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/363",
+      "relationship": "Per-transaction conservation and monotonicity do not determine the error of applying a single cap across a mixed batch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/713",
+      "relationship": "Recovers the tip curve of one fixed transaction at varying gas usage. This result treats a list with different budgets, limits, bids and realized gas usage."
+    }
+  ],
+  "research_direction": "IV-H EthLib#5604 EIP-8141 fee settlement and aggregate priority-fee accounting.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameFees.lean",
+        "title": "EthLib frame-transaction fee proofs",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "Uses frameDisbursement_sum and frameDisbursement_priorityFee_le directly from pinned EthLib.",
+        "priority_evidence": "Compared the upstream statements and prior research #363, #498, #713 and #715 against the proposed aggregate cap and its exact equality condition."
+      }
+    ],
+    "discovery_basis": "Searched for pooled escrow, batch settlement, tip caps and aggregation in the research repository. Independently evaluated the arithmetic on 12390400 ordered two-record cases using base fees 0 to 3, limits 1 to 5, gas used 0 through the limit, priority bids 0 to 3, budget headroom 0 to 10 and blob charges 0 or 7. The formula held in all cases with 2448720 strict gaps. This finite exercise checks arithmetic only."
+  },
+  "limitations": "The pooled formula is a hypothetical accounting shortcut. The result concerns accrued priority fees with common block base prices and fee-admitted records. It does not assert pooled settlement is implemented, or that arbitrary fee records constitute an executable block.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-batch-tips.json",
+    "reproduce": "Run the pinned Policy v7 Lean 4.36 isolated preflight on FrameBatchTips.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc69d1e6f333f83f57fca04b23ebe992781d7ce39",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Prepared for haris4587 by Codex. Ethereum EthLib contributors provided the pinned fee functions and individual conservation lemmas. Codex derived the aggregate excess, equality criterion and list proof."
+  }
+}
