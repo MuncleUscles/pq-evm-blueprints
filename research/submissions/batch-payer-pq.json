@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 counterexample: whether a frame transaction sets payer depends on an atomic batch outcome",
+  "research_direction": "IV-H EthLib#5604 execution layer: EIP-8141 atomic batches against payment approval",
+  "claim": "Over ethereum/EthLib pq @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (Shape A, self_defs = 0, standard axioms only). Counterexample to a guarantee EIP-8141 states for atomic batches: \"whether the transaction sets `payer` never depends on a batch outcome\". Selected theorem Contribution.payer_iff_batch, on EthLib's executable frame loop runFrames, for every fork from Hegota, block environment, gas price, maximum cost and starting state that meets the stated conditions. The frames are two secp256k1 PROOF frames (keys S and Q), a VERIFY frame approving execution for the sender S, an atomic batch of two SENDER frames sending a and then b from S to Q, and a VERIFY frame approving payment by T, where T is S or Q. S and Q are distinct existing accounts with no code. (1) EthLib's static frame rules accept the frames (proof data of at least 64 bytes, T not the expiry verifier). (2) The batch commits exactly when a + b <= balance(S); otherwise both sends are undone. Let holds be the balance of T after that outcome: balance(S) - (a + b) or balance(S) for T = S; balance(Q) + (a + b) or balance(Q) for T = Q. If maxCost <= holds, the run succeeds with payer = T and exact receipt statuses. If holds < maxCost, the run fails with invalid (verifyFailed 5): no payer, transaction invalid. So for T = S, with a <= balance(S) and a nonzero cost, the same transaction can be valid when the batch fails and become invalid when a richer sender lets it commit. For T = Q (a sponsor repaid inside the batch), it can be valid only because the batch commits.",
+  "novelty": "The counterexample: the EIP bans approval scopes inside a batch and concludes that the batch outcome cannot affect whether payer is set. The ban keeps the approval context constant across the batch, but the balance that payment approval checks is not part of that context. A batch may run between execution approval and payment approval, and it moves exactly that balance. The new work is an end-to-end evaluation of a six-frame transaction through the real interpreter, not a property of a hypothetical run: executeFrame_send computes a value-bearing SENDER frame to a codeless account through preparation, gas, processMessage and settlement to exact final balances; next_batch proves that an opened batch either commits both sends or restores both accounts and the receipt statuses after the unroll; default_payment shows the default code approves payment exactly when the balance covers maxCost. No EthLib theorem evaluates a value frame or a batch to its final accounts, or relates a batch outcome to payer.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib pq @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c: Execution/Transactions/FrameProcess.lean, Execution/Transactions/FrameValidity.lean, Execution/Evm (default code and APPROVE)",
+      "relationship": "Definitions of runFrames, executeFrame, validateFrames, defaultVerifyCode and attemptApproval, whose behavior is characterized here."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c: Execution/Proofs/Transactions/ProofFrame.lean and FrameSupply.lean",
+      "relationship": "executeFrame_of_proof, the protocol-verifier lemmas and executeFrame_escrow (a frame keeps the parent block state) are reused. They do not evaluate a batch or payment approval."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#825, #612, #495, #924, #925, #906",
+      "relationship": "Nearest work found by searching titles and bodies: batch failure settlement, funded proof checks, the ASSERT suffix, the step from a secp256k1 PROOF claim to default VERIFY approval, approval-grant sequences and sponsor solvency. None relates a batch outcome to whether payer is set. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#atomic-batching",
+      "relationship": "The Rationale sentence contradicted here, and the normative batch and APPROVE rules it is compared with."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "relationship": "Specification whose Atomic batching rationale is shown not to hold when a batch runs before payment approval.",
+        "priority_evidence": "The EIP and its rules predate this work; only the counterexample and its machine-checked proof are claimed.",
+        "authors": [
+          "EIP-8141 authors (ethereum/EIPs)"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91",
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The definitions and upstream lemmas are credited to the EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Compared each promise in EIP-8141's Rationale with EthLib's normative code. attemptApproval checks the target's current balance, runFrames allows SENDER frames once execution is approved, and the static rules only ban approval scopes inside a batch. Searched PR titles and bodies on pq-evm-blueprints (atomic batch, batch outcome, payer, approval) and found no statement of this behavior."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/batch-payer-pq.json",
+    "reproduce": "pnp check research/submissions/batch-payer-pq.json --lean with TRUSTED_LEAN_IMAGE set to the Policy v7 image ghcr.io/muncleuscles/open-math-full-lean-v7@sha256:ba418ed153df7860f7e42dd2d1bac0f94513c6b27a8518174c01b3e24521de2b (EthLib@7e6e4b91)."
+  },
+  "dependencies": [],
+  "limitations": "The contradicted sentence is in the EIP's Rationale, not its normative rules; EthLib follows the normative rules. The narrower facts beside it (an unroll never withdraws an approval or the collected cost) are not disputed. The validity of the two secp256k1 signatures is a hypothesis, so no concrete signed transaction is built (it would need ECDSA in the kernel). The result is for the executable frame loop: it assumes no nonce keys, a nonce between 1 and the EIP-8250 maximum, no pending code, addresses above 0xffff, nonzero a and b with a <= balance(S), no overflow of balance(Q) + a + b, and fixed frame gas limits, and it does not restate nonce, fee or intrinsic-gas checks. Such a transaction does not match an EIP-8141 public-mempool prefix, which excludes batches, so it would reach a block through a builder or private order flow. The result is about EthLib's formalization of Draft EIPs.",
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "DaveDave-infosec with an AI research agent (Claude Code) found the counterexample, and wrote and kernel-checked the proof against the pinned v7 image. The definitions and reused lemmas are by the ethereum/EthLib contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
