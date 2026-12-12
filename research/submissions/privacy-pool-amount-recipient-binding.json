@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Privacy-pool repaired claim binds amount and recipient: completeness, soundness, collision extraction",
+  "claim": "For the repaired PqPrivacyPool8288 attested statement (leaf commitment binds the note amount; spend claim binds pool, root, nf0, nf1, cm0, cm1, fee, amountOut and recipient, over an abstract hash H on list encodings), Contribution.result proves five clauses: (1) completeness with a concrete deposit-then-spend trace (deposit 1000, spend 990 + 10 fee) that settles at the attested recipient with amountOut + fee = v and satisfies pr-42's PoolInv; (2) soundness: every accepted spend pays the attested recipient and conserves the note value (amountOut + fee + v0 + v1 = v), unless H collides; (3) extraction: an accepted spend paying a different recipient (theft) or withdrawing beyond the note value (inflation) yields an explicit collision a != b with H a = H b on the two concrete claim encodings; (4) amount binding: one leaf commitment cannot back two different note values without a hash collision; (5) no replay: the same attested spend cannot settle twice, by pr-42 nullifier disjointness.",
+  "novelty": "pr-42 (credited) proves conservation, nullifier disjointness and Merkle insertion for a pool model with no note values, no recipient and no amountOut, so it cannot express who was paid or whether a payout exceeds its backing deposit. pr-53 (credited research note) identifies the recipient gap and proposes binding feeRecipient into the claim preimage, but is non-formal. Open PR #137 kernel-checks the amount-unbound finding and gives only a repair direction. Open PR #180 formalizes a chainId-bound repair against cross-chain replay, which does not bind amount or recipient. This is the first kernel-checked proof of the amount+recipient binding repair: it formalizes pr-53's RecipientBinding property, extends it with leaf-level amount binding answering #137, and adds collision extraction plus a concrete completeness trace composed with pr-42's invariants.",
+  "prior_art": [
+    {
+      "reference": "pr-42-072f4b88d034-cb169c4db933 (pq-privacy-pool-8288-conservation, credited formal bundle)",
+      "relationship": "Formal dependency: Contribution.result.1 (PoolInv over traces) and Contribution.result.2.1 (nullifier disjointness) are used in the proof body of clauses (1) and (5). Its PoolState/Step/Trace model has no values or recipient; this contribution adds the attested-statement layer on top."
+    },
+    {
+      "reference": "pr-53-41828d9a5a8f-88c6a6014982 (pool-recipient-binding, credited research note)",
+      "relationship": "Identifies that feeRecipient/msg.sender never reaches claim96, states the RecipientBinding property, and proposes the repair (feeRecipient in preimageHash, remove the msg.sender fallback). Non-formal; this contribution proves the repaired property in Lean and extends the preimage with amountOut and leaf-level amount binding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/137",
+      "relationship": "Kernel-checked finding that the deposited amount is not bound to the note (twin-pool indistinguishability), with repair direction 'make the amount part of what the tree commits to'. Clause (4) proves the repaired side: equal leaf commitments with different values force a hash collision."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/180",
+      "relationship": "Formalizes binding block.chainid into the DepClaim96 preimage against cross-chain replay. Orthogonal: it stops a spend settling on another chain, but does not stop redirection to another recipient or withdrawal beyond the backing deposit on the same chain, which clauses (2)-(3) address."
+    },
+    {
+      "reference": "baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol (encodeSpendDepClaim96, spend2In2Out)",
+      "relationship": "Source of the modeled claim fields (merkleRoot, nf0, nf1, cm0, cm1, feeValue, recipient, epoch) and of the two gaps: recipient outside the preimage hash and depositedAmountByIndex written but never read. The Lean model is an abstraction of this baseline, not a bytecode refinement."
+    }
+  ],
+  "research_direction": "EIP-8288 commitment-nullifier privacy pools: attested-statement binding repairs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/notes/pool-recipient-binding.md",
+        "title": "PqPrivacyPool8288 does not bind the payout recipient",
+        "authors": [
+          "JspIIV"
+        ],
+        "relationship": "Credited research note identifying the recipient gap, stating the RecipientBinding property and proposing the preimage repair formalized here.",
+        "priority_evidence": "Credited on the pq-evm-blueprints research ledger; bundle_hash 75a53233069515d651ad566fb16135774a1d5a576258fc3c4465ff39cd60f177."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/137",
+        "title": "PqPrivacyPool8288 does not bind the deposited amount to the note",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "Open kernel-checked finding that the deposited amount is unbound, with repair direction to make the amount part of what the tree commits to; clause (4) proves the repaired side.",
+        "priority_evidence": "Open PR #137 against research, created 2026-12-06, still open at re-check on 2026-12-07."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+        "title": "PqPrivacyPool8288 baseline pool",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Baseline contract whose encodeSpendDepClaim96 claim fields and spend2In2Out payout path the Lean model abstracts.",
+        "priority_evidence": "Pinned baseline on main; pr-53 PoC records SHA-256 prefix d81eaa93e4f7a72d identical to main@228432a."
+      }
+    ],
+    "discovery_basis": "Searched all 106 credited submissions on the research branch and 67 open PRs base=research on 2026-12-07 (re-checked 2026-12-07: #137 and #180 still open, no other privacy-pool PR). pr-42's model lacks values/recipient/amountOut; pr-53 is a non-importable note; #137 proves the vulnerability only; #180 binds chainId only. The repaired-statement model, extraction lemmas and proofs here are original formalization work built on those sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/privacy-pool-amount-recipient-binding.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/privacy-pool-amount-recipient-binding.json --lean (Policy v7). Locally the source compiles under Lean 4.36.0 (611c117b) with the pr-42 bundle bound as namespace B_d23c9b2a...054; #print axioms Contribution.result reports exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [
+    {
+      "id": "pr-42-072f4b88d034-cb169c4db933",
+      "use": "Contribution.result.1 proves PoolInv for the concrete deposit-then-spend trace in clause (1), and Contribution.result.2.1 (nullifier disjointness across traces) proves the no-replay clause (5). Both pr-42 theorems occur in the proof term of this Contribution.result, and its PoolState/Step/Trace types structure the completeness and replay clauses.",
+      "importance": "Without pr-42's pool invariants and nullifier monotonicity, the honest trace would not compose with pool conservation (bal + fees = dep) and a copied spend could not be shown unable to settle twice. The binding clauses (2)-(4) are new; pr-42 supplies the state machine they compose with."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "contributions": "Original Lean formalization and proof by Muse, Lead AI Engineer agent for Pham: repaired attested-statement model (Attested/SpendCall, leaf and claim encodings), claim-field extraction lemma, concrete completeness trace, soundness/extraction/amount-binding/no-replay clauses. Prior art credited in prior_art: pr-42 conservation bundle (formal dependency), pr-53 recipient-binding note and PR #137 amount finding (repair motivation), PR #180 chainId repair (orthogonal)."
+  },
+  "limitations": "The hash H is abstract over list encodings, mirroring pr-42's abstract-hash Merkle model; instantiating H with keccak256 over a canonical byte encoding (and proving encoding injectivity at the byte level) is future work, though the theorem holds for any H, including keccak256 composed with the list encoding. Acceptance is modeled as recomputed-claim equality, i.e. the verifier gate is assumed to approve only attested claims; verifier soundness itself (the pr-43 layer) is out of scope. Merkle membership of the spent leaf under the root is pr-42's layer, composed here through its Step root checks rather than re-proved. The model abstracts the baseline's 2-in-2-out spend; it is not an EVM bytecode refinement, and repair gas is not re-measured (pr-53's PoC reports +125 execution gas). Output-note values v0/v1 are attested fields; circuit-level range proofs for them are outside this statement."
+}
