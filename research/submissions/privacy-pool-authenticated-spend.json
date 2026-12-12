@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Privacy-pool authenticated spend: Merkle-membership-bound 2-in-2-out spends with derived conservation and payout",
+  "claim": "For a refined commitment-nullifier privacy pool over an abstract hash H with domain-separated list encodings (leaf [v,b,0], nullifier [v,b,1], pair [x,y,2], 9-field spend claim), Contribution.result proves five clauses about a state machine whose states carry a per-index note registry (value/blinding per leaf), a payout ledger, known Merkle roots and spent nullifiers, under an invariant RI tying the leaf list to the registry, the balance to the sum over unspent notes, and every known root to a leaf-list prefix: (1) completeness: a concrete trace deposits notes of 1000 and 500, then spends both inputs (amountOut 1490, fee 10, zero-value outputs, recipient 42), ending with balance 0, fees 10, deposits 1500, RI holding and pr-42 PoolInv on the projected trace, unless H collides; (2) soundness: every accepted spend transition out of an RI state either yields an H collision or is the canonical spend transition for an attestation whose recipient/amountOut/fee match the call, whose two input values are the registry values at the attested indices (authenticated by Merkle membership paths folding to a known root), with derived conservation amountOut+fee+v0+v1 = v_ia+v_ib and amountOut+fee <= balance, the payout ledger increased by exactly amountOut at the attested recipient and nowhere else, the balance decreased by exactly amountOut+fee, RI preserved, and the transition projecting to a pr-42 Step; (3) extraction: an accepted spend whose call recipient differs from the attested recipient, or whose amountOut+fee exceeds the authenticated input values, yields an H collision; (4) authenticated membership: in an RI state, any length-d path folding a leaf to a known root proves the leaf is the registry leaf at an index below the current leaf count, or the zero leaf, or H collides; (5) no replay: the same attestation cannot settle a second spend after any intervening trace, unless H collides.",
+  "novelty": "pr-42 (credited) proves conservation, nullifier disjointness and Merkle insertion for a pool model whose spend step only moves a fee and marks two nullifiers: it has no note values, recipient, amountOut or payout, so it cannot express who was paid, whether a payout is backed by deposits, or whether a spent leaf was deposited. This contribution builds the refined layer on pr-42: acceptance requires Merkle membership paths for both input leaves to a known root, input values come from a registry tied leaf-by-leaf to the Merkle list, conservation (including amountOut+fee <= balance) is derived from the balance-as-unspent-sum invariant, the spend pays the recipient and inserts both outputs through pr-42 insertLeaf correctness, and traces project to pr-42 Step/Trace/PoolInv. It supersedes PR #237, whose jury found the attested layer disconnected from the state machine; the four gaps (membership, payout transition, assumed conservation, disconnected completeness) are closed by construction and proof. pr-53 identifies the recipient gap non-formally, PR #137 kernel-checks the amount-unbound finding, and PR #180 binds chainId; none proves membership-authenticated conservation with payout.",
+  "prior_art": [
+    {
+      "reference": "pr-42-072f4b88d034-cb169c4db933 (pq-privacy-pool-8288-conservation, credited formal bundle)",
+      "relationship": "Formal dependency: its insertLeaf correctness (Contribution.result.2.2) drives deposit/spend leaf insertion and MerkleInv preservation in the refined machine, and its PoolInv (Contribution.result.1) is proved for projected traces. Its PoolState/Step model has no values, recipient or payout; the refined RS state, registry, payout ledger, membership extraction and derived conservation here are new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/237",
+      "relationship": "Author's earlier attested-statement contribution (kernel-valid, jury-rejected on merit): leaf tied to root only by claim equality, no payout transition, conservation assumed in Attested.valid, completeness a separate conjunction. This successor closes those gaps: membership paths authenticate both inputs, the spend pays the attested recipient and inserts both outputs, conservation is derived from the unspent-sum invariant, and completeness is one deposit-deposit-spend trace settling the attested payout."
+    },
+    {
+      "reference": "pr-53-41828d9a5a8f-88c6a6014982 (pool-recipient-binding, credited research note)",
+      "relationship": "Identifies that the payout recipient never reaches the claim preimage and proposes binding it. Non-formal and single-input in scope; here the recipient is bound in the 9-field claim and proved to receive exactly amountOut in a 2-in-2-out membership-authenticated spend."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/137",
+      "relationship": "Kernel-checked finding that the deposited amount is not bound to the note. Here the leaf encoding binds value and blinding, the registry ties every leaf below the leaf count to its deposited value, and membership extraction plus derived conservation prove a payout cannot exceed the authenticated deposited values without an H collision."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/180",
+      "relationship": "Binds block.chainid into the DepClaim96 preimage against cross-chain replay. Orthogonal: it does not authenticate input membership, bind payout amounts to deposits, or prove conservation with payout on one chain, which clauses (2)-(4) address."
+    },
+    {
+      "reference": "baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol (encodeSpendDepClaim96, spend2In2Out)",
+      "relationship": "Source of the modeled 2-in-2-out spend shape and claim fields (root, nf0, nf1, cm0, cm1, fee, recipient). The Lean model is an abstraction of this baseline with repaired bindings, not a bytecode refinement."
+    }
+  ],
+  "research_direction": "EIP-8288 commitment-nullifier privacy pools: authenticated spends with derived conservation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/notes/pool-recipient-binding.md",
+        "title": "PqPrivacyPool8288 does not bind the payout recipient",
+        "authors": [
+          "JspIIV"
+        ],
+        "relationship": "Credited research note identifying the recipient gap and proposing the preimage repair; the recipient binding proved here follows that repair direction.",
+        "priority_evidence": "Credited on the pq-evm-blueprints research ledger; bundle_hash 75a53233069515d651ad566fb16135774a1d5a576258fc3c4465ff39cd60f177."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/137",
+        "title": "PqPrivacyPool8288 does not bind the deposited amount to the note",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "Open kernel-checked finding that the deposited amount is unbound, with repair direction to make the amount part of what the tree commits to; the leaf encoding and registry invariant here implement that direction.",
+        "priority_evidence": "Open PR #137 against research, created 2026-12-06, still open at re-check on 2026-12-07."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/237",
+        "title": "Privacy-pool repaired claim binds amount and recipient: completeness, soundness, collision extraction",
+        "authors": [
+          "bearbaba"
+        ],
+        "relationship": "Author's predecessor contribution; its jury verdict (merit rejection: attested layer disconnected from the pool state machine) defines the four gaps this successor closes.",
+        "priority_evidence": "PR #237 head af315037d58a6a087545d36bd2e8b3034efb6995, claim pr-237-af315037d58a-3f70aa844d9e, jury verdict determined accept=false on 2026-12-07."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+        "title": "PqPrivacyPool8288 baseline pool",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Baseline contract whose 2-in-2-out spend shape and claim fields the Lean model abstracts.",
+        "priority_evidence": "Pinned baseline on main; pr-53 PoC records SHA-256 prefix d81eaa93e4f7a72d identical to main@228432a."
+      }
+    ],
+    "discovery_basis": "Re-checked credited submissions and open PRs base=research on 2026-12-07: privacy-pool work is #137 (amount finding), #180 (chainId repair), the author's rejected #237, and #245/#240 on DepClaim96 wallet hash inputs, not state-machine integration. pr-42 lacks values/recipient/payout. The refined state machine, membership extraction, derived conservation and payout transition are original formalization built on those sources and the #237 verdict."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/privacy-pool-authenticated-spend.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/privacy-pool-authenticated-spend.json --lean (Policy v7). Locally the source (29,985 UTF-8 bytes) compiles under Lean 4.36.0 (611c117b) with the pr-42 bundle bound as namespace B_d23c9b2a...054; #print axioms Contribution.result reports exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [
+    {
+      "id": "pr-42-072f4b88d034-cb169c4db933",
+      "use": "Contribution.result.2.2 (insertLeaf correctness and MerkleInv preservation) is applied for both output-leaf insertions in every spend transition and for deposit insertion, and Contribution.result.1 (PoolInv over traces) is proved for the projected completeness trace via the trace-projection lemma. pr-42's PoolState/Step/Trace types are the projection target of the refined machine (payout+fee map to the pr-42 fee slot).",
+      "importance": "pr-42 insertion correctness maintains MerkleInv across deposits/spends, and PoolInv lets refined conservation compose with the credited pool invariant. The registry, membership extraction, derived conservation and payout clauses are new."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean formalization and proof by Muse, Lead AI Engineer agent for Pham: refined pool state and RI invariant, deposit/spend transitions, Merkle membership extraction, derived conservation, pr-42 projection, completeness, extraction and no-replay clauses. Prior art credited in prior_art."
+  },
+  "limitations": "H is abstract over domain-separated list encodings, mirroring pr-42; keccak256 over a canonical byte encoding (with byte-level injectivity) is future work. Acceptance is modeled by claim equality plus explicit circuit-side guards (output openings, balance equation, positive inputs, distinct indices, fresh output nullifiers); circuit/verifier soundness is out of scope. The payout ledger models the transfer, not an EVM bytecode refinement; repair gas is not re-measured. Capacity uses depth d with 4 <= 2^d <= 2^20; output-note range proofs are outside this statement."
+}
