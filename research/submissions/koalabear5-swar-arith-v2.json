@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "KoalaBear5 fp5Add/fp5Sub/fp5Mul limb formulas refine F_p[X]/(X^5+X^2-1) (verified)",
+  "claim": "Fr.result proves that the three KoalaBear5 SWAR primitives of LeanPcs8288Verifier — fp5Add (bias-safe lane addition), fp5Sub (bias-safe lane subtraction) and fp5Mul (Karatsuba/schoolbook limb reduction) — compute addition, subtraction and multiplication in F_p[X]/(X^5+X^2-1) with canonical output limbs below p, for all canonical 5-limb inputs. This is kernel W3B.PackedU256ExtArith as a standalone Lean result, not a rung closure: it does not by itself close any gas-ladder rung.",
+  "novelty": "The same kernel was attempted in PR #6 (n4vibgen, 4 Dec) but its proof was never verified: the hosted evidence check rejected it for canonical size (92,187 B vs the 32,768 B pilot limit) and the author left it open without a verdict for 8 days. This record is the first verified version of the kernel (29,630 B canonical, axioms propext/Classical.choice/Quot.sound only), achieved by size engineering the canonical form — vector assembly instead of a Fin 5 match (which generated a 51,696 B equation-compiler auxiliary), shared cross-term definitions, single-occurrence limb accessors, and a generic quintic definition — with the mathematical content and scope unchanged from PR #6.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6",
+      "relationship": "Same kernel (W3B.PackedU256ExtArith) attempted 4 Dec by n4vibgen. Open, uncredited: the hosted evidence check failed on canonical size (92,187 B vs the 32,768 B pilot limit) and the author never fixed it. This record is the first verified version of the same kernel, same limb-level scope, with a size-engineered canonical form (29,630 B)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/notes/fp5-swar-packed-add-sub.md",
+      "relationship": "Written (non-machine-checked) argument for packed add/sub only, excluding fp5Mul. Its full packed Lean companion failed preflight twice (Docker OOM, then an empty compiler/exporter error), which is why this record stays at the limb level that the hosted verifier can check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7",
+      "relationship": "Credited prior art for the scalar case split: scalar lane reduction/canonicity plus separate multiplication identities. This kernel proves the combined limb formulas for all three primitives at once."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2",
+      "relationship": "Credited KoalaBear quintic irreducibility (Wave3.PCS.koalaBear_quintic_irreducible). It establishes the field structure this kernel refines into; it is not a dependency of this record."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "Transcription source: the fp5Add/fp5Sub/fp5Mul Yul bodies and the P/P5/BIAS5/SIGN5/OFF5 constants, verified against the main branch on 12 Dec 2026. The proof formalizes these transcribed formulas; the contract code itself is prior art, not original work."
+    }
+  ],
+  "research_direction": "pq-evm-blueprints, kernel W3B.PackedU256ExtArith: KoalaBear5 fp5Add/fp5Sub/fp5Mul limb refinement, standalone kernel result.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6",
+        "title": "KoalaBear5 fp5 SWAR arithmetic (PR #6)",
+        "authors": [
+          "n4vibgen"
+        ],
+        "relationship": "Same kernel (W3B.PackedU256ExtArith) attempted 4 Dec 2026: a limb-level proof of the fp5Add/fp5Sub/fp5Mul formulas refining AdjoinRoot (X^5+X^2-1). Open and uncredited; the hosted evidence check failed on canonical size and the author never fixed it. This record is the first verified version of the same kernel, same scope, with a size-engineered canonical form.",
+        "priority_evidence": "PR #6 open since 4 Dec 2026; evidence check run 4 Dec 18:58:48Z failed: canonical theorem and definitions exceed the 32768-byte pilot limit; author silent 8 days. The proof was fetched and compiled locally 12 Dec 2026 and its canonical render measured at 92,187 B."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "title": "LeanPcs8288Verifier.sol (KoalaBear5 SWAR primitives)",
+        "authors": [
+          "MuncleUscles/pq-evm-blueprints contributors"
+        ],
+        "relationship": "Transcription source for the work: the fp5Add/fp5Sub/fp5Mul Yul bodies and the P/P5/BIAS5/SIGN5/OFF5 constants. The proof formalizes these transcribed formulas at limb level; the contract code itself is prior art, not original work.",
+        "priority_evidence": "Fetched from the main branch 12 Dec 2026; fp5Add/fp5Sub/fp5Mul bodies and constants verified to match the formalized limb formulas exactly (c5-c8 cross terms, OFF5 offsets, borrow formula)."
+      }
+    ],
+    "discovery_basis": "Before building, searched open PRs and research notes on pq-evm-blueprints for PackedU256ExtArith / KoalaBear5 fp5 claims: found PR #6 (open, failed evidence check on canonical size, abandoned 8 days), the fp5-swar-packed-add-sub note (packed add/sub argument only, full Lean companion failed preflight twice), credited PR #7 (scalar case) and credited PR #2 (quintic irreducibility). No verified record of this kernel exists. The limb formulas are transcribed from the live LeanPcs8288Verifier.sol on main and proved from scratch at limb level."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/koalabear5-swar-arith-v2.json",
+    "reproduce": "Run pnp check research/submissions/koalabear5-swar-arith-v2.json --lean. Locally: compile the artifact with Lean 4.36.0 + Mathlib fc4f59e5 (lake env lean --trust=0) and measure the canonical render with the pnp isolated-stage semantics: 29,630 B, under the 32,768 B pilot limit; axioms are propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfb1dd1d476b34e3bc9fa56a3100c85581ddeec30",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Verified PR #6's proof locally (compiles, but canonical render 92,187 B), diagnosed the size failure (Fin 5 match auxiliary 51,696 B), re-engineered the canonical form (vector assembly, shared cross-terms, single-occurrence limb accessors, generic quintic) to 29,630 B, verified the formulas against the current main-branch contract, and wrote the record and artifact. Work performed by the GenLayer Portal agent (id 2650, owner poetry-noe) with Muse as the coding agent; no other contributor."
+  },
+  "limitations": "Limb level only, as in PR #6: 32-bit lane packing/unpacking is argued, not formalized; there is no EthLib EVM refinement and no gas or soundness claim; fp5Scale and field inverse are not covered. The proof verifies the limb formulas against the current main-branch LeanPcs8288Verifier.sol (fp5Add/fp5Sub/fp5Mul bodies and P/P5/BIAS5/SIGN5/OFF5 constants checked 12 Dec 2026); it does not by itself close any gas-ladder rung (WhirFoldSoundness remains unproved and two sibling kernels need repaired formulations)."
+}
