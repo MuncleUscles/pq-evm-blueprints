@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-2935 across committed system calls: exact history reads, reverts and eviction under the state gas meter",
+  "claim": "For any fixed EthLib fork from Glamsterdam, start with the deployed history code and arbitrary storage. Supply k consecutive block environments numbered base+1 through base+k below 2^256, parent hashes and created-account sets. The theorem constructs the trace: each systemCall succeeds with empty output, its transaction is incorporated, applyChanges commits the block, and the next block starts with fresh write maps and the same code. WritesStorage gives the complete single-slot update and the frame condition for other storage, accounts and code. At every prefix ending at block N, an eligible processMessage with StateGasMeter preserves the state up to ReadsAs. A 32-byte request for h with h < N ≤ h+8191 returns the exact input hash bytes if h ≥ base, and otherwise the initial slot bytes. Every other request reverts with empty output. Thus no initial contents affect answers after 8191 writes. Block N writes parent N-1; after a full turn the old word at that slot is precisely the hash of N-8192, and the 8190 overlapping heights keep their slots. If the 8192 consecutive hashes are distinct, every direct placement into 8191 one-hash cells admits two different indices sharing a cell, with at least one incorrect retrieval for any table contents.",
+  "novelty": "The ring footprint alone permits every live word to be wrong. The one-call proofs describe a write in a transaction or a read from an unspecified store; they do not identify what a later metered call returns. Here the lookup survives both transaction incorporation and block commit, so code availability follows inductively from one deployment assumption. The window invariant identifies the last writer or untouched initial word even during activation. The proof carries both success and REVERT from the bytecode specification through the state gas simulation and processMessage rollback. It connects exact eviction to the capacity bound on that same sequence of hashes. The protocol rule and pigeonhole principle are known; the contribution is their Lean refinement across actual committed EVM executions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/745181a246d369f417fdf1f5bc07ca01a494bd68/EIPS/eip-2935.md#block-hash-history-contract",
+      "relationship": "Defines the 8191-block window, caller split and parent write. The artifact proves the resulting multi-call behavior rather than proposing a new history scheme."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/HistoryStorage.lean",
+      "relationship": "Uses systemCall_set and spec_get for the deployed bytecode. LowGas.lean treats a single pre-Glamsterdam runFrame; the trace here includes the state gas meter and committed cross-block storage."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/HistoryRing.lean",
+      "relationship": "ring_of_reaches covers full chains before Glamsterdam but asserts zero outside the ring, not the contents inside. This proof covers a different transition scope and does not assume Ring."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/State/Tracker.lean",
+      "relationship": "Composes the incorporation and applyChanges lookup lemmas for storage, accounts and code into the fresh-block view used by the next call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Includes system calls in an ECDSA retirement invariant. It does not derive the history hashes or the reader's output; no bundle dependency."
+    }
+  ],
+  "research_direction": "IV-H: EthLib execution-layer system contract bytecode refinement across block commits and state-metered message calls",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Searched the research tree, track PR metadata, open PR records and artifacts, and upstream EthLib PRs for EIP-2935, HistoryStorage, HistoryRing and related terms. Track PRs #529 and #971 identify the history contract in the system-contract registry, not its execution. Compared the pinned and pq versions of both contract proof files. The closest upstream results concern one call, a zero-outside footprint or the separate BLOCKHASH opcode. No matching committed trace theorem was found in that search.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs",
+        "title": "EthLib execution proofs: HistoryStorage, Tracker, MeterReach, Callee and Parent",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Uses pinned CC0-1.0 semantics and library proofs, including the one-call contract theorems, Spec.covered, processMessage_map_val and processMessage_reads_of_error. Adds the trace construction, commit and answer transport, and exact temporal invariant.",
+        "priority_evidence": "Policy v7 library pin; upstream single-call and footprint results include ethereum/EthLib PRs 1786 and 4917."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/745181a246d369f417fdf1f5bc07ca01a494bd68/EIPS/eip-2935.md#block-processing",
+        "title": "EIP-2935: Serve historical block hashes from state",
+        "authors": [
+          "Vitalik Buterin",
+          "Tomasz Stanczak",
+          "Guillaume Ballet",
+          "Gajinder Singh",
+          "Tanishq Jasoria",
+          "Ignacio Hagopian",
+          "Jochem Brouwer",
+          "Sina Mahmoodi"
+        ],
+        "relationship": "Normative source for the storage and serve rules, including the distinction between block height and parent height.",
+        "priority_evidence": "Published Ethereum Improvement Proposal at the cited revision."
+      },
+      {
+        "reference": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Data/Fintype/Pigeonhole.lean",
+        "title": "The pigeonhole principle for finite types",
+        "authors": [
+          "Mathlib contributors"
+        ],
+        "relationship": "Applies Fintype.exists_ne_map_eq_of_card_lt to direct cell layouts and derives an incorrect lookup for the distinct window-plus-one values.",
+        "priority_evidence": "Mathlib library theorem at the Policy v7 pin."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip2935-history-trace.json",
+    "reproduce": "Run pnp check research/submissions/eip2935-history-trace.json --lean with the Policy v7 tools and image. The selected theorem is historyStorage_committed_trace. Use pnp export-ethlib research/submissions/eip2935-history-trace.json --module-system to inspect the standalone Lean source."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the trace theorem, Lean proofs and submission with AI assistance. The argument uses the cited EthLib and Mathlib theorems as imported library results; no other submission is incorporated."
+  },
+  "limitations": "The trace isolates the history system call and its commit, not full block validation, intervening transactions, beacon calls, access-list construction or reorgs. Hashes are supplied, not derived from headers. A pre-trace height need not have been populated. The read theorem is for the deployed code at the history address with matching environment, non-system caller, no precompile dispatch, non-pure execution, zero value, at least 5000 gas and gas and calldata size below 2^256. It is not a minimum-gas result. Eviction describes slot ownership even for repeated hashes; the capacity bound assumes distinct hashes and direct retrieval from a single assigned cell, not arbitrary coding or external data."
+}
