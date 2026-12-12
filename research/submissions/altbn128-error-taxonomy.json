@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib alt_bn128 error taxonomy: exact eq_error_iff at dispatch 0x06/0x07/0x08, first-failure sequential (EthLib@7e6e4b91)",
+  "claim": "Exact error characterization of the alt_bn128 precompiles over pinned EthLib@7e6e4b91, the eq_error_iff that upstream proves for blake2f, ecrecover, modexp, P256, sha256, ripemd160 and identity but not for alt_bn128. bytesToFp fails iff the big-endian value is at or above the field modulus, with invalidFieldElement holding that value. For a 64-byte G1 input and a 128-byte G2 input, decoding fails iff either a first failing 32-byte chunk exists (every earlier chunk decodes, the chunk itself fails as bytesToFp) or the input is exactly the canonical g1ToBytes/g2ToBytes encoding of a non-zero affine point off its curve, with notOnCurve holding the raw bytes. decodePair fails iff the G1 half fails, or the G1 half succeeds and the G2 half fails, or both decode and the twist point is outside the order-q subgroup, with notInSubgroup holding the G2 bytes. At dispatch, run at 0x06, 0x07 and 0x08 is none before Byzantium, and from Byzantium an error is exactly, in sequential first-failure order: outOfGas below the exact ecaddGas/ecmulGas/ecpairingGas price; for pairing then invalidInputLength when the size is not a multiple of 192; then the first failing point or pair, every earlier pair decoding. The precedence is first-failure sequential, not a global gas/length/field/curve/subgroup order: an earlier point or pair failure beats any later field failure. Verified in Python first (20,156 checks including first-failure counterexamples, TOTAL FAILS: 0).",
+  "novelty": "Search 2026-12-12 pq-evm-blueprints open+merged: altbn128, AltBn128, ecpairing, ecadd, invalidFieldElement, notInSubgroup and eq_error_iff all 0 hits; Precompiles.run 1 hit = our #881. Upstream EthLib Proofs AltBn128 Basic/Encoding/PairingProduct prove eq_ok_iff, outOfGas and invalidInputLength fragments and encoding roundtrips, but no eq_error_iff for alt_bn128, unlike every other precompile. #881 (our submitted Frontier dispatch 0x02/0x03/0x04) characterizes exact price, ok/error output, ordering and inverse affordability at different addresses and forks; it states nothing about alt_bn128 encoding errors. Differentiator: the exact per-constructor error taxonomy at dispatch 0x06/0x07/0x08 with first-failure sequential chunk, point and pair precedence. No counterexample or defect is claimed, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/881",
+      "relationship": "Our submitted Frontier precompile dispatch 0x02/0x03/0x04 exact price, ok/error, ordering and inverse affordability; different addresses, no alt_bn128 error taxonomy."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/AltBn128.lean",
+      "relationship": "Pinned upstream alt_bn128 definitions: AltBn128Error constructors, bytesToFp/G1/G2, decodePair, ecadd/ecmul/ecpairing and their gas prices."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Table.lean",
+      "relationship": "Pinned upstream dispatch run/addedAt/isPrecompile: 0x06/0x07/0x08 added at Byzantium, errors wrapped as PrecompileError.altBn128."
+    }
+  ],
+  "research_direction": "Exact EVM precompile normal forms in EthLib; alt_bn128 error taxonomy",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/AltBn128.lean",
+        "title": "EthLib Execution EVM Precompiles AltBn128",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned alt_bn128 error constructors and decoders characterized exactly per constructor.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Table.lean",
+        "title": "EthLib Execution EVM Precompiles Table",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned dispatch run and Byzantium activation for addresses 0x06, 0x07 and 0x08.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-196",
+        "title": "EIP-196 alt_bn128 elliptic curve addition and scalar multiplication",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "G1 encoding, field modulus bound and ecadd/ecmul input layout encoded in pinned EthLib.",
+        "priority_evidence": "Canonical EIP text; as encoded in pinned EthLib."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-197",
+        "title": "EIP-197 alt_bn128 pairing check",
+        "authors": [
+          "Ethereum EIP authors"
+        ],
+        "relationship": "Pairing input layout, G2 encoding and subgroup check encoded in pinned EthLib.",
+        "priority_evidence": "Canonical EIP text; as encoded in pinned EthLib."
+      }
+    ],
+    "discovery_basis": "Survey 2026-12-12 after our #881 Frontier dispatch: alt_bn128 terms had 0 hits in the track and upstream had no alt_bn128 eq_error_iff while every other precompile has one. Verified the first-failure precedence and its counterexamples to global precedence in Python first (20,156 checks, TOTAL FAILS: 0), then proved the exact dispatch error taxonomy in Lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/altbn128-error-taxonomy.json",
+    "reproduce": "Run pnp check research/submissions/altbn128-error-taxonomy.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): exact alt_bn128 error taxonomy at dispatch 0x06/0x07/0x08 over pinned EthLib@7e6e4b91."
+  },
+  "limitations": "Characterizes errors only: successful outputs (point addition, scalar multiplication, pairing result) are not restated, and gas prices enter through the pinned ecaddGas/ecmulGas/ecpairingGas definitions rather than fork-by-fork numerals. No counterexample or spec defect is claimed."
+}
