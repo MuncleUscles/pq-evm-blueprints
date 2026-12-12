@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib shuffle round aliasing defect: round 256 silently repeats round 0, with no guard like countTooLarge",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib shuffle definitions (EthLib@7e6e4b91, Policy v7), imported from EthLib.Consensus.Shuffle. Shuffle.roundInput encodes the round number as one byte via UInt8.ofNat, which truncates modulo 256, and no entry point checks the round count: Preset.SHUFFLE_ROUND_COUNT is an arbitrary UInt64 field and computeShuffledPermutation / computeShuffledIndex accept any Preset. Exactly, with 0 hypotheses: (1) for every seed, roundInput seed 256 = roundInput seed 0, roundInput seed 257 = roundInput seed 1 and roundInput seed 512 = roundInput seed 0; (2) for every seed and bucket, bucketInput and bucketBits at round 256 equal those at round 0; (3) for every seed and count, pivot at round 256 equals pivot at round 0; (4) for every seed, count and index, indexRound at round 256 equals indexRound at round 0; (5) for every seed, count and index array, the whole Shuffle.round at round 256 equals Shuffle.round at round 0. So a preset with more than 256 rounds silently repeats round 0 as its 257th round instead of signalling that the one-byte encoding cannot represent it. The inconsistency is internal to the same file: computeShuffledPermutation and computeShuffledIndex reject count above 2^40 with ShuffleError.countTooLarge precisely because a bucket number must fit in four bytes, but there is no analogous guard or error for the round byte. This is the Lean-checked counterexample for ethereum/EthLib issue #6149, filed upstream before this record. Honest scope: the one-byte round encoding matches the rule for rounds below 256, the shipped presets use 90 (mainnet) and 10 (minimal) rounds, and no live-network or deployed-client impact is claimed; the defect is the silent wrap above 255 in a model that elsewhere guards its encoding widths with a dedicated error.",
+  "novelty": "New versus the credited records is the period-256 aliasing of the EthLib shuffle round number itself, with 0 hypotheses, carried through the bucket input, pivot, bucket bits, index round and whole round, against the same file's countTooLarge guard for the four-byte bucket encoding. Credited shuffle-adjacent records state committee and attestation properties at the preset round count; none states that round 256 repeats round 0. It is distinct from the open participation-flag record (pq-evm-blueprints pr-902): that is a UInt8 shift reducing a flag index modulo 8 inside a flag byte, whereas here a Nat round number is truncated to one byte in a hash input, the aliasing period is 256, and the failure propagates to the pivot and swap bits of an entire shuffle round; the distinguishing point is the missing width guard next to an existing one. Fresh duplication check 2026-12-12: GitHub search over MuncleUscles/pq-evm-blueprints and MuncleUscles/verified-ethereum for roundInput, bucketInput, shuffledIndex and swapOrNot returns 0 PRs in each repo, and search for Shuffle returns only committee and attestation records, none claiming round aliasing. Upstream EthLib issue search for shuffle round and roundInput returns no prior issue.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib issue #6149: Shuffle round number wraps modulo 256, round 256 silently repeats round 0, with no guard like countTooLarge",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It concedes the one-byte encoding is correct below 256 and shipped presets use 90 and 10 rounds, so no live-network impact; it asks upstream either to guard the round count or document the period-256 behaviour as intended. This record is the Lean-checked counterexample over the pinned definitions, stated as general laws over every seed, count, bucket and index."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Shuffle.lean (roundInput, bucketInput, pivot, bucketBits, indexRound, round, computeShuffledPermutation, computeShuffledIndex)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from EthLib.Consensus.Shuffle, not transcribed. The roundInput doc clause, the seed followed by the round number as one byte, and the countTooLarge guard for a bucket number above four bytes are the clauses the counterexample sits between. The file blob is identical on the upstream pq branch at this check, so the difference is not already fixed upstream."
+    },
+    {
+      "reference": "pq-evm-blueprints pr-902: EthLib participation flag defect (open, same author)",
+      "relationship": "Same broad truncation family on a different pinned EthLib consensus step, distinguished explicitly: pr-902 is a byte shift aliasing flag indices with period 8 against a documented index bound; this record is a Nat round number truncated into a hash input with period 256, aliasing an entire shuffle round, where the same file guards the neighbouring bucket encoding width but not this one."
+    }
+  ],
+  "research_direction": "EthLib shuffle round number period-256 aliasing: round 256 repeats round 0, unguarded encoding width, 0 hypotheses",
+  "provenance": {
+    "discovery_basis": "Read the pinned EthLib/Consensus/Shuffle.lean definitions: roundInput pushes UInt8.ofNat round onto the seed, so the round number truncates modulo 256, while computeShuffledPermutation and computeShuffledIndex guard count at 2^40 with a dedicated countTooLarge error because a bucket number must fit in four bytes, and Preset.SHUFFLE_ROUND_COUNT is an unguarded UInt64 field. Generalised the witness to laws over every seed, bucket, count, index and index array: roundInput, bucketInput, pivot, bucketBits, indexRound and the whole Shuffle.round at round 256 equal those at round 0, with 257 aliasing 1 and 512 aliasing 0. Checked duplication against pq-evm-blueprints and verified-ethereum PR search for roundInput, bucketInput, shuffledIndex, swapOrNot and Shuffle on 2026-12-12, verified the file blob identical on the upstream pq branch, and filed ethereum/EthLib issue #6149 before opening this record.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "koplokoplokoplo"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record; no pq-evm-blueprints or verified-ethereum PR references roundInput, bucketInput, shuffledIndex or swapOrNot at the duplication check, and no prior upstream issue on shuffle round wrapping.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6149",
+        "relationship": "Upstream issue filed before this record, giving the minimal witness and the honest scope note that shipped presets use 90 and 10 rounds. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "Shuffle round number wraps modulo 256: round 256 silently repeats round 0, with no guard like countTooLarge"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints README; Shuffle.lean blob re-checked identical on the upstream pq branch on 2026-12-12.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus",
+        "relationship": "Defines roundInput, bucketInput, pivot, bucketBits, indexRound, round and the countTooLarge guard in EthLib/Consensus/Shuffle.lean; the theorem is stated over these pinned definitions.",
+        "title": "EthLib consensus shuffle (pinned 7e6e4b91)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-shuffle-round-aliasing-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-shuffle-round-aliasing-defect.json. Artifact imports only EthLib.Consensus.Shuffle, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the round-256 aliasing laws for pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication check against pq-evm-blueprints and verified-ethereum records and upstream EthLib issues; derivation of the period-256 round aliasing laws over the pinned EthLib.Consensus.Shuffle definitions; upstream issue ethereum/EthLib#6149 filed before this record; Lean proof and this record. No live-network impact claimed."
+  },
+  "limitations": "Scope is the pinned Shuffle definitions at round numbers of 256 or more. The one-byte round encoding is the rule's encoding and is correct below 256; shipped presets use 90 (mainnet) and 10 (minimal) rounds, so no current preset reaches the wrap and no live-network, deployed-client or committee consequence is claimed. This is a statement and API accuracy defect: above 255 the model silently repeats an earlier round instead of signalling that the encoding cannot represent the round, inconsistent with its own countTooLarge guard for the bucket encoding. Whether upstream guards the round count or documents the aliasing as intended is upstream's decision and is not proved here."
+}
