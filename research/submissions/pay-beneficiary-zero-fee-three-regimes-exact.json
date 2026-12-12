@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib payBeneficiary/settleGas exact: overflow iff balance+fee reaches 2^256, zero fee flips existence in 3 fork regimes (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, paying the block beneficiary is characterized exactly, in both directions, for every fork, state, coinbase and fee. payBeneficiary fails exactly when the beneficiary balance plus the fee reaches 2^256, and its only error is balanceOverflow at the beneficiary: the EIP-161 window cannot fail because it needs balance and fee both zero, and outside it the credit fails exactly at that frontier whether the fee alone reaches 2^256 or only the sum does. A successful payment adds exactly the fee to the beneficiary, nothing elsewhere, and preserves every nonce and code hash; a positive successful fee always leaves the beneficiary existing. A zero fee to a zero-balance beneficiary flips existence by fork in 3 regimes: before Spurious Dragon the account is created or kept and exists afterwards unchanged; from Spurious Dragon to Paris the result is exactly the state with an existing empty beneficiary destroyed and every other beneficiary untouched, so an absent beneficiary stays absent and an empty one is deleted by the EIP-161 touch; from Paris the beneficiary is absent afterwards exactly when its account was the empty account. settleGas is the same frontier as a first-error chain: a sender refund reaching 2^256 with the sender balance always stops settlement as balanceOverflow at the sender, masking the beneficiary payment; only when the refund fits can the priority fee overflow at the coinbase, measured after the refund credit, which is also the only other way an overflow at the sender address arises, exactly when sender and coinbase coincide. Success reports the counted gas used and adds exactly the refund and priority fee. Downstream, settlement code treating a zero priority fee as a no-op creates an empty coinbase account before Spurious Dragon, misses the EIP-161 deletion in the window, and diverges on the state root.",
+  "novelty": "The new content is the total classification, not that a beneficiary can be paid. Upstream payBeneficiary_zero_absent and payBeneficiary_zero_empty state the two zero-fee cases inside the Spurious Dragon to Paris window only; error_creditEther states a credit fails only as an overflow, creditEther_balance states a successful credit adds its amount, and createEther_isOk_iff states when creating ether succeeds. No lemma states the payment failure frontier balance+fee reaching 2^256 as an exact two-way boundary covering the window, the zero-fee existence flip before Spurious Dragon (the account is created or kept) and from Paris (absent exactly when the account was empty), the exact resulting state in the window for a non-empty zero-balance beneficiary, that a positive successful fee always leaves the beneficiary existing, or the settleGas first-error masking between the sender refund and the coinbase priority fee including the sender-equals-coinbase coincidence. Those are the operationally visible parts: settlement code that special-cases a zero fee uniformly across forks, or checks the priority fee before the refund, diverges from EthLib on account existence and on the first overflow error exactly in the edge cases historical blocks exercise.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Settlement.lean",
+      "relationship": "Pinned payBeneficiary, creditEther, settleGas and settlement definitions characterized here; the definitions alone state no failure frontier, zero-fee existence regimes or first-error masking theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Settlement.lean",
+      "relationship": "Upstream payBeneficiary_zero_absent and payBeneficiary_zero_empty cover zero fee inside the Spurious Dragon to Paris window, error_creditEther and creditEther_balance cover credit failure shape and balance addition; none states the exact 2^256 frontier, the pre-Spurious-Dragon or Paris zero-fee regimes, or settleGas masking."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/State/Tracker.lean",
+      "relationship": "Upstream createEther_isOk_iff and getAccount_createEther give credit success and field preservation at one address; they do not compose the EIP-161 window, the three fork regimes of beneficiary existence, or the two-payment settleGas chain."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-161",
+      "relationship": "EIP-161 defines the touched empty account deletion behind the Spurious Dragon to Paris window; it does not state EthLib's exact payment frontier, the Paris regime, or settlement error masking."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Nearest settleGas mention in pq-evm-blueprints PRs, a Hegota ECDSA retirement result: about signature validity across forks, not beneficiary payment, zero-fee existence or overflow masking. Symbol searches for payBeneficiary and creditEther return 0 PRs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/797",
+      "relationship": "EIP-3529 refund cap defect for gasRefund: about how much gas returns, not where the refund and priority fee are credited, when those credits overflow, or whether a zero fee deletes the coinbase account."
+    }
+  ],
+  "research_direction": "Upstream-ready exact beneficiary payment frontier, zero-fee existence regimes and settleGas first-error masking for EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Settlement.lean",
+        "title": "EthLib Execution Transactions Settlement",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned payBeneficiary/creditEther/settleGas definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transactions.Settlement and pq-evm-blueprints PRs on 2026-12-12: payBeneficiary and creditEther searches return 0 PRs, settleGas returns only #448 (Hegota ECDSA, disjoint); upstream proofs state the two in-window zero-fee cases and credit shape but no total frontier, three-regime existence classification or settleGas masking."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pay-beneficiary-zero-fee-three-regimes-exact.json",
+    "reproduce": "Run pnp check research/submissions/pay-beneficiary-zero-fee-three-regimes-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EthLib beneficiary payment classification over pinned EthLib@7e6e4b91: overflow exactly when balance+fee reaches 2^256, zero-fee existence flips in 3 fork regimes (created or kept before Spurious Dragon, EIP-161 deletion window to Paris, absent exactly when empty from Paris), and settleGas first-error masking of the sender refund over the coinbase priority fee. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib beneficiary payment and gas settlement alone: it does not cover how the settlement amounts are priced, block rewards or withdrawals, or state-root encoding; it proves exactly when the payment and settlement fail, what a successful payment changes, and how zero-fee beneficiary existence flips across the three fork regimes."
+}
