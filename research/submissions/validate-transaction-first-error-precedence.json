@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib validateTransaction exact defect: contents ok pre-Glamsterdam, error from Glamsterdam; 7/9-rule first-error orders",
+  "claim": "The contents defect comes first: before Glamsterdam, pinned EthLib@7e6e4b91 validateTransaction alone returns ok with the intrinsic gas for a blob or set-code transaction whose contents fail checkContents (no blob, more than 6 blobs from Fusaka, a bad versioned-hash version, or an empty authorization list), so bad contents are invisible to validation alone and only checkTransaction rejects them, as its very last rule; from Glamsterdam the same contents error is returned inside validateTransaction itself, after inverted fees but before insufficientGas and intrinsicGasAboveLimit, so it beats both gas errors even when the gas limit is also too low. Around the defect the first-error order is total in each regime, proved as an exact decision tree over every fork, sender and transaction: exactly 7 error rules before Glamsterdam (unsupportedType, frameTransaction, insufficientGas, initCodeTooLarge, the Fusaka gasLimitExceeded cap 16,777,216, nonceOverflow at 2^64-1, priorityFeeGreaterThanMaxFee) and exactly 9 from Glamsterdam (unsupportedType, frameTransaction, nonceOverflow, initCodeTooLarge, the total gasLimitExceeded cap 4,294,967,295, priorityFeeGreaterThanMaxFee, the checkContents error, insufficientGas, intrinsicGasAboveLimit at 16,777,216), each tree ending in ok with the intrinsic gas, so no other error can occur. The gas/nonce order flips at Glamsterdam: an underfunded, nonce-overflowing transaction reports insufficientGas before and nonceOverflow from Glamsterdam. Composed with checkTransaction, wrongChainId from checkChainId beats everything, a recoverSender signature error beats validation and contents, a validateTransaction error beats the pre-Glamsterdam contents check, contents are last before Glamsterdam, and the ok composition returns exactly (sender, gas) in both regimes once contents pass.",
+  "novelty": "New content is the contents defect and which error is returned when several rules fail at once, not when validation succeeds: upstream validateTransaction_eq_ok_iff, checkContents_eq_ok_iff and checkTransaction_eq_ok_iff characterize success conditions only, and no upstream lemma states that validateTransaction alone accepts failing contents before Glamsterdam, that the contents error moves inside validation from Glamsterdam ahead of both gas errors, the total 7-rule and 9-rule first-error decision trees, the Glamsterdam gas/nonce flip, or the checkTransaction error composition. Downstream, every client, wallet, mempool and block builder that reports a rejection reason, and every Glamsterdam migration that changes the reported error for the same doubly-invalid transaction, depends on exactly this order; a pre-Glamsterdam caller that trusts validateTransaction alone admits blob/set-code transactions with bad contents that checkTransaction then rejects last. Checked 2026-12-12: validateTransaction and checkTransaction searches return no pq-evm-blueprints PRs, and checkContents returns only the merged, disjoint EIP-8141 frame blob-validity work #461, which does not state validateTransaction contents placement or precedence.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Validity.lean",
+      "relationship": "Pinned upstream validateTransaction, checkContents and checkTransaction definitions characterized here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Validity.lean",
+      "relationship": "Imported upstream proofs: validateTransaction_eq_ok_iff, checkContents_eq_ok_iff and checkTransaction_eq_ok_iff state success conditions only; none states error precedence, the contents defect, or the order flip."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder; different function and rules, no transaction validation contents defect or total order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/461",
+      "relationship": "Merged EIP-8141 frame blob validity; disjoint from validateTransaction/checkTransaction contents placement and first-error precedence."
+    }
+  ],
+  "research_direction": "Upstream-ready exact transaction-validation error precedence in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Validity.lean",
+        "title": "EthLib Execution Transactions Validity",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned validateTransaction/checkContents definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 transaction validation and pq-evm-blueprints PRs on 2026-12-12: validateTransaction and checkTransaction searches return no PRs, checkContents only merged disjoint #461, and upstream proofs state success iff but no contents defect, total first-error order, Glamsterdam flip, or checkTransaction error composition."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/validate-transaction-first-error-precedence.json",
+    "reproduce": "Run pnp check research/submissions/validate-transaction-first-error-precedence.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the validateTransaction contents defect over pinned EthLib@7e6e4b91 (ok alone before Glamsterdam despite a checkContents error, contents error inside validation from Glamsterdam ahead of both gas errors), the exact total 7-rule pre-Glamsterdam and 9-rule Glamsterdam first-error decision trees ending in ok with the intrinsic gas, the gas/nonce order flip, and the checkTransaction composition (chain, signature, validation, contents-last, and ok pair in both regimes). AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Characterizes validateTransaction and checkTransaction with default LiftedRules (real-block rules); simulation-lifted caps change which cap errors can occur and are out of scope. Chain and signature errors are characterized by their propagation through checkTransaction, not by the internal causes inside checkChainId or recoverSender, and block-level inclusion checks are out of scope. Glamsterdam rules are last-call at the pin."
+}
