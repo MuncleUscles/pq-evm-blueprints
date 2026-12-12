@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#2060: the effective-balance fall bound effectiveFall_le at every fork, PQ included, without its hypothesis P.fork < .pq",
+  "claim": "One Lean 4.36.0 theorem over ethereum/EthLib at the commit this track pins (7e6e4b91), with no definition of its own in the statement. EthLib2060_PqEffectiveFall.effectiveFall_le_any_fork is, word for word, the statement of upstream's effectiveFall_le (EthLib/Consensus/Proofs/Transition/EffectiveFall.lean L2299-2398) without its last hypothesis early : P.fork < .pq (L2323). So upstream's bound on how far the effective balance of an active, never-slashed validator falls over the end of an epoch holds at Fork.pq as it does before.\n\nHypotheses, all upstream's, for any preset, config and signature checks: a genesis state g; runs g to R (the start of the epoch), R to T (at most one block, same epoch), T to P (same epoch) and T to y (the next epoch); CapOrder; IncrementWithinUpwardBand; MIN_VALIDATOR_WITHDRAWABILITY_DELAY >= 1; Hysteresis at R; the registry at y within its limit; boundary.blockCount + m <= n; and a function credit with actualBalanceAt P v <= actualBalanceAt T v + m * sync v + credit v for every v.\n\nConclusion: there are amounts below v, zero outside a finite set and summing to at most what one withdrawal sweep pays below the largest effective balance, such that every validator v active at P and unslashed at y has effective(P) - effective(y) <= fall v, plus, when credit v > 0, increment + 2 * downwardBand + n * sync v + min (credit v) (below v). fall v is upstream's computed fall, read at P. From PQ the sync term is 0 in upstream's own statement.\n\nThe bundle also proves runCapped, the statement of upstream's Run.effectiveBalance_capped (Transition/ValidatorCaps.lean L249-265: along runs from genesis every effective balance is at most its validator's cap), by a proof that the track's kernels can check (novelty, item 4).\n\nIt supplies the fall-side input of quorumDrift_le_quorumReserve (ForkChoice/FastConfirmation/QuorumDriftBound.lean L73, call at L274), the core bound of EthLib#2060 fast confirmation, which upstream restricts to fork < .pq (L90).",
+  "novelty": "New:\n1. The fall bound at Fork.pq. Neither upstream nor a credited record proves this bound for runs at PQ. Upstream uses early once (L2647-2649), for PendingConsolidationInvariant, whose proof along runs needs MIN_VALIDATOR_WITHDRAWABILITY_DELAY <= UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY from PQ.\n2. The fall side needs less than that invariant. It serves one step (L246-280): the pending-consolidation pass must not debit the validator. The restated lemma epochFall asks only that, if a pending consolidation names this validator as source, it has an assigned exit and exit + MIN <= withdrawable. #369's weaker invariant gives that for a validator active at the end of the epoch.\n3. That fact is carried through the seven earlier epoch stages for the one validator, by upstream's public EpochStage.Edge.registryKept.\n4. A kernel defect, observed and worked around. nanoda, one of the six kernels the track runs (8 GB each), went past 32 GB on upstream's private preKeyCharge_add (Transition/ValidatorStep.lean L2117-2143), on which Run.effectiveBalance_capped and so upstream's effectiveFall_le and effectiveRise_le rest. The bundle proves that lemma again (checked in seconds) and repeats the 14 lemmas between it and the cap theorem; later bundles can use runCapped.\n\nAgainst #487 (credited, another account): it proves the rise bound at PQ from #369 and #377 and says it does not bound the fall side. Here the obstacle is a debit by the consolidation pass, and the theorem is upstream's statement at every fork.\n\nReused: #369, as the dependency. 1,824 upstream lines are repeated, 143 changed or removed: 861 of EffectiveFall.lean (epoch_fall, crossing_fall, effectiveFall_le) and 963 of ValidatorStep.lean and ValidatorCaps.lean. Upstream's other private lemmas are called by name, not copied.",
+  "limitations": "The bound is for one end of an epoch and for validators active at P and unslashed at y. It does not prove quorumDrift_le_quorumReserve or QuorumDriftWithin at PQ for runs that execute blocks: that needs this bound, #487 and the PQ case of the other steps that use early there. The bound on the balance rise on the branch of P (credit) is a hypothesis, as upstream. The bundle is 120 KB, so the jury sees a summary of it. The kernel memory figure is a local measurement with the kernel version of the track's Lean toolchain. Upstream's private lemmas are reached through a short command, defined in the bundle, that resolves their internal names; it adds no axiom and no declaration to the proof. For that reason, and for its dependency, the bundle is not a file upstream can take as it is; upstream can drop the hypothesis in place once #369's invariant is in EthLib.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EffectiveFall.lean",
+      "relationship": "The upstream theorem: effectiveFall_le L2299-2851 with early at L2323 and its one use at L2647-2649; the private epoch_fall L115-342 (the step that needs the invariant, L246-280) and crossing_fall L351-411. These three proofs are repeated with changes; the file's other private lemmas are used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/PendingConsolidations.lean",
+      "relationship": "PendingConsolidationInvariant L1158-1166 and Run.pendingConsolidation_invariant L2144-2156, whose premise delays (L2149-2150) is the delay ordering from PQ. The proof here no longer uses either."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/RegistryKept.lean",
+      "relationship": "EpochStage.Edge.registryKept L100 and RegistryKept.trans: each epoch stage keeps an assigned exit and does not lower its withdrawable epoch. Used for the seven stages before the consolidation pass; with passPendingConsolidations_balanceNotLowered_of_waiting (Transition/InactivityLeakVoter.lean L193), as upstream."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/QuorumDriftBound.lean",
+      "relationship": "The consumer: quorumDrift_le_quorumReserve L73 (early at L90) calls effectiveFall_le at L274 and effectiveRise_le; EthLib#2060."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/369",
+      "relationship": "Credited (pr-369-4a819e171d40-44d5cd1ab033): the pending-consolidation invariant at every fork with the disjunction 'delay or exited'. The dependency of this proof; its limitations name effectiveFall_le at PQ as later work."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/ValidatorStep.lean",
+      "relationship": "The private preKeyCharge_add L2117-2143 (proved again here) and the lemmas that name it, repeated with name changes: preKeyCharge_deposit_growth L2249, CapStep.applyDeposit L2302, CapStepR.processDeposit L2330, CapStepR.block L3369, CapStep.pending L3679, CapStep.epochEdge L3875, CapStep.epoch_of L4027, CapStepR.epoch L4103, CapStepR.slot L4224, CapStep.block L5469, CapStep.slot L5529; with advanceSlot_capped L132, processBlock_capped L142 and Run.effectiveBalance_capped L249 of Transition/ValidatorCaps.lean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/487",
+      "relationship": "Credited: effectiveRise_le_pq, the rise bound at Fork.pq, from #369 and #377 (the pending-deposit bound and rise-edge decomposition at PQ, which is not used here). The counterpart of this result; the limitations of both say they do not bound the fall side."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/389",
+      "relationship": "Credited: quorumDriftWithin_pq for .bls signature checks, where no block executes at PQ and runs advance by slots only. It does not use or prove a fall bound for runs with blocks."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "pr-369-4a819e171d40-44d5cd1ab033",
+      "use": "Its clause (1), at the last state z of the epoch: every pending consolidation source has an assigned exit epoch and either exit + MIN_VALIDATOR_WITHDRAWABILITY_DELAY <= withdrawable or exit <= current epoch, at every fork from Pectra. The proof applies it to the validator whose fall is bounded; that validator is active at z, so the second case is excluded.",
+      "importance": "It replaces upstream's PendingConsolidationInvariant, the one fact for which upstream's effectiveFall_le needs P.fork < .pq. Without it the fall bound at PQ would need the delay ordering MIN_VALIDATOR_WITHDRAWABILITY_DELAY <= UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY as a hypothesis."
+    }
+  ],
+  "research_direction": "EthLib#2060 fast confirmation at PQ: the effective-balance fall bound without the pre-PQ restriction",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EffectiveFall.lean",
+        "title": "ethereum/EthLib EffectiveFall.lean at 7e6e4b91",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The theorem effectiveFall_le, its statement and the three proofs repeated with changes; the private lemmas used unchanged. From ValidatorStep.lean and ValidatorCaps.lean of the same commit: the fourteen lemmas repeated for runCapped.",
+        "priority_evidence": "Committed upstream at 7e6e4b91; read 2026-12-12."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/369",
+        "title": "Credited pending-consolidation invariant at every fork (tf7846)",
+        "authors": [
+          "tf7846"
+        ],
+        "relationship": "The dependency: the invariant that replaces upstream's at PQ.",
+        "priority_evidence": "Merged on the research branch; bundle hash bffaf6f3a11b1d42de557380200f368b4f952bbc1c9d65f88518c31f8584c6f3."
+      }
+    ],
+    "discovery_basis": "The limitations of the credited records #369, #377 and #487 on EthLib#2060, which leave effectiveFall_le at PQ open, and upstream's own restriction early : P.fork < .pq."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib2060-pq-effective-fall-bound-every-fork.json",
+    "reproduce": "Run pnp check research/submissions/ethlib2060-pq-effective-fall-bound-every-fork.json --lean (Policy v7, EthLib@7e6e4b91). By hand: 'import Init', one import line per entry of the artifact's imports, the source of pr-369-4a819e171d40-44d5cd1ab033 inside 'namespace B_bffaf6f3a11b1d42de557380200f368b4f952bbc1c9d65f88518c31f8584c6f3', then the artifact's source inside its own 'namespace B_<sha256 of the artifact>', compiled with lean --trust=0. The axioms of EthLib2060_PqEffectiveFall.effectiveFall_le_any_fork are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "Finding that the fall bound needs the invariant for one validator at one step only, the restated lemmas epochFall and crossingFall with that weaker hypothesis, its derivation from the credited invariant of #369 for an active validator, the proof of upstream's statement at every fork, and the submission. Also the replacement proof of upstream's preKeyCharge_add after locating the kernel memory problem there. The statement and about 1,680 of the repeated lines are upstream's unchanged (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
