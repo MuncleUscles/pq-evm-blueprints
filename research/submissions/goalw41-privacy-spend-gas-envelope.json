@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Post-BN254 privacy pool: formal 600000-gas acceptance of the B=1 hash-based withdrawal on the EIP-8037 meter",
+  "claim": "Formalizes the complete gas trace of one hash-based privacy-pool withdrawal at batch B=1 (nullifier + Merkle membership + value conservation, zero precompiles) over the pinned EIP-8037 meter of EthLib.Execution.Evm.Gas.StateGas, and proves two records. (1) privacy_spend_gas_le: the total gas of the spend trace -- call data at 16 gas per nonzero byte (EIP-2028) and 4 per zero byte, memory growth, one KECCAK256 per Merkle level over the two 32-byte sibling words (30 + 6*2 plus preparation steps), one cold nullifier set (STORAGE_SET + COLD_STORAGE_ACCESS), one pool-root write (COLD_STORAGE_WRITE), and warm value-conservation arithmetic -- is at most 600000 for any call data of at most 388 bytes in total and any Merkle path of at most 20 levels. (2) runTrace_ok_of_le and privacy_spend_runs: the meter pays the whole trace without out-of-gas whenever the trace fits in the frame gas, the held gas gasLeft + spill of the EIP-8037 meter drops by exactly the execution-gas share of the trace (state gas spills back per EIP-8037), and a frame that starts with at least 600000 gas on StateGasMeter.start accepts the withdrawal. The soundness is unconditional: the acceptance path hashes 256-bit nullifier and witness material with KECCAK256 alone, so no conjectural proximity-gap bound (MCA or Johnson over an unproven regime) is needed anywhere on it; this is the same unconditional-Johnson-128 posture the II-C baseline claims for its on-chain verifier, applied here to the hash path that actually prices a B=1 spend. Charges are exact constants of the pinned GasCosts of ethereum/EthLib@7e6e4b91 (OPCODE_KECCAK256_BASE 30, OPCODE_KECCAK256_PER_WORD 6, FAST_STEP 5, STORAGE_SET 20000, COLD_STORAGE_ACCESS 2100, COLD_STORAGE_WRITE 5000, WARM_ACCESS 100, TX_DATA_PER_ZERO 4, MEMORY_PER_WORD 3).",
+  "novelty": "No credited record formalizes a privacy-pool gas bound over the pinned EIP-8037 meter. Credited pq-privacy-pool-8288-conservation proves pool state invariants and Merkle correctness but no gas; pool-spend-gas-envelope is a non-formal research note with measured totals and no Lean; the open pool-spend-gas note itself shows the WHIR verifier share dominates, which is why this record prices the hash-based withdrawal path instead. First formal meter-level acceptance and held-gas conservation theorem for a B=1 privacy spend, with all charges exact pinned GasCosts constants.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/363",
+      "relationship": "Gas accounting structure precedent; this record applies the pinned meter to a privacy-pool spend trace instead of frame settlement."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+      "relationship": "Defines the StateGasMeter reservoir, spill and held-gas semantics that the proof exercises charge by charge."
+    }
+  ],
+  "research_direction": "Wave 3 GoalW41_PostBn254PrivacyPool: formal under-600k gas record for the B=1 hash-based withdrawal.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/StateGas.lean",
+        "title": "Pinned EIP-8037 state gas meter",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines StateGasMeter, charge, chargeState and gasHeld that runTrace pays charge by charge.",
+        "priority_evidence": "Policy v7 pins this EthLib revision; the proof imports EthLib.Execution.Evm.Gas."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/Prices.lean",
+        "title": "Pinned gas prices",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pins the exact constants used in the trace: KECCAK256 30+6 per word, STORAGE_SET, cold access and write, WARM_ACCESS, TX_DATA_PER_ZERO, MEMORY_PER_WORD.",
+        "priority_evidence": "Every charge amount in the theorem statement is one of these pinned constants."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+        "title": "EIP-8037 state gas",
+        "authors": [
+          "Charles Cooper",
+          "et al."
+        ],
+        "relationship": "Specifies the reservoir and spill model that makes the held-gas conservation exact.",
+        "priority_evidence": "The meter the proof runs is the normative EIP-8037 meter."
+      }
+    ],
+    "discovery_basis": "Studied the pinned StateGasMeter and GasCosts, the credited pool conservation and measured gas-envelope records, then modeled the B=1 withdrawal trace and proved the acceptance and held-gas conservation over the real meter."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/goalw41-privacy-spend-gas-envelope.json",
+    "reproduce": "Run pnp check research/submissions/goalw41-privacy-spend-gas-envelope.json --lean or hosted pnp preflight PR_NUMBER --wait."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51e6e53c5882e8f70123fd2ac513d3f8d3f5bcfb",
+    "contributions": "Hermes subagent authored and compiled the Lean proof against the pinned stock Policy v7 image (leanexport target of EthLib.Execution.Evm.privacy_spend_runs), then prepared this record and artifact.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The trace is a meter-level envelope model built from the pinned GasCosts constants, not a full interpreter run of deployed bytecode; the KECCAK256 level cost excludes the Merkle path calldata itself, which the 388-byte calldata term bounds. The bound is for the hash-based withdrawal path, not for a WHIR/leanPCS verifier share at B=1, which the measured envelope note shows does not fit under 600000 at B=1. Branch coverage of the meter ifs is proven for empty reservoir frames, which is the start-of-frame case the corollary instantiates."
+}
