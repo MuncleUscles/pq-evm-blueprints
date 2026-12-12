@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib checkSender exact: 6 first errors in order, unsigned sender masks code, skip-nonce keeps 2^64-1 cap (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, sender admission checkSender is classified exactly by its six first errors in masking order, for every fork, state, sender, transaction and both switches signed and skipNonce. The nonce gate is a dichotomy: with skipNonce the transaction nonce is never compared and only an account nonce reaching 2^64-1 fails, as transaction nonceOverflow (EIP-2681); without it, a transaction nonce below the account nonce is nonceTooLow and above it nonceTooHigh, and either masks the balance and code rules. Past the nonce gate, a balance below maxGasFee plus value is insufficientBalance and masks both code errors. Only a signed sender reaches the code rules: code the state cannot produce is missingCode, and present code with a non-empty code hash is senderNotEoa (EIP-3607) unless it is a delegation indicator from Pectra (EIP-7702), so the same delegated sender is rejected before Pectra and admitted from Pectra, while a non-delegation contract sender is rejected at every fork. Conversely each condition is sufficient for its error, admission holds exactly when the nonce gate and balance pass and either the sender is unsigned or its code is empty or Pectra-delegated, and no seventh error exists. The unsigned case is the masking defect a simulation must reproduce: past nonce and balance an unsigned sender is admitted whatever code, or missing code, the state holds. Downstream, a client, builder or simulator that reports sender errors in any other order, checks code for an unsigned sender, drops the 2^64-1 cap when skipping the nonce, or admits a delegated sender before Pectra diverges from EthLib on exactly the transactions EIP-2681/3607/7702 govern.",
+  "novelty": "The new content is the total first-error classification with its two masking switches, not that a signed sender with the right nonce, balance and empty code is admitted. Upstream checkSender_ok_iff states exactly that admission condition for the default signed, nonce-checked call, and checkInclusion_eq_ok_iff embeds it in block inclusion; neither states which of nonceOverflow, nonceTooLow, nonceTooHigh, insufficientBalance, missingCode or senderNotEoa a failing sender receives, that each masks every later rule, that skipNonce replaces nonce equality with the lone 2^64-1 cap and never compares the transaction nonce, that an unsigned sender past nonce and balance is admitted with arbitrary or missing code, or that the delegation-indicator exemption flips exactly at Pectra inside senderNotEoa. Those are the operationally visible parts: error reporting, simulation admission and EIP-7702 sender handling all branch on which error comes first and on the two switches, and a success-only lemma cannot distinguish any of them. The classification is also exhaustive in the other direction: every error checkSender can return is one of the six named values with the account nonce, balance, cost or code hash it carries, so no implementation needs a fallback sender error.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "Pinned checkSender, failIf and InclusionError definitions characterized here; the definitions alone state no total first-error classification, masking order or signed/skipNonce switch theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Inclusion.lean",
+      "relationship": "Upstream checkSender_ok_iff gives admission for the default signed, nonce-checked call and checkInclusion_eq_ok_iff embeds it in block inclusion; neither states which of the six errors a failing sender gets, their masking order, the skipNonce 2^64-1 cap dichotomy, unsigned code masking, or the exact Pectra flip inside senderNotEoa."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Merged Hegota ECDSA-retirement result that mentions checkSender only as one EIP-3607/7702 code gate among several over reachable chains; it does not classify sender-admission errors, their order, or the signed/skipNonce switches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/446",
+      "relationship": "Open EIP-8141 checkFrameInclusion branch classification for frame transactions, including gas-capacity errors; different transaction type and function, not ordinary sender admission or its six first errors."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+      "relationship": "EIP-7702 lets a delegated sender originate transactions from Pectra; the EIP states the exemption, not EthLib's exact senderNotEoa condition, its position after nonce/balance/missing-code, or the pre-Pectra rejection of the same delegated sender."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3607",
+      "relationship": "EIP-3607 rejects contract senders; the EIP states the rule, not EthLib's first-error order against nonce, balance and missing code, nor that an unsigned simulation sender bypasses the code check entirely."
+    }
+  ],
+  "research_direction": "Upstream-ready exact first-error classification of EthLib sender admission with signed/skipNonce masking",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+        "title": "EthLib Execution Transactions Inclusion",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned checkSender/InclusionError definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transactions.Inclusion/Settlement/Authorization and pq-evm-blueprints PRs on 2026-12-12: senderNotEoa, nonceTooLow and missingCode searches return 0 PRs and checkSender only #448 (merged Hegota ECDSA retirement, disjoint); scouted alternatives were already taken or weaker (refundOf #797 open, allocateGas #730 open, transactionBlockGas #728 merged, checkGasCapacity only #446 frame inclusion); upstream proofs state default admission success but no six-error first-error classification or switch masking."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/check-sender-first-error-exact.json",
+    "reproduce": "Run pnp check research/submissions/check-sender-first-error-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact six-error first-error classification of EthLib checkSender over pinned EthLib@7e6e4b91: skipNonce keeping only the 2^64-1 nonceOverflow cap, nonceTooLow/nonceTooHigh masking balance and code, insufficientBalance masking both code errors, missingCode before senderNotEoa with the delegation exemption flipping exactly at Pectra, unsigned senders admitted past nonce and balance with arbitrary or missing code, and no seventh error. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is sender admission in the pinned EthLib checkSender: it does not cover signature recovery, chain-id or contents checks, block gas capacity, the blob-fee check, or what buyGas does after admission, which are separate inclusion steps; it proves exactly which sender error comes first, what each switch masks, and when the sender is admitted."
+}
