@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib processVoluntaryExit exact: 6 named first errors, exited validator notActive not alreadyInitiated, pending masks signature (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, the first error of one voluntary exit is classified exactly, for every preset, fork, config, signature checks, state and signed exit. An unknown validator index is the accessor error and masks every later check. For a known validator the 6 named errors occur in one exact order with sharp windows: exitingValidatorNotActive holds exactly when the validator is not active at the current epoch (activation after the epoch or exit at or before it), so a validator whose exit epoch has already passed reports not-active, never already-initiated; exitAlreadyInitiated is visible exactly while the validator is still active with a finite future exit epoch, the window a replayed exit lands in. A future-dated exit epoch then reports exitNotYetValid and masks the shard-committee-period, pending-withdrawal and signature checks, so its signature is never verified. Next the checked addition of SHARD_COMMITTEE_PERIOD can overflow as an accessor arithmetic error, and exitTooSoon holds exactly when that eligible epoch is still ahead. A nonzero pending partial withdrawal then reports exitPendingWithdrawal and masks the signature, while before Electra that check is vacuous because the pending balance is defined as zero. The signing domain is the fixed Capella domain from Deneb on (EIP-7044) and the domain of the exit epoch before Deneb; domain and signing-root failures surface before the signature, an invalid signature masks the exit queue, and success is exactly the reduction to initiateValidatorExit. A client or diagnostic tool that checks already-initiated before activity, verifies the signature of a future-dated or pending-blocked exit, or applies the pending check before Electra diverges from EthLib on the first error every consumer sees.",
+  "novelty": "The new content is the total first-error precedence of a single voluntary exit with its masking windows, not that a valid exit starts. Upstream proves what a successful processVoluntaryExit checks and does and preserves, but no lemma classifies its failures: that an already-exited validator reports not-active rather than already-initiated, that already-initiated is confined to the still-active finite-exit window, that a future-dated exit masks the period, pending and signature checks, that the pending-withdrawal check is vacuous before Electra yet masks the signature from Electra, or where the checked-addition overflow, the two EIP-7044 domain regimes and the signing-root failure sit in the order. Those are the operationally visible parts: exit tooling, block diagnostics and client implementations that order the normative clauses differently report a different first error than EthLib on exactly the replayed, future-dated and pending-blocked exits operators actually submit.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "Pinned processVoluntaryExit, checkNoPendingWithdrawal and voluntaryExitDomain characterized here, with isActiveValidator from Accessors; the definitions alone state no precedence, masking or error-window theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Mutators.lean",
+      "relationship": "Pinned initiateValidatorExit: success here is stated exactly as the reduction to it; its exit-queue internals are not re-characterized."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/640",
+      "relationship": "Open replay result: the same signed exit applied again on a successful result fails with exitAlreadyInitiated; it covers that one replay path under a delay hypothesis, not the first-error classification of a single exit, the not-active window, or the pending/signature masking."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/564",
+      "relationship": "Merged EIP-8483 deposit-created validator registration and exit removal: initiateValidatorExit as a lifecycle step, not the voluntary-exit guard order or its named errors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1041",
+      "relationship": "Open EIP-7002 result on queued partial withdrawals of an already exited validator being dropped: the pending-withdrawal queue after exit, not the exitPendingWithdrawal guard masking the signature inside processVoluntaryExit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder: same masking shape, different function, errors and fork gates; no voluntary-exit content."
+    }
+  ],
+  "research_direction": "Upstream-ready exact first-error precedence and masking windows of EthLib voluntary exits",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+        "title": "EthLib Consensus Transition Operations",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned processVoluntaryExit characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+        "title": "EthLib Consensus Accessors",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned isActiveValidator activity window used in the exact error windows.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Consensus Transition Operations/Mutators/Accessors and pq-evm-blueprints PRs (open up to #1048) on 2026-12-12 via gh search: processVoluntaryExit and exitAlreadyInitiated return only open #640 (replay path), exitingValidatorNotActive, checkNoPendingWithdrawal and voluntaryExitDomain return 0 PRs, initiateValidatorExit returns only #1041, #564 and #489, all disjoint from the single-exit first-error classification; upstream proofs state success and preservation facts, no failure classification."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/voluntary-exit-first-error-precedence.json",
+    "reproduce": "Run pnp check research/submissions/voluntary-exit-first-error-precedence.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact first-error precedence of one EthLib voluntary exit over pinned EthLib@7e6e4b91: unknown index masks all, not-active versus already-initiated windows, future-dated exit masking, checked-addition overflow and exitTooSoon frontier, pending-withdrawal masking with the pre-Electra vacuous case, the two EIP-7044 domain regimes, invalid signature masking the exit queue, and success as the exact initiateValidatorExit reduction. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the guard order and named errors of one voluntary exit in pinned EthLib alone: the exit-queue computation inside initiateValidatorExit is stated only as the exact success reduction, the signature checks are the abstract checks argument, and multi-exit block processing is not covered; it proves exactly which error is reported first and what it masks."
+}
