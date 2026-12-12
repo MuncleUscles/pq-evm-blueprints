@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib system calls exact: end-of-block empty code invalid (2 to 4 request contracts), start-of-block silent (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, the system calls of a block are characterized exactly as checked at its end and unchecked at its start. The total first-error classification of checkedSystemCall is: a code-read failure aborts before everything; empty code is reported as systemContractEmpty and masks whatever the call itself would have done; with code present a failing call aborts with its error; and only a call that returns carrying an error is systemCallFailed, with that error. Against this, startSystemCalls joins the beacon-roots call (EIP-4788, from Dencun) and then the history-storage call (EIP-2935, from Pectra) with no code check and no look at the returned error: before Dencun the bumped body is the result, from Dencun to Pectra a beacon-roots output carrying an error, to a contract with empty code, still joins and the block goes on, and from Pectra both start calls join in that order whatever errors their outputs carry. The contracts are exact: request contracts are none before Pectra, the withdrawal (type 1) and consolidation (type 2) contracts up to Glamsterdam, and those plus the builder deposit (type 3) and exit (type 4) contracts from Glamsterdam; start contracts are none before Dencun, beacon roots alone up to Pectra, then beacon roots and history storage. At the end the first empty request contract rejects the whole read with systemContractEmpty, masking every later contract, including the builder deposit contract from Glamsterdam once types 1 and 2 have read cleanly. Downstream, a client or builder that treats a missing beacon-roots or history contract as invalid, or a missing withdrawal, consolidation or builder request contract as silent, diverges from EthLib on exactly the predeploys EIP-4788/2935/7002/7251/8282 schedule.",
+  "novelty": "The new content is the checked-versus-unchecked asymmetry as one exact characterization, not that a checked call succeeds when its contract has code and stops cleanly. Upstream checkedSystemCall_eq_ok_iff, checkedSystemCall_eq_systemContractEmpty_iff and checkedSystemCall_eq_systemCallFailed_iff state success and each named error separately, startSystemCalls_eq_ok states that the start calls pass through the bump and the two calls in order when they succeed, and requestContracts_of_pectra with the type lists states which request contracts a fork reads; no lemma states the total first-error classification with its masking (code-read abort, then empty code masking the call, then call abort, then returned-error failure), that the start calls join an output carrying an error to an empty-code contract and the block goes on, the exact start-contract list by fork regime beside the exact request-contract list with addresses and types 1 to 4, or that the first empty request contract rejects the whole read masking every later one. Those are the operationally visible parts: sync and builder code that validates predeploy presence uniformly at both ends of the block gets both ends wrong.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/SystemCall.lean",
+      "relationship": "Pinned checkedSystemCall, startSystemCalls, readRequests and requestContracts definitions characterized here; the definitions alone state no total first-error classification, masking order or checked-versus-unchecked asymmetry theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall.lean",
+      "relationship": "Upstream checkedSystemCall_eq_ok_iff and the two named-error iffs, startSystemCalls_eq_ok, requestContracts_of_pectra and readRequests_of_empty_after give success, each error separately, start-call order and the request list formula; none states the total masking classification, that start calls join error-carrying outputs to empty-code contracts silently, or the exact start/request contract lists by regime in one characterization."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/922",
+      "relationship": "Open EIP-7002/7251 FIFO service deadlines and output bytes for the request queues: about queue service timing and output encoding, not checked-versus-unchecked system-call failure semantics or empty-code masking."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/529",
+      "relationship": "Open execution system contracts address disjointness, fork monotonicity and ascending request types: about the address set and type order, not which calls are checked, first-error masking, or silent start-of-block failure."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/374",
+      "relationship": "Merged Hegota EIP-8483 predeploys extending request types to 0x05/0x06 in the consensus layer listing: different EIP and contracts, not the pinned EthLib checked/unchecked asymmetry for EIP-4788/2935/7002/7251/8282."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/856",
+      "relationship": "Accepted defect-characterization pattern for settlement inputs: same proof pattern, different function and defect; it does not cover system calls, predeploy presence or block start/end asymmetry."
+    }
+  ],
+  "research_direction": "Upstream-ready exact checked-versus-unchecked system-call asymmetry and first-error masking in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/SystemCall.lean",
+        "title": "EthLib Execution Blocks SystemCall",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned checkedSystemCall/startSystemCalls/readRequests definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Blocks.SystemCall and pq-evm-blueprints PRs on 2026-12-12: checkedSystemCall, startSystemCalls, systemContractEmpty and systemCallFailed searches return 0 PRs; readRequests only #982 (open EIP-8483 SYSTEM_CONTRACTS extension) and requestContracts only #374 (merged EIP-8483 types), both disjoint; nearest EIP-7002/7251 work #922 (open FIFO deadlines) and system-contract work #529 (open disjointness/monotonicity) do not state failure semantics; upstream proofs state success and each named error separately but no total masking classification or checked-versus-unchecked asymmetry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/system-call-checked-unchecked-asymmetry.json",
+    "reproduce": "Run pnp check research/submissions/system-call-checked-unchecked-asymmetry.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the checked-versus-unchecked system-call asymmetry over pinned EthLib@7e6e4b91: total first-error classification of checkedSystemCall with empty code masking the call, startSystemCalls joining error-carrying beacon-roots/history outputs to empty-code contracts silently by fork regime, exact start (0/1/2) and request (0/2/4, types 1-4) contract lists, and first-empty request contract rejecting the whole read. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the failure semantics and contract scheduling of the pinned EthLib system calls: it does not cover what a successful beacon-roots, history or request call writes, queue contents or output bytes, the bump writes at the Hegota fork block, or join/builder recording failures, which remain ordinary state errors on both paths; it proves exactly which failures invalidate the block, in what order they mask, and which are silent."
+}
