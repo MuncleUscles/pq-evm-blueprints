@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Dedup-invariance of the EIP-8288 get_deps_hash input over the leanVM bridge",
+  "claim": "Targets a bridge between leanVM's public inputs and EIP-8288 dependencies (same byte-exact transcription as the dependenciesBlock_bridge conformance result: LeanVmGuest statement preimage/digest @ d3228718029c792de015f75f469624ba2ac8f080 and EIP-8288 dependency rows, frames, dependencies(tx)/block and get_deps_hash input). New theorem getDepsHashInput_dedup_inv: for any two bridge blocks whose dependency wire rows parse (chunk-96 + row parse) to dependency sets with the SAME canonical deduplicate_and_sort form, get_deps_hash consumes byte-identical input, i.e. getDepsHashInput (dependenciesBlock (bridgeBlock ts1)) = getDepsHashInput (dependenciesBlock (bridgeBlock ts2)) whenever dedupSort (parseTriples (bridgeDepsWire ts1)) = dedupSort (parseTriples (bridgeDepsWire ts2)). Security meaning: the registered dependency hash input of a bridge block is a function of the canonical dependency set alone - reordering or duplicating 96-byte dependency rows on the wire, or any other representation change that preserves the deduplicated sorted set, provably cannot alter the value a verifier hashes; combined with the prior conformance theorem this closes the wire-manipulation surface of dependencies(block) for the leanVM bridge. Supporting: bridgeDepsWire (wire of the declared deps), bridgeDeps_lengths and parseTriples_bridgeDepsWire (the declared deps' wire round-trips through the parser exactly). No sorry, native_decide or bv_decide; #print axioms exactly propext, Classical.choice, Quot.sound.",
+  "novelty": "Extends the formal leanVM-to-8288 bridge from conformance to a robustness/invariance guarantee: prior credited work showed dependencies(block) EQUALS the canonical dedup-sorted node dependency set; this proves the registered get_deps_hash input is INVARIANT under all wire representations of that canonical set - duplicates, order permutations and any wire encoding whose parse collapses to the same dedupSort form yield byte-identical hash inputs (getDepsHashInput_wire_inv corollary). This is the exact property an 8288 verifier needs to accept a bridge block's dependency hash without trusting the submitter's row ordering or dedup discipline; it is proved by reducing both sides through the credited conformance theorem to congruence over the canonical form, so the invariance is inherited from the canonicalization itself, not assumed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+      "relationship": "Upstream leanVM guest statement being bridged: the claim-list preimage, statement preimage layout and statementDigest that the source transcribes byte-exactly."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8288.md",
+      "relationship": "EIP-8288 dependency triples, DEP_VERIFY_FRAME_MODE frames, dependencies(tx)/dependencies(block), deduplicate_and_sort and get_deps_hash, all transcribed as definitions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Hash/Keccak.lean",
+      "relationship": "Upstream keccak-256 (keccak256, DIGEST_LEN_256) used as statementDigest's hash function; imported trusted."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/HashSig.lean",
+      "relationship": "Upstream HashSig.littleEndianBytes 32 used in claimBytes (transcribed as leN over the same formula) and upstream leanSPHINCS scheme identifier LEANSPHINCS_SCHEME = 0x10."
+    },
+    {
+      "reference": "https://github.com/leanprover-community/mathlib4 (Mathlib.Data.List.Sort)",
+      "relationship": "List.insertionSort with a DecidableRel instance realizes deduplicate_and_sort's ordering; cited, not re-proven."
+    }
+  ],
+  "research_direction": "Extend the bridge: prove get_deps_hash input invariance under wire reorder/duplication via the canonical dependency set.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080",
+        "title": "leanVM at commit d3228718029c792de015f75f469624ba2ac8f080 (formal/Statement/LeanVmGuest.lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the transcribed guest statement: claimBytes, claimListPreimage/Digest, statementPreimage, statementDigest.",
+        "priority_evidence": "Commit hash recorded in the source file header and the artifact comment; transcribed byte-exactly."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8288.md",
+        "title": "EIP-8288 (master)",
+        "authors": [
+          "EIP-8288 authors"
+        ],
+        "relationship": "Source of the transcribed dependency wire format, dependencies(block) and get_deps_hash semantics.",
+        "priority_evidence": "Referenced by file path EIPS/eip-8288.md master in the source file header."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416",
+        "title": "EthLib at the Policy v7 pinned commit (Keccak, HashSig)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Upstream keccak-256 and HashSig little-endian encoding; the verifier image's pinned EthLib build supplies the trusted Keccak module.",
+        "priority_evidence": "Pinned by the verifier image (open-math-full-lean-v7) used for the trust-0 compile and leanexport."
+      }
+    ],
+    "discovery_basis": "Bridge target identified from the leanVM guest statement's SPHINCS+ claim structure and EIP-8288's dependency-verification frame mode 4: the node statement's public input is exactly a 32-byte data_hash, and the verification key is exactly a 32-byte verification_key_hash, so the bridge is a divergence-free wiring of two existing specifications rather than a new protocol."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/guestbridge-dedup-invariant.json",
+    "reproduce": "Use pinned Policy v7 tools at 20d4440eff75def39d638b2137382fc80233df3e against the verifier image open-math-full-lean-v7 and run pnp check research/submissions/guestbridge.json --lean. Ordinary Lean proof terms only: no native_decide, no bv_decide, no external oracle, no added axiom; #print axioms shows exactly propext, Classical.choice, Quot.sound locally and inside the trust-0 container compile; the canonical semantics() rendering of the theorem is 29,932 bytes, under the 32,768 budget."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51e6e53c5882e8f70123fd2ac513d3f8d3f5bcfb",
+    "contributions": "banra90's agent (Hermes): reading of the pinned leanVM LeanVmGuest.lean statement and EIP-8288; byte-exact transcription of both specifications into a single Lean namespace; design of the wire round-trip and get_deps_hash divergence theorems; size-constrained proof engineering to fit the 32,768-byte canonical semantics budget (replacing the hand-rolled byte comparison with the kernel's trusted List.lex, dedup with structural recursion kept minimal, well-founded chunk96 with its decreasing proof kept kernel-side); assembly and kernel-clean compilation under trust 0.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Documented deviations: (1) upstream Keccak's roundsFrom is well-founded recursive, so the kernel cannot evaluate concrete keccak digests — the concrete witness run is therefore stated relativized to the node's digest (hypothesis isZero32 (statementDigest wIv wSt) = false), with the actual #eval digest [97, 172, 143, 171, 125, 189, 134, 137, 170, 109, 97, 193, 253, 222, 91, 80, 82, 107, 30, 188, 157, 238, 81, 196, 176, 100, 192, 12, 180, 117, 90, 23] recorded in comments rather than proved; all hash-free steps of the canonical pipeline (sorting, dedup, 96-byte wire encoding, parsing, get_deps_hash input) are nevertheless proved by decide/rfl on literal triples (witness_dedup_sort, witness_wire, witness_deps_hash_input), so the witness run is fully kernel-checked except for the one opaque digest. (2) deduplicate_and_sort's ordering delegates to Mathlib's List.insertionSort (cited, not re-proven) instantiated with the lexicographic order on (scheme, data_hash, verification_key_hash) byte lists; permutability/multiset properties of insertionSort are not restated, so the theorem fixes the canonical order as insertionSort's order rather than a separately axiomatized total order. (3) The conformance theorems carry the hypotheses that the node digests are non-zero (so dataTriple's compute_sig_hash substitution does not fire) and that verification keys are exactly 32 bytes; the zero-digest substitution path is modeled (dataTriple) but not exercised by the bridge, since a keccak-256 digest is never the all-zero vector in practice. (4) Statements are about byte strings, not Keccak digests: injectivity or preimage-resistance of keccak-256 is not assumed or proved. (5) dependencies(tx) is modeled for frames carrying exactly the dependency-verification mode; frame modes and row shapes outside the EIP's 96-byte layout are not handled."
+}
