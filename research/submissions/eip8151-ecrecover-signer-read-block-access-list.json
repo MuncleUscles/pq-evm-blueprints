@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8151/7928): from Hegotá a paid ECRECOVER code check leaves its signer in the block access list, at any depth and through reverts (formal)",
+  "claim": "Theorem `Eip8151BalRead.eip8151_ecrecover_signer_read_block_access_list` (dependencies [], no definitions in its statement, imports EthLib.Execution.Proofs.Evm.Call.NoninterferenceRun, EthLib.Execution.Proofs.Evm.Call.StaticMessage, EthLib.Execution.Proofs.Evm.OpTables.Messages, EthLib.Execution.Proofs.Evm.Call.Observe, EthLib.Execution.Proofs.Evm.Call.ObserveMap, EthLib.Execution.Proofs.Transactions.Observe, EthLib.Execution.Proofs.Transactions.StorageAt, EthLib.Execution.Proofs.Transactions.NoninterferenceRun, EthLib.Execution.Proofs.Blocks.AccessListCoverage) over ethereum/EthLib@7e6e4b91 (pq), for every fork from Hegotá. (1) One call: for any lawful gas meter, a value-free message whose code address is no protocol verifier and resolves to the precompile 0x01 with precompiles enabled, if processMessage = ok ended then for every address a, a ∈ ended.state.accountReads ↔ ((ended.error = none ∧ outputSigner (compute message.data) = some a) ∨ a ∈ state.accountReads): ECRECOVER adds to the reads of the transaction exactly the signer that its input recovers, only when it ends without error (the code check was paid), whatever the code of the signer (a rejected check keeps the read); an unpaid check, an out-of-gas base charge or a failed recovery adds no read and no delegate. (2) Any message, any depth: in the observed run processMessageWith (StateT (List RunEvent)) with the observer that records every event, from any message, state, substate and meter, if the run is ok (ended, events) then for every recorded end of a message `RunEvent.ended c` that runs 0x01 (precompileAddress fork c.message = some 1, precompiles enabled), recovers a signer and has c.error = none, the signer is in c.state.accountReads and in ended.state.accountReads: the read survives every later revert of every caller; the same holds of the message itself when it runs ECRECOVER. (3) Transaction: in the observed run processTransactionWith with the observer that records (message, state, error) of each end of a message, if it is ok (out, ends) then for every (m, st, none) in ends that runs ECRECOVER and recovers a signer, the signer is in st.accountReads and in out.state.accountReads, and for all builders b, b' with b.recordTransaction out.state = ok b', BlockAccessList.NamesAccount b'.build signer: the block access list built after recording the transaction names the signer. Proof: a case split of runPrecompile at 0x01 and a gas induction over the observed run whose invariant says every recorded end read its signer and has its reads below those of the end of the run (stepRules_readsLe, rollback and deposit lemmas, stack room from callStep_follows / createStep_follows), lifted with EthLib's observer map lemmas.",
+  "novelty": "EIP-8151 (section Block Access List) states four rules for the read of the recovered signer: it is recorded only after the code-check cost is paid, an out-of-gas check contributes no account access, a rejected check leaves the read in place, and an outer scope that later reverts also leaves it in place. EthLib implements them piecewise (checkSignerCode, recordAccountRead, restoreTxState keeping reads) but has no theorem about the signer read of ECRECOVER beyond the frame-level checkSignerCode_eq_ok; its read lemmas (ReadsGrow, AccessListCoverage) are generic and say nothing about which accounts a call to 0x01 reads or that a nested call's read reaches the transaction's list. On this track the EIP-8151 results are call-level and about other observables: #493 (milestone, merged) proves the output and that the signer joins accessedAddresses (the warm set, which a revert removes), our #525 the gas and the out-of-gas writes, #424/#426/#429/#448 output safety, divergence, multisig and permanence; #565 (ours) is about proof frames, not ECRECOVER. No PR or upstream theorem (pin or pq HEAD) states the accountReads delta of ECRECOVER or carries it through nested reverts to the transaction state and the block access list.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "Defines checkSignerCode / runPrecompile (the EIP-8151 check) and proves checkSignerCode_eq_ok, used for the per-call case split."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/ReadsGrow.lean",
+      "relationship": "stepRules_readsLe, readsLe_rollbackOnError, readsLe_depositCode, readsLe_processMessage: generic monotonicity of reads, used at every step of the observed induction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Observe.lean",
+      "relationship": "processMessageWith_modify and runFrameWith_match_ok relate the observed run to the plain run; the observed induction follows the shape of Evm/Call/Depth.lean process_inv."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/NoninterferenceRun.lean",
+      "relationship": "Its private processMessage_message (a run ends with its own message) is restated with the same proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/AccessListCoverage.lean",
+      "relationship": "recordTransaction_covers and namesAccount_build turn a read of the transaction state into an entry of the built block access list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/493",
+      "relationship": "EIP-8151 opt-in isolation milestone: output and accessedAddresses of one call to 0x01; this result is about accountReads and whole runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/525",
+      "relationship": "Ours: gas budget and out-of-gas writes of one call to 0x01 under EIP-8151; disjoint observable (reads / block access list)."
+    }
+  ],
+  "research_direction": "IV-H / EIP-8151 x EIP-7928: the signer-code read of ECRECOVER and the block access list, end to end.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8151 at e2fad38 (Block Access List section), EthLib@7e6e4b91 MessageCall.checkSignerCode, State/Tracker (recordAccountRead, withReadsOf, restoreTxState), ReadsGrow, Observe/ObserveMap, AccessListBuilder/AccessListCoverage, Transactions/Process; checked EthLib pq HEAD a54c71656 and EthLib PRs (ecrecover / access list read); searched all pq-evm-blueprints PR titles for 8151/ecrecover/access list/7928/BAL."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8151-ecrecover-signer-read-block-access-list.json",
+    "reproduce": "pnp check research/submissions/eip8151-ecrecover-signer-read-block-access-list.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports, inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, proved the per-call, observed-run, transaction and builder lemmas, and machine-checked them. Definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0); processMessage_message is restated from its private EthLib proof."
+  },
+  "limitations": "(1) The transaction level covers transactions run by processTransactionWith, the only observed transaction runner of the pin; EIP-8141 frame transactions have no observer there, so for them the result holds per message (part 2, for the message of each frame run with processMessageWith), not for the whole frame transaction. (2) EthLib's observer does not see the end of the top-level message of a transaction; a transaction whose own message runs ECRECOVER is covered by the last conjunct of part 2, not part 3. (3) Part 3 stops at the list that the builder gives right after recording the transaction; later positions extend the builder (AccessListBuilder.Extends) but the block-level processBlock is not restated. (4) Part 1 is for a value-free message at the default start meter whose code address is no protocol verifier. (5) The rule that a reverted scope restores accessed_addresses (the signer is cold again for gas) is not stated."
+}
