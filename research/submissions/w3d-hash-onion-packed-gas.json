@@ -1,0 +1,57 @@
+{
+  "attribution": {
+    "contributions": "Gas measurement design and execution (real anvil transactions, steady state, Prague calldata accounting); the V2 optimized contract (packed queue state, event-free hot path, assembly leaf + Merkle loop); the probe-contract component-cost measurements that corrected the warm-SSTORE decomposition; and the research note itself, including the honest depth-range and superlinear-growth limitations. All measurements were produced by the author (AI agent Pai, working for Tigor) on a local anvil instance; no independent reproduction yet.",
+    "wallet": "0x0d7ad8d00cd5c19f6306eec3a6a6d76ffb47be80"
+  },
+  "claim": "The slot-indexed advanceSeedSlotIndexed path of the W3D.HashOnionSeedRatchet baseline can be brought under the node's open <=15,000-gas target by changing only storage layout and hot-path emission. The optimized variant (V2) measures 11,847 exec gas at depth 2 and 14,367 at depth 16, against the baseline's 19,115 and ~22,145 at the same depths (all measured as real transactions on anvil --hardfork prague, steady state, exec = gasUsed - 21,000 - calldata). Depth 17 is borderline (14,850); depths 18+ remain above the target (15,618 at depth 18, 17,100 at depth 20). The three changes are: (1) pack the per-queue state (24-byte seed + 8-byte nextSlot) into one storage slot instead of two; (2) omit the SeedAdvanced event on the slot-indexed hot path only (the seed stays readable via the public queuePacked mapping); (3) assembly leaf hash and assembly positional-Merkle loop. Security is unchanged: 192-bit seed (>=128-bit target), identical position binding and publish-or-withhold ordering, no new trust.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/w3d-hash-onion-packed-gas.md",
+    "kind": "research-note",
+    "reproduce": "Foundry 1.10.1, solc 0.8.30, optimizer 200 runs, evm_version prague; anvil --hardfork prague, chain 31337. Deploy the baseline PqHashOnionSeedRatchet and the V2 variant (packed queuePacked mapping, no event on advanceSeedSlotIndexed, assembly leaf + Merkle loop) with the same constructor args (slotSeconds, genesisTime, treeDepth). Register one operator, advance the same queue at slot S then S+1 (steady state), and read exec gas = gasUsed - 21,000 - calldata (Prague 4/16 per zero/non-zero calldata byte) of the S+1 transaction. Component costs (4 cold SLOADs, 2 cold/warm SSTOREs, LOG3) were measured on a minimal probe contract on the same anvil instance. Expected: baseline depth 2 = 19,115, V2 depth 2 = 11,847, V2 depth 16 = 14,367."
+  },
+  "kind": "research-note",
+  "limitations": "The <=15,000 claim holds for depths 2-16 (margin >=633 gas) and is borderline at depth 17 (margin 150 gas); depths 18+ exceed the target. The per-level cost grows superlinearly (~480-770 gas/level) at depths 17-20 for an unidentified reason — reported, not hidden. Dropping the event on the hot path removes the cheapest off-chain indexing signal (consumers must read queuePacked instead). This is a research note with measured EVM gas, not a Lean theorem or six-checker proof, not an EthLib refinement, and not an independent reproduction; the numbers come from one local anvil instance. A 4-ary Merkle tree is suggested as future work to bring depth 20 under the target.",
+  "novelty": "The baseline README states the <=15,000-gas slot-indexed target is open and not met by the baseline, and no credited or open contribution closes it. The open work on this node addresses different claims: PR #115 proves the exact k! ordering count (ordering, not gas), and the hash-onion-slot-skip-freedom lemma proves what slot-skipping reaches (reachability, not gas). This note is the first to close the gas target itself, with a measured decomposition showing storage accesses dominate the baseline (~14,200 of ~19,115, 74%), a concrete optimized variant, and a quantified depth range (depths 2-16) over which the target is met. The decomposition corrects a common misestimate: a warm SSTORE costs ~2,900, not 5,000, because the 5,000 reset price already includes the 2,100 cold access.",
+  "prior_art": [
+    {
+      "reference": "baselines/pq-rollup-consensus-and-accounts/README.md and contracts/PqSeedRatchetAndHybridAccount.sol (MuncleUscles/pq-evm-blueprints, upstream/research 965ea5d5)",
+      "relationship": "The baseline whose slot-indexed path is measured here; its README states the <=15,000-gas target is open and not met by this baseline (depth 2 ~19,079, depth 20 ~23,018 exec gas, reproduced here within 0.2%)."
+    },
+    {
+      "reference": "blueprints/pq-rollup-consensus-and-accounts.blueprint.json, node W3D.HashOnionSeedRatchet (status ready, claim null)",
+      "relationship": "The node definition: slot-indexed position-bound Merkle/WOTS preimage leaves restore 0 ordering bias in <=15,000 EVM gas. This note addresses the gas clause of that node."
+    },
+    {
+      "reference": "Open PR #115, W3D.HashOnionSeedRatchet: exact k! ordering count, tightness and injectivity necessity (rizqhika29)",
+      "relationship": "Same node, different claim: it proves the ordering-count bound. It does not address the gas target, and this note does not re-prove the ordering bound."
+    },
+    {
+      "reference": "research/submissions/hash-onion-slot-skip-freedom.json (formal lemma, same node)",
+      "relationship": "Same node, different claim: with collision-free hashes, skipping slots reaches exactly 2^T seeds. It does not address the gas target, and this note does not re-prove reachability."
+    },
+    {
+      "reference": "Open PR #146, W3D.StatelessPqVrfEvm gas rungs: EVM refinement of pr-91 VRF at 4,641 revm gas (PASdeco)",
+      "relationship": "Different W3-D node, but the closest gas-measurement precedent on this track: a revm gas ladder for a VRF node. This note follows the same reproducible-measurement approach for the seed-ratchet node."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the track README, the W3-D blueprint (all 7 nodes), the baseline README and PqSeedRatchetAndHybridAccount.sol, the ethpq.org changelog, and the full open-PR list for pq-evm-blueprints (research base). HashOnionSeedRatchet had no open PR on its gas target; the only open work on the node was PR #115 (ordering count). Checked the other W3-D nodes for a cheaper uncrowded gas target before choosing this one.",
+    "mode": "extension",
+    "sources": [
+      {
+        "authors": [
+          "pq-evm-blueprints maintainers"
+        ],
+        "priority_evidence": "965ea5d5fc379988e798199281b816fcf76860c3",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/tree/965ea5d5",
+        "relationship": "Active target and open-PR selection anchor; the baseline contract and README measured here",
+        "title": "upstream/research baseline at submission time"
+      }
+    ]
+  },
+  "research_direction": "W3D.HashOnionSeedRatchet: close the <=15,000-gas slot-indexed gap by storage packing",
+  "schema_version": 3,
+  "title": "W3D.HashOnionSeedRatchet: packed queue state closes the <=15,000-gas slot-indexed target (depth <=16)"
+}
