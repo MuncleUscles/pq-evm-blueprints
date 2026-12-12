@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From PQ a legacy builder deposit registers an exiting builder that cannot bid, and the builders sweep refunds what the payload withdrawals leave of it (formal)",
+  "claim": "From PQ, EthLib's applyBuilderDeposit registers a new builder from a legacy BLS key and starts its exit at once, so that the builders sweep refunds what the deposit still holds when it reaches the builder. Upstream proves the sum of builder balances across a deposit and the credited records state the deposit gate, the exit and the queue of builder withdrawals; none states what becomes of the deposit. Theorem PqLegacyBuilderRefund.refund, at a PQ state in epoch e with a builder deposit request of a legacy key whose derived key no builder holds, of amount x > 0 and credentials naming the address a; write i = getIndexForNewBuilder, D = MIN_BUILDER_WITHDRAWABILITY_DELAY: (1) applyBuilderDeposit succeeds iff i and e + D fit 64 bits, and then the registry is the old one with the builder of the derived key, address a, balance x, deposit epoch e and withdrawable epoch e + D at i (replacing a reusable builder, or appended), every other builder unchanged; (2) at every state holding that registry, if e + D differs from FAR_FUTURE_EPOCH the builder is not active and checkBidBuilder rejects every bid of builder i with builderNotActive; (3) for the builders sweep of any state holding that registry, with prior payload withdrawals that owe i a total d, when the sweep succeeds and its window reaches i: before epoch e + D no withdrawal names i; from e + D it emits exactly one, of x - d to a, when x > d and none otherwise, so exactly x when the payload owes i nothing (a reused index inherits the queue's debts); and applying the payload withdrawals leaves i with balance 0 and reusable; (4) a legacy top-up of the same key with address a, applied at the state the deposit returns, succeeds iff the sum x + its amount fits 64 bits, and then sets the balance at i to x + its amount and leaves the other fields of the builder, the withdrawable epoch included, unchanged. Lean, over ethereum/EthLib@7e6e4b91 (the track pin), no new definitions. Proof: the do blocks are unfolded, the registry is read off Array.set and push, and the sweep is an induction on its loop with the balance after earlier withdrawals.",
+  "novelty": "#349 (credited) states the deposit prefix gate and the legacy top-up address binding, #649 (credited) the normal form of initiateBuilderExit, #579 (credited) the queue of builder withdrawals, #379 (credited) that legacy deposits are voided from PQ in other ways; #831 (open) states where addBuilderToRegistry places a builder. None composes the deposit, the exit, the activity check and the sweep into what becomes of a legacy deposit, nor states that the sweep refunds the deposit minus what the payload withdrawals already owe the reused index.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/BuilderRequests.lean#L157",
+      "relationship": "applyBuilderDeposit: a new key registers a builder; from PQ a legacy key starts its exit at once, and a known legacy key tops up only with the same address."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean#L179",
+      "relationship": "getBuildersSweepWithdrawals: the sweep of builders that the clause (3) reads, from the next builder of the state, after the prior withdrawals of the payload."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/BuilderRequests.lean#L233",
+      "relationship": "builderBalanceSum_applyBuilderDeposit_new: a new builder adds its amount to the balance sum. It does not say where the builder is, whether it can bid or what the sweep pays it."
+    },
+    {
+      "reference": "pq-evm-blueprints #349, #379, #579, #649, credited",
+      "relationship": "The deposit gate and top-up address binding, voided legacy deposits, the queue of builder withdrawals and the normal form of initiateBuilderExit: pieces, not the law of what becomes of a legacy deposit. Not used."
+    }
+  ],
+  "research_direction": "IV-G (EthLib#5566): CL transitions on the pq branch",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the function this record is about and the accessors, arithmetic and state types its statement reads.",
+        "priority_evidence": "Those definitions are upstream's and predate this work. Only the exact characterization of the one function and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md",
+        "title": "EIP-8530: Post-Quantum Consensus Signatures",
+        "authors": [
+          "Justin Traglia (@jtraglia)",
+          "Mikhail Kalinin (@mkalinin)",
+          "Kevaundray Wedderburn (@kevaundray)",
+          "Potuz (@potuz)"
+        ],
+        "relationship": "Specifies the post-quantum consensus fork whose state EthLib's PQ transitions model.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked statement about EthLib's function is claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5566",
+        "title": "pq: meta: consensus: track PQ Gasper on the pq branch",
+        "authors": [
+          "fradamt-agent"
+        ],
+        "relationship": "The tracking issue for PQ Gasper on EthLib's pq branch, the direction this record belongs to.",
+        "priority_evidence": "The issue sets the direction; it does not list this statement."
+      }
+    ],
+    "discovery_basis": "Found by reading the PQ branch of applyBuilderDeposit for what a deposit of a legacy key does after it is accepted (12 Dec 2026): it registers the builder exiting, so the question is what the sweep then pays, and the check of the reused index (balance 0 and withdrawable, queued withdrawals ignored) shows the refund can be smaller than the deposit."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-legacy-builder-refund.json",
+    "reproduce": "pnp check research/submissions/pq-legacy-builder-refund.json --lean (Policy v7 image sha256:ba418ed153df..., EthLib@7e6e4b91). Six kernels pass; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Sonnet 5.5. Credits: the ethereum/EthLib contributors wrote applyBuilderDeposit, initiateBuilderExit, getBuildersSweepWithdrawals, isActiveBuilder and the checked arithmetic they use. EIP-8530 is by Justin Traglia, Mikhail Kalinin, Kevaundray Wedderburn and Potuz."
+  },
+  "limitations": "The sweep clause is stated for one payload at one state with the registry of the deposit: the states between the deposit and that payload are not modeled, and the registry is assumed to hold the deposit's builder unchanged. The window of the sweep is a hypothesis (it reaches i with room), the cursor is below the registry size and the registry has at most 2^40 (BUILDER_INDEX_FLAG) builders so that the index flag names a builder; e + D differs from FAR_FUTURE_EPOCH for the activity clause. Amount x > 0. Clause (4) is stated at the state the deposit returns, not at later states. Clause (3)'s last part applies the payload withdrawals of the builders sweep only (prior withdrawals and the sweep's own), not the validator sweep that follows. Nothing is proved about signatures, which PQ does not check for a new builder."
+}
