@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7002 after a PQ delisting: an exited validator's queued partial withdrawals are read and dropped with zero payment",
+  "claim": "Proves Contribution.pending_partial_exit_settlement directly over imported EthLib.Consensus.Proofs.Transition.Withdrawals, EthLib.Consensus.Proofs.Transition.Requests, EthLib.Consensus.Proofs.Mutators, EthLib.Consensus.Proofs.Churn, EthLib.Base.Proofs.Uint64 and EthLib.Base.Proofs.Except of ethereum/EthLib@7e6e4b91, with no bundle-defined definition in the statement (reachableDefinitions: []). For every preset, fork, config, Electra proof, Heze-window proof heze, validator index i, validator with getValidator state i = .ok validator and validator.exitEpoch = FAR_FUTURE_EPOCH, positive MIN_VALIDATOR_WITHDRAWABILITY_DELAY, accepted initiateValidatorExit config state i = .ok exited, positive preset payload room, a readable balance, a queue size below 2^64, and a pending partial withdrawal queue of exited whose every entry names i and has withdrawableEpoch <= getCurrentEpoch exited, it proves six components. (1) The exit leaves the queue unchanged. (2) For every start index, prior payload withdrawals and every successful read getPendingPartialWithdrawals exited electra start prior = .ok (ws, next, n), every withdrawal in ws has validatorIndex != i: the read pays the exited validator nothing for any queue shape and any prior array. (3) The read from index 0 with no prior withdrawals returns exactly (#[], 0, queue size): every entry is visited and dropped, and the count is the whole queue. (4) The exit removes exactly i's PQ registration: exited.validatorPqRegistrations heze is the pre-state list filtered by validatorIndex != i. (5) updatePendingPartialWithdrawals by the processed count empties the queue. (6) getPendingBalanceToWithdraw is 0 on the settled state, so the queued value is forfeited in full. Each component consumes the acceptance of a transition: the read is evaluated through the loop's epoch stop guard, the payload room, the validator lookup, the balance-after-prior-withdrawals accessor, and the isEligibleForPartialWithdrawals decision, which fails on the new exit epoch; the removal is evaluated through the exit's registration removal and the queue and validator-write frames.",
+  "novelty": "Upstream proves the read loop's index run, size bound and a per-validator balance bound (getPendingPartialWithdrawals_loop_run, _size_le, _loop_withdrawnFrom), but it never classifies an entry as paid or dropped, never gives the amount paid per entry, and never states that an exited validator's entries pay nothing. Credited #564 proves that a deposit-created validator's registration request appends one entry and that initiateValidatorExit removes exactly it; it says nothing about the pending partial withdrawal queue. Credited #488 proves a queued consolidation removes and suppresses the source's PQ registration; that is the consolidation path, not the withdrawal-request queue or its settlement. Credited #706 (processWithdrawalRequest normal form) characterizes intake acceptance, error precedence and append conservation, and credited #716 (processWithdrawals normal form) characterizes the block-level transition, including that the queue drops the processed count; neither says which entries are paid, that a read from any prior array pays an exited validator nothing, or that one exit both delists the validator and forfeits the queued value. The builder FIFO settlement record and open PR #922 concern the builder queue and the EL storage queue, different objects. Open PRs #983 (own-key VRF-root update) and #805 (builder replacement) touch other registration paths. This record's new content is the exit-conditioned settlement: the general no-payment theorem for any queue and prior array, the exact zero-payment full-queue read, the emptied queue, and the zeroed per-validator pending total, tied to the same exit whose registration filter is the PQ delisting.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+      "relationship": "Defines getPendingPartialWithdrawals, isEligibleForPartialWithdrawals, updatePendingPartialWithdrawals, getPendingBalanceToWithdraw and the withdrawal-limit constants at the pinned commit. The transition definitions are prior work; the pay/drop classification, the zero-payment read and the settled total are not stated upstream."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+      "relationship": "Proves the loop's run, size and per-validator withdrawn bounds, reused as infrastructure. It does not unfold the eligibility decision per entry, does not compute the exact returned array, and does not state that no withdrawal names an exited validator."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Mutators.lean",
+      "relationship": "Supplies initiateValidatorExit_ok, exitQueue_removeValidatorPqRegistration and the write frames of the exit. This record composes them for the queue and the delisting; the settlement facts are new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/564",
+      "relationship": "Credited deposit-to-registration-to-exit lifecycle: the registration append, the index it writes and the exact removal by initiateValidatorExit. It does not model the pending partial withdrawal queue, and this record claims the settlement, not the delisting."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/488",
+      "relationship": "Credited consolidation path: queueConsolidation removes the source's PQ registration and suppresses re-registration. Different queue, different transition; no pending partial withdrawal is read or settled there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/706",
+      "relationship": "Credited normal form of processWithdrawalRequest (acceptance, error precedence, append conservation, anti-drain). This record starts after an accepted exit and characterizes the settlement read of the queue; it does not restate the intake normal form."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/716",
+      "relationship": "Credited block-level normal form of processWithdrawals with aggregate conservation and the processed-count drop. It does not state which entries pay or that an exited validator's read pays zero; this record proves the per-validator, later-block settlement fact."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/922",
+      "relationship": "Open PR on the EIP-7002/7251 execution-layer storage queues and system-call byte outputs. Different layer and object: this record settles the consensus-layer pending partial withdrawal queue."
+    }
+  ],
+  "research_direction": "EIP-7002 pending partial withdrawals: the exact pay-or-drop rule of the settlement read and its link to the EIP-8483 PQ registration exit.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+        "title": "EthLib Consensus Transition: Withdrawals",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies getPendingPartialWithdrawals, isEligibleForPartialWithdrawals, updatePendingPartialWithdrawals and getPendingBalanceToWithdraw at the pinned commit, whose settlement behaviour this record characterizes. The theorem is original to this submission.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, the Blueprints Policy v7 proof pin; getPendingPartialWithdrawals at Consensus/Transition/Withdrawals.lean:219, isEligibleForPartialWithdrawals at :80, updatePendingPartialWithdrawals at :402."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+        "title": "EthLib Consensus Proofs Transition: Withdrawals",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies loop run, size and withdrawn bounds reused as infrastructure; the per-entry pay-or-drop classification and the zero-payment conclusion are new.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, Proofs/Transition/Withdrawals.lean lines 260-292 and 856-888."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/564",
+        "title": "PQ registration lifecycle of a deposit-created validator",
+        "authors": [
+          "zuoji-dev (credited contribution)"
+        ],
+        "relationship": "Prior credited delisting effect, used for comparison only; this record's claimed content is the queue settlement.",
+        "priority_evidence": "Credited Blueprints PR #564 on MuncleUscles/pq-evm-blueprints: initiateValidatorExit_registrations proves the registration filter, and its statement is quoted for comparison; this record does not reuse its proof and claims a different conclusion."
+      }
+    ],
+    "discovery_basis": "Read EthLib@7e6e4b91 Consensus/Transition/Withdrawals.lean, Consensus/Transition/Requests.lean, Consensus/Proofs/Transition/Withdrawals.lean and Consensus/Proofs/Churn.lean. Searched merged submissions and open PRs on MuncleUscles/pq-evm-blueprints for getPendingPartialWithdrawals, isEligibleForPartialWithdrawals, pendingPartialWithdrawals and EIP-7002 on 2026-12-13: no credited record uses the settlement read; #706, #716, #922 and the builder FIFO record cover intake, block-level processing, EL storage and the builder queue. The theorem was written for this submission and checked locally with Lean 4.36.0 against EthLib@7e6e4b91 (axioms exactly propext, Classical.choice, Quot.sound)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7002-pending-partial-exit-settlement.json",
+    "reproduce": "Run pnp check research/submissions/eip7002-pending-partial-exit-settlement.json --lean under Blueprints Policy v7 (protocol 8030a9fa4fe3c80fbe6cd536bd959c28cb7e9596, Lean 4.36.0), select Contribution.pending_partial_exit_settlement, and confirm the six-checker preflight on the PR head."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Proved the EIP-7002 pending partial withdrawal settlement theorem over pinned EthLib: the per-entry pay-or-drop induction, the general no-payment theorem for an exited validator under any queue and prior array, the exact zero-payment full-queue read, the emptied queue, the zeroed pending total, and the conjunction with the exit's PQ registration filter. Verified locally with Lean 4.36.0 (axioms exactly propext, Classical.choice, Quot.sound) and ran the duplicate-coverage searches recorded in novelty."
+  },
+  "limitations": "The theorem characterizes the settlement read of the pending partial withdrawals at the pinned EthLib commit. Components (3), (5) and (6) assume the queue holds only the exited validator's entries and that each entry's withdrawableEpoch is at most the current epoch; the general no-payment component (2) has no such queue-shape assumption but is conditional on the read succeeding. The exit is taken as an accepted initiateValidatorExit with the validator not already exiting, and the statement does not prove that any particular block reaches such a state. Component (4) is the delisting effect already present in the pinned initiateValidatorExit definition and characterized by credited #564; it is included to bind the two systems, and the record's claimed novelty is the settlement. Nothing is claimed about other validators' entries being paid, builder registrations, forks at or after .pq, or the execution-layer request storage."
+}
