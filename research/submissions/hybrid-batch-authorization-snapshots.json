@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "research-note",
+  "title": "Hybrid sunset authorization uses admission snapshots: real EntryPoint v0.7 batch traces",
+  "claim": "For the pinned HybridPq4337Account and official EntryPoint v0.7, validate-all-before-execute batching lets an operation admitted under the old PQ key execute after an earlier operation rotates that key. The executable reproduction asserts both UserOperationEvent successes, the later target state change, rejection of the same signature by current-state ERC-1271, and rejection of a fresh old-key operation. A second trace sunsets ECDSA before executing a previously admitted hybrid envelope; fresh PQ-only admission still succeeds. This corrects the credential-state interpretation needed for W3D.Erc4337HybridSunsetAccount: execution authorization must refer to the admission snapshot, rather than always to current storage. Both signatures are required at initial admission; this is not an ECDSA-only bypass. The note supplies a self-contained compiled-EVM reproduction and separates retirement monotonicity from revocation of admitted operations.",
+  "novelty": "Integration and baseline-specific specification analysis, not a new ERC-4337 attack. The contribution combines unchanged baseline runtime with the actual official EntryPoint implementation rather than an impersonated caller or a simplified two-loop model, and exhibits exactly why current-state authorization cannot describe every account execution step. The two traces and controls are bundled as one result. PR #86 concerns ERC-1271 replay across account addresses/chains; this note instead concerns same-account validateUserOp/execute phase separation and makes no cross-account replay claim.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9c20dbed771fe8d9e5be9d6df8f0515a1dbc0141/baselines/pq-rollup-consensus-and-accounts/contracts/PqSeedRatchetAndHybridAccount.sol",
+      "relationship": "Unmodified account baseline tested; its validateUserOp, execute, signature decoder, sunset, and key-rotation functions determine the observed authorization-state boundary."
+    },
+    {
+      "reference": "https://github.com/eth-infinitism/account-abstraction/blob/7af70c8993a6f42973f520ae0752386a5032abe7/contracts/core/EntryPoint.sol",
+      "relationship": "Known ERC-4337 validation/execution loop order is the mechanism, explicitly credited as prior art. The test compiles and executes this implementation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9c20dbed771fe8d9e5be9d6df8f0515a1dbc0141/baselines/pq-rollup-consensus-and-accounts/lean/PqRollupConsensusSpec.lean",
+      "relationship": "The abstract HybridSunsetNoBypass target needs a credential/admission-state interpretation when instantiated with EntryPoint execution; no claim to have proved that target."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/86",
+      "relationship": "Contemporaneous account research on cross-account ERC-1271 replay. Inspected to separate that result from this same-account validation-snapshot analysis."
+    }
+  ],
+  "research_direction": "W3D.Erc4337HybridSunsetAccount: EntryPoint phase separation and authorization-state refinement",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9c20dbed771fe8d9e5be9d6df8f0515a1dbc0141/baselines/pq-rollup-consensus-and-accounts/contracts/PqSeedRatchetAndHybridAccount.sol",
+        "title": "W3-D HybridPq4337Account reference baseline",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Provides the unchanged reference contract and the intended hybrid-to-PQ-only sunset policy tested in this note.",
+        "priority_evidence": "Pinned main commit 9c20dbed771fe8d9e5be9d6df8f0515a1dbc0141 predates this reproduction; source SHA-256 is recorded in the note."
+      },
+      {
+        "reference": "https://github.com/eth-infinitism/account-abstraction/blob/7af70c8993a6f42973f520ae0752386a5032abe7/contracts/core/EntryPoint.sol",
+        "title": "Official ERC-4337 EntryPoint v0.7 handleOps",
+        "authors": [
+          "eth-infinitism/account-abstraction contributors"
+        ],
+        "relationship": "Provides the prior-art validate-all then execute-all semantics; the official npm contract source is compiled alongside the baseline.",
+        "priority_evidence": "Version v0.7.0 tag resolves to commit 7af70c8993a6f42973f520ae0752386a5032abe7; sequencing is prior art, not claimed as discovery."
+      }
+    ],
+    "discovery_basis": "Read the four live feeds, all four track briefs and open research PRs; inspected the complete 37-record blueprint native ledger with the pinned list implementation paced below Studio rate limits. No existing ledger record or open PR covering this same-account admission-snapshot result was found. PR #86 was inspected for overlap; it covers another interface and replay boundary. Search is limited to these public materials and does not establish global priority."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/hybrid-batch-authorization-snapshots.md",
+    "reproduce": "Follow the note: install its exact npm versions, download the pinned Baseline.sol, extract the included audit.mjs, and run node audit.mjs. It compiles the unchanged baseline and official EntryPoint v0.7, executes both batch traces and controls, and asserts all results. pnp check validates the submission envelope only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6A62e7D855FbAca9E752E629B4240e87E630acF3",
+    "contributions": "defioccam, assisted by the Codex coding agent: prior-art inspection, authorization-state analysis, executable compiled-contract reproduction, control checks, and note preparation. Baseline contract and official EntryPoint remain credited to their original authors; no third-party theorem or signature-security result is claimed as original."
+  },
+  "limitations": "Research note; no Lean or six-kernel proof and no EthLib.Execution.Evm refinement. A pure deterministic verifier fixture isolates authorization control flow and does not prove PQ unforgeability. Tests use Shanghai EVM, zero gas prices, no paymaster, and consecutive nonces; no revm/Glamsterdam gas claim. Correct behavior requires a trusted EntryPoint. ECDSA retirement and owner erasure are observed but not proved for arbitrary traces. An epoch-based immediate-revocation design is proposed, not implemented or verified. This does not close the pending W3D node, prove a production exploit, establish an ECDSA-only bypass, or assert bounty eligibility."
+}
