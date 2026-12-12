@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "leanSPHINCS verifier runtime in EVM bytecode: entry prologue, wrong-length revert and both return phases on the credited executor (PRs 198/214)",
+  "claim": "`IvFront.result`, over the pinned EthLib at Fusaka (Osaka EL, EthLib's `.fusaka`) with EthLib's Nat gas meter, on acastellana's credited symbolic executor (PR 214, with PR 198) and our credited keccak step (PR 381) and leanSPHINCS model/executor bridge (PR 367), states four facts about one fixed 7804-byte EVM runtime program `pgR` (the hypertree leanSPHINCS signature verifier, carried as chunked `nat_lit` literals). (1) `front`: from the entry state (pc 0, empty stack and memory, 0 gas) the prologue runs via the executor's `Lead` to pc 182 with the parsed header on the stack (`seedHi cd`, `idxW cd`, `k0 cd`) and the first three message-hash words in memory (`w0 cd`, `w1 cd`, `w2' cd`), charging exactly 258 gas; this is the calldata decode and the start of H_msg. (2) `badlen`: for any calldata whose size is not the valid 7804 bytes (and is below 2^256), a run reaching the length guard ends in EthLib's `runFrame` with error `revert`, empty output and exactly 31 gas spent. (3) `final`: the success return phase, from pc 4137 with the finalized stack and a 66-word memory, runs to pc 4217 returning `res cd b` (the verifier's computed result word) and charging 36 gas. (4) `fail`: the rejection return phase, from pc 4218 with a 10-word stack and a 65- or 66-word memory, runs to pc 4228 returning 0 and charging 16 gas. Each fact is a `Lead`/`runFrame` statement between the executor's evaluated states for the concrete program `pgR`; the proofs decide the executor's segments and compose them with `Lead.seg`/`Lead.trans`, closing on the dependencies' selected theorems. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Search log (2026-12-08): read every open and merged PR of MuncleUscles/pq-evm-blueprints and the merged symbolic-executor chain (PRs 198, 214, 219, 220, acastellana); the executor proves sound symbolic EVM execution for EthLib's runFrame but no PR refines a leanSPHINCS verifier's own bytecode on it. New here: a bytecode refinement of the leanSPHINCS hypertree verifier runtime `pgR` on the credited executor, covering the parts outside the per-layer WOTS+C chain loop (the chain loop is a separate bundle): the calldata decode and H_msg prologue with its exact 258-gas cost, the wrong-length REVERT guard with its exact 31-gas cost, and the two return phases (result and rejection) with their exact 36- and 16-gas costs and the exact pc, stack and memory shapes at each boundary. These frame the chain-loop refinement and establish the runtime's entry and exit behaviour against EthLib's runFrame; they are reusable by any further refinement of this runtime.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/214",
+      "relationship": "Credited (acastellana): the symbolic executor (`srun`, `sstep_sound`, `Lead`, `Lead.seg`, `Lead.trans`, `leadFrame`, `RW`). Imported transitively through PR 381 (a direct dependency) and used: every `Lead`/`runFrame` fact here decides executor segments and composes them with `Lead.seg`/`Lead.trans`, and `leadFrame` gives the runFrame results for `badlen`."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/198",
+      "relationship": "Credited (acastellana): EthLib word-list memory and opcode step lemmas, loaded through PR 214 and used as they are."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/381",
+      "relationship": "Our credited any-length KECCAK256 / REVERT step on this executor. Imported as a dependency; its selected theorem `SpxU.result` is cited at the proof head and its keccak and revert steps underlie the prologue hashing and the length-guard revert."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/367",
+      "relationship": "Our credited leanSPHINCS model / symbolic-executor bridge (`SphEvm.verify_eq_evmAccepts`). Imported as a dependency; its selected theorem is cited at the proof head and it links the runtime's computed result to the leanSPHINCS model."
+    }
+  ],
+  "research_direction": "A self-contained EVM-bytecode refinement of the leanSPHINCS verifier runtime's entry, wrong-length revert and return boundaries on the credited executor.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/214",
+        "title": "A symbolic executor for EVM bytecode proved sound for EthLib",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "The executor this refinement runs on and depends on.",
+        "priority_evidence": "Merged and credited on pq-evm-blueprints before this contribution."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08 the agent refined the leanSPHINCS hypertree verifier runtime to EVM bytecode on the credited executor and proved its entry, length-guard and return phases, with exact gas, as the frame for the chain-loop refinement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leansphincs-evm-entry-length-return.json",
+    "reproduce": "Run `pnp preflight PR_NUMBER --wait` on the pinned 8-library Policy v7 verifier with dependencies PR 381 (keccak step, bundle cf86c25f) and PR 367 (model bridge, bundle a92f0e06) and their closures; the selected theorem is `IvFront.result`, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-381-4ce1e3a93b76-10776e5d029d",
+      "use": "`front` and `badlen` use its any-length KECCAK256 and REVERT steps for the prologue hashing and the length-guard revert; its selected theorem `SpxU.result` is cited at the head of `IvFront.result`. Its transitive dependencies PRs 198 and 214 (the executor) supply `Lead`, `srun`, `Lead.seg`/`Lead.trans` and `leadFrame`, used throughout.",
+      "importance": "The executor and keccak step turn the opcode-level runtime into whole-program `Lead`/`runFrame` facts; without them each phase would have to be run opcode by opcode."
+    },
+    {
+      "id": "pr-367-cf09ebd86f06-e4fea6142a63",
+      "use": "Its selected theorem `SphEvm.verify_eq_evmAccepts` is cited at the head of `IvFront.result`; the model bridge is what the result word `res cd b` is ultimately related to in the downstream stages.",
+      "importance": "Cited at the head of `IvFront.result`; links the runtime's result word to the leanSPHINCS model for the downstream refinement stages. It is not load-bearing inside the four phase lemmas themselves."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the runtime program encoding, the four phase lemmas and their proofs, and this record. The executor and word-list memory model are acastellana's (PRs 214, 198), used through PR 381; the keccak/REVERT step (PR 381) and the model bridge (PR 367) are our earlier credited work, used through the dependencies. EthLib is imported, not modified."
+  },
+  "limitations": "This bundle covers only the entry prologue, the wrong-length revert guard, and the two return phases of the runtime `pgR`; the per-layer WOTS+C chain loop, the ADRS/layer-root glue and the stage composition are separate bundles. The facts are stated for the fixed 7804-byte program at Osaka with EthLib's Nat meter, as the executor requires; they are `Lead`/`runFrame` statements between the executor's evaluated states, not a claim about the leanSPHINCS model's soundness, and no part of the M5 milestone is claimed here."
+}
