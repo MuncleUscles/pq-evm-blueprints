@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib pairing precompiles exact: 0x08 empty succeeds at 45000, 0x0f empty invalid at any gas, 191B priced as 0 pairs",
+  "claim": "For pinned EthLib@7e6e4b91, the two pairing precompiles disagree on empty and short calldata in opposite directions, exactly. The alt_bn128 pairing check at 0x08 (EIP-197, repriced by EIP-1108) charges its floor price first: for every fork, data and gas it fails out-of-gas if and only if the gas is below ecpairingGas, which counts only whole 192-byte pairs, so a 191-byte input is priced as zero pairs; with the price paid it fails on length if and only if the size is not a multiple of 192, and it succeeds if and only if the price is paid, the size is a whole number of pairs and every pair decodes. The empty input therefore succeeds with the word 1 at exactly 45000 gas from Istanbul and 100000 at Byzantium, failing out-of-gas one gas below each. The BLS12-381 pairing check at 0x0f (EIP-2537) checks length first: a size of 0 or not a multiple of 384 is invalid length at every gas, a whole positive number of pairs below 37700 + 32600 per pair fails out-of-gas, and success holds if and only if the length is a whole positive number of pairs, the price is paid and every pair unpads and decodes. Witnesses: empty calldata at 0 gas is out-of-gas at 0x08 and invalid length at 0x0f; empty at 45000 succeeds at 0x08 and is still invalid at 0x0f; 191 bytes at Istanbul flips from out-of-gas at 44999 to invalid length at 45000, while 383 bytes is invalid length at 0x0f at every gas. Through the dispatch table, price quotes some 37700 for the BLS empty input that can never succeed at any gas, while before Pectra 0x0f runs no precompile and has no price at all. EIP-197 makes empty input valid and EIP-2537 requires a positive number of pairs, but neither states the joint frontier: a generic pairing wrapper that assumes empty calldata is rejected, that length is checked before gas, or that a quoted base price is attainable, is wrong on exactly one of the two curves, and a gas estimator that prices short inputs by their byte length overcharges the 191-byte case by a whole pair.",
+  "novelty": "The new content is the joint empty/short-calldata frontier of the two pairing precompiles in one statement: exact alt_bn128 out-of-gas and invalid-length iff classifications, BLS length-first thresholds and success iff, opposite check orders, the floor pricing of a 191-byte input as zero pairs, the empty-input success at 45000/100000 against empty-input invalidity at every gas, and the dispatch-table price of 37700 quoted for a BLS empty input that can never succeed, with the pre-Pectra absence of 0x0f. Upstream AltBn128 and Bls12381.Pairing prove each check separately (ecpairing_eq_ok_iff, ecpairing_empty, bls12Pairing_invalidInputLength) but state no cross-curve dichotomy, no floor-price witness and no price-versus-run divergence for empty input. Open #1051 is the BLS12 pairing padding-before-decode masking taxonomy at 384-byte pairs, not the empty/length/gas frontier or the alt_bn128 side; open #1250 and #1158 are BLS MSM and fixed-gas dispatch, merged #968 and #988 are BLAKE2F and point-evaluation dispatch, and open #1144 is MODEXP dispatch with its own price/run divergence at the Fusaka length cap. Searched pq-evm-blueprints submissions, artifacts and the 200 newest open PR titles on 2026-12-13 for ecpairing, bls12Pairing and pairing: no merged or open empty-input pairing frontier. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/AltBn128.lean",
+      "relationship": "Pinned alt_bn128 precompiles: ecpairing charges ecpairingGas (floor pairs) before the 192-byte length check, empty input valid. No cross-curve frontier stated."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/Pairing.lean",
+      "relationship": "Pinned BLS12-381 pairing: length checked before gas, k positive, 37700 + 32600 per pair. Empty input invalid at every gas; no joint statement with 0x08."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Table.lean",
+      "relationship": "Pinned dispatch table: run and price by address and fork, 0x08 from Byzantium, 0x0f from Pectra. Price quotes the BLS base for empty input without noting it can never succeed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1051",
+      "relationship": "Open: BLS12 pairing 0x0f padding-before-decode masking taxonomy. Padding and decode order inside whole pairs, not empty/short length against gas or the alt_bn128 contrast."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1144",
+      "relationship": "Open: MODEXP 0x05 dispatch taxonomy with Fusaka cap price/run divergence. A different precompile and a length cap, not pairing empty-input semantics."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-197",
+      "relationship": "Normative anchor: pairing input is a whole number of 192-byte pairs, empty input valid, price per pair plus base (EIP-1108 repricing). Does not state the floor pricing of short inputs or the BLS contrast."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2537",
+      "relationship": "Normative anchor: BLS12-381 pairing input is 384*k bytes with k positive, 37700 + 32600*k gas. Does not state that empty input is invalid at every gas while the dispatch price still quotes the base."
+    }
+  ],
+  "research_direction": "Pairing precompile empty/length/gas frontier: 0x08 empty ok at 45000, 0x0f empty invalid, floor pricing",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/AltBn128.lean",
+        "title": "EthLib Execution Evm Precompiles AltBn128",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned ecpairing/ecpairingGas definitions characterized here jointly with Bls12381.Pairing bls12Pairing and the dispatch Table run/price.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 AltBn128, Bls12381.Pairing and Precompiles.Table and pq-evm-blueprints submissions/open PRs on 2026-12-13: upstream proves each pairing check separately, but no submission or open PR states the joint empty/short-calldata frontier, the 191-byte floor pricing, or the quoted 37700 base price for a BLS empty input that can never succeed (open #1051 is BLS padding masking, #1250/#1158 BLS dispatch, #1144 MODEXP)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pairing-empty-length-gas-frontier-exact.json",
+    "reproduce": "Run pnp check research/submissions/pairing-empty-length-gas-frontier-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact joint empty/short-calldata frontier of the EthLib pairing precompiles at pinned EthLib@7e6e4b91: alt_bn128 0x08 charges floor-pair price before length so empty succeeds at 45000 from Istanbul (100000 at Byzantium) and 191 bytes is priced as zero pairs, while BLS12-381 0x0f checks length before gas so empty and 383-byte inputs are invalid at every gas, and the dispatch table still quotes 37700 for the unattainable BLS empty input while 0x0f is absent before Pectra. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib pairing checks and dispatch table: point decoding, curve and subgroup validity inside whole pairs, the pairing product value beyond the empty-input word 1, BLS G1/G2 add/MSM/map precompiles, and call-frame gas forwarding around the precompiles are outside the statement."
+}
