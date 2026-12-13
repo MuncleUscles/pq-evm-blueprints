@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact first-failure taxonomy of EthLib Engine JWT authentication (Jwt.authenticate, EthLib@7e6e4b91)",
+  "claim": "For every secret and every token string, EthLib Engine.Jwt.authenticate, the HS256 JSON Web Token check that guards the Engine API, has exactly nine reachable outcomes with a sharp precedence, each characterized by an iff that lists every earlier stage that must pass. A secret whose size is not 32 bytes fails as secretLength and masks everything. A token that does not split into three period-separated parts fails as compact with the part count. A signature part that does not base64url-decode to the HMAC-SHA-256 tag of the received header and claims fails as signature, whatever the header and claims contain, so the JSON reader only ever sees a token whose tag matches and an unauthenticated header can never steer the algorithm check. Only then do the header stages run in order: a header that is not a JSON object fails as header, a crit member fails as critical before the algorithm is read, a missing or non-string alg fails as algorithm none, and an alg other than HS256 fails as algorithm (some name), each masking the claims. A claims part that is not a JSON object with a numeric iat fails as claims. Otherwise the token authenticates with exactly that iat value. The serialization error is unreachable from authenticate. Client agreement on Engine authentication rests on exactly this precedence: a reader that parses the header or claims before checking the tag, or that reads alg before crit, reports a different first failure than this one on the same token.",
+  "novelty": "Upstream EthLib@7e6e4b91 proves the success direction in EthLib.Engine.Proofs.Jwt: built tokens authenticate and check within 60 seconds (authenticate_build, check_build), and an authenticated token has a 32-byte secret, HS256 algorithm, no crit member and a matching tag (size_eq_of_authenticate, algorithm_eq_of_authenticate, crit_eq_none_of_authenticate, tag_of_authenticate). The complete error taxonomy and its masking precedence, in particular that the signature stage masks every header and claims failure and that crit masks alg, are not stated upstream and do not appear in any of the 760 credited pq-evm-blueprints records or the open research PRs searched, which contain no JWT or Engine authentication result.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Engine/Proofs/Jwt.lean: authenticate_build, check_build, algorithm_eq_of_authenticate, crit_eq_none_of_authenticate, tag_of_authenticate",
+      "relationship": "Upstream success-direction and authenticated-token facts for the same entry point; this result adds the complete first-failure taxonomy with masking precedence over the pinned definitions."
+    },
+    {
+      "reference": "RFC 7515 section 5.2 (JWS validation steps), RFC 7518 section 3.2 (HS256), RFC 7519 section 7.2 (JWT validation)",
+      "relationship": "Normative validation order and algorithm rules; the taxonomy makes exact how the pinned reader orders the tag check before header and claims parsing, which section 5.2 permits where no step needs the output of another."
+    }
+  ],
+  "research_direction": "Exact first-failure taxonomies of small EthLib networking and execution-layer decoder entry points at the pinned commit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Engine/Jwt.lean",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91, Engine JWT authentication",
+        "relationship": "Pinned definitions of authenticate, issuedAt, algorithm, parts and objectFields whose error taxonomy is proved here.",
+        "priority_evidence": "The definitions and upstream success-direction proofs predate this work and are credited to EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc7515#section-5.2",
+        "title": "RFC 7515 section 5.2, validating a JWS",
+        "relationship": "Normative validation steps, including the crit rule of section 4.1.11 and permission to reorder steps that do not depend on each other.",
+        "priority_evidence": "The specification long predates this work; only the machine-checked taxonomy over the pinned model is claimed.",
+        "authors": [
+          "M. Jones",
+          "J. Bradley",
+          "N. Sakimura"
+        ]
+      }
+    ],
+    "discovery_basis": "Read the pinned Jwt source and upstream Proofs/Jwt theorems; searched all 760 credited pq-evm-blueprints records (pnp list pages) and open research PR titles plus GitHub search for jwt and engine auth (zero hits) before choosing the target."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-jwt-authenticate-taxonomy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-jwt-authenticate-taxonomy.json --lean, or hosted pnp preflight on the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x115A0935BAEbf6B0F2A3B6A844A78Ce294C547D8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedupe search across credited and open records, stated the nine-outcome taxonomy with masking precedence, and wrote the Lean proof by case analysis on each validation stage in order."
+  },
+  "limitations": "Characterizes authenticate only; the 60-second clock test in check and the token builder build keep their upstream characterizations, and the JSON and base64url readers enter only through objectFields and Base64.decode outcomes, whose own taxonomies are separate. The success clause overlaps upstream authenticated-token facts and is included to close the taxonomy."
+}
