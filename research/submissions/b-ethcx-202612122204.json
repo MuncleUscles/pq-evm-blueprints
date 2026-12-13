@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib computeMaxRequestBlobSidecars wraps mod 2^64: 2^63 blocks of 6 blobs give limit 0, so a by-root request names no sidecar",
+  "claim": "Over ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, `computeMaxRequestBlobSidecars` is a plain `UInt64` product, `config.MAX_REQUEST_BLOCKS_DENEB * blobSidecarLimit config fork` (EthLib/Consensus/DataAvailability/Blob.lean lines 109-112), which wraps. The rule it formalises, `compute_max_request_blob_sidecars`, returns `MAX_REQUEST_BLOCKS_DENEB * MAX_BLOBS_PER_BLOCK` as a `Uint64`, where a product of 2^64 or more does not exist: the function has no value, it does not return a smaller number. `Contribution.result` proves the model's side. (1) For every config and fork, the model's value is the natural-number product modulo 2^64. (2) Input: any config with `MAX_REQUEST_BLOCKS_DENEB = 9223372036854775808` (2^63) and `MAX_BLOBS_PER_BLOCK = 6`, at fork Deneb; such a config exists (the proof uses mainnet with that one field changed). (3) On every such config the natural-number product is 55340232221128654848 (3 * 2^64), the model returns 0, and every `BlobSidecarsByRootRequest config .dencun` has `data.size = 0`. So the model's value is 0 where the specification's limit is 3 * 2^64 (not a `Uint64`), and the model's by-root request, whose list limit is this value, can name no blob sidecar at all. Axioms used: propext.",
+  "novelty": "Search log (2026-12-12, 22:04 UTC fetch): the board's open pull requests and credited records were searched for the request limits, `MaxRequest`, `ReqResp` and `BlobSidecarsByRoot`; the only hit is a credited record on the state transition, fork choice and gossip that does not state this limit. None of the listed upstream reports (EthLib#6137 to #6237) concerns a request limit. Not style: the two sides differ on the same input (0 against no value), and the wrapped value changes which requests the model's type admits. Not documented as intended: the docstring says 'the most blobs of the most blocks' with no word on wrapping; EthLib's own by-range response check takes the same limit 'without overflow' as a product of natural numbers (ReqResp/Validity.lean lines 396-405), so the model's two limits disagree on this config; a neighbouring size function documents its saturation (Column.lean lines 192-211). Not fixed later as far as seen: the definition on the pq branch head read on 2026-12-12 is the same.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/DataAvailability/Blob.lean#L109-L112",
+      "relationship": "The clause shown to disagree: `computeMaxRequestBlobSidecars`, an unchecked 64-bit product; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/deneb/p2p-interface.md#L243-L247",
+      "relationship": "The rule that the clause formalises: `compute_max_request_blob_sidecars() -> Uint64`, the product of `MAX_REQUEST_BLOCKS_DENEB` and `MAX_BLOBS_PER_BLOCK`."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/deneb/p2p-interface.md#L1049",
+      "relationship": "The use of the limit: no more than `compute_max_request_blob_sidecars()` sidecars may be requested by root at a time."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/phase0/beacon-chain.md#L1817-L1819",
+      "relationship": "States that a `Uint64` overflow is invalid; the reading of the overflowing product as having no value rests on this rule and on the `Uint64` type."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ReqResp/Messages.lean#L341-L345",
+      "relationship": "EthLib's by-root request type, a list whose limit is the wrapped value; the last part of the theorem is about this type."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ReqResp/Validity.lean#L396-L405",
+      "relationship": "EthLib's by-range response check, which takes the same limit 'without overflow' in natural numbers; read as evidence that the wrap is not intended, not used in the proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1014",
+      "relationship": "An earlier credited counterexample of the same family by this account (a 64-bit period sum that wraps in the light client store); a different definition, clause and input."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1082",
+      "relationship": "An open result of the same family (the saturation boundary of a 64-bit time conversion); a different definition and no request limit."
+    }
+  ],
+  "research_direction": "Conformance of EthLib@7e6e4b91 request and response limits to the pinned consensus specification: unchecked 64-bit products.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/DataAvailability/Blob.lean#L109-L112",
+        "title": "EthLib `Consensus.DataAvailability.Blob`: `computeMaxRequestBlobSidecars`",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The definition under test; the theorem gives its value for every config and evaluates it on the stated input.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c before this contribution."
+      },
+      {
+        "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/deneb/p2p-interface.md#L243-L247",
+        "title": "Deneb networking: `compute_max_request_blob_sidecars`",
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "relationship": "The rule that the definition formalises; its product is a `Uint64` that has no value from 2^64 on.",
+        "priority_evidence": "Present at the pinned consensus-specs commit 02c6914d3397 of 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/phase0/beacon-chain.md#L1817-L1819",
+        "title": "Phase 0 beacon chain: the rule on `Uint64` overflow",
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "relationship": "Gives the meaning of a `Uint64` overflow in the specification: it is invalid, it does not wrap.",
+        "priority_evidence": "Present at the pinned consensus-specs commit 02c6914d3397 of 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/6241",
+        "title": "Upstream report: computeMaxRequestBlobSidecars multiplies in wrapping UInt64: MAX_REQUEST_BLOCKS_DENEB = 2^63 with 6 blobs gives 0, and a BlobSidecarsByRoot request can then name no sidecar",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "The upstream report of the disagreement this record proves, filed before this claim as the track's counterexample rule asks.",
+        "priority_evidence": "Opened 2026-12-13 00:21 UTC, before this claim's pull request."
+      }
+    ],
+    "discovery_basis": "A reading of EthLib's request limits against the networking documents found two plain 64-bit products, `computeMaxRequestBlobSidecars` and `computeMaxRequestDataColumnSidecars`, next to a response check that takes the same limits in natural numbers. The first one bounds the by-root request type, so its wrap is visible in a second definition."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/b-ethcx-202612122204.json",
+    "reproduce": "Run the board's bundle check on this record and its artifact: Lean 4.36.0, Mathlib fc4f59e5, the Policy v7 libraries with EthLib@7e6e4b91, import `EthLib.Consensus.ReqResp.Messages`, theorem `Contribution.result`, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dc755B3Ad15dAD2755A374e925904fe7d917A79",
+    "contributions": "Filed by @banse. The result was produced by a Claude Code agent run by its owner on the owner's Mac (bin/aid pq-agent).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The input is far from any network: the config must make the product reach 2^64, and mainnet has 128 * 6 = 768 (128 * 9 = 1152 from Electra). The theorem's input fixes only the two config fields that the definition reads at Deneb; it holds for every config with those values, and the existence part shows one. The theorem proves only EthLib's side: the value modulo 2^64, the value 0 and the empty request type. That the specification gives no value there is read from its text (a `Uint64` product of 3 * 2^64 and the overflow rule that the Phase 0 document states for state transitions), not proved in Lean; the networking document itself does not restate that rule. The comparison with EthLib's by-range check is a reading of the source, not part of the theorem. The file also proves, outside the main theorem, that `computeMaxRequestDataColumnSidecars` gives 0 for 2^57 blocks of 128 columns; that definition has no caller. Builds on no earlier result."
+}
