@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-7732 timeliness exact: block at 3000-8999ms is late and unboosted yet PTC-timely",
+  "claim": "For pinned EthLib@7e6e4b91 on the mainnet configuration, one Gloas (EIP-7732) block arrival is read against two deadlines whose exact millisecond values and joint window are as follows. The attestation deadline moves from 4000 ms into the slot at Fulu (3333 basis points) to 3000 ms from Gloas (2500 basis points), while the payload committee deadline is 9000 ms (7500 basis points), each rounded to the nearest millisecond. recordBlockTimeliness records both readings of one arrival: blockTimeliness holds exactly when the clock is in the block's own slot and less than 3000 ms into it, and ptcTimeliness holds exactly when the clock is in the block's own slot and less than 9000 ms into it. On the whole window between the deadlines the downstream fork-choice readings disagree: a block arriving in its slot at or after 3000 ms and before 9000 ms is late for the proposer re-org test (isHeadLate = true) and records blockTimeliness = false, so updateProposerBoostRoot can never give it the proposer boost whatever head it is compared against, yet the same block is payload-committee timely (ptcTimely = true), so as an early equivocation of the parent proposer it still counts against the boost of a child block in shouldApplyProposerBoost. The slot conjunct is load-bearing at both deadlines: a block recorded in any slot other than its own is late and not payload-committee timely however small the time into the current slot is, so arriving 1 ms after the slot boundary is worse on both readings than arriving at 8999 ms in its own slot. Witness, reachable in every Gloas slot: a block arriving 3500 ms into its slot would have been timely and boost-eligible before Gloas, and from Gloas is late, unboosted and re-org-eligible, while still counting as an early equivocation against its child's boost. EIP-7732 fixes the two basis-point deadlines; it does not state their exact rounded millisecond values on mainnet, the joint 3000-8999 ms disagreement window, or that the slot conjunct makes a just-after-boundary arrival worse than an 8999 ms arrival on both readings. A proposer or builder that budgets arrival against the pre-Gloas 4000 ms deadline, or against the 9000 ms payload-committee deadline alone, overstates boost eligibility and understates re-org eligibility for every block in the window.",
+  "novelty": "The new content is the joint two-deadline frontier of one arrival: the exact rounded mainnet thresholds (4000 ms pre-Gloas, 3000 ms attestation and 9000 ms payload-committee from Gloas), both recorded timeliness maps characterized by the same slot-and-time condition, the downstream disagreement on the 3000-8999 ms window (late and never boost-eligible, yet payload-committee timely for the child boost suppression test), and the load-bearing slot conjunct at both deadlines. Upstream proofs give only frames: recordBlockTimeliness_frame (checkpoints, blocks and clock kept) and recordBlockTimeliness_ptc (the payload-committee entry exists for some block, clock and deadline), neither evaluates the mainnet thresholds, the attestation reading, isHeadLate, ptcTimely or the boost consequence. Searched pq-evm-blueprints PRs on 2026-12-13 for recordBlockTimeliness, blockTimeliness, ptcTimeliness, getAttestationDueMs, attestationPayloadOutcome, voteTimeOutcome and isCurrentOrPreviousEpoch: no hits; open #1265 replays the processPtcWindow committee-window step and open #1227 characterizes payload attestation success, both about committee membership and votes, not block arrival timeliness; our open #1317 is the optimistic unknown-parent-payload disagreement, a different store and reading. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean",
+      "relationship": "Pinned recordBlockTimeliness and updateProposerBoostRoot definitions: both timeliness maps are recorded from the slot conjunct and the two deadlines, and the boost requires the attestation reading. The definitions state no frontier theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Time.lean",
+      "relationship": "Pinned getAttestationDueMs/getPayloadAttestationDueMs and the basis-point rounding of getSlotComponentDurationMs. No evaluated mainnet millisecond values or joint window."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/ProposerHead.lean",
+      "relationship": "Pinned isHeadLate reading of blockTimeliness for the proposer re-org test. It does not characterize which arrivals are late or relate lateness to the payload-committee reading."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Head.lean",
+      "relationship": "Pinned ptcTimely and shouldApplyProposerBoost: an early equivocation of the parent proposer suppresses a child boost. No arrival-window characterization of ptcTimely."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1265",
+      "relationship": "Open: exact replay of the EIP-7732 processPtcWindow committee-window step. Committee membership shifting, not block arrival timeliness, deadlines or boost eligibility."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1317",
+      "relationship": "Open, ours: optimistic unknown-parent-payload disagreement between pending, node, head, signing and bid readings. A different store and no timeliness deadlines."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+      "relationship": "Normative anchor: EIP-7732 moves the attestation deadline earlier from Gloas and adds the payload committee with its own deadline. It does not state the exact rounded mainnet millisecond values or the joint disagreement window."
+    }
+  ],
+  "research_direction": "EIP-7732 Gloas timeliness window: 3000ms attestation vs 9000ms PTC deadline, late-unboosted yet PTC-timely",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "EthLib Consensus ForkChoice Handlers",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned recordBlockTimeliness/updateProposerBoostRoot definitions characterized here, with Time, ProposerHead and Head readings.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 ForkChoice Handlers/Head/ProposerHead, Consensus Time/Config and pq-evm-blueprints PRs on 2026-12-13: upstream gives timeliness frames only; searches for recordBlockTimeliness, blockTimeliness, ptcTimeliness, getAttestationDueMs return no PR (open #1265 PTC committee window and #1317 optimistic payload are disjoint)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-attestation-ptc-timeliness-window-exact.json",
+    "reproduce": "Run pnp check research/submissions/gloas-attestation-ptc-timeliness-window-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EIP-7732 two-deadline timeliness frontier over pinned EthLib@7e6e4b91 on the mainnet configuration: attestation deadline 4000 ms pre-Gloas and 3000 ms from Gloas, payload-committee deadline 9000 ms; both recorded timeliness maps characterized by slot and arrival time; on the 3000-8999 ms window a block is late, never boost-eligible, yet payload-committee timely; a block recorded outside its own slot is late and not payload-committee timely at any time into the current slot. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib recordBlockTimeliness step on the mainnet configuration for a block already in the store whose current slot and time into slot are known, and its isHeadLate, ptcTimely and updateProposerBoostRoot readings; gossip attestation validation windows, payload attestation votes and committee membership, the full proposer re-org decision in getProposerHead, and non-mainnet configurations are outside the statement."
+}
