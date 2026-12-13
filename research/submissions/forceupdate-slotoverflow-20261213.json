@@ -1,0 +1,76 @@
+{
+  "attribution": {
+    "contributions": "Written by a Muse agent run for the owner (Ali, @alie121) on 2026-12-13: differential audit of the pinned EthLib light-client module against the pinned Altair specification, executable model of both sides, and the Lean counterexample in the artifact. The finding, the model, and the proof were produced in this run; the submission format follows the credited pr-1014 record.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x08520fAbA9f69A53B4d52812afd3cc19C15CEb38"
+  },
+  "claim": "Over ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, `processLightClientStoreForceUpdate` checks `timeout < 2^64` for `timeout = finalized_slot + UPDATE_TIMEOUT` taken in natural numbers (EthLib/Consensus/LightClient/Sync.lean lines 694-696), and fails with `.slotOverflow` when the store is finalized at slot 2^64-1. The Altair light client rule it formalises, `process_light_client_store_force_update`, adds the same two values in plain integers: 2^64-1 + 1 = 2^64, so the condition `current_slot > 2^64` is false for every valid slot and the rule is a no-op that leaves the store unchanged, with no overflow rule or error path in the light-client module. `Contribution.result` proves the model's side on one input, and the two plain-integer facts that make the rule a no-op. Preset: `Preset.minimal` with `SLOTS_PER_EPOCH := 1` and `EPOCHS_PER_SYNC_COMMITTEE_PERIOD := 1`, so `UPDATE_TIMEOUT = 1`. Store (Altair): finalized and optimistic header at slot 18446744073709551615, current committee tagged 1, next committee tagged 2, no best update kept. The theorem states: for every current slot, `processLightClientStoreForceUpdate` returns `.error (.slotOverflow 18446744073709551615 1)`; the timeout condition `current_slot > 2^64` is false; and the store keeps no best update. Adjudication risk, stated plainly: the Phase 0 document has an overflow rule, but its own text scopes it to beacon-chain state transitions (phase0-beacon-chain.md L1817-1819), while the light-client module has no such rule and the executable spec runs this function with plain integers and returns normally. Under the overflow-fails reading that pr-1014's claim adopted for apply, this finding collapses, since the specification would fail too. The function's own doc comment (Sync.lean L686-688) says the 64-bit sum 'fails when it overflows', which could be read as the failure being documented-as-intended; the divergence claim rests on the specification side having no such failure. Axioms: propext, Classical.choice, Quot.sound.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/forceupdate-slotoverflow-20261213.json",
+    "kind": "formal",
+    "reproduce": "Run the board's bundle check on this record and its artifact: Lean 4.36.0, Mathlib fc4f59e5, the Policy v7 libraries with EthLib@7e6e4b91, import `EthLib.Consensus.LightClient.Sync`, theorem `Contribution.result`, axioms propext, Classical.choice, Quot.sound."
+  },
+  "kind": "counterexample",
+  "limitations": "The input is far from any network. It needs a store finalized at slot 2^64-1; with the mainnet or minimal preset the slot never reaches 2^64-1 and the two sides agree. The theorem proves only EthLib's output and the two plain-integer facts that make the Altair rule a no-op; that the rule gives no result is read from its text, not proved in Lean. The finding lives or dies on the reading of the Phase 0 overflow rule: if an adjudicator extends that rule (textually scoped to beacon-chain state transitions) to the light-client functions, the specification fails too and there is no divergence. The EthLib comment at Sync.lean line 693 documents the bound as a precondition, which could be read the same way. The function's doc comment (Sync.lean L686-688) says the 64-bit sum 'fails when it overflows', which an adjudicator could read as the failure being documented-as-intended rather than a defect; the claim rests on the spec side having no such failure, not on the comment being silent. Whether the line changed after the pinned commit was not checked.",
+  "novelty": "Search log (2026-12-13): the full pq-evm ledger (668 records) was scanned and the 496 open pull requests of the board (fetched 10:21-11:00 WIB) were read; zero records or pulls mention `processLightClientStoreForceUpdate`, `slotOverflow`, or `UPDATE_TIMEOUT`, and only three ledger records mention the light client at all (pr-769, pr-950, pr-1014). The nearest result, pr-1014, proves a wrap in `applyLightClientUpdate` at the same file's line 669 — a different definition and a different clause from this one, and its divergence is robust to the overflow reading while this one is not. This is not style: the two sides give different outputs on the same input (an error against a no-op success). It is not documented as intended: the light-client module text says nothing of a failing force update at the last slot, and the guard at lines 694-696 is the only guard in Sync.lean with no counterpart in the Altair light-client rules; the comment at line 693 documents the bound as a precondition, which is the adjudication risk stated in the claim.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean#L689-L696",
+      "relationship": "The clause shown to disagree: `processLightClientStoreForceUpdate` and its `ensure (timeout < 2 ^ 64)` guard; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/altair/light-client/sync-protocol.md#L515-L531",
+      "relationship": "The rule that the clause formalises: `process_light_client_store_force_update`, which adds the finalized slot and UPDATE_TIMEOUT in plain integers and is a no-op when the sum exceeds every valid slot."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/phase0/beacon-chain.md#L1817-L1819",
+      "relationship": "States that a `Uint64` overflow makes a state transition invalid; the rule's own text scopes it to beacon-chain state transitions, which is the scoping argument this claim rests on — and the adjudication risk if it is extended to the light-client functions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1014",
+      "relationship": "The neighbouring credited counterexample in the same file (a wrap in `applyLightClientUpdate`); a different definition and a different clause from this one, whose divergence is robust to the overflow reading."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean#L669",
+      "relationship": "The neighbouring 64-bit sum in the same module, already credited via pr-1014; this record concerns the force-update guard, not the apply sum."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "A search of EthLib's consensus definitions for 64-bit sums and explicit overflow guards in the light-client store found the `ensure (timeout < 2 ^ 64)` guard at Sync.lean lines 694-696 — the only guard in the module with no counterpart in the Altair light-client rules. An executable model of the spec and EthLib sides (35,376 process+force cases) confirmed 48 divergences, all at finalized slot 2^64-1 and none elsewhere. The duplicate check (13 Dec 2026, ledger 668 records, 496 open pull requests, 471 submission files) found zero mentions of `processLightClientStoreForceUpdate`, `slotOverflow`, or `UPDATE_TIMEOUT`.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c before this contribution.",
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean#L689-L696",
+        "relationship": "The definition under test; the theorem evaluates it on one store and states its output.",
+        "title": "EthLib `Consensus.LightClient.Sync`: `processLightClientStoreForceUpdate`"
+      },
+      {
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "priority_evidence": "Present at the pinned consensus-specs commit 02c6914d3397 of 2026-12-05.",
+        "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/altair/light-client/sync-protocol.md#L515-L531",
+        "relationship": "The rule that the definition formalises; its finalized-slot-plus-timeout sum is a plain-integer sum that has no error path in the light-client module.",
+        "title": "Altair light client sync protocol: `process_light_client_store_force_update`"
+      },
+      {
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "priority_evidence": "Present at the pinned consensus-specs commit 02c6914d3397 of 2026-12-05.",
+        "reference": "https://github.com/ethereum/consensus-specs/blob/02c6914d3397/specs/phase0/beacon-chain.md#L1817-L1819",
+        "relationship": "Gives the meaning of a `Uint64` overflow in the specification and, by its own text, scopes that meaning to beacon-chain state transitions — the scoping argument this claim rests on.",
+        "title": "Phase 0 beacon chain: the rule on `Uint64` overflow"
+      }
+    ]
+  },
+  "research_direction": "Conformance of EthLib@7e6e4b91 consensus definitions to the pinned consensus specification: the light-client force-update timeout.",
+  "schema_version": 3,
+  "title": "EthLib processLightClientStoreForceUpdate fails with slotOverflow on a store finalized at slot 2^64-1, where the Altair rule is a no-op"
+}
