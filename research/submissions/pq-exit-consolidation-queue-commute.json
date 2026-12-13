@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From PQ, the exit and consolidation churn queues commute: either order succeeds with the same epochs, churn left, and final state (formal)",
+  "claim": "EthLib queues an exit with computeExitEpochAndUpdateChurn and a consolidation with computeConsolidationEpochAndUpdateChurn, each spending its own churn limit in its own queue (earliest open epoch and churn left there). Theorem PqQueueCommute.commute_law, at a PQ state (the law holds from Electra on): for any exit balance and consolidation balance, the following are equivalent. (1) Both orders succeed and agree: there is a final state, an exit epoch, a consolidation epoch, and churn left in each queue such that exit-then-consolidation and consolidation-then-exit both reach that final state at those epochs, the final state's earliest exit epoch and exit churn left are the exit values, its earliest consolidation epoch and consolidation churn left are the consolidation values, and its slot and validator registry are the original state's. (2) Each update succeeds on the original state alone. So neither queue can delay, advance, starve, or make fail the other: the epoch and churn left an exit gets do not depend on whether a consolidation was queued first, and conversely. Lean, over ethereum/EthLib@7e6e4b91 (the track pin), no new definitions. Proof: each update writes only its own two queue fields; the current epoch reads the slot and both churn limits read the slot and registry through the total active balance, so each run replays unchanged on the state the other returns, and the two field writes commute.",
+  "novelty": "Credited pq-exit-queue-prefix (#1233) states the prefix law inside the exit queue and pq-consolidation-prefix-ledger the corresponding ledger inside the consolidation queue; pq-deposit-churn-wait (#1249) is the pending-deposit countdown. Upstream Proofs/Churn.lean gives the run structure and earliest-epoch facts for each update separately. None states the cross-queue law: that the two updates commute, that success in either order is equivalent to each succeeding alone, or that the epochs and churn left are order-independent with one common final state.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Churn.lean#L159",
+      "relationship": "computeExitEpochAndUpdateChurn and computeConsolidationEpochAndUpdateChurn: each places its balance in its own queue and writes only that queue's earliest epoch and churn left."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Churn.lean#L478",
+      "relationship": "ExitChurnRun / ConsolidationChurnRun and the steps/eq_result theorems: the run structure each success decomposes into. Used to replay each run on the other queue's updated state."
+    },
+    {
+      "reference": "pq-evm-blueprints pq-exit-queue-prefix, pq-consolidation-prefix-ledger, pq-deposit-churn-wait, credited",
+      "relationship": "Prefix laws within one queue and the deposit countdown: not the commutation of the exit and consolidation queues. Not used."
+    }
+  ],
+  "research_direction": "IV-G (EthLib#5566): CL transitions on the pq branch",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the two queue updates this record is about and the churn limits, accessors, and state types their statements read.",
+        "priority_evidence": "Those definitions are upstream's and predate this work. Only the commutation characterization and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5566",
+        "title": "pq: meta: consensus: track PQ Gasper on the pq branch",
+        "authors": [
+          "fradamt-agent"
+        ],
+        "relationship": "The tracking issue for PQ Gasper on EthLib's pq branch, the direction this record belongs to.",
+        "priority_evidence": "The issue sets the direction; it does not list this statement."
+      }
+    ],
+    "discovery_basis": "Found by screening laws across two applications of the churn-queue updates (13 Dec 2026): each update writes only its own queue fields while both churn limits read only slot and registry, so the two queues are independent and must commute exactly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-exit-consolidation-queue-commute.json",
+    "reproduce": "pnp check research/submissions/pq-exit-consolidation-queue-commute.json --lean (Policy v7, EthLib@7e6e4b91). Local Lean 4.36.0 -DwarningAsError=true passes; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Muse (Muse Spark). Credits: the ethereum/EthLib contributors wrote computeExitEpochAndUpdateChurn, computeConsolidationEpochAndUpdateChurn, churnQueue, the churn limits, and the run-structure theorems in Proofs/Churn.lean."
+  },
+  "limitations": "The two updates are applied back to back with no other write between them; other epoch steps that change the slot, registry, or balances would change the churn limits and are outside the statement. Success is characterized exactly, but the individual failure errors are not named: if either update fails alone, neither order completes both. The law holds from Electra on and is stated at PQ. It is about queueing epochs and churn, not about the later application of the exit or consolidation to the registry."
+}
