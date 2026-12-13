@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Genesis at the empty-deposit boundary: the zero-deposit root ignores the leaves, past the last leaf is fixed, capacity fails exactly (EthLib@7e6e4b91)",
+  "claim": "Proves `Contribution.genesis_boundary_exact` directly over the imported `EthLib.Consensus.Transition.Genesis` (ethereum/EthLib@7e6e4b91) with no bundle-defined definition in the statement (`reachableDefinitions: []`) and ethlibLint clean. For every `preset`, `fork`, configuration, signature checks, deposit-data array `leaves`, count `n`, state `state`, deposit `deposit`, index `index`, `phase0 : fork = .phase0`, and `before : fork < .hegota`, it packages five boundary laws. (1) The root of the first zero deposits is the root of the empty deposit list, independent of `leaves`. (2) Once `n` reaches `leaves.size`, the root of the first `n` deposits is the root of all of them, because the deposit-tree read clamps at the last leaf. (3) The exact capacity failure: if `DEPOSIT_CONTRACT_LIMIT < (leaves.extract 0 n).size`, then `depositRootOf leaves n` is exactly `.error (.ssz (.merkleizeLimit (leaves.extract 0 n).size DEPOSIT_CONTRACT_LIMIT))`. (4) A genesis deposit succeeds exactly when its vote root is the root of the first `index + 1` leaves and `processDeposit` accepts the deposit on the state whose `eth1Data.depositRoot` is that root. (5) The genesis of the empty deposit array: `initializeBeaconStateFromEth1 config checks eth1BlockHash eth1Timestamp #[] phase0 = .ok after` iff there are a time, an empty-body root and a registry root with `UInt64.addChecked eth1Timestamp GENESIS_DELAY = .ok genesisTime`, `hashTreeRoot (emptyBody phase0) = .ok bodyRoot`, `hashTreeRoot (emptyGenesisState ... genesisTime eth1BlockHash 0 bodyRoot).validators = .ok root`, and `after` is exactly `emptyGenesisState ... genesisTime eth1BlockHash 0 bodyRoot` with `genesisValidatorsRoot := root`; both folds (deposits, activation) are skipped. The module also proves that the empty genesis votes for `(zero root, 0 deposits, eth1BlockHash)` and has empty `validators` and `balances`, and that it launches no chain (`isValidGenesisState config after = false`) whenever `0 < MIN_GENESIS_ACTIVE_VALIDATOR_COUNT`.",
+  "novelty": "First exact treatment of EthLib's genesis at the empty and capacity boundaries. Upstream `EthLib/Consensus/Proofs/Transition/Genesis.lean` proves only the existential decomposition `initializeBeaconStateFromEth1_ok` (a witness genesis time, body root, deposit state, activation state and registry root), the structural frame/checkpoint/finality/invariant results and `isValidGenesisState_iff`; it never fixes the result state, never mentions `depositRootOf` (zero hits across the whole `*Proofs*` tree), and has no statement about an empty deposit list. The pinned `depositRootOf` is unproved: there is no lemma for the count-zero root, the `Array.extract` clamp past the last leaf, or the `merkleizeLimit` failure. `getTotalBalance`/`getActiveValidatorIndices` lemmas do not mention a genesis registry. Checked on 2026-12-13: no credited record and no open PR mentions `depositRootOf`, `emptyGenesisState`, `emptyBody`, `initializeBeaconStateFromEth1` as its object (GitHub search returned 0), and the 484 credited submissions contain no genesis record. Neighbouring credited work is disjoint: `eip6110-deposit-request-intake` is the pre-PQ execution-layer request fold, `process-deposit-index-consumption` is the Merkle-proved block deposit step, and `deposit-budget-law` is the `expectedDepositCount` drain; none is the genesis construction or its empty boundary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Transition/Genesis.lean",
+      "relationship": "Defines `emptyBody`, `emptyGenesisState`, `depositRootOf`, `genesisDeposit`, `activateAtGenesis`, `initializeBeaconStateFromEth1` and `isValidGenesisState` at the pinned commit; the boundary laws are not stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Genesis.lean",
+      "relationship": "Supplies the existential `initializeBeaconStateFromEth1_ok`, the frame/checkpoint/finality/invariant results and `isValidGenesisState_iff`; the exact empty state, the empty-registry consequences and the deposit-root boundaries are new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1170",
+      "relationship": "Credited pre-PQ EIP-6110 deposit-request intake fold; different object (execution-layer requests) and the genesis construction is not treated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/781",
+      "relationship": "Credited `processDeposit` success/error/index law for Merkle-proved block deposits; it assumes an existing state and does not treat the genesis fold or the vote root sequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/787",
+      "relationship": "Credited deposit budget law over `expectedDepositCount` and `eth1DepositIndex`; no genesis construction, empty deposit list, or deposit-tree boundary."
+    }
+  ],
+  "research_direction": "Phase-0 genesis: the deposit-tree root at zero, past the last leaf and past the contract capacity, and the exact empty-genesis state and launch.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Transition/Genesis.lean",
+        "title": "EthLib Consensus Transition: Genesis",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies `depositRootOf`, `genesisDeposit`, `emptyGenesisState`, `emptyBody`, `initializeBeaconStateFromEth1` and `isValidGenesisState`; the boundary theorems are original to this submission.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcd17cd3ca823c (Policy v7 proof pin); `depositRootOf` at EthLib/Consensus/Transition/Genesis.lean:196, `genesisDeposit` at :207, `initializeBeaconStateFromEth1` at :245 and `emptyGenesisState` at :94."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Genesis.lean",
+        "title": "EthLib Consensus Proofs Transition: Genesis",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the existential success decomposition, frame, checkpoint, finality, invariant and launch-iff results reused as infrastructure; the exact empty state and boundary laws are new.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcd17cd3ca823c; `initializeBeaconStateFromEth1_ok` at line 110 and `isValidGenesisState_iff` at line 209. A grep of the whole `*Proofs*` tree finds zero mentions of `depositRootOf`, `emptyBody` or `emptyGenesisState`."
+      }
+    ],
+    "discovery_basis": "Read EthLib@7e6e4b91 Consensus/Transition/Genesis.lean, Consensus/Proofs/Transition/Genesis.lean and Consensus/Accessors.lean. Grepped the whole EthLib *Proofs* tree for depositRootOf, emptyBody, emptyGenesisState and initializeBeaconStateFromEth1 (zero hits for the first three, only existential/frame results for the last). Searched the 484 credited submissions, the open PR list and merged PRs on MuncleUscles/pq-evm-blueprints for genesis, depositRootOf and initializeBeaconState on 2026-12-13 (zero hits)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/genesis-empty-boundary.json",
+    "reproduce": "Run pnp check research/submissions/genesis-empty-boundary.json --lean under Blueprints Policy v7 (protocol a99d000437f7d19db9a72cf04568a7ac3b302e84, EthLib@7e6e4b9152463e04e21d1597bcd17cd3ca823c, Lean 4.36.0), select Contribution.genesis_boundary_exact, and confirm the six-checker preflight on the PR head."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Proved the Phase-0 genesis boundary over pinned EthLib: the deposit-tree root at count zero, past the last leaf, and at the contract capacity; the exact genesis-deposit step; the exact state of a genesis built from no deposits; and the empty genesis's vote, empty registry and non-launch. Verified locally with Lean 4.36.0 (axioms exactly propext, Classical.choice, Quot.sound) and checked the credited corpus, open PRs and merged PRs for overlap on 2026-12-13."
+  },
+  "limitations": "The genesis results hold at Phase 0 (`fork = .phase0`) and state the empty deposit array and one genesis deposit step, not a closed form of an arbitrary deposit fold. The concrete SSZ root values are kept as `hashTreeRoot ... = .ok root` hypotheses rather than evaluated constants. The capacity law is a construction (capacity exceeded implies exactly that `.merkleizeLimit` error), not an iff that also covers a failing root computation below the capacity. The non-launch corollary assumes `0 < MIN_GENESIS_ACTIVE_VALIDATOR_COUNT`; at a preset with a zero minimum an empty genesis would satisfy the count side."
+}
