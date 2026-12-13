@@ -1,0 +1,73 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BLS12-381 fixed-gas dispatch (0x0b, 0x0d, 0x10, 0x11): Pectra gate, padding-before-decode masking, exact ok/error spectra (EthLib@7e6e4b91)",
+  "claim": "Dispatch-level exact characterization of the four fixed-gas EIP-2537 BLS12-381 precompiles at addresses 0x0b (G1ADD), 0x0d (G2ADD), 0x10 (MAP_FP_TO_G1), and 0x11 (MAP_FP2_TO_G2) in pinned EthLib@7e6e4b91 (`Precompiles.isPrecompile`, `Precompiles.price`, and `Precompiles.run` over `EthLib.Execution.Evm.Precompiles.Table`) across every fork, call data, and gas limit. Selected theorem `Bls12381FixedDispatch.bls12381_fixed_dispatch` (zero custom definitions in the statement, imports only `EthLib.Execution.Evm.Precompiles.Table`, axioms `propext`, `Classical.choice`, `Quot.sound`) proves: (1) Pectra fork activation: `isPrecompile fork a = true` iff `Fork.pectra <= fork` for all four addresses; (2) data-independent fixed prices 375 (0x0b), 600 (0x0d), 5500 (0x10), and 23800 (0x11) from Pectra, and `none` before Pectra; (3) pre-Pectra `run` is `none` for all four addresses; (4) from Pectra: length-before-gas error precedence (`invalidInputLength` at every gas on wrong length, `outOfGas` on exact length below fixed price), cross-half padding-before-decode precedence for the three multi-element precompiles (0x0b, 0x0d, 0x11), exact all-zero infinity addition on 0x0b (256 zero bytes -> 128 zero bytes at 375 gas) and 0x0d (512 zero bytes -> 256 zero bytes at 600 gas), and three cross-half masking witnesses proving there exist exact-length inputs whose first half passes unpadding while failing point/field decoding (`bytesToG1`/`bytesToG2`/`bytesToFieldElement`) yet `run` returns `.bls12381 (.invalidPadding pad)` from the second half; (5) success output invariants for all four addresses: `run = some (.ok out)` forces Pectra, exact input length, covering gas, exact output size (128 B for 0x0b/0x10, 256 B for 0x0d/0x11), and canonical zero-padding (`unpadG1`/`unpadG2` succeeds with raw length 96/192), backed by exported `run_0x0b_ok_iff`..`run_0x11_ok_iff`; (6) strict error-spectrum separation under `PrecompileError.code = 9`: 0x0b and 0x0d never produce `.notInSubgroup` or `.notASquare`, while 0x10 and 0x11 never produce `.notOnCurve` or `.notInSubgroup`; and (7) excess-gas invariance: for any gas at or above the fixed price, `run` equals `run` at the exact fixed price.",
+  "novelty": "Audited all 393 merged research submissions and all 420 open PRs on `MuncleUscles/pq-evm-blueprints` on 2026-12-12: open PR #698 covers only EIP-2537 MSM (0x0c/0x0e), open PR #1051 covers only EIP-2537 pairing (0x0f), open PR #897 states generic table properties without per-precompile execution or error spectra, and merged PRs #968 (0x09 BLAKE2F) and #988 (0x0a point evaluation) cover other precompiles. Zero open or merged PRs characterize 0x0b (G1ADD), 0x0d (G2ADD), 0x10 (MAP_FP_TO_G1), or 0x11 (MAP_FP2_TO_G2). Upstream EthLib proves isolated per-function lemmas (`bls12G1Add_eq_ok_iff`, `bls12G2Add_eq_ok_iff`, `bls12MapFpToG1_eq_ok_iff`, `bls12MapFp2ToG2_eq_ok_iff`), without Table-level dispatch composition, without cross-half padding-before-decode precedence or concrete masking witnesses, without strict error-spectrum exclusion across all four addresses, and without Table-level all-zero infinity-addition witnesses. This bundle completes the remaining fixed-gas EIP-2537 quartet in one unified, zero-self-def theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Table.lean",
+      "relationship": "Defines Precompiles.isPrecompile, Precompiles.price, Precompiles.run, and PrecompileError.code; imported directly and unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/G1.lean",
+      "relationship": "Defines bls12G1Add, GAS_G1ADD, bls12MapFpToG1, and GAS_G1MAP; imported transitively through Table."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Bls12381/G2.lean",
+      "relationship": "Defines bls12G2Add, GAS_G2ADD, bls12MapFp2ToG2, and GAS_G2MAP; imported transitively through Table."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2537",
+      "relationship": "Normative EIP-2537 specification for BLS12-381 G1ADD (0x0b), G2ADD (0x0d), MAP_FP_TO_G1 (0x10), and MAP_FP2_TO_G2 (0x11) gas schedules, padding checks, and subgroup-check omission on point addition."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #968 (merged), PR #698 (open), PR #1051 (open)",
+      "relationship": "Adjacent precompile dispatch work covering 0x09 BLAKE2F (#968), 0x0c/0x0e BLS12-381 MSM (#698), and 0x0f BLS12-381 pairing (#1051); completely disjoint from addresses 0x0b, 0x0d, 0x10, and 0x11."
+    }
+  ],
+  "research_direction": "IV-H execution-layer exactness over EthLib@pq: dispatch, error-precedence, and masking laws for EIP-2537 BLS12-381 (0x0b, 0x0d, 0x10, 0x11).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Table.lean",
+        "title": "EthLib Execution.Evm.Precompiles.Table at pinned commit 7e6e4b91",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Source of the pinned precompile dispatch table and EIP-2537 BLS12-381 definitions formalized here.",
+        "priority_evidence": "Present at pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2537",
+        "title": "EIP-2537: Precompile for BLS12-381 curve operations",
+        "authors": [
+          "Alex Vlasov",
+          "Kelly Olson",
+          "Alex Stokes",
+          "Antonio Sanso"
+        ],
+        "relationship": "Normative specification for the four fixed-gas BLS12-381 precompiles formalized by EthLib.",
+        "priority_evidence": "Final EIP activated in Pectra."
+      }
+    ],
+    "discovery_basis": "Audited all 393 merged research submissions and all 420 open PRs on MuncleUscles/pq-evm-blueprints (2026-12-12) alongside EthLib/Execution/Proofs/Evm/Precompiles/Bls12381; identified that 0x0b, 0x0d, 0x10, and 0x11 were the only uncharacterized precompiles in Precompiles.Table and derived their unified dispatch, error-spectrum, and cross-half padding-masking theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bls12381-fixed-dispatch.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-bls12381-fixed-dispatch.json` and hosted preflight (`Open-Mathematics-Check`) on the pinned Policy v7 verifier; selected theorem `Bls12381FixedDispatch.bls12381_fixed_dispatch`. Verified locally with Lean 4.36.0 `lean --trust=0` against EthLib@7e6e4b91 `EthLib.Execution.Evm.Precompiles.Table` (~10s, zero warnings, axioms `[propext, Classical.choice, Quot.sound]`)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Authored and locally verified `Bls12381FixedDispatch.bls12381_fixed_dispatch` directly over pinned `ethereum/EthLib@7e6e4b91` (`EthLib.Execution.Evm.Precompiles.Table`) with zero custom definitions in the statement and full `ethlibLint` compliance."
+  },
+  "limitations": "Characterizes pinned EthLib@7e6e4b91 Table dispatch at addresses 0x0b, 0x0d, 0x10, and 0x11 only; does not cover variable-gas BLS12-381 MSM (0x0c/0x0e, PR #698) or pairing (0x0f, PR #1051). To remain pure Lean 4.36.0 over `EthLib.Execution.Evm.Precompiles.Table` without importing Mathlib, conjunct (7) excludes `.notOnCurve` and `.notInSubgroup` for 0x10/0x11 and leaves elimination of `.notASquare` (totality of RFC 9380 `mapToG1`/`mapToG2`) to upstream `EthLib.Execution.Proofs.Evm.Precompiles.Bls12381.Map`."
+}
