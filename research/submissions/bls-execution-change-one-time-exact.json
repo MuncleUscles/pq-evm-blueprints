@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BLS-to-execution change exact: 0x00 prefix + 31 hash bytes + signature succeeds once, replay fails notBls",
+  "claim": "For pinned EthLib@7e6e4b91, a BLS-to-execution credential change (processBlsToExecutionChange, the Capella operation that lets a validator on BLS withdrawal credentials name an execution address) has an exact one-time frontier. For every preset, fork, config, signature checks, beacon state, signed change and validator read from the registry, with a computable signing domain and root: the change succeeds if and only if exactly three checks hold -- the current credentials have the BLS prefix 0x00, bytes 1 to 31 of the credentials equal bytes 1 to 31 of the SHA-256 hash of the named BLS key, and that key's signature verifies on the signing root. The first failing check masks the rest: a non-0x00 prefix gives exactly the notBlsCredentials error, and with the prefix right a hash mismatch gives exactly the wrongBlsKey error, whatever the signature. No condition on activity, exit epoch, slashed flag, effective balance or balance is read anywhere in the statement, so an exited or slashed validator still on 0x00 credentials that meets the three checks redirects its withdrawal address in one step, unlike withdrawal, consolidation and voluntary-exit requests, which gate on tenure and pending withdrawals. Every successful successor reads back the same validator record with only the credentials replaced by the 0x01 execution credentials naming the requested address (credentialAddress reads back that address, byte 0 is 0x01, and hasWithdrawalAddress holds at every fork, so the withdrawal sweep can pay it), with balances and slot unchanged. The change is one-time: replaying the same signed change on the successor fails with exactly notBlsCredentials, because byte 0 is now 0x01. A wallet or operator that assumes a credential change needs an active validator, or that it can be repeated to a second address, is wrong on both counts; the first valid change fixes the withdrawal address permanently.",
+  "novelty": "The new content is the joint frontier in one statement: the success if-and-only-if over the three checks, the exact masking errors for the prefix and the key hash, the absence of any lifecycle gate (activity, exit, slashing, balance), the exact successor record with address readback and withdrawal-address eligibility at every fork, and the one-time replay failure. Upstream EthLib defines processBlsToExecutionChange and executionCredentials and proves, for a successful change, a run record with the three checks and that the successor has eth1 credentials naming the address (BlsToExecutionChangeRun, processBlsToExecutionChange_credentials), but states no if-and-only-if, no error precedence or masking, no replay failure, and no statement that lifecycle fields are unread. Searched pq-evm-blueprints submissions and the 200 most recent PR titles on 2026-12-13 for processBlsToExecutionChange, executionCredentials and BLS credential change: the only submission mentioning the function is a block-header dichotomy that does not characterize it; the merged PQ result that a validator still on BLS credentials is never paid a withdrawal concerns chains from PQ, where this operation is not the settlement path, and does not state the change frontier; merged request-gate and consolidation-request results gate on tenure and pending withdrawals, the opposite regime from this ungated change; open #1350 is the queueExcessActiveBalance normal form for the compounding switch, a different operation on 0x01/0x02 credentials. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+      "relationship": "Pinned specification: processBlsToExecutionChange and executionCredentials. Defines the three checks and the successor credentials; no iff, error precedence, replay or no-lifecycle-gate theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+      "relationship": "Pinned upstream proofs: BlsToExecutionChangeRun for a successful change and processBlsToExecutionChange_credentials (eth1 credentials, address readback). Success direction only; no masking errors, replay failure or lifecycle independence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/pq-no-address-validator-never-withdraws.json",
+      "relationship": "Merged: from PQ a validator still on BLS 0x00 credentials keeps them along every chain and is never paid a withdrawal. PQ settlement regime; does not characterize the credential change itself, its errors or its one-time frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/request-gates-asymmetry-exact.json",
+      "relationship": "Merged: canRequest tenure gate (256 epochs) versus the switch gate with no tenure. Withdrawal/consolidation request gates; the BLS credential change has neither gate and is not characterized there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1350",
+      "relationship": "Open: queueExcessActiveBalance exact normal form for the compounding switch excess. Different operation on execution/compounding credentials; no BLS prefix, key hash, signature or replay law."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4895",
+      "relationship": "Normative anchor: beacon-chain withdrawals to the address named by execution credentials, the destination this change sets. The EIP does not state the one-time frontier or that exited validators may still change credentials."
+    }
+  ],
+  "research_direction": "CL BLS-to-execution change: 0x00+31 hash bytes+signature iff, masking errors, no lifecycle gate, one-time replay",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+        "title": "EthLib Consensus Transition Withdrawals",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned processBlsToExecutionChange and executionCredentials characterized here, with the upstream run/credential lemmas of Proofs.Transition.Withdrawals.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transition.Withdrawals, Proofs.Transition.Withdrawals and Credentials, and pq-evm-blueprints submissions plus the 200 most recent PR titles on 2026-12-13: upstream proves only the successful run and credential readback, and no submission or open PR states the success iff, masking errors, lifecycle independence or one-time replay failure of the BLS-to-execution change (open #1350 is the compounding-switch excess queue, merged PQ no-address and request-gate results are disjoint regimes)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bls-execution-change-one-time-exact.json",
+    "reproduce": "Run pnp check research/submissions/bls-execution-change-one-time-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact BLS-to-execution credential change frontier over pinned EthLib@7e6e4b91: success iff the 0x00 prefix, 31 key-hash bytes and signature checks all hold, with exact masking notBlsCredentials and wrongBlsKey errors, no activity/exit/slashed/balance gate, successor record with only credentials replaced by the 0x01 credentials naming the requested address (address readback, hasWithdrawalAddress at every fork, balances and slot kept), and one-time replay failure with notBlsCredentials. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is a single processBlsToExecutionChange step at the pinned EthLib commit, for a validator read from the registry and a computable signing domain and root (domain/root computation failures are outside the statement); signature verification is the abstract SignatureChecks predicate, not BLS cryptography. The statement does not claim the operation is reachable in PQ block processing, does not characterize the withdrawal sweep that later pays the address beyond hasWithdrawalAddress and credentialAddress readback, and replay is stated for the same signed change on the successor state."
+}
