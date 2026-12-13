@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "eth_sendRawTransaction frame dead-end exact: frame-aware decode and KZG validation, then invalidSender 1001 (EthLib@7e6e4b91)",
+  "claim": "Exact error taxonomy of eth_sendRawTransaction for frame transactions at a Hegota-or-later next-block fork (pinned EthLib@7e6e4b91, ChainView.sendRawTransaction), closing the gap stated in merged #1224 ('It does not formalize RPC sendRawTransaction routing'). (1) Any decode failure of the raw form, including a plain frame carrying blobVersionedHashes without its sidecar (frameWithoutSidecar), returns invalidInput -32000 with the network error text. (2) A network-form frame whose KZG sidecar validation fails likewise returns -32000, before any inclusion check. (3) A decoded frame (plain blob-free, or network form passing validateNetwork) then reaches only three outcomes, in this precedence: next-block excess blob gas at least 2^64 gives internalError -32603; else a chainId mismatch gives -32003 'Transaction rejected: chain ID <frame>, not <config>'; else exactly code 1001 'Invalid sender: the signature names no sender', for every nonce, balance, gas and state. The RPC path is frame-aware at decode (type 6 network form, frameWithoutSidecar) and validates the sidecar, but then routes the frame to the generic checkInclusion, whose sender recovery rejects the neutral r=0, never to a frame inclusion check: a frame that passes decode and KZG validation is still unsubmittable over RPC. Verified in Python first (27,180 checks, FAILS 0).",
+  "novelty": "Search 2026-12-13 pq-evm-blueprints: 'sendRawTransaction', 'decodeRawTransaction', 'frameWithoutSidecar' and 'invalidSender' all return 0 hits. Merged #1224 proves frame transactions are block-includable but never pool-admissible (admitToPool/checkTransaction return invalidSignature) and states verbatim that it does not formalize RPC sendRawTransaction routing; its body even asserts block/RPC/broadcast paths route frames correctly. This submission checks that assertion at the RPC entry point and finds it false for eth_sendRawTransaction: decode and sidecar validation are frame-aware, inclusion routing is not. Differentiator: a different entry point (execution-apis eth_sendRawTransaction versus devp2p pool admission), the stated limitation of the merged author, and the full RPC precedence taxonomy -32000 (decode/sidecar) before -32603 (excess) before -32003 (chain) before 1001 (sender), which #1224 does not state. It is not a census, dispatch, envelope or pure threshold result, and no counterexample or defect filing is claimed: the theorem characterises the pinned routing as written.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1224",
+      "relationship": "Merged #1224 frame pool-admission rejection; its stated limitation names RPC sendRawTransaction routing as not formalized, which is exactly the entry point characterised here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Submit.lean",
+      "relationship": "Pinned EthLib RPC submit: frame-aware decodeRawTransaction, validateNetwork for the network form, then generic checkInclusion (not a frame inclusion check) in ChainView.sendRawTransaction."
+    }
+  ],
+  "research_direction": "Exact RPC sendRawTransaction routing and error taxonomy for frame transactions",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1224",
+        "title": "pq-evm-blueprints PR #1224 frame pool admission",
+        "authors": [
+          "shohag69g"
+        ],
+        "relationship": "Merged #1224 (+475) shows admitToPool always returns invalidSignature for frame transactions and states it does not formalize RPC sendRawTransaction routing; this submission closes that stated gap at the RPC entry point, crediting shohag69g for the pool result and the explicit limitation.",
+        "priority_evidence": "PR #1224 merged 2026-12-13, submission limitation read verbatim; searches above return no sendRawTransaction record."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Submit.lean",
+        "title": "EthLib RPC Submit (eth_sendRawTransaction)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned semantics proved against: decodeRawTransaction accepts the type-6 network form at Hegota and rejects a plain frame with versioned hashes as frameWithoutSidecar, validateNetwork checks the KZG sidecar, then sendRawTransaction calls generic checkInclusion whose glamsterdam-and-later order is chain, then recoverSender, which rejects the frame neutral r=0 as invalidSignature mapped to code 1001.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), Rpc/Submit.lean read at pinned commit."
+      }
+    ],
+    "discovery_basis": "HUNT75 GO-1: merged #1224 states RPC sendRawTransaction routing is not formalized. Reading pinned Rpc/Submit.lean shows decode is frame-aware and the network sidecar is validated, but inclusion is the generic checkInclusion, so every decoded frame dies at sender recovery (r=0) after the excess and chain checks, with decode/sidecar failures masked earlier at -32000. Verified in Python (27,180 checks, FAILS 0), then proved in Lean against the pinned definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/send-raw-transaction-frame-dead-end-exact.json",
+    "reproduce": "Run pnp check research/submissions/send-raw-transaction-frame-dead-end-exact.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): exact eth_sendRawTransaction frame error taxonomy (decode/sidecar -32000, excess -32603, chain -32003, sender 1001) over pinned EthLib@7e6e4b91, closing the stated limitation of merged #1224 by shohag69g."
+  },
+  "limitations": "The taxonomy is for bytes decoding to a frame transaction (plain blob-free or network form) at a next-block fork of Hegota or later; non-frame transactions, pre-Hegota forks, and the contents of decode/validateNetwork failures beyond their -32000 mapping and error text are not characterised. Whether a frame is block-includable (checkFrameInclusion, #1224) is not re-proved here: the claim is that RPC submission rejects it regardless of nonce, balance, gas and state once decode and sidecar validation pass, excess fits 64 bits and the chain matches. No upstream defect is filed; the routing is characterised as pinned."
+}
