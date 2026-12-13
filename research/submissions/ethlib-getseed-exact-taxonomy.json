@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib getSeed exact taxonomy: success/error classification, 44-byte preimage injectivity, domain separation, mainnet index (EthLib@7e6e4b91)",
+  "claim": "Exact characterization of getSeed in pinned EthLib@7e6e4b91 (EthLib/Consensus/Accessors.lean), the seed derivation behind proposer, attester and sync-committee duty selection, for every preset, fork, state, epoch and domain type. Four parts: (1) getSeed succeeds iff epoch + EPOCHS_PER_HISTORICAL_VECTOR does not overflow UInt64, is at least MIN_SEED_LOOKAHEAD + 1, and the historical vector is non-empty; on success the seed is SHA-256 of the 44-byte preimage domainType || epoch (8 bytes little-endian) || mix, where mix is the single randaoMixes entry at index (epoch + EPOCHS_PER_HISTORICAL_VECTOR - MIN_SEED_LOOKAHEAD - 1) mod EPOCHS_PER_HISTORICAL_VECTOR; every failure is exactly one of overflow, underflow of the MIN_SEED_LOOKAHEAD subtraction, underflow 0 - 1 when epoch + EPOCHS_PER_HISTORICAL_VECTOR = MIN_SEED_LOOKAHEAD, or divisionByZero for the empty vector, in evaluation order; the result depends on the state only through that one mix entry. (2) The preimage encoding (domainType, epoch, mix) is injective. (3) DOMAIN_BEACON_PROPOSER, DOMAIN_BEACON_ATTESTER and DOMAIN_SYNC_COMMITTEE give pairwise distinct preimages at every epoch and mix, so equal seeds across duty types would be a SHA-256 collision on distinct 44-byte inputs. (4) On Preset.mainnet, success iff epoch < 2^64 - 65536 and the mix index is (epoch + 65534) % 65536.",
+  "novelty": "Duplicate check 2026-12-14: no submission slug, open or merged PR in pq-evm-blueprints mentions getSeed (GitHub search returns only unrelated #773/#471); pnp bricks --query getSeed and --symbol getSeed return 0 of 462 indexed bricks. Upstream EthLib only proves getSeed_ok, existence of a seed under side conditions (EthLib/Consensus/Proofs/Accessors.lean), with no value formula, no error classification, no preimage injectivity and no domain separation. The credited proposer-selection bundle characterizes the draw from a seed, not seed derivation; the merged processRandao replay result is a different function. New here: the complete success/error taxonomy with first-failure order, the closed-form mix index, state locality through one mix entry, preimage injectivity composed with ByteOrder.toLE_inj, pairwise duty-domain separation, and the mainnet specialization.",
+  "prior_art": [
+    {
+      "reference": "EthLib@7e6e4b91 EthLib/Consensus/Proofs/Accessors.lean getSeed_ok",
+      "relationship": "Upstream existence lemma under side conditions. This bundle gives the exact iff, the value formula, all four error cases with precedence, locality, injectivity and domain separation, none of which getSeed_ok states."
+    },
+    {
+      "reference": "EthLib@7e6e4b91 EthLib/Consensus/Accessors.lean getSeed, getRandaoMix, readCircular",
+      "relationship": "Pinned definitions characterized here; readCircular's divisionByZero on the empty buffer is one of the four classified failures."
+    },
+    {
+      "reference": "EthLib@7e6e4b91 EthLib/Base/Proofs/ByteOrder.lean ByteOrder.toLE_inj",
+      "relationship": "Upstream little-endian injectivity composed here to recover the epoch from the 44-byte preimage."
+    },
+    {
+      "reference": "pq-evm-blueprints credited proposer-selection exact bundle",
+      "relationship": "Characterizes proposer draw given a seed; does not characterize getSeed derivation, its errors, or its preimage encoding."
+    },
+    {
+      "reference": "EIP-7251 / EIP-7044 duty domain types (DOMAIN_BEACON_PROPOSER, DOMAIN_BEACON_ATTESTER, DOMAIN_SYNC_COMMITTEE)",
+      "relationship": "Normative domain-type constants whose pairwise preimage separation is proved here over the pinned EthLib definitions."
+    }
+  ],
+  "research_direction": "Exact EthLib consensus accessor characterization; getSeed derivation taxonomy and domain separation bundle",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+        "title": "EthLib Consensus Accessors",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned getSeed, getRandaoMix, readCircular definitions characterized exactly.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Base/Proofs/ByteOrder.lean",
+        "title": "EthLib Base Proofs ByteOrder",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "ByteOrder.toLE_inj composed for preimage injectivity.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      }
+    ],
+    "discovery_basis": "Searched pq-evm-blueprints submission slugs (518 merged), 500 open PR titles, GitHub code/issue search for getSeed, and pnp bricks by query and symbol on 2026-12-14; no prior getSeed characterization found. Known seed-derivation mathematics; the contribution is the exact formal taxonomy over the pinned EthLib definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-getseed-exact-taxonomy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-getseed-exact-taxonomy.json --lean; locally compiled with Lean 4.36.0 --trust=0 against EthLib@7e6e4b91, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe0c9fE1885867762E2B6DEdba9Da634B27e45F8c",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the unclaimed getSeed target after ledger/PR/bricks deduplication, wrote the exact taxonomy statement and the full Lean proof (unfolding equation, checked-arithmetic classification, preimage injectivity, domain separation, mainnet specialization), and verified it locally against the pinned EthLib closure."
+  },
+  "limitations": "Characterizes getSeed only; does not characterize getDomain, computeDomain, or the duty-selection draws that consume the seed. SHA-256 collision resistance is not assumed or proved: domain separation is stated at the preimage level, so equal seeds across duty types are shown to require a collision on distinct inputs, not ruled out. Degenerate presets (empty historical vector, extreme lookahead) are classified exactly rather than excluded."
+}
