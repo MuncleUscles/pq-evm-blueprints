@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-7732 optimistic exact: unknown parent payload confirms in FCR but blocks builder bid, 128-slot import cutoff",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, from Gloas (EIP-7732) one parent payload that no known block names is read three incompatible ways, and the case is reachable at the first empty Gloas block and at a checkpoint anchor, whose parent payload the store does not hold. First, the node trichotomy is exact for every known block: a full node is optimistic exactly when the payload its own bid names is, an empty or pending node is optimistic exactly when the payload its bid builds on is and a known block names that payload, and an empty or pending node whose parent payload no known block names fails with payloadNotVerified whatever the optimistic set holds. Second, the pending read answers the opposite way for that same unknown parent payload: it is not optimistic, so fast confirmation, whose isOneConfirmed is the vote threshold conjoined with the negation of that pending read, reduces to the threshold alone and can confirm the block while its parent payload is unknown. Third, when that pending node is the head the blocker propagates exactly: isHeadOptimistic, isOptimisticNode (the rule that gates whether validators may sign) and mayBuilderSubmitBid all fail with the same payloadNotVerified error, so a builder of the node cannot submit a bid and the node cannot decide whether its validators may sign, on a block fast confirmation treats as verified. Fourth, optimistic import has the exact 128-slot cutoff: a known parent carrying a payload admits the block at every clock slot, while a parent without a payload admits it exactly when block.slot + 128 does not overflow and is at most the clock slot (SAFE_SLOTS_TO_IMPORT_OPTIMISTICALLY = 128). Fifth, the execution-layer answer trichotomy is exact: valid and not-validated accept, invalidated with a latest valid hash invalidates from that hash, invalidated without one rejects the unit alone, and an error or a status outside the three defers it. A client that treats an unknown parent payload uniformly -- always verified, always optimistic, or always an error -- diverges from EthLib on confirmation, on signing, or on builder bidding at exactly the Gloas transition and at every checkpoint sync anchor.",
+  "novelty": "Upstream EthLib proves the pieces separately: the head rule for a full head, for a known parent payload and for an unknown one, the candidate iff, the builder-bid iff and the four importAction iffs, each in isolation. No upstream theorem and no pq-evm-blueprints submission states the disagreement between the reads: that the pending read used by fast confirmation counts an unknown parent payload as verified (not optimistic) while the node, head, signing and builder-bid reads fail on it, nor that the failure propagates unchanged through isOptimisticNode to mayBuilderSubmitBid. The new content is that coupling, with the lemma that an unknown payload cannot be optimistic (an optimistic root naming it would be a known block naming it), the exact three-status node classification, and the 128-slot import cutoff and answer trichotomy as the surrounding frontier. Neighbours are disjoint: #1286 is the fast-confirmation coverage gate (epoch containment and one-slot misalignment), #1222 the builder bid coverage trichotomy, #1265 the PTC window replay; none reads isNodeOptimistic, isPendingOptimistic or mayBuilderSubmitBid.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/OptimisticSync.lean",
+      "relationship": "Pinned definitions characterized here: isNodeOptimistic fails when no known block names the parent payload (a choice of EthLib, at an empty first Gloas block or checkpoint anchor), isPendingOptimistic counts that payload as not optimistic, mayBuilderSubmitBid negates isOptimisticNode, importAction and the 128-slot candidate rule."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/OptimisticSync.lean",
+      "relationship": "Upstream isolated lemmas: head full/known/unknown cases, candidate iff, builder-bid iff, importAction iffs. None states the pending-versus-node disagreement, the unknown-implies-not-optimistic lemma, or the propagation to signing and bidding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1286",
+      "relationship": "Merged fast-confirmation coverage gate: whole-epoch containment, overflow frontier, one-slot misalignment. It does not read the optimistic pending check inside isOneConfirmed or the unknown parent payload case."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1222",
+      "relationship": "Merged EIP-7732 builder bid coverage error/true/false trichotomy. Different object: bid coverage, not whether an optimistic builder may submit a bid at all."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1265",
+      "relationship": "Open exact replay of the EIP-7732 PTC window step. Committee window mechanics, disjoint from optimistic import, head optimism and builder bidding."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+      "relationship": "Normative anchor: from Gloas a block carries a bid and its payload arrives later in an envelope; the payload a bid builds on is named by parent block hash. The EIP does not state how a node reads a parent payload it does not hold."
+    }
+  ],
+  "research_direction": "EIP-7732 optimistic sync: unknown parent payload trichotomy, FCR versus builder-bid blocker, 128-slot import cutoff",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/OptimisticSync.lean",
+        "title": "EthLib Consensus ForkChoice OptimisticSync",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned isNodeOptimistic/isPendingOptimistic/isHeadOptimistic/isOptimisticNode/mayBuilderSubmitBid/isOptimisticCandidateBlock/importAction definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Consensus.ForkChoice.OptimisticSync, its upstream proofs, FastConfirmation's isOneConfirmed pending read, and pq-evm-blueprints submissions on 2026-12-13: isNodeOptimistic/isPendingOptimistic/mayBuilderSubmitBid occur in no submission; upstream proves the reads separately, never their disagreement on an unknown parent payload."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-optimistic-unknown-parent-payload-exact.json",
+    "reproduce": "Run pnp check research/submissions/gloas-optimistic-unknown-parent-payload-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EIP-7732 optimistic-sync classification over pinned EthLib@7e6e4b91: three-status node trichotomy, unknown parent payload counted verified by the pending/fast-confirmation read but failing the head, signing and builder-bid gates with payloadNotVerified, the 128-slot optimistic-import cutoff, and the execution-layer answer trichotomy. AI-assisted formalization; no code copied from prior submissions."
+  },
+  "limitations": "Scope is the pinned EthLib optimistic-sync rules from Gloas for a known block: the fast-confirmation consequence is stated through its pending read (isOneConfirmed conjoins the vote threshold with its negation), not a re-proof of the threshold; latest-verified-ancestor walks, payload-chain clearing on valid/invalid answers, and the second optimistic-node case (no viable branch) are not covered. The unknown-parent case is the documented empty first Gloas block and checkpoint anchor, not an arbitrary unreachable store."
+}
