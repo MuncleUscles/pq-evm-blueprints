@@ -1,0 +1,67 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: live duplication check against pq-evm-blueprints records and upstream EthLib issues; derivation of the KeymanagerApi query-truncation divergence over the pinned EthLib definitions; upstream issue ethereum/EthLib#6209 filed before this record; Lean proof and this record. No live-network impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib Keymanager API handler (EthLib@7e6e4b91, Policy v7), imported from EthLib.Consensus.KeymanagerApi.Server. It proves the query-truncation divergence at the public API entry point handle on minimal valid input: the path /eth/v1/validator/<key>/voluntary_exit?epoch=7?x with a valid 48-byte hex pubkey. Given the split of the path, handle routes the POST to postVoluntaryExit with the truncated query epoch=7 (the ?x tail is dropped by Server.lean:51-52, which takes the query as the segment between the first and second '?'); given the split of each query, queryEpoch accepts epoch=7 as epoch 7 and rejects epoch=7?x with exactly .field \"epoch\"; and for a held key with a chain view, postVoluntaryExit returns exactly badRequest \"the epoch of the query does not read\" (HTTP 400) on the full query and never that 400 on the truncated query. The split facts are hypotheses because Lean's kernel cannot evaluate String.splitOn or String.startsWith on concrete strings (String.splitOnAux is @[irreducible]; startsWith goes through an internal memcmp that does not reduce); each holds by native evaluation (#eval gives [route, \"epoch=7\", \"x\"], [\"epoch=7\"], [\"epoch=7?x\"], and [\"eth\", \"v1\", \"validator\", <key>, \"voluntary_exit\"]), and everything downstream of them is proved in the kernel. The keymanager API spec (voluntary_exit.yaml) says epoch is a 64-bit integer in decimal digits and a malformed request gets HTTP 400; EthLib's readUint64 (pattern ^(0|[1-9][0-9]{0,19})$, via Serialization.Ssz.readNat) refuses \"7?x\". This is the Lean-checked counterexample for ethereum/EthLib issue #6209, filed upstream before this record.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-keymanager-query-truncation-voluntary-exit-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-keymanager-query-truncation-voluntary-exit-defect.json. Artifact imports only EthLib.Consensus.KeymanagerApi.Server, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the query-truncation divergence over pinned EthLib@7e6e4b91. The split hypotheses were verified by native evaluation with Lean 4.36.0 (#eval on the concrete strings)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned handle / postVoluntaryExit / queryEpoch on the minimal valid input above, with a held key and a chain view. Only the truncation and the divergent query outcome are proved: the HTTP 200 outcome (a signed exit for epoch 7) additionally needs a held key, a chain view, and successful BLS signing, which are environmental conditions and are not proved here. No deployed-network impact is claimed: the defect needs a client to receive a path with a second '?'. Whether upstream fixes the split or documents it as intended is upstream's decision. No fix is claimed. An upstream fix PR exists (ethereum/EthLib#6199, saeta-eth, open and unmerged at the 2026-12-13 check, targeting master); the pinned code at 7e6e4b91 still carries the defect, so this is not an already-fixed defect.",
+  "novelty": "New versus the credited and open records is the KeymanagerApi query truncation itself: no credited or open pq-evm-blueprints record states that handle truncates the query at a second '?' (live duplication check 2026-12-13: gh search prs for keymanager returns 0 PRs; full-text grep of research/submissions and research/artifacts for KeymanagerApi, queryEpoch and handleRequest returns 0 hits). Adjacent records are different claims: #1052 (open, EthLib processVoluntaryExit exact first errors), #640 (merged, replayed voluntary exit fails with exitAlreadyInitiated), #354 (merged, EIP-8530 voluntary exit request security specification) — all about the consensus processVoluntaryExit or the exit request itself, none about the Keymanager API server splitting the request path and query.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib issue #6209: KeymanagerApi handle truncates the query at a second `?`, so `?epoch=7?x` signs epoch 7 instead of returning 400",
+      "relationship": "Upstream report filed before this record. It gives the pinned lines (Server.lean:51-52), the split trace, the readUint64 refusal of the full query, and the HTTP 200 vs 400 outcome. This record is the Lean-checked counterexample over the pinned definitions, stated at the public API entry point handle."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/KeymanagerApi/Server.lean (handle, pathSegments, withPubkey), VoluntaryExit.lean (queryEpoch, postVoluntaryExit, signVoluntaryExit), Types.lean (readUint64, readPubkey, badRequest, errorResponseJson, Response), SlashingProtection.lean (Interchange.readUInt64) and EthLib/Serialization/Ssz/Codec/Json.lean (readNat)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from EthLib.Consensus.KeymanagerApi.Server, not transcribed. handle takes the query as the segment between the first and second '?' (Server.lean:51-52); queryEpoch takes the first &-pair starting with epoch= and reads it with readUint64; readNat refuses unless the decimal spelling round-trips. The same lines hold at current main (there handleRequest, lines 86-88)."
+    },
+    {
+      "reference": "ethereum/keymanager-APIs voluntary_exit.yaml and types/uint.yaml (query parameter epoch, 64-bit integer in decimal digits, pattern ^(0|[1-9][0-9]{0,19})$; a malformed request gets HTTP 400)",
+      "relationship": "Normative source of the epoch query rule and the 400 for a malformed request. EthLib@7e6e4b91 parses only the truncated query, so a malformed full query is treated as well-formed, which is the defect proved here."
+    },
+    {
+      "reference": "pq-evm-blueprints duplication check for KeymanagerApi query truncation",
+      "relationship": "Duplication check for this characterization; no pq-evm-blueprints record states the query truncation. Adjacent records (#1052, #640, #354) concern consensus processVoluntaryExit and the exit request, not the Keymanager API path/query split."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the pinned EthLib/Consensus/KeymanagerApi/Server.lean definition of handle: it takes the query as the segment between the first and second '?' (lines 51-52). Read VoluntaryExit.lean queryEpoch: it takes the first &-pair starting with epoch= and reads it with readUint64, which refuses via Serialization.Ssz.readNat unless the decimal spelling round-trips. So for ?epoch=7?x the full query does not read (HTTP 400) while the truncated epoch=7 parses to epoch 7, and handle passes only the truncated query on. Checked duplication against pq-evm-blueprints PR search for keymanager and voluntary exit and a full-text search of research/submissions and research/artifacts on 2026-12-13; upstream issue #6209 was filed before this record. Proved the divergence at handle with the split results as hypotheses because Lean's kernel cannot evaluate String.splitOn / String.startsWith on concrete strings (splitOnAux is @[irreducible]); each hypothesis was verified by native evaluation. An upstream fix PR exists (ethereum/EthLib#6199, open and unmerged, targeting master); the pinned code still carries the defect.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints README; definitions re-checked at current main on 2026-12-13 (Server.lean, there handleRequest).",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/KeymanagerApi",
+        "relationship": "Defines handle, pathSegments and withPubkey in Server.lean, queryEpoch, postVoluntaryExit and signVoluntaryExit in VoluntaryExit.lean, and readUint64, readPubkey, badRequest and Response in Types.lean; the theorem is stated over these pinned definitions.",
+        "title": "EthLib KeymanagerApi (pinned 7e6e4b91)"
+      },
+      {
+        "authors": [
+          "koplokoplokoplo"
+        ],
+        "priority_evidence": "Issue created 2026-12-12T18:31:03Z, open at the 2026-12-13 duplication check; no pq-evm-blueprints PR references 6209.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6209",
+        "relationship": "Upstream issue filed before this record, giving the pinned lines, the split trace, and the HTTP 200 vs 400 outcome. This record supplies the Lean-checked proof over the pinned definitions, stated at the handle entry point.",
+        "title": "KeymanagerApi handle truncates the query at a second `?`, so `?epoch=7?x` signs epoch 7 instead of returning 400"
+      }
+    ]
+  },
+  "research_direction": "EthLib KeymanagerApi query-truncation defect: handle takes the query between the first and second '?', so ?epoch=7?x parses as epoch 7",
+  "schema_version": 3,
+  "title": "EthLib KeymanagerApi defect: handle truncates the voluntary-exit query at a second `?`, so `?epoch=7?x` parses as epoch 7"
+}
