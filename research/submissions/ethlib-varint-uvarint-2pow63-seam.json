@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib varint seam: exact 2^63/2^64 frontier between req/resp Varint and libp2p Uvarint",
+  "claim": "Contribution.result is stated over the pinned EthLib networking varint codecs (EthLib@7e6e4b91, Policy v7), imported solely from EthLib.Networking.Proofs.Encoding.Uvarint. It proves the exact seam between the two layers that share the protobuf varint core: a 64-bit value encodes in at most nine bytes iff it is below 2^63 and in exactly ten bytes iff it is at least 2^63, with the full length spectrum (length at most k iff value below 128^k for 1 <= k <= 10); the libp2p uvarint decoder accepts the varint encoding exactly below 2^63 and rejects it as tooLarge exactly from 2^63 on, so the same byte string is a valid consensus req/resp length prefix but an invalid libp2p uvarint precisely on [2^63, 2^64). It also characterizes both varint error frontiers exactly: overflow iff nine continued bytes followed by a last payload of at least two, and nonMinimal iff continued bytes ending in a zero byte, so the two frontiers are disjoint and the decoder's nonMinimal-before-overflow check order can never matter. Finally, a tooLarge rejection only ever fires on a ten-byte prefix that is the canonical encoding of a value in [2^63, 2^64).",
+  "novelty": "New versus credited and open records is the cross-layer 2^63/2^64 seam and the exact overflow/nonMinimal error frontiers for the EthLib varint codecs. Upstream EthLib proofs state the round trips, canonical-encoding uniqueness, the tooLong characterization and that values below 2^63 encode in at most nine bytes; they do not state the length spectrum converse, the exact ten-byte threshold, where uvarint acceptance of a varint encoding flips to tooLarge, or the last-byte thresholds separating overflow (payload at least two) from nonMinimal (zero byte) from tooLarge (payload exactly one at ten bytes). Collision searches for Varint, Uvarint, varint, protobuf, multiformats, minimal encoding, unsigned varint, tooLarge and nonMinimal found no credited, open or closed record on these codecs; credited submissions carry no varint slug.",
+  "prior_art": [
+    {
+      "reference": "EthLib Networking.Encoding.Varint, Networking.Encoding.Uvarint and their Proofs.Encoding modules at EthLib@7e6e4b91 (github.com/ethereum/EthLib)",
+      "relationship": "Defines the req/resp protobuf varint (ten-byte cap, minimality and overflow checks) and the libp2p unsigned varint (nine-byte / 2^63 cap via a tooLarge check on the shared core), and proves round trips, canonical uniqueness, tooLong, and the at-most-nine-bytes bound below 2^63. This contribution imports that module and proves the exact length spectrum, the acceptance/rejection flip at 2^63, and the overflow/nonMinimal last-byte frontiers not stated there."
+    },
+    {
+      "reference": "Multiformats unsigned-varint specification (practical maximum of 9 bytes) and the consensus req/resp length-prefix rules (at most 10 bytes, minimally encoded, Uint64 range)",
+      "relationship": "The two caps, 2^63 for libp2p uvarints and 2^64 for req/resp length prefixes, are what make [2^63, 2^64) the exact seam where one layer accepts a prefix the other rejects, and fix the last-payload thresholds one (tooLarge) versus two (overflow) at ten bytes."
+    }
+  ],
+  "research_direction": "EthLib varint/uvarint exact 2^63 seam and error frontiers",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints README at the 2026-12-13 check; definitions and upstream proofs read at statement level.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Networking/Proofs/Encoding/Uvarint.lean",
+        "relationship": "Pinned codec definitions and round-trip proofs imported; the length spectrum, 2^63 acceptance flip and error frontiers are original to this contribution.",
+        "title": "EthLib networking varint codecs (pinned 7e6e4b91)"
+      }
+    ],
+    "discovery_basis": "Read the pinned Varint/Uvarint definitions and upstream Proofs files: the proofs cover round trips, canonical uniqueness, tooLong and encode_length_le below 2^63 only, leaving the length converse, the uvarint acceptance flip and the overflow/nonMinimal shapes uncharacterized. Nine varint bytes hold 63 bits, so ten bytes begin exactly at 2^63, which is also where the uvarint tooLarge check fires; at ten bytes the last payload separates nonMinimal (zero), tooLarge (one, value in [2^63, 2^64)) and overflow (at least two, value at least 2^64). Checked duplication against pq-evm-blueprints PR search on 2026-12-13 (Varint/Uvarint/varint/protobuf/multiformats/minimal encoding/unsigned varint/tooLarge/nonMinimal zero hits in open and closed; credited submissions carry no varint slug)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-varint-uvarint-2pow63-seam.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local: Lean 4.36.0 compile of the artifact source against EthLib@7e6e4b91, plus pnp check on this submission. Artifact imports only EthLib.Networking.Proofs.Encoding.Uvarint, no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib varint definitions and upstream proofs; theorem design, Lean proof, local compilation and size measurement, and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art."
+  },
+  "limitations": "Scope is the pinned codecs at EthLib@7e6e4b91. The seam is characterized for canonical encodings and for the split prefix a tooLarge rejection fires on; it does not restate the upstream round-trip or tooLong laws, does not characterize unterminated/trailingBytes shapes beyond the structural error cases used in the proof, and says nothing about peer scoring or disconnect policy on either layer."
+}
