@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact replay of the EIP-7732 PTC window step: same fresh epoch, entry census, saturation fixed point",
+  "claim": "Proves processPtcWindow_replay in Lean 4.36.0 (import EthLib.Consensus.Proofs.PayloadTimeliness; no credited dependencies) over EthLib at the pinned fork, for every config, preset, fork at or after Glamsterdam, and state. From one successful processPtcWindow step, the appended fresh epoch is the epoch currentEpoch + MIN_SEED_LOOKAHEAD + 1, each fresh committee is computePtc of the original state at the corresponding committee window slot, and the result state differs from the input only in its ptcWindow, shifted by that fresh epoch. Because the slot does not move, every replay recomputes the same fresh epoch and shifts again: for every k, k applications succeed and give the input state with its window shifted k times by the same fresh epoch, with slot, validators and balances unchanged, and each window entry at position p is exactly the original entry p + k epochs later when that index is inside the window, and otherwise the fresh committee at index (p + k*SLOTS_PER_EPOCH - windowLength) mod SLOTS_PER_EPOCH, cycling through the fresh epoch. After at least MIN_SEED_LOOKAHEAD + 2 applications the window consists only of fresh epochs and the step is a fixed point. The first replay is a fixed point exactly when two shifts of the original window equal one shift.",
+  "novelty": "No credited Blueprints record mentions processPtcWindow, and no open pull request treats replay of the PTC window step; the credited PTC neighbours concern ghost proposer joint range and indexed vote accounting, and the open payload attestation neighbour characterizes success and error of processPayloadAttestation, a different step that reads the window rather than shifting it. EthLib proves a one-step equation and a one-step specification for processPtcWindow, but no statement about applying the step twice or k times. The new content is the exact replay behaviour: the fresh epoch is recomputed identically because the epoch and committee computations read no window entry, the k-fold entry census in both the kept and the fresh-cycling cases, the saturation threshold at which the step becomes a fixed point, and the exact criterion for the first replay to be a fixed point. In particular a second application is not idempotent in general: it shifts the window a second time by the same fresh epoch, dropping another epoch of committees.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited pq-ptc-ghost-proposer-joint-range)",
+      "relationship": "Closest credited PTC neighbour: joint range of ghost proposer and PTC data. It concerns fork-choice ranges, not the window shift step or its replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints (credited pq-ptc-indexed-vote-accounting)",
+      "relationship": "Credited PTC neighbour: accounting of indexed PTC votes. It concerns vote counting, not how the committee window evolves under repeated application."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1227 (open)",
+      "relationship": "Open neighbour: exact success and error conditions of processPayloadAttestation. That step reads the PTC window to check an attestation; this result characterizes replay of the step that shifts the window itself."
+    }
+  ],
+  "research_direction": "Exact replay, census and fixed-point theorems for EthLib consensus state transition steps",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition and proof files read in full for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/PayloadTimeliness.lean",
+        "title": "EthLib payload timeliness committee proofs (pinned fork)",
+        "relationship": "processPtcWindow_eq and processPtcWindow_spec, the one-step equation and specification this replay result extends; also committeeWindowSlot and computePtc as used in the fresh-epoch characterization."
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; window type and shift operation read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus",
+        "title": "EthLib consensus state and PTC window types (pinned fork)",
+        "relationship": "BeaconState.ptcWindow, PayloadTimelinessCommitteeWindow and RootedVector.shift, the state field and operation whose iteration is characterized."
+      }
+    ],
+    "discovery_basis": "Searched all records listed by pnp list for processPtcWindow, ptcWindow and payload timeliness: no credited record treats the window step. Searched open pull requests for PtcWindow and processPtc: none. The credited PTC records (ghost proposer joint range, indexed vote accounting) and the open payload attestation pull request were checked to confirm the surfaces differ. Read the pinned EthLib payload timeliness proofs: they give the one-step equation and specification, with no replay, census or fixed-point statement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ptc-window-replay.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-ptc-window-replay.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2e79c242e8935125b38E130F50B4d55dE30e1991",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Formalized the exact replay behaviour of EthLib's processPtcWindow: identical fresh epoch on every replay, k-fold window entry census, saturation fixed point after MIN_SEED_LOOKAHEAD + 2 applications, and the exact first-replay fixed-point criterion, over the pinned EthLib library. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources."
+  },
+  "limitations": "Covers the pinned EthLib processPtcWindow step for arbitrary config, preset and fork at or after Glamsterdam, conditional on one successful application; failure behaviour of the first step is EthLib's one-step specification and is not reproved. Degenerate presets, including SLOTS_PER_EPOCH = 0, are included in the statement rather than assumed away. No claim about payload attestation checking, PTC vote accounting, fork-choice use of the window, or committee selection fairness. The fixed-point criterion is stated as equality of window shifts, not simplified to a condition on individual committees."
+}
