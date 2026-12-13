@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Glamsterdam block gas exact: 20000000-gas tx passes capped execution 16777216 yet fails uncapped state, and vice versa, both code 201",
+  "claim": "Normative clause first: under the EIP-8037 execution/state split, the 16777216 (2^24) cap bounds execution gas only, while the whole transaction gas limit is the state reservation checked against the same block gas limit; neither reservation may be capped or dropped. For pinned EthLib@7e6e4b91, with zero custom definitions and 0 hypotheses, checkBlockGas realizes exactly that asymmetry, separated by one reachable witness in both directions. Take a Glamsterdam block with gas limit 36000000, a blob-free transaction with gas 20000000, so its execution reservation is min 16777216 20000000 = 16777216 and its state reservation is the uncapped 20000000. (i) With used execution 19222784 and used state 17000000, execution left is exactly 16777216 and state left is 19000000: the capped execution reservation fits exactly, yet the transaction is rejected on state alone as gasAllowanceExceeded 20000000 19000000, code 201; a builder that also caps the state reservation at 16777216 admits it. (ii) With used execution 20000000 and used state 11000000, execution left is 16000000 and state left is 25000000: the uncapped state reservation fits with 5000000 to spare, yet the transaction is rejected on execution alone as gasAllowanceExceeded 16777216 16000000, also code 201; a builder that checks only the whole gas limit against the state budget admits it. So passing either dimension implies nothing about the other, and the shared constructor and code 201 do not by themselves tell a diagnostic consumer which dimension rejected the transaction. This asymmetry is by design in EIP-8037, not claimed here as a specification defect; the disagreement proved is with the single-dimension and cap-both readings a builder might implement. Supporting exact classification for every fork, environment, used gas and transaction: execution failure masks state and blob, state failure masks blob (blobGasLimitExceeded, code 202), each error naming reservation and gas left; before Glamsterdam the outcome is independent of used state gas; saturating subtraction admits a zero-gas zero-blob transaction into an over-limit block; before Dencun blob capacity is exactly 0; admission is monotone with a sharp frontier.",
+  "novelty": "The new content is the exact two-way separation of the EIP-8037 reservations at a concrete reachable point -- the same 20000000-gas transaction in a 36000000-limit Glamsterdam block passing capped execution exactly while failing uncapped state, and passing uncapped state with 5000000 spare while failing capped execution, both rejections code 201 -- together with the total classification that makes those witnesses instances of a theorem for every fork, environment, used gas and transaction, not sampled examples. Upstream checkBlockGas_ok_iff states only the success conditions; checkGasCapacity_ok_iff and checkGasCapacity_error state success and a two-constructor error disjunction, without dimension attribution, the cap-both/single-dimension disagreement, pre-Glamsterdam state blindness, or saturation admission. No checkBlockGas or executionCapacity result exists in pq-evm-blueprints PRs (searched 2026-12-12, 0 hits for both symbols); the single checkGasCapacity hit #446 is EIP-8141 frame inclusion, whose reservations come from frame validation, not the regular-transaction cap asymmetry. Masking order is supporting structure here, not the claim. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "Pinned checkBlockGas, checkGasCapacity, executionCapacity, maxBlobGasPerBlock and InclusionError definitions characterized here: execution reservation capped at 16777216 from Glamsterdam, whole gas limit as state reservation; the definitions alone state no separation witness, dimension attribution or saturation theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Inclusion.lean",
+      "relationship": "Upstream checkBlockGas_ok_iff gives the three success conditions and executionCapacity_of_lt/le bound the reservation; none states the reachable 20000000-gas two-way separation, which dimension rejected a failing transaction, pre-Glamsterdam state blindness, or saturation admission."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameInclusion.lean",
+      "relationship": "Upstream checkGasCapacity_ok_iff and checkGasCapacity_error cover the shared capacity check for frame transactions: success conditions and a two-constructor error disjunction, without dimension attribution or the regular-transaction capped/uncapped reservation derivation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/446",
+      "relationship": "Open EIP-8141 checkFrameInclusion exact outcome; nearest capacity work, but frame reservations from validation, not checkBlockGas or the 16777216 execution cap against the uncapped state reservation for regular transactions."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7825",
+      "relationship": "EIP-7825 sets the 16777216 per-transaction cap that EIP-8037 re-scopes to execution gas only; neither EIP text states the EthLib reachable separation witness, the shared code 201, or the saturation behaviour proved here."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+      "relationship": "EIP-8037 is the normative source of the split characterized here: execution gas capped at 16777216, state gas paid from the uncapped remainder and checked as the whole gas limit against the block state budget. The asymmetry is by design; this record proves its exact EthLib realization and where cap-both or single-dimension builders diverge."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EIP-8037 reservation asymmetry for EthLib block gas admission: capped execution against uncapped state, separated in both directions at a reachable witness, with the total three-dimension classification as support.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+        "title": "EthLib Execution Transactions Inclusion",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned checkBlockGas/checkGasCapacity/executionCapacity/maxBlobGasPerBlock definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transactions.Inclusion and pq-evm-blueprints PRs on 2026-12-12: checkBlockGas and executionCapacity searches return 0 PRs; checkGasCapacity and gasAllowanceExceeded return only #446 (open EIP-8141 frame inclusion, disjoint reservations); upstream proofs state success conditions and a two-constructor error disjunction but no capped/uncapped separation witness, dimension attribution or saturation admission for regular transactions. Reframed 2026-12-13 to lead with the EIP-8037 normative clause and the reachable 20000000-gas witness in both directions; statement and artifact unchanged."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/check-block-gas-three-dimension-first-error.json",
+    "reproduce": "Run pnp check research/submissions/check-block-gas-three-dimension-first-error.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EIP-8037 reservation asymmetry of EthLib checkBlockGas over pinned EthLib@7e6e4b91: execution capped at 16777216 against the uncapped whole-limit state reservation, separated both ways by a reachable 20000000-gas transaction in a 36000000-limit Glamsterdam block (both rejections code 201), with the total three-dimension classification, pre-Glamsterdam state blindness, saturation admission, pre-Dencun blob capacity 0, monotonicity and sharp frontier as support. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is block gas admission of the pinned EthLib checkBlockGas with default (unlifted) rules alone: it does not cover the other inclusion rules (nonce, balance, fees, contents), how used gas accumulates over a block, or simulation-lifted caps. The capped/uncapped asymmetry is EIP-8037 by design, not a claimed specification defect; what is proved is its exact realization, the reachable two-way separation, and where cap-both or single-dimension builders diverge."
+}
