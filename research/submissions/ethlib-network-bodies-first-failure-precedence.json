@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib.Execution.Network.Bodies: first-failure precedence, minimum-index localization, and fork-conditional dispatch (EthLib@7e6e4b91)",
+  "claim": "Selected theorem `BlockBodyFirstFailure.blockBody_first_failure_precedence` over pinned ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c characterizes the complete failure behavior, minimum-failing-index localization, and cross-stage fail-fast precedence of `EthLib.Execution.Network.Bodies` (`transactionBytes`, `transactionValues`, `checkGasLimits`, `checkTransactions`, `checkWithdrawals`, `checkOmmers`, and `checkBody`). Specifically: (A) `transactionValues` returns `.decoding` if `transactions.parts` fails and otherwise fails iff a transaction part at minimum failing index `k` is `.bytes b` with `b.size = 0` (`.untypedTransaction none`) or `0x80 <= b[0]` (`.untypedTransaction (some b[0])`), while every prefix entry `j < k` succeeds; (B) `checkGasLimits` enforces `toItems` `.decoding` precedence followed by minimum-failing-index `i` where `decodeBodyTransaction fork` error (`.invalidTransaction i txErr`) preempts gas-bound checks and otherwise triggers iff `header.gasLimit < tx.gas.toNat` (`.gasLimitAboveBlock`), while all `j < i` satisfy `tx.gas.toNat <= header.gasLimit`; (C) `checkTransactions` respects the 4-stage pipeline (`transactionValues` -> `indexedRoot` -> `.wrongTransactionsRoot` preempting `checkGasLimits`); (D) `checkWithdrawals` rejects root mismatches with `.wrongWithdrawalsRoot` after `Codec.ofItem` decoding and `withdrawalsRoot`; (E) `checkOmmers` enforces `toItems` `.decoding` -> `MAX_OMMERS < items.length` (`.tooManyOmmers`, masking hash and ommer-header errors) -> `keccak256 ommers.bytes != header.ommersHash` (`.wrongOmmersHash`, masking ommer-header errors) -> minimum-failing-index `headerNumber` `.decoding` / `ommerAfterBlock`; (F) `checkBody` enforces `body.parts` precedence, fork-conditional arity rules (`.missingWithdrawals` at length 2 when `Fork.shapella <= fork`, `.unexpectedWithdrawals` at length 3 when pre-Shapella, `.wrongFieldCount`), fork-exclusivity of withdrawal constructors, and Shapella out-of-wire validation order (`[txs, ommers, wds]` validates `txs >> wds >> ommers`, so index-2 withdrawal errors mask index-1 ommer errors). Compiles under `lean --trust=0` (Lean 4.36.0) with axioms `[propext, Classical.choice, Quot.sound]`.",
+  "novelty": "Complements `EthLib.Execution.Proofs.Network.Bodies`, which characterizes only `.ok ()` success conditions, Keccak binding, `BodyError.code_injective`, and four isolated failure witnesses (`checkOmmers_tooMany`, `checkBody_unexpectedWithdrawals`, `checkBody_missingWithdrawals`, `checkBody_tooManyOmmers`), leaving all error-side `iff`s, minimum-failing-index localization, gas/decode/root masking, and cross-stage precedence unproved. Distinct from `PR #1335` (`ethlib-frame-body-gas-check-neutral`: single-tx `tx.gas = 0` passing `checkGasLimits` while failing `checkFrameInclusion`), `PR #1336` (`Execution.Blocks.Ommers.validateOmmers`), and `PR #1343` (`Execution.Network.Blocks.checkHeaders`). Audit across 500 `research/submissions/*.json` files and 200 open PRs found zero prior `EthLib.Execution.Network.Bodies` failure-precedence or localization submissions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Network/Bodies.lean",
+      "relationship": "Target specification module (`BodyError`, `transactionBytes`, `transactionValues`, `checkGasLimits`, `checkTransactions`, `checkWithdrawals`, `checkOmmers`, `checkBody`)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Network/Bodies.lean",
+      "relationship": "Upstream `.ok ()` soundness/completeness theorems and 4 isolated failure witnesses that this error-side localization and precedence theorem complements."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2718",
+      "relationship": "Typed transaction envelope rule (`transactionBytes` first-byte discriminant `< 0x80` vs RLP legacy list)."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4895",
+      "relationship": "Shapella block body withdrawals field and root validation rules (`Fork.shapella <= fork`)."
+    }
+  ],
+  "limitations": "Properties are proved over the pinned Lean 4.36.0 executable model `ethereum/EthLib@7e6e4b91` rather than an external EL client. Supporting monadic stage lemmas (`checkTransactionsM_stage_precedence`, `checkWithdrawalsM_stage_precedence`, `checkOmmersM_stage_precedence`, `checkBodyM_stage_precedence`) and `BodyError.code` range bounds (`601..612`) are verified inside the same bundle module, while the exported theorem `blockBody_first_failure_precedence` packages the concrete Keccak-256 and cross-stage precedence characterizations within the statement size bound.",
+  "research_direction": "Ethereum block-body decoding, gas-limit, ommer, and Shapella withdrawal error precedence in pinned EthLib.",
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-network-bodies-first-failure-precedence.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-network-bodies-first-failure-precedence.json --lean` or compile the assembled bundle under Lean 4.36.0 (`lean --trust=0 -DautoImplicit=false -DmaxHeartbeats=200000 -DwarningAsError=true`) against pinned `EthLib@7e6e4b91` (`[propext, Classical.choice, Quot.sound]`)."
+  },
+  "attribution": {
+    "wallet": "0xBdE18f0A42A1e239dDd7D7AfB334D12D9e57BF97",
+    "contributions": "Proof development, zero-leak Lean verification, local statement-size checks, and submission authoring completed by hrk1415 with AI agent assistance (Antigravity / Gemini).",
+    "agent": {
+      "model": "Gemini",
+      "harness": "antigravity"
+    },
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Network/Bodies.lean",
+        "title": "ethereum/EthLib Execution.Network.Bodies (pinned 7e6e4b91)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Source formal specification of block body validation functions and error constructors.",
+        "priority_evidence": "Pinned EthLib commit 7e6e4b91 in track Policy v7; upstream Proofs/Network/Bodies.lean proves only success equivalence and 4 isolated witnesses."
+      },
+      {
+        "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+        "title": "Ethereum Yellow Paper (Shanghai)",
+        "authors": [
+          "Gavin Wood"
+        ],
+        "relationship": "Normative definition of block body structure, transaction/withdrawal tries (§§4.3.2, 4.4.2), and ommer validation (§11.1).",
+        "priority_evidence": "Normative specification of Ethereum block body fields and ommer rules formalized by pinned EthLib."
+      }
+    ],
+    "discovery_basis": "Systematic audit of `EthLib.Execution.Network.Bodies` vs `EthLib.Execution.Proofs.Network.Bodies` alongside all 500 `research/submissions/*.json` files and 200 open PRs confirmed zero existing failure-side iff or index-localization theorems for `checkBody`/`checkGasLimits`/`checkOmmers`/`transactionValues`."
+  }
+}
