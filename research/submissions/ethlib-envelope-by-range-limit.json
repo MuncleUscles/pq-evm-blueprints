@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib envelopes-by-range validity bounds the response by MAX_REQUEST_BLOCKS_DENEB, not MAX_REQUEST_PAYLOADS",
+  "claim": "Over ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, `isValidExecutionPayloadEnvelopesByRangeResponse` (EthLib/Consensus/ReqResp/Validity.lean line 499) bounds the response length by `config.maxRequestBlocks fork`, which at Glamsterdam is `MAX_REQUEST_BLOCKS_DENEB`. The Gloas p2p specification limits the `SignedExecutionPayloadEnvelopes` response by `MAX_REQUEST_PAYLOADS`, EthLib's own Config doc (Consensus/Config.lean line 216) defines `MAX_REQUEST_PAYLOADS` as \"the most execution payload envelopes in one request\", and the by-root request type already uses it (ReqResp/Messages.lean line 389). Only the by-range validity check uses the block limit. `Contribution.result` proves both directions on one response (two linked envelopes at slots 0 and 1, request start 0 count 10, fork glamsterdam): with mainnet config changed only to `MAX_REQUEST_PAYLOADS := 1` the check returns true although 2 > 1; with `MAX_REQUEST_PAYLOADS := 1000` and `MAX_REQUEST_BLOCKS_DENEB := 1` the same response returns false although the payload limit allows it. The bound that bites is the block limit, not the payload limit. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Search log (2026-12-13): per-function duplicate searches for `isValidExecutionPayloadEnvelopesByRangeResponse`, `MAX_REQUEST_PAYLOADS` and `ExecutionPayloadEnvelopesByRange` over open and closed issues/PRs of MuncleUscles/pq-evm-blueprints, MuncleUscles/verified-ethereum and ethereum/EthLib all returned empty, checked twice the same day. The nearest ReqResp claim, pq-evm-blueprints #1173 (EthLib #6241), is a different function (`computeMaxRequestBlobSidecars` wrapping mod 2^64). This is not style: the two limits give different verdicts on the same response as soon as the config fields differ, in both directions. Nothing documents equating the two fields; the Config doc and the by-root type both use the payload limit for envelopes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ReqResp/Validity.lean#L499",
+      "relationship": "The definition under test; the theorem evaluates it on one request and one response under two configs and states both verdicts."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Config.lean#L216",
+      "relationship": "EthLib's own definition of MAX_REQUEST_PAYLOADS as the most execution payload envelopes in one request."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ReqResp/Messages.lean#L389",
+      "relationship": "The by-root envelope request type already bounds by MAX_REQUEST_PAYLOADS; only the by-range validity check does not."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/gloas/p2p-interface.md",
+      "relationship": "The Gloas p2p specification clause: SignedExecutionPayloadEnvelopes responses carry LIMIT = MAX_REQUEST_PAYLOADS."
+    }
+  ],
+  "research_direction": "Conformance of EthLib@7e6e4b91 consensus ReqResp validity checks to the Gloas p2p specification limits.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ReqResp/Validity.lean#L499",
+        "title": "EthLib Consensus.ReqResp.Validity: isValidExecutionPayloadEnvelopesByRangeResponse",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The definition under test, present at the pinned EthLib commit before this contribution.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c before this contribution."
+      },
+      {
+        "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/gloas/p2p-interface.md",
+        "title": "Gloas p2p interface: execution payload envelopes by range/root",
+        "authors": [
+          "ethereum/consensus-specs contributors"
+        ],
+        "relationship": "The specification clause the definition formalises: envelope responses are limited by MAX_REQUEST_PAYLOADS.",
+        "priority_evidence": "Specification text predates this contribution; cited as the applicable clause, not claimed as original."
+      }
+    ],
+    "discovery_basis": "Found by auditing EthLib Consensus/ReqResp validity definitions against the Gloas p2p limits and EthLib's own Config documentation, then checking per-function duplicates on both formal tracks and EthLib issues (all empty, 2026-12-13). The counterexample, both config directions, and the proof are original to this submission; the upstream exact-characterization theorem for the validity check is reused as a lemma and credited as EthLib's."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-envelope-by-range-limit.json",
+    "reproduce": "Run the board bundle check on this record and its artifact: Lean 4.36.0, Policy v7 libraries with EthLib@7e6e4b91, import EthLib.Consensus.Proofs.ReqResp.Validity, theorem Contribution.result, axioms propext, Classical.choice, Quot.sound. Also verified locally in a sandbox against the same pinned oleans."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6B0e09d46991111BC79970fFBEf4d82274788441",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5",
+      "harness": "muse"
+    },
+    "contributions": "Filed by @gilangrijal. Audit, counterexample and proof produced by a Muse agent run by the account owner; the owner reviewed the caveat below and approved filing."
+  },
+  "limitations": "Named configs are unaffected: mainnet and minimal both have MAX_REQUEST_PAYLOADS = MAX_REQUEST_BLOCKS_DENEB = 128 (verified by evaluation), and the reqRespResponseValid export only takes named configs, so named-config behaviour does not change. The defect needs a config where the two fields differ, reached by calling the public validity function with an explicit config. EthLib accepts such configs (values are replaceable, e.g. configWithValue, with no rule tying the two fields) and the values used are small and plausible (1 vs 128), but a chain or testnet config with a smaller payload limit is hypothetical today. The theorem proves only EthLib's two verdicts; that the specification limits envelope responses by MAX_REQUEST_PAYLOADS is read from its text and EthLib's Config doc, not proved in Lean. No mainnet impact is claimed."
+}
