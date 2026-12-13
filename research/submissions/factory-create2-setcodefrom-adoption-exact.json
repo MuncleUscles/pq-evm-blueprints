@@ -1,0 +1,61 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Factory CREATE2 SETCODEFROM adoption exact: salt-derived clone, deposit-free, push address or 0 (EthLib@7e6e4b91)",
+  "claim": "Exact factory CREATE2 adoption of a template code hash at Hegota-or-later (pinned EthLib@7e6e4b91), closing the gap stated in merged #635, whose creation message is top-level ('not a CREATE or CREATE2 from a factory'). A factory frame F executing CREATE2 with value 0, salt, and the 30-byte adopter initcode 0x73||t||a7 60 1c 57 5f 5f fd 5b 00 in memory launches a child creation message at exactly create2Address F salt initcode (last 20 bytes of keccak256(0xff||F||salt||keccak256(initcode))), charging exactly 12008 = 12000 CREATE_BASE + 6 hash word + 2 init-code word before the all-but-1/64 grant, incrementing the factory nonce, and paying the new-account state gas from the reservoir. With an eligible template t (account present, code hash non-empty, code src present, first byte not 0xef, t not created this transaction or earlier, no pending code at the clone), the child deploys holding exactly t's code hash, getCode returns src, the factory resumes pushing the clone address with empty return data, and total factory gas left is initial - 12008 - (external access + 9117), with no code-deposit term in |src| (avoiding 1530*|src| + 6*ceil(|src|/32), 100,282,368 at the 65,536-byte cap) and the reservoir reduced only by the new-account state gas. With a codeless template the child reverts, the factory resumes pushing 0 with empty return data, and every account other than the factory is unchanged. Verified in Python first (65,634 checks, FAILS 0).",
+  "novelty": "Search 2026-12-13 pq-evm-blueprints: 'SETCODEFROM factory', 'CREATE2 adoption' and 'clone factory' all return 0 hits. Merged #635 (+475) proves the 30-byte adopter initcode deploys deposit-free, but only for a top-level creation message (processMessageCall, target none, value 0) and states verbatim it is not a CREATE or CREATE2 from a factory. This submission proves the factory entry point itself: createStep CREATE2 stack/memory decoding, the exact 12008 pre-grant charge, salt-derived clone address, deployability and new-account state gas, nonce increment, the nested processCreateMessage child, and resumeCreate pushing the clone address on adoption and 0 on codeless-template revert, with exact factory gas and reservoir accounting and no |src| deposit term. Differentiator: nested CREATE2 launch/resume semantics versus top-level processMessageCall, which #635 does not state. It is not a census, dispatch, envelope or pure threshold result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/635",
+      "relationship": "Merged #635 deposit-free SETCODEFROM initcode adoption at top level; its stated limitation names CREATE/CREATE2 from a factory as not formalized, which is exactly the entry point characterised here, reusing its adopter run lemmas as a declared dependency."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/Create.lean",
+      "relationship": "Pinned EthLib creation: createStep/createStepUsing CREATE2 decoding, launchCreateUsing address/access/state-gas/grant/nonce, resumeCreate push address or 0 with state-gas refill on failure."
+    }
+  ],
+  "research_direction": "Exact factory CREATE2 SETCODEFROM clone adoption, gas and resume semantics",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/635",
+        "title": "pq-evm-blueprints PR #635 SETCODEFROM initcode adoption",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "Merged #635 (+475) proves the 30-byte adopter initcode deploys the template code hash deposit-free from a top-level creation message and states it is not a CREATE or CREATE2 from a factory; this submission closes that stated gap at the factory CREATE2 entry point, crediting misaka-eth and declaring #635 as a formal dependency for the adopter run lemmas.",
+        "priority_evidence": "PR #635 merged 2026-12-13, limitation read verbatim; factory/CREATE2 adoption searches return no record."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/Create.lean",
+        "title": "EthLib EVM Call Create (CREATE2 launch and resume)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned semantics proved against: CREATE2 pops value/start/size/salt, charges CREATE_BASE 12000 at Glamsterdam-or-later plus hash and init-code word costs, reads initcode from memory, computes the salt-derived address, charges new-account state gas and the all-but-1/64 grant, increments the factory nonce, launches the child creation message, and resumeCreate pushes the address with empty return data on success or 0 on failure.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), Evm/Call/Create.lean read at pinned commit."
+      }
+    ],
+    "discovery_basis": "HUNT76 GO-1: merged #635 states its adopter result is top-level only, not a CREATE or CREATE2 from a factory. Reading pinned Create.lean shows the factory path adds stack/memory decoding, a 12008 pre-grant charge, salt-derived addressing, deployability/state-gas/grant/nonce launch steps and resumeCreate push semantics around the same adopter child. Verified in Python (65,634 checks, FAILS 0), then proved in Lean against the pinned definitions, reusing #635 as a declared dependency."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/factory-create2-setcodefrom-adoption-exact.json",
+    "reproduce": "Run pnp check research/submissions/factory-create2-setcodefrom-adoption-exact.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [
+    {
+      "id": "pr-635-cd6b89616328-0605010b6d08",
+      "use": "B_9c5b85294ebedb6a4d73abf10fc40cc84f850727b2c5da4ad83901c0bc84ed75.SetcodefromAdopt lemmas (adopter initcode A, run_adopter and run_adopter_invalid child runs, prepareCreation_ok, chargeGas_ok, accessAddress_eq, pushWord_ok, keepReads_ok, pending-code equations) are applied to the nested CREATE2 child creation message inside the factory launch/resume proof.",
+      "importance": "Supplies the exact adopter child execution (eligible template deploys deposit-free, codeless template reverts) that the factory CREATE2 theorem composes with launch and resume semantics."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): exact factory CREATE2 SETCODEFROM adoption (12008 pre-grant charge, salt-derived clone, deposit-free child, resume push address/0, exact gas/reservoir) over pinned EthLib@7e6e4b91, closing the stated limitation of merged #635 by misaka-eth."
+  },
+  "limitations": "The factory frame is Hegota-or-later, non-static and non-pure, with value 0, the adopter initcode already in memory expanded to one word, a deployable salt-derived clone address distinct from the factory and template, template distinct from the factory, sufficient gas for the 12008 charge plus external access and 9117 inside the all-but-1/64 grant, reservoir covering the new-account state gas, and zero spill. Collision at a non-deployable address, nonzero value, memory-expansion charging beyond one word, and templates created earlier in the transaction are not characterised; the codeless-template branch states account preservation and push 0 without an exact child gas equation."
+}
