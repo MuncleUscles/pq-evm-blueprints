@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8141 expiry exact: codeless verifier invalidates at access price, deployed code succeeds at access+51",
+  "claim": "For pinned EthLib@7e6e4b91, an EIP-8141 expiry verifier frame is exactly the frame shape that static validity admits and default code can never approve, so deployment of the verifier code is load-bearing and the client shortcut of checking the deadline directly is not observably identical before deployment. Take a VERIFY frame aimed at EXPIRY_VERIFIER with flags none, value 0, state gas limit 0 and 8 data bytes, the shape validateFrame admits: it is accepted exactly once, recording the expiry, and a second such frame is refused as secondExpiryVerifier, with no condition on the surrounding frames. If the verifier account holds no code (empty code hash, not a precompile or protocol verifier), then for every state, view, pool and approval context defaultVerifyCode refuses it, whatever claim the transaction proves and whatever deadline the 8 bytes encode, because the static rules force flags none and the default scope is therefore empty; an ordinary codeless VERIFY frame with a nonzero scope, empty data and the secp256k1 claim of its target on the signature hash instead goes on to attemptApproval. Executing the codeless expiry frame has an exact budget frontier at the account access price: below it the whole execution budget is the failure receipt and the loop state is untouched, target read included; at or above it the failure receipt is exactly the access price with zero state gas and no logs, the only state change is the read of the verifier, and journal, approval context and refund are untouched, with no hypothesis on the data, value, state limit or block timestamp. The frame loop therefore invalidates the whole transaction with verifyFailed at the expiry frame's own index. Witness: a frame transaction whose 8-byte deadline is in the future, with execution limit at least the cold access price plus 51, is valid with the canonical 26-byte verifier deployed and succeeds at access+51 (merged #561), but before that keyless deployment the identical frame fails at the access price alone and invalidates the transaction, although no deadline has passed. EIP-8141 does not install the expiry verifier and allows clients to skip its code and check the deadline directly only provided the externally observable result is identical; it does not state that the static expiry shape forces an empty default scope, so a client, wallet or builder that applies the shortcut, or admits the frame on static validity alone, without checking that code is actually deployed at EXPIRY_VERIFIER accepts transactions the executable loop invalidates, and misprices the failure by the 51 gas of code that never runs.",
+  "novelty": "The new content is the joint static/default/execute/loop frontier for the codeless side: validateFrame acceptance exactly once, defaultVerifyCode refusal for every claim and deadline, the exact access-price budget frontier of executeFrame with the untouched journal, approval context and refund, and verifyFailed at the frame's index from runFrames, contrasted with an ordinary codeless VERIFY frame reaching attemptApproval. Merged #561 proves the deployed side (canonical code is the deadline check at access+51) and states the deployed code as a hypothesis; it does not evaluate the codeless account, the empty default scope, or the shortcut identity failing before deployment. Open #637 runs the keyless deployment itself and open #1313 composes deployed expiry frames in a reservation prefix; neither states the codeless invalidation or its receipt. Open #924 reaches default VERIFY approval from a secp256k1 proof claim for an ordinary target, the contrast case here, with no expiry shape. Searched pq-evm-blueprints PRs on 2026-12-13 for EXPIRY_VERIFIER, expiry codeless, defaultVerifyCode scope and attemptApproval: no codeless-expiry frontier; merged frame-introspection and frame-validity results do not evaluate executeFrame on a codeless expiry target. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "Pinned defaultVerifyCode, executeFrame and runFrames definitions: a codeless VERIFY target runs default code, whose first refusal is empty scope, and a failed VERIFY frame invalidates the transaction. The definitions state no expiry frontier."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameValidity.lean",
+      "relationship": "Pinned validateFrame expiry rules: flags none, value 0, state gas 0, 8 data bytes, at most one expiry frame. It does not state that flags none forces the empty default scope."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/561",
+      "relationship": "Merged: with the canonical 26-byte code deployed at EXPIRY_VERIFIER, an expiry frame succeeds exactly before the deadline at access+51. Deployed code is a stated hypothesis; the codeless account is not evaluated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/637",
+      "relationship": "Open: EthLib runs the expiry verifier's keyless deployment from Hegota. The deployment run, not the pre-deployment codeless invalidation or its receipt."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1313",
+      "relationship": "Open: expiry frames in a reservation prefix with deployed verifier code, escrow and timestamp thresholds. No codeless target, empty-scope refusal or access-price failure receipt."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/924",
+      "relationship": "Open: a secp256k1 PROOF claim reaches default VERIFY approval for an ordinary codeless target. The contrast case; no expiry shape or static flags-none constraint."
+    }
+  ],
+  "research_direction": "EIP-8141 expiry verifier deployment frontier: codeless invalidation, empty default scope, access price",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+        "title": "EthLib Execution Transactions FrameProcess",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned defaultVerifyCode/executeFrame/runFrames definitions characterized here, with validateFrame from FrameValidity.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 FrameProcess, FrameValidity, FrameApproval and FrameContext, and pq-evm-blueprints PRs on 2026-12-13: merged #561 covers deployed expiry code only with deployment as a hypothesis, open #637 the deployment run, open #1313 deployed expiry in a reservation prefix, open #924 ordinary default approval; searches for EXPIRY_VERIFIER, expiry codeless and defaultVerifyCode scope return no codeless-expiry frontier."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-expiry-codeless-frontier-exact.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-expiry-codeless-frontier-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact codeless EIP-8141 expiry frontier over pinned EthLib@7e6e4b91: the static expiry shape is admitted exactly once yet forces an empty default scope, so a codeless EXPIRY_VERIFIER refuses every claim and deadline, executeFrame fails at the whole budget below the access price and at exactly the access price at or above it with only the verifier read recorded, and runFrames invalidates the transaction with verifyFailed at that index, contrasted with an ordinary codeless VERIFY frame reaching attemptApproval. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the expiry frame itself in validateFrame, defaultVerifyCode, executeFrame and one runFrames step from a loop with no open batch, no skip and empty transient storage (the loop invariant: transient storage is cleared between frames), with the verifier account codeless and neither precompile nor protocol verifier, as its address satisfies at Hegota. The deployed-code success side at access+51 is merged #561, cited not reproved; whole-transaction inclusion, the keyless deployment transaction, mempool policy and timestamp monotonicity are outside the statement."
+}
