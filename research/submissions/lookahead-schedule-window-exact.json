@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib lookaheadSchedule window exact: defined iff min(2S,(m+1)S) window, count, truncation, mainnet [E,E+64) (EthLib@7e6e4b91)",
+  "claim": "Exact definedness window of pinned lookaheadSchedule over EthLib@7e6e4b91 for every preset, fork, state and slot. Writing S for SLOTS_PER_EPOCH, m for MIN_SEED_LOOKAHEAD and E for the current epoch start, the schedule is defined iff E <= slot < E + min(2S,(m+1)S): the two-epoch guard window intersected with the stored proposer lookahead vector of length (m+1)S. The value at a defined slot is exactly the vector entry at the unique index slot-E below that minimum, so defined slots biject with those indices. The number of defined indices in the guard window is exactly min(2S,(m+1)S). Truncation regimes are exact: m=0 defines only the first epoch [E,E+S), while every m>=1 defines the full two-epoch window [E,E+2S). At mainnet S=32 and m=1, so the vector length 64 equals the guard window exactly and definedness is exactly [E,E+64) with no truncation and no slack. Verified in Python first (65,500 checks, TOTAL FAILS: 0).",
+  "novelty": "Search 2026-12-13 pq-evm-blueprints and verified-ethereum open+merged: lookaheadSchedule has 0 hits in both tracks. Upstream uses lookaheadSchedule in RelayApi and BuilderApi soundness proofs but never characterizes its definedness window against the stored vector length. Differentiator: the exact min(2S,(m+1)S) window for an arbitrary preset, the value-index bijection, the exact defined count, both truncation regimes (m=0 first epoch only, m>=1 full window), and the mainnet coincidence that 64 stored entries exactly fill the 64-slot guard. Not a census, dispatch, taxonomy, envelope or pure threshold result. No counterexample or defect is claimed, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+      "relationship": "Pinned lookaheadSchedule: two-epoch guard from current epoch start, then vector lookup at slot minus epoch start, else none."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Containers/State.lean",
+      "relationship": "Pinned BeaconState proposerLookahead field: a vector of (MIN_SEED_LOOKAHEAD+1)*SLOTS_PER_EPOCH validator indices since Fulu."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Preset.lean",
+      "relationship": "Pinned presets: mainnet SLOTS_PER_EPOCH is 2^5=32 and MIN_SEED_LOOKAHEAD is 2^0=1, giving vector length 64."
+    }
+  ],
+  "research_direction": "Exact EthLib lookaheadSchedule definedness window, count and truncation regimes for every preset",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+        "title": "EthLib consensus accessors",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned lookaheadSchedule guards on the two-epoch window from the current epoch start and reads the proposer lookahead vector at slot minus epoch start, returning none outside the guard.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Containers/State.lean",
+        "title": "EthLib consensus state container",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The stored proposerLookahead vector has length (MIN_SEED_LOOKAHEAD+1)*SLOTS_PER_EPOCH, which truncates the two-epoch guard exactly when MIN_SEED_LOOKAHEAD is zero.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Preset.lean",
+        "title": "EthLib consensus preset",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Mainnet SLOTS_PER_EPOCH is 32 and MIN_SEED_LOOKAHEAD is 1, so the stored vector length 64 exactly equals the two-epoch guard window of 64 slots.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 (Policy v7), read at pinned commit."
+      }
+    ],
+    "discovery_basis": "HUNT68 filler scan: lookaheadSchedule had 0 hits in pq-evm-blueprints and verified-ethereum. The guard window 2S and stored vector length (m+1)S differ exactly at m=0, so definedness is the min window; verified in Python over S<40, m<5 and slot ranges around the window (65,500 checks, TOTAL FAILS: 0), then proved in Lean from the pinned definition."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/lookahead-schedule-window-exact.json",
+    "reproduce": "Run pnp check research/submissions/lookahead-schedule-window-exact.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): exact EthLib lookaheadSchedule window over pinned EthLib@7e6e4b91."
+  },
+  "limitations": "Definedness and value characterization only: whether the stored proposers are the correct EIP-7917 proposers for those slots is the state transition's invariant and is not reproved. Slots are compared as natural numbers, so slots at or past 2^64 do not exist as Slot values and are not claimed. No counterexample or spec defect is claimed; the m=0 truncation is the specified behaviour of a shorter stored vector, characterized exactly."
+}
