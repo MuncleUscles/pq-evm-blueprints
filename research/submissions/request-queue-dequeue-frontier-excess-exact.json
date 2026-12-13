@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-7002/7251 request queues exact: 16/2 dequeue resets indices, 17/3 advances head, excess ignores backlog",
+  "claim": "For pinned EthLib@7e6e4b91, the execution-layer request queues that the system call drains each block -- withdrawal requests of EIP-7002 and consolidation requests of EIP-7251, in the shared RequestQueue model that upstream proves the deployed code implements under bounded counters -- have an exact dequeue frontier where the index reset and the fee excess decouple from the backlog. For every max, target > 0, record function and storage with head at most tail and previous excess plus the block count below 2^256: the number dequeued is exactly min(queue length, max) and the output is exactly that many records from the head; the block count resets to 0; at or below max the queue empties and head and tail both reset to 0, while above max the head advances by exactly max and the tail is untouched; every slot other than the four counters keeps its word, so the records of a reset queue remain in storage as stale words; the new excess is recomputed from the previous excess and the number added in the block alone, never from the backlog or the number dequeued, and the fee after the dequeue is therefore always defined, while under the inhibitor 2^256-1 the fee before it is undefined and the previous excess counts as 0. Witnesses at the deployed parameters: the withdrawal queue (max 16, target 2) with 16 queued and 10 added takes 16, resets both indices to 0, leaves excess 8 and keeps the stale slot-4 word; with 17 queued and the same 10 added it takes the same 16 and leaves the same excess 8, but the head advances to 16 and the tail stays 17, so the next request appends at index 17 instead of overwriting index 0. The consolidation queue (max 2, target 1) flips identically between 2 and 3 queued, with excess 1 either way. Before the first system call the inhibitor makes the fee undefined at any value; one dequeue of the empty queue clears it to excess 0 and fee exactly 1 wei. EIP-7002 and EIP-7251 fix the maxima, targets and inhibitor, but do not state that the excess is backlog-blind at the frontier or that a reset leaves the old records readable in storage: a wallet or operator that budgets the request fee from the queue length, or an indexer that reconstructs the queue from storage slots without the counters, is wrong exactly at 16/17 and 2/3 queued requests.",
+  "novelty": "The new content is the joint frontier: dequeue count and output, the reset-versus-advance dichotomy at exactly max, the counter frame with stale records surviving a reset, and the excess/fee update proved backlog-blind, in one statement over the shared RequestQueue model with both deployed parameter sets and the inhibitor flip as concrete witnesses. Upstream RequestQueue defines numDequeued, afterDequeue, newExcess, getFee and the inhibitor and proves the deployed code dequeues as afterDequeue under Bounded (RequestContract.Dequeues, systemCall_dequeue), but states no frontier, reset, stale-slot or excess-decoupling theorem; the withdrawal and consolidation modules fix the parameters 16/2/17 and 2/1/17 without evaluating the queue at its cap. Open #1285 is an intake normal form for the withdrawal queue (adding requests, FIFO index preservation), the opposite direction from dequeue, excess and reset; merged #971 and open #529 classify the system-contract set and request types, with no queue dynamics; merged request-gates and EIP-7002 settlement results are consensus-layer gates and pending-exit settlement, disjoint from the execution-layer queue counters. Searched pq-evm-blueprints submissions and open PR titles on 2026-12-13 for afterDequeue, numDequeued, EXCESS_INHIBITOR, newExcess and dequeue: no merged or open dequeue-frontier result. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/RequestQueue.lean",
+      "relationship": "Pinned shared queue model: EXCESS_INHIBITOR, getFee, previousExcess, newExcess, numDequeued, afterDequeue, Bounded and the Dequeues/systemCall_dequeue connection to the deployed code. No frontier, reset, stale-slot or excess-decoupling theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/WithdrawalRequests.lean",
+      "relationship": "Pinned EIP-7002 contract: max 16, target 2, min fee 1, fee fraction 17, 76-byte records. Parameters only; the queue is not evaluated at 16 versus 17."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/ConsolidationRequests.lean",
+      "relationship": "Pinned EIP-7251 contract: max 2, target 1, min fee 1, fee fraction 17, 116-byte records. Parameters only; the queue is not evaluated at 2 versus 3."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1285",
+      "relationship": "Open: withdrawal request queue intake normal form and FIFO index preservation. Adding requests, not dequeue count, index reset, excess update or stale records."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/971",
+      "relationship": "Merged: the system-contract set is exact at every fork, with disjoint addresses. Which contracts a block calls, not how their queues drain or price."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7002",
+      "relationship": "Normative anchor: MAX_WITHDRAWAL_REQUESTS_PER_BLOCK 16, TARGET 2, excess inhibitor before the first system call, fee from excess. The EIP does not state the reset frontier or backlog-blind excess at the cap."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7251",
+      "relationship": "Normative anchor: MAX_CONSOLIDATION_REQUESTS_PER_BLOCK 2, TARGET 1, same queue and inhibitor design. The EIP does not state the 2-versus-3 flip or stale records after reset."
+    }
+  ],
+  "research_direction": "EL request queue dequeue frontier: EIP-7002/7251 reset at 16/2, excess backlog-blind, inhibitor flip",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/RequestQueue.lean",
+        "title": "EthLib Execution Proofs Blocks SystemCall RequestQueue",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned RequestQueue model (numDequeued, afterDequeue, newExcess, getFee, EXCESS_INHIBITOR, Bounded) characterized here, with the EIP-7002/EIP-7251 parameter modules.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 RequestQueue, WithdrawalRequests and ConsolidationRequests and pq-evm-blueprints submissions/open PRs on 2026-12-13: upstream defines the queue model and proves the code dequeues as afterDequeue under Bounded, but no submission or open PR states the dequeue frontier, index reset, stale records or backlog-blind excess (open #1285 is intake/FIFO, merged #971 is the system-contract set)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/request-queue-dequeue-frontier-excess-exact.json",
+    "reproduce": "Run pnp check research/submissions/request-queue-dequeue-frontier-excess-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EIP-7002/EIP-7251 request-queue dequeue frontier over pinned EthLib@7e6e4b91: dequeued count and output are min(queue length, max) records from the head, indices reset to 0 at or below max and the head advances by max above it, non-counter slots keep their words so reset queues leave stale records, the excess and fee update depend only on the previous excess and block count and not the backlog, and the inhibitor flips from undefined fee to excess 0 and 1 wei after one empty dequeue, with 16/17 and 2/3 witnesses. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib RequestQueue model under Bounded counters (head at most tail, previous excess plus block count below 2^256), which upstream connects to the deployed contract code; the head-past-tail regime, where the code and the model diverge and which bounded operation cannot reach, adding requests and their fee payment, record byte layouts, and multi-block queue evolution beyond the stated one-dequeue frontier and witnesses are outside the statement."
+}
