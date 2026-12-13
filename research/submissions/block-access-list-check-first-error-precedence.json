@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-7928 BAL exact frontier: clean list rejected iff gasLimit < 2000*itemCount, passes at equality (EthLib@7e6e4b91)",
+  "claim": "Main claim: the exact size frontier of the EIP-7928 block access list check BlockAccessList.check in pinned EthLib@7e6e4b91 (zero custom definitions), against the EIP-7928 rule of at most floor(gasLimit / ITEM_COST) items, ITEM_COST = 2000. Two-way and sharp: once every account is clean and addresses ascend, the check rejects with exactly tooManyItems (itemCount bal) (gasLimit / 2000) iff gasLimit < 2000 * itemCount bal, and passes the size rule exactly when itemCount bal <= gasLimit / 2000. Concretely, a clean list of n >= 1 items is rejected at gasLimit = 2000*n - 1 (limit n - 1) and passes at gasLimit = 2000*n: one gas below the frontier flips acceptance, with no slack in either direction. itemCount counts 1 per account plus its written and read keys, so the frontier is exact in accounts and keys, not an estimate. Supporting classification: the frontier is only reached after the earlier phases -- a failure is first the first failing account in list order, masking every later account, the address order and the size rule; or, with every account clean, the address-order failure naming the second account of the first non-ascending adjacent pair, masking the size rule. Inside one account the seven checks run slots ascending, each slot nonempty then its change indices ascending, reads ascending, no read key also written, then balance, nonce and code change indices ascending, each reported error certifying every earlier check passed; the 10 error codes are exactly 401 to 410. Downstream, budgeting items with any other rounding, or reporting the size rule before the account and address phases, accepts or rejects Glamsterdam lists differently from EthLib exactly at boundary gas limits.",
+  "novelty": "The new content is the exact two-way size frontier gasLimit < 2000 * itemCount as the main claim, with the masking order that guards it. Upstream check_eq_ok_iff states success as the conjunction of the three phases (every account clean, addresses ascending, item count within gasLimit / 2000), checkAddresses_eq_ok_iff states when the address test passes, and nodup_addresses_of_check with nodup_keys_of_checkAccount state uniqueness consequences; no lemma states the rejection side as an exact iff at the sharp frontier -- rejected at 2000*n - 1, passing at 2000*n for a clean n-item list -- nor that the size rule is masked by the first failing account and then by the address order, the seven-step order inside checkAccount with each error certifying the earlier checks, or that the address error names the second account of the first non-ascending adjacent pair. Those are the operationally visible parts: builder budgeting and client validation of EIP-7928 lists diverge from EthLib exactly at boundary gas limits and on the malformed lists the check exists to reject.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/BlockAccessList.lean",
+      "relationship": "Pinned BlockAccessList.check, checkAccount, checkAddresses, itemCount and the 10 Error constructors (codes 401-410) characterized here; the definitions alone state no first-error precedence, masking order or size frontier theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/BlockAccessList.lean",
+      "relationship": "Upstream check_eq_ok_iff and checkAddresses_eq_ok_iff give success conditions and nodup lemmas give uniqueness; none states which error a failing list reports, the masking between the three phases or seven account checks, the first non-ascending pair, or the exact tooManyItems frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/684",
+      "relationship": "Open Glamsterdam EIP-7928 chronological replay and reordered joint-snapshot criterion: about whether a list matches execution, not the form check's first-error precedence or masking."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/760",
+      "relationship": "Merged Hegota EIP-7928 transaction footprint and minimal BAL item budget: about how many items execution needs, not which of the 10 form errors check reports first or the gasLimit < 2000 * itemCount rejection frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/907",
+      "relationship": "Open Hegota EIP-7928 storage commutation and ordered wave budget: about parallel execution waves, not checkAccount/checkAddresses error order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/829",
+      "relationship": "Accepted first-error precedence pattern for checkBidBuilder: same proof pattern, different function, errors and masking; it does not cover block access lists."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EIP-7928 block access list size frontier gasLimit < 2000*itemCount in EthLib, with masking order",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/BlockAccessList.lean",
+        "title": "EthLib Execution Blocks BlockAccessList",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned BlockAccessList.check/checkAccount/checkAddresses definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Blocks.BlockAccessList and pq-evm-blueprints PRs on 2026-12-12: checkAccount, tooManyItems, accountsNotAscending and BlockAccessList.check searches return 0 PRs; nearest EIP-7928 work #684 (open replay criterion), #760 (merged item budget) and #907 (open wave budget) is disjoint from form-check error precedence; upstream proofs state success and uniqueness but no first-error classification or masking."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/block-access-list-check-first-error-precedence.json",
+    "reproduce": "Run pnp check research/submissions/block-access-list-check-first-error-precedence.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EIP-7928 block access list size frontier of EthLib BlockAccessList.check over pinned EthLib@7e6e4b91: a clean, address-ascending list is rejected with tooManyItems iff gasLimit < 2000 * itemCount and passes at equality, guarded by first-failing-account and address-order masking and seven ordered account checks. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the form check of the pinned EthLib block access list alone: it does not cover whether the list matches block execution or replay, the list hash, or builder recording, and EIP-7928 is in Last Call at the pin so its rules may still change; it proves exactly where the 2000-per-item size frontier lies and what masks it."
+}
