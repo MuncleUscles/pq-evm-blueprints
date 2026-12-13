@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib partial column verify exact: header never read, set bits 0 and 2 checked, bit 2 with 2 commitments fails (EIP-7594)",
+  "claim": "For pinned EthLib@7e6e4b91, the partial data-column proof check verifyPartialDataColumnSidecarKzgProofs (EIP-7594 partial columns) has an exact frontier in four parts. First, it is header-blind: two PartialDataColumnSidecars that agree on the cells-present bitmap, the partial column cells and the KZG proofs verify identically against the same commitments and column index, whatever header each carries, so before Gloas a sidecar whose header is absent, or whose header binds different commitments to a different block, passes this check exactly when the correctly headed sidecar does; header inclusion (verifyPartialDataColumnHeaderInclusionProof) is a separate check that a caller must run itself, and success of the proof check alone never binds the cells to a block. Second, the blob indices checked are exactly the set bits of the bitmap: index i is checked if and only if i is below the bitmap length and bit i is set, so a bitmap with bits 0 and 2 set checks blobs 0 and 2 and no others. Third, past the frontier the check fails outright: any set bit at or beyond the commitment count makes it false, so bits 0 and 2 set against two commitments is false however good the cells are. Fourth, at the full frontier, when every bit is set with one bit per commitment, the check is exactly the full-column batch check verifyCellKzgProofBatch over all commitments at that column index, errors reading as false. A node assembling a column from partial sidecars therefore cannot read block binding, completeness, or which blobs were checked off this check's success alone: it must verify the header separately and read the checked set off the bitmap exactly.",
+  "novelty": "The new content is the joint exact frontier of the partial-column proof check: header-blindness as an equality of the check under any header change, the set-bit characterization of blobIndices as an if-and-only-if, the exact failure past the commitment count, and the reduction to the full-column batch check at the all-bits frontier, in one statement over the pinned EthLib objects. Upstream Proofs.DataAvailability.Column gives blobIndices_of_all (all bits set names every blob), verifyPartialDataColumnSidecarKzgProofs_of_all and verifyPartialDataColumnSidecarKzgProofs_of_missing as separate lemmas; none states header-blindness, the set-bit if-and-only-if for a general bitmap, or the joint frontier a caller must combine. Searched pq-evm-blueprints submissions and PR titles on 2026-12-13 for PartialDataColumn, verifyPartialDataColumn and blobIndices: no submission and no PR title hits (GitHub search API was rate-limited; the local research tree of 496 submissions and 200 recent PR titles were checked instead). Nearest neighbours are disjoint: open #1274 classifies full data-column sidecar shape and block binding, not partial sidecars; open #1321 is blob/column sidecar construction from a bundle, not partial-column verification; merged PeerDAS custody/sampling results concern which columns a node custodies, not which cells a partial sidecar proves. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/DataAvailability/Column.lean",
+      "relationship": "Pinned PartialDataColumnSidecar, blobIndices and verifyPartialDataColumnSidecarKzgProofs definitions: the check reads the bitmap, cells and proofs against separately supplied commitments and never reads the header field."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/DataAvailability/Column.lean",
+      "relationship": "Upstream blobIndices_of_all, verifyPartialDataColumnSidecarKzgProofs_of_all and _of_missing. Separate special cases; no header-blindness, no general set-bit iff, no joint frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1274",
+      "relationship": "Open: exact Fulu-to-Gloas taxonomy of full data-column sidecar shape verification and block binding. Full sidecars, not partial-column proof checks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1321",
+      "relationship": "Open: blob sidecar short-bundle drop and column count-mismatch error in sidecar construction. Construction from a bundle, not verification of a received partial sidecar."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7594",
+      "relationship": "Normative anchor: PeerDAS data columns and partial column dissemination; a partial sidecar carries some cells of one column with a bitmap, and its header binds the commitments to the block before Gloas."
+    }
+  ],
+  "research_direction": "EIP-7594 partial columns: header-blind proof check, exact set-bit indices, missing-commitment failure",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/DataAvailability/Column.lean",
+        "title": "EthLib Consensus DataAvailability Column",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned PartialDataColumnSidecar and verifyPartialDataColumnSidecarKzgProofs definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Consensus.DataAvailability.Column with its proofs, and pq-evm-blueprints submissions/PR titles on 2026-12-13: upstream gives all-bits, full-column reduction and missing-commitment lemmas separately, with no header-blindness or general set-bit characterization; PartialDataColumn/verifyPartialDataColumn/blobIndices return no submission or PR-title hits, nearest open #1274 full-sidecar taxonomy and #1321 sidecar construction."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/partial-column-verify-header-blind-set-bit-exact.json",
+    "reproduce": "Run pnp check research/submissions/partial-column-verify-header-blind-set-bit-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact joint frontier of EthLib's partial data-column proof check over pinned EthLib@7e6e4b91: header-blindness under any header change, blobIndices as exactly the set bits of the bitmap, outright failure for a set bit at or beyond the commitment count, and exact reduction to the full-column batch check when every bit is set with one bit per commitment. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib partial-column proof check for any preset and fork; it does not characterize gossip validation of partial sidecars, header inclusion itself, cell recovery from partial columns, or whether a given client runs the separate header check, and the bits-0-and-2 witness is the quantified frontier instantiated at those counts."
+}
