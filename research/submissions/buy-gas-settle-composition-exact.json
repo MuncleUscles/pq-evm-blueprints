@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib buyGas exact state classification: insufficientBalance iff balance < gas*price + blob fee, zero-fee absent sender created nonce-1 all forks; buy then settle refund never overflows, failure iff priority fee reaches 2^256 (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, the state-level gas purchase and its composition with settlement are classified exactly, for every fork, block environment, state, sender and transaction, with fee = gas limit * effective gas price + total blob gas * blob gas price. The frontier is tight with reachable witnesses on both sides: a sender balance of fee-1 (fee>0) fails, a balance of exactly fee succeeds and is deducted to zero, and the error is a singleton, so no second failure mode hides at the boundary. This is the EIP-1559 effective-price purchase plus the EIP-4844 blob fee term (inert where blob gas or blob price is zero) that a client must charge before execution. First, buyGas fails with insufficientBalance at the sender exactly when the sender balance is below that fee, and that is its only error. Second, a successful purchase deducts exactly the fee from the sender, increments exactly the sender nonce by one, and preserves every other balance, nonce and code hash. Third, the sender account exists after every successful purchase in every fork, including the reachable zero-fee case (fee zero exactly when the execution term and the blob term are both zero, each factorwise) with an absent sender: the nonce increment runs before the balance check and creates a nonce-1 account, so it is not an empty account the EIP-161/Paris empty-account deletion rule removes: an absent sender (balance, nonce and code hash of the empty account) ends existing with nonce exactly 1, unlike the zero-fee beneficiary of payBeneficiary, which can be deleted in the spuriousDragon-to-Paris window. Fourth, composing buy then settle: after a successful purchase the sender refund credit can never overflow, because the refund is at most the execution fee already deducted; settlement then fails exactly when the priority fee pushes the coinbase balance, measured after the refund credit, to 2^256, and that balanceOverflow at the coinbase is its only error. When sender equals coinbase (aliasing: both settlement credits land on the one account that paid the fee) and the counted gas used fits the gas limit, settlement after a successful purchase cannot fail at all, since refund plus priority fee never exceeds the execution fee deducted; the final-balance formula counts both credits on that single account, with no double-counting or missed term. A successful composition reports the counted gas used, leaves the sender existing, and gives every account balance exactly as initial minus fee plus refund plus priority fee at the respective addresses, with nonce and code hash as after the purchase. A client executing a transaction must reproduce all of this: treating a zero-fee purchase by an absent sender as a no-op misses the created nonce-1 account and diverges on the state root, and checking the refund credit for overflow after a purchase, or the priority fee against the pre-refund coinbase balance, rejects or accepts settlements the specification decides the other way.",
+  "novelty": "The new content is the state-level classification of buyGas and the buy-then-settle composition, not the fee amounts. Merged #1047 proves the full fee lifecycle identity refund + priority + burn + blob burn = buyGas fee + exactly 2 defects over all forks and transaction types, but its limitations explicitly exclude the balance and nonce updates inside buyGas and settleGas and beneficiary account creation or deletion in payBeneficiary; this result is exactly that excluded state level. Merged #1023 classifies payBeneficiary and settleGas alone, including the refund-overflow masking that a prior successful purchase makes unreachable; it does not classify buyGas or the composition. Merged #714 gives the settlement escrow defect on amounts with a free base-fee parameter, with buyGas and settleGas outside its statement. Upstream error_buyGas, buyGas_sender and buyGas_of_lt give the error shape, one balance equation and one failure direction separately; no upstream or merged lemma states the exact insufficient-balance frontier with the blob term, the all-forks zero-fee absent-sender creation, the refund-never-overflows composition, or the sender-equals-coinbase cannot-fail regime. Searched pq-evm-blueprints PRs on 2026-12-13 for buyGas, settleGas, allocateGas, transactionBlockGas, moveEther, creditEther, payBeneficiary, settlement, priorityFeeOf, gasUsed, refundOf, effectiveGasPrice and paidBaseFee: the state-level buyGas classification and buy-then-settle composition return no PR; allocateGas is taken by open #730, transactionBlockGas by merged #728, the refund cap by open #797 and the price cap by #941, all disjoint from this statement. The witnesses are tight and reachable, not regime labels: fee-1 fails versus fee succeeds at the singleton-error frontier, the zero-fee absent sender is created nonce-1 and survives EIP-161/Paris empty-account deletion, and sender-equals-coinbase aliasing is classified explicitly. The normative anchors are EIP-1559 (effective gas price), EIP-4844 (blob fee term) and EIP-161/Paris (empty-account deletion); open #797 proves the EIP-3529 refund cap on amounts, which this statement does not reprove - here the refund credit is shown non-overflowing after purchase regardless of the cap.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1047",
+      "relationship": "Merged full fee lifecycle identity on amounts (refund + priority + burn + blob burn = buyGas fee + exactly 2 defects, all forks/tx types/lifts); its limitations explicitly exclude balance and nonce updates inside buyGas and settleGas and beneficiary creation/deletion, which is the state level proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1023",
+      "relationship": "Merged and credited payBeneficiary/settleGas classification: 2^256 frontier, zero-fee existence flip in three fork regimes, settleGas first-error chain. It does not classify buyGas or the buy-then-settle composition, where the refund overflow it masks becomes unreachable."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/714",
+      "relationship": "Merged settlement escrow defect on three destinations with a free base-fee parameter; blob escrow and buyGas/settleGas are outside its statement, so no state-level purchase or composition classification."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/Settlement.lean",
+      "relationship": "Upstream error_buyGas, buyGas_sender and buyGas_of_lt give the buyGas error shape, one sender balance equation and one failure direction; none states the exact frontier with blob term, all-forks zero-fee absent-sender creation, refund-never-overflows composition or sender-equals-coinbase cannot-fail regime."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Settlement.lean",
+      "relationship": "Pinned buyGas, settleGas, payBeneficiary, creditEther and settlement definitions characterized here; the definitions alone state no failure frontier, existence or composition theorem."
+    }
+  ],
+  "research_direction": "Upstream-ready exact state-level buyGas classification and buy-then-settle composition for EthLib transaction settlement",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Settlement.lean",
+        "title": "EthLib Execution Transactions Settlement",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned buyGas/settleGas/payBeneficiary/creditEther/settlement definitions characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Transactions.Settlement and pq-evm-blueprints PRs on 2026-12-13: merged #1047 lifecycle identity explicitly excludes balance/nonce updates inside buyGas/settleGas, merged #1023 covers payBeneficiary/settleGas alone; searches for buyGas, settleGas, allocateGas, transactionBlockGas, moveEther, creditEther, payBeneficiary, settlement, priorityFeeOf, gasUsed, refundOf, effectiveGasPrice, paidBaseFee return no state-level buyGas or buy-then-settle composition PR."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/buy-gas-settle-composition-exact.json",
+    "reproduce": "Run pnp check research/submissions/buy-gas-settle-composition-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EthLib state-level buyGas classification and buy-then-settle composition over pinned EthLib@7e6e4b91: insufficientBalance exactly below gas*price + blob fee, zero-fee absent sender created as nonce-1 account in all forks, refund credit never overflows after a successful purchase, settlement failure exactly at the post-refund coinbase 2^256 frontier, and sender-equals-coinbase cannot-fail when counted gas fits the limit. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the default lifted rules of pinned EthLib buyGas and settleGas as stated: the sender-equals-coinbase cannot-fail clause needs the counted gas used to fit the gas limit (outside that regime the exact post-refund frontier still governs), frame fee budgets of EIP-8141 and execution between purchase and settlement are not covered, and fee amounts themselves are characterized only through the exact frontier and balance equations, not the lifecycle identity of #1047."
+}
