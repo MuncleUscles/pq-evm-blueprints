@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib failed 0xef deposit exact: createdAccounts+BAL reads survive, transient/account/storage revert, deployable restored (EthLib@7e6e4b91)",
+  "claim": "For pinned EthLib@7e6e4b91, with zero custom definitions, a failed code deposit is classified exactly as a coupling, not a rollback, at every fork from Glamsterdam to before Hegota -- the regime where EIP-3541, EIP-1153, EIP-6780 and the EIP-7928 block access list are all in force -- for every lawful gas meter, snapshot and error-free init frame whose output starts with 0xef, whose target address the transaction has recorded as created (prepareCreation marks it before the init code runs, proved here) and which the snapshot had not. First, depositCode fails with invalidContractPrefix, empty output and exhausted gas, before any code-size cap or deposit charge, at every output size and meter. Second, the restored state is exactly the snapshot with three fields replaced by the failed frame's: createdAccounts, accountReads and storageReads survive, and every other field is the snapshot's. So the address stays recorded as created although no contract was created there, every account and storage key the init code read stays recorded for the block access list, yet every transient word (EIP-1153), every account and every storage word is the snapshot's, accountDeployable at the address is unchanged so the same CREATE2 address can be retried in the same transaction, and the EIP-2200 original value of every slot of the address reads as 0 from then on. Third, the coupling reaches the factory frame: resumeCreate on the failed deposit hands the caller exactly that state with the caller's own substate -- the init frame's logs, refund, accesses and accounts-to-delete are discarded -- and empty return data. Fourth, the surviving mark is exactly the EIP-6780 deletion switch: a SELFDESTRUCT frame at the address on the post-deposit state marks it for deletion, while the same frame on the snapshot state does not. Witness: a factory CREATE2 whose init code TSTOREs a reentrancy guard, reads accounts and keys, and returns a 0xef-prefixed runtime leaves no guard behind and can be retried at the same address, but its reads remain in the block access list and its address remains created; a client that rolls the deposit back to the snapshot omits EIP-7928 entries and misprices later storage writes, and a client that keeps the transient writes blocks a legitimate retry.",
+  "novelty": "The new content is the joint exact classification across five named transitions -- prepareCreation, depositCode, restoreTxState, resumeCreate/incorporateChild and finishSelfdestruct -- which no upstream lemma or open PR states: the three-field survival law (createdAccounts, accountReads, storageReads) against full transient/account/storage reversion, deployability restored exactly, original values forced to 0, the factory caller inheriting that state with its own substate and empty return data, and the EIP-6780 deletion switch flipped by the surviving mark in both directions. Open #1297 classifies the deposit code-size cap and EIP-8037 charge and explicitly excludes 0xef outputs; open #915 is the successful CREATE+SELFDESTRUCT lifecycle to end of transaction and never a failed deposit; upstream createdAccounts_depositCode gives only a one-way inclusion. The fork window Glamsterdam-to-pre-Hegota is where all four EIPs interact, and the witness is a reachable factory CREATE2 returning 0xef runtime, not a masking or first-error taxonomy.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "Pinned depositCode/prepareCreation/restoreTxState definitions, including the comment that EIP-6780 does not address a reverted creation. The definitions state no classification theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1297",
+      "relationship": "Open deposit code-size cap 24576/65536 and EIP-8037 charge classification; its failure and sufficiency statements explicitly assume an output not starting with 0xef and state no created/BAL/transient coupling, no resumeCreate and no SELFDESTRUCT switch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/915",
+      "relationship": "Open CREATE+SELFDESTRUCT same-transaction lifecycle from a successful prepareCreation to deleteAccounts. No failed deposit, no rollback asymmetry, no block-access-list reads and no deployability restoration."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Fresh.lean",
+      "relationship": "Upstream mem_createdAccounts_prepareCreation and createdAccounts_depositCode inclusions: one-way membership facts, not the exact three-field restored state, transient reversion, caller inheritance or deletion contrast."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3541",
+      "relationship": "Normative anchor: from London, deployed code must not start with 0xef. With EIP-1153 (transient storage reverts with the call), EIP-6780 (deletion only for a contract created in the same transaction) and EIP-7928 (accessed addresses and read keys of a reverted call stay in the block access list), it fixes the four rules whose interaction is classified here."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-6780",
+      "relationship": "Normative anchor for the deletion switch: SELFDESTRUCT deletes only a contract created in the same transaction. A failed 0xef deposit creates no contract, yet the created mark survives it in EthLib, which is exactly the contrast proved in both directions."
+    }
+  ],
+  "research_direction": "Failed-deposit coupling: createdAccounts and BAL reads survive a 0xef deposit while transient, account and storage revert",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+        "title": "EthLib Execution Evm Call MessageCall",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned depositCode, prepareCreation and restoreTxState definitions characterized here, with resumeCreate in Call/Create and finishSelfdestruct in Instructions/SelfDestruct.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 depositCode/restoreTxState/resumeCreate/finishSelfdestruct and pq-evm-blueprints PRs on 2026-12-13: searches for depositCode (only open #1297, which excludes 0xef), invalidContractPrefix, restoreTxState, resumeCreate, incorporateChild and transient rollback return no failed-deposit coupling result; createdAccounts returns only open #915 successful lifecycle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/failed-deposit-created-bal-transient-coupling-exact.json",
+    "reproduce": "Run pnp check research/submissions/failed-deposit-created-bal-transient-coupling-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact failed-deposit coupling over pinned EthLib@7e6e4b91 from Glamsterdam to before Hegota: a 0xef deposit fails with invalidContractPrefix and restores the snapshot with exactly createdAccounts, accountReads and storageReads of the failed init frame surviving, transient/account/storage reverted, deployability restored, original values zero, the factory caller inheriting that state with its own substate, and the EIP-6780 deletion switch flipped in both directions. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib frame-level composition at forks from Glamsterdam to before Hegota, for an error-free init frame returning 0xef-prefixed output at an address recorded created during the attempt and not before it, in the same block parent as the snapshot: creation admission and init-code execution are not modeled, the SELFDESTRUCT clause is deletion eligibility of a frame at the address on the post-deposit state versus the snapshot (how code later arrives at the address is not modeled), and Hegota pending-code adoption is outside the fork window."
+}
