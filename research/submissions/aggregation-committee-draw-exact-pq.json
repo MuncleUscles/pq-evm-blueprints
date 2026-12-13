@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8530 aggregation committee draw: exact size is min(cap, distinct members), duplicates collapse, first failure round",
+  "claim": "Over ethereum/EthLib pq @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (Shape A, self_defs = 0, standard axioms only). Selected theorem Contribution.aggregationCommittee_draw_exact_law: for every state, seed and committee, if computeAggregationCommitteeOf succeeds, the aggregators are pairwise distinct, lie in the committee, and number exactly min(AGGREGATORS_PER_COMMITTEE, distinct committee members), with no balance, cap, nodup or size hypothesis. The same bundle proves the duplicate-collapse witness: a committee of four copies of one validator yields exactly one aggregator on success, so the cap of four is not attained from committee size alone, because each pick filters out every copy. It also proves a first-failure law: if the draw errors, some round k below the cap is the first failure, that round is a failed computeBalanceWeightedSelection single pick on nonempty candidates, the distinct candidate count has dropped by exactly k, and the k earlier picks are distinct committee members.",
+  "novelty": "Credited aggregator-prefix-pq and aggregation-window-pq cover only the drawCap regime: every candidate at the cap, no duplicates, prefix-taking and totality there. EthLib upstream proves membership, nodup, and exact size only for duplicate-free candidates (size_drawAggregators, size_computeAggregationCommitteeOf). The new step is the exact attained size for arbitrary committees with duplicates and arbitrary balances: filtering a pick removes all its copies, so the distinct count drops by exactly one per successful round, giving min(cap, distinct) rather than min(cap, size). The four-copies witness shows the naive size reading is false. The first-failure round law is also new: upstream and credited work state no error characterization of drawAggregators.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib pq @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c: Consensus/AggregationCommittee.lean, Consensus/PayloadTimeliness.lean, Consensus/Proofs/AggregationCommittee.lean",
+      "relationship": "Definitions of drawAggregators and computeBalanceWeightedSelection. Reused lemmas: mem_of_computeBalanceWeightedSelection, mem_of_computeAggregationCommitteeOf, nodup_of_computeAggregationCommitteeOf. Upstream exact size needs duplicate-free candidates."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited aggregator-prefix-pq and aggregation-window-pq",
+      "relationship": "Both characterize the draw only when every candidate is at drawCap with no duplicates (prefix form and window totality). Neither states the distinct-count size law, the duplicate witness, or any failure round. Not used as dependencies."
+    },
+    {
+      "reference": "EIP-8530, https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md",
+      "relationship": "Normative source of aggregation committees of four members drawn by effective balance, whose EthLib formalization is characterized here."
+    }
+  ],
+  "research_direction": "IV-G EthLib consensus layer: exact law of the PQ aggregator draw without balance hypotheses",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#aggregation-committees",
+        "title": "EIP-8530: Post-Quantum Consensus Signatures",
+        "relationship": "Specification of aggregation committees whose EthLib selection rule is given an exact size and failure law.",
+        "priority_evidence": "The EIP and the EthLib definitions predate this work; only the machine-checked PQ results are claimed.",
+        "authors": [
+          "Justin Traglia (@jtraglia)",
+          "Mikhail Kalinin (@mkalinin)",
+          "Kevaundray Wedderburn (@kevaundray)",
+          "Potuz (@potuz)"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91",
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The definitions and upstream lemmas are credited to the EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Checked credited aggregator-prefix-pq and aggregation-window-pq records on research: both need the drawCap regime. Searched open pq-evm-blueprints research PRs on 2026-12-12 for aggregat, drawAggregators, committee, AggregationCommittee, draw, 8530, AGGREGATORS_PER_COMMITTEE and computeBalanceWeightedSelection: nearest are #771 CL-A2 attestation aggregation, #946 deposit-key/VRF, #945 proposer lookahead; none on the aggregation-committee draw. Upstream exact size assumes duplicate-free candidates, leaving the duplicate regime open."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aggregation-committee-draw-exact-pq.json",
+    "reproduce": "pnp check research/submissions/aggregation-committee-draw-exact-pq.json --lean with TRUSTED_LEAN_IMAGE set to the Policy v7 image ghcr.io/muncleuscles/open-math-full-lean-v7@sha256:ba418ed153df7860f7e42dd2d1bac0f94513c6b27a8518174c01b3e24521de2b (EthLib@7e6e4b91), or hosted pnp preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x933b3234dea26dc74db1744b5da4011dfb7e2045",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "gmrekt with an AI research agent (Muse, Muse Spark) found the distinct-count size law, duplicate-collapse witness and first-failure round law, and wrote the proof. The definitions and reused lemmas are by the ethereum/EthLib contributors; credited drawCap bundles by DaveDave-infosec are prior art, not used."
+  },
+  "limitations": "The size and witness laws are conditional on the draw succeeding; they do not show success for arbitrary balances, where a single pick can exhaust its attempts or read an out-of-registry validator. The failure law is one-directional: it locates the first failing round and pick, but does not classify every selection error cause (zero balance, out-of-registry, overflow) or prove the converse reachability. The statement is about EthLib's formalization of a Draft EIP; beacon committees in practice are duplicate-free, so the witness is a specification boundary fact, not a live-network claim."
+}
