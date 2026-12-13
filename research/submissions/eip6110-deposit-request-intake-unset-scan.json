@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-6110 deposit request intake at the UNSET start-index edge: first-recorded-index scan, queue order and full-queue failure (EthLib@7e6e4b91)",
+  "claim": "Proves `Contribution.deposit_intake_exact_unset_scan` directly over the imported `EthLib.Consensus.Proofs.Transition.Operations` (ethereum/EthLib@7e6e4b91) with no bundle-defined definition in the statement (`reachableDefinitions: []`) and ethlibLint clean. For every consensus `preset`, fork with `electra : .pectra <= fork` and `early : fork < .pq`, state `state`, and array `requests : Array DepositRequest` with NO hypothesis on the request indices, the fold `requests.foldlM (processDepositRequest . electra .) state` is classified exactly. (1) It returns some `.ok` iff `fork < glamsterdam -> state.pendingDeposits.size + requests.size <= PENDING_DEPOSITS_LIMIT`. (2) It returns exactly `.error (.accessor (.listFull PENDING_DEPOSITS_LIMIT))` iff that bound fails. (3) Whenever it returns `.ok after`: `after.pendingDeposits.data.toList` is the initial list followed by `requests.toList.map` of the pending deposits with the request's pubkey, withdrawal credentials, amount and signature, and slot exactly `state.slot`; `after.depositRequestsStartIndex` is the first request index that differs from `UNSET_DEPOSIT_REQUESTS_START_INDEX` when `fork < .fusaka` and the state's start index is `UNSET` (the first non-UNSET index in `requests.toList.find?`, or the state's start index when no request differs from UNSET), and the state's start index otherwise; and `after` is `state` with only those two fields changed. Two corollaries make the edge explicit: `deposit_intake_all_unset_keeps_unset` (when every request carries the UNSET index the intake never records a start index) and `deposit_intake_unset_prefix_records_first_nonunset` (an UNSET first request leaves the start index unset, so the first later request with a different index records it). Thus EIP-6110 intake before PQ appends every request, in payload order, at the block's slot, without consulting registrations or balances, records the start index at the first non-UNSET request, and fails only when the pending queue would pass `PENDING_DEPOSITS_LIMIT`.",
+  "novelty": "First exact law for the EIP-6110 intake at the UNSET start-index edge. Merged pq-evm-blueprints PR #1170 proves the intake fold only under the hypothesis that every request index differs from UNSET_DEPOSIT_REQUESTS_START_INDEX, and its limitations state verbatim: 'It assumes every request index differs from UNSET_DEPOSIT_REQUESTS_START_INDEX; if a request carried exactly that index the state would keep UNSET and a later request could record instead, so the first-request closed form would need the UNSET scan.' This record is exactly that UNSET scan: it drops the hypothesis entirely and proves the first-recorded-index law, the queue-order law and the failure classification for arbitrary request lists. Upstream `processDepositRequest_ok` gives a per-step ok-disjunction and `recordDepositRequestsStart_eq` an existential successor; neither states the fold-level scan. Fresh duplication check 2026-12-13: GitHub search over MuncleUscles/pq-evm-blueprints for UNSET_DEPOSIT_REQUESTS_START_INDEX returns only #1170 itself, and a fresh-clone grep of research/submissions and research/artifacts at head 1198adc6 finds no other record claiming this edge. The local Lean mock check against faithful copies of the pinned definitions compiles with axioms exactly propext, Classical.choice, Quot.sound for the new scan step.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1170",
+      "relationship": "Merged EIP-6110 deposit request intake exact law. Proves the fold, queue order, start-index closed form and full-queue failure only under the hypothesis that every request index differs from UNSET_DEPOSIT_REQUESTS_START_INDEX. This record closes its verbatim stated limitation: the UNSET scan, with no index hypothesis, plus the two edge corollaries. Its per-step lemmas are reused as proof ingredients (re-proved in this artifact, not depended on)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "Defines processDepositRequest and recordDepositRequestsStart at the pinned commit; the intake fold law with the UNSET scan is not stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Operations.lean",
+      "relationship": "Supplies processDepositRequest_ok, processDepositRequest_of_fusaka and recordDepositRequestsStart_eq as infrastructure; the ok-iff, error-iff, queue fold and UNSET-scan start-index closed form are new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/787",
+      "relationship": "Credited deposit budget law over expectedDepositCount and the eth1DepositIndex drain; its limitations leave the start-index recording without a separate closed form, which #1170 supplies for a payload and this record completes at the UNSET edge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/781",
+      "relationship": "Credited exact index consumption for processDeposit (Merkle-proved block deposits before Heze); this record is the EL deposit-request intake fold, a different function and queue."
+    }
+  ],
+  "research_direction": "EIP-6110 deposit requests: the exact CL intake fold, UNSET-scan start-index recording, and failure classification over a payload.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+        "title": "EthLib Consensus Transition: Operations",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies processDepositRequest, recordDepositRequestsStart and applyPendingDeposit at the pinned commit; the theorem is original to this submission.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcd17cd3ca823c, the Blueprints Policy v7 proof pin; processDepositRequest at EthLib/Consensus/Transition/Operations.lean:646 and recordDepositRequestsStart at :629."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Operations.lean",
+        "title": "EthLib Consensus Proofs Transition: Operations",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the per-step ok-disjunction and start-index existence lemmas reused as infrastructure; the fold law, ok-iff, error-iff and UNSET-scan closed form are new.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcd17cd3ca823c, processDepositRequest_ok and recordDepositRequestsStart_eq in Proofs/Transition/Operations.lean."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1170",
+        "title": "EIP-6110 deposit request intake exact before PQ: queue order, start index and full-queue failure (EthLib@7e6e4b91)",
+        "authors": [
+          "merged Blueprints contribution"
+        ],
+        "relationship": "Prior merged record whose limitations state verbatim that the first-request closed form would need the UNSET scan; this record supplies that scan.",
+        "priority_evidence": "Merged Blueprints submission eip6110-deposit-request-intake, limitations field, on MuncleUscles/pq-evm-blueprints."
+      }
+    ],
+    "discovery_basis": "Read EthLib@7e6e4b91 Consensus/Transition/Operations.lean and Consensus/Proofs/Transition/Operations.lean, and the merged #1170 submission and artifact on the research branch. Searched MuncleUscles/pq-evm-blueprints with the GitHub search API for UNSET_DEPOSIT_REQUESTS_START_INDEX on 2026-12-13 (only #1170) and grepped every research/submissions and research/artifacts record in a fresh clone at research head 1198adc6 for UNSET (only #1170's files). Limits: the search covers PR titles and bodies and committed submissions, not Studio-internal records or unindexed text."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip6110-deposit-request-intake-unset-scan.json",
+    "reproduce": "Run pnp check research/submissions/eip6110-deposit-request-intake-unset-scan.json --lean under Blueprints Policy v7 (protocol a99d000437f7d19db9a72cf04568a7ac3b302e84, Lean 4.36.0), select Contribution.deposit_intake_exact_unset_scan, and confirm the six-checker preflight on the PR head."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Proved the pre-PQ EIP-6110 deposit-request intake law at the UNSET start-index edge over pinned EthLib: the fold queue order and slot, the first-non-UNSET start-index scan closed form, the capacity iff and the exact full-queue error, plus the all-UNSET and UNSET-prefix edge corollaries. Verified locally with Lean 4.36.0 against faithful copies of the pinned definitions (axioms exactly propext, Classical.choice, Quot.sound for the new scan step) and checked the GitHub search API plus a fresh clone of the research branch for overlap on 2026-12-13."
+  },
+  "limitations": "The theorem is pre-PQ (`fork < .pq`): at PQ a preregistration can reject a request (covered by #729/#379 and the open #1033 ordering record) and the fold would drop those entries. Recording happens only while `fork < .fusaka` and the state's start index is `UNSET`; from Fusaka nothing is recorded, and a state whose start index is already set keeps it. It states the intake, not the later epoch processing of the queue (#697/#474), and does not derive the document-level composition in processParentRequests or processExecutionRequests. Nothing is proved about request decoding (#1008) or about forks before Electra."
+}
