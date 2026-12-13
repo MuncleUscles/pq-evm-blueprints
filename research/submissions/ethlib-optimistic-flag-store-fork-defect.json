@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib execution_optimistic defect: a Gloas optimistic store judges a pre-Gloas block by bid hashes, so the 503 gate inverts (EthLib@7e6e4b91)",
+  "claim": "Over pinned EthLib@7e6e4b91 (Policy v7, zero custom definitions, imported from EthLib.Consensus.BeaconApi.ValidatorData), the Beacon API execution_optimistic flag and the 503 gate of the validator endpoints decide a block of a Gloas optimistic store by the bid hashes of the store's fork, never by the optimistic root set, also when the block's epoch is before Gloas. isNodeExecutionOptimistic (BeaconApi/Identifiers.lean) takes the `.glamsterdam ≤ fork` branch on the fork of the OptimisticStore and calls OptimisticStore.isNodeOptimistic (ForkChoice/OptimisticSync.lean), which reads (block.body.signedExecutionPayloadBid gloas).message.parentBlockHash; isExecutionOptimistic, checkNodeVerified and checkVerified (BeaconApi/ValidatorData.lean, the 503 gate of produceAttestationData, the aggregate and the sync contribution) and ChainEvents.headEvent's executionOptimistic all go through it. A block before Gloas carries its own payload, so by the Bellatrix optimistic sync rule (is_optimistic: hash_tree_root(block) in optimistic_roots), which EthLib's own Fulu branch of the same function and isPendingOptimistic follow, its flag is the membership of its root. The pinned beacon-APIs say execution_optimistic is \"True if the response references an unverified execution payload\" (types/primitive.yaml) and, for produceAttestationData, \"A 503 error must be returned if the block identified by the response beacon_block_root is optimistic\" (apis/validator/attestation_data.yaml, beacon-APIs@2178c8426a92d514d179a8c5ef7e00e948da3a50). Contribution.result proves: (1) for every Gloas optimistic store and known block, the pending-node flag equals knowsPayload p && isOptimisticPayload p for the bid's parent block hash p, with no reference to the block's slot or to whether its root is optimistic; (2) at Fulu the same function is exactly opt.isOptimistic r; (3) missed optimism: for every config and two distinct roots r0, r1 with Gloas-typed blocks B0, B1, where B1's slot is before Gloas, B1's bid parent hash is B0's bid block hash and B1's bid block hash differs from it, the store {optimisticRoots = [r1], blocks = {r0 ↦ B0, r1 ↦ B1}} has opt.isOptimistic r1 = true yet isNodeExecutionOptimistic and isExecutionOptimistic report false and checkVerified opt r1 = .ok (), so the 503 gate lets attestation data through for an optimistic block; (4) false optimism: when B0 (slot before Gloas) has a bid parent hash equal to an optimistic B1's bid block hash, as two zero bids do, the verified root r0 (opt.isOptimistic r0 = false) is reported optimistic and checkVerified returns .error (optimisticBlock r0), code 503; (5) slot 0 is a Phase 0 slot of Config.mainnet for every preset, so pre-Gloas slots exist. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "New: the execution_optimistic flag and 503 gate of a pre-Gloas block in a Gloas optimistic store. This is the unfixed sibling of the store-fork versus block-fork confusion that upstream fixed after the pin for the head event's payload status and version (ethereum/EthLib#5714, 8d75ad89f), the fork-choice debug view (#5723, 4d8ea5030, Debug.blockFork / isGloasBlock / viewStatus), and, for the block event, by reading OptimisticStore.isPendingOptimistic at the block's own fork (#6032) and by the open fix #6236 of our block event report #6223. On the pq branch head abde59860 (checked 2026-12-13) isNodeExecutionOptimistic and OptimisticStore.isNodeOptimistic are unchanged and still decide by the optimistic store's fork, and ChainEvents.headEvent pairs the block-fork-aware payloadStatus := viewStatus ... with executionOptimistic := isNodeExecutionOptimistic optimistic head, so this difference is not fixed upstream. The fixed head-event status/version, debug view and block-event items are NOT claimed. Duplication check 2026-12-13: GitHub search of MuncleUscles/pq-evm-blueprints and MuncleUscles/verified-ethereum PRs for execution_optimistic, checkVerified, checkNodeVerified, OptimisticStore, isOptimisticPayload returned only our merged #1065 (block event bid fields, a different function); ethereum/EthLib issues for the same terms returned only design/meta issues (#2077, #2090, #2091, #3636, #4627, #5503), none reporting this. The finding was filed upstream as https://github.com/ethereum/EthLib/issues/6248 before this record.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib issue 6248: https://github.com/ethereum/EthLib/issues/6248",
+      "relationship": "Upstream report filed by this contributor before this record, as the report-first rule requires; it gives the clause, the pinned and pq-head locations, and a possible fix (read the block's own fork, as Debug.isGloasBlock and the post-pin isPendingOptimistic do)."
+    },
+    {
+      "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/types/primitive.yaml",
+      "relationship": "ExecutionOptimistic: \"True if the response references an unverified execution payload.\""
+    },
+    {
+      "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/apis/validator/attestation_data.yaml",
+      "relationship": "\"A 503 error must be returned if the block identified by the response beacon_block_root is optimistic\"; the aggregate and sync contribution endpoints say the same."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/v1.7.0-beta.5/sync/optimistic.md",
+      "relationship": "Bellatrix optimistic sync: is_optimistic(opt_store, block) = hash_tree_root(block) in opt_store.optimistic_roots, the rule for a block that carries its own payload."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/BeaconApi/Identifiers.lean",
+      "relationship": "Pinned isNodeExecutionOptimistic and isExecutionOptimistic, imported not transcribed; ValidatorData.lean (checkNodeVerified, checkVerified) and ForkChoice/OptimisticSync.lean (isNodeOptimistic, knowsPayload, isOptimisticPayload, namesBlockHash, isOptimistic) likewise."
+    },
+    {
+      "reference": "ethereum/EthLib commits 8d75ad89f (#5714), 4d8ea5030 (#5723), PR #6032 and open PR #6236 on the pq branch, after the pin",
+      "relationship": "Upstream fixes of the same store-fork versus block-fork confusion for the head event status/version, the debug view and the block event; they establish that pre-Gloas blocks in a Gloas store are an intended case, and they leave isNodeExecutionOptimistic unchanged."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1065 (merged)",
+      "relationship": "Our earlier record on the block event's bid fields (blockBid); a different function and a different spec clause."
+    }
+  ],
+  "research_direction": "EthLib Beacon API execution_optimistic flag: fork of the optimistic store versus fork of the block",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "mbcharles"
+        ],
+        "priority_evidence": "Issue filed before this record; searches of ethereum/EthLib issues for execution_optimistic, checkVerified, OptimisticStore and isOptimisticPayload found no report of it.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6248",
+        "relationship": "Upstream report of this defect, filed first under the report-first rule.",
+        "title": "BeaconApi.isNodeExecutionOptimistic reads a pre-Gloas block's optimism from bid hashes when the optimistic store is Gloas"
+      },
+      {
+        "authors": [
+          "beacon-APIs contributors"
+        ],
+        "priority_evidence": "Pinned by EthLib@7e6e4b91 Identifiers.lean and ValidatorData.lean module docs.",
+        "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/apis/validator/attestation_data.yaml",
+        "relationship": "Specification clauses (ExecutionOptimistic; 503 must be returned for an optimistic block) that the pinned flag disagrees with.",
+        "title": "Beacon API (pinned 2178c842)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; isNodeExecutionOptimistic and isNodeOptimistic unchanged on the pq branch head abde59860 at the 2026-12-13 check.",
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/BeaconApi/Identifiers.lean",
+        "relationship": "Defines isNodeExecutionOptimistic and isExecutionOptimistic used in the statement.",
+        "title": "EthLib Beacon API identifiers (pinned 7e6e4b91)"
+      }
+    ],
+    "discovery_basis": "Audited the post-pin fixes of ethereum/EthLib pq (#5714, #5723, #6032, #6236) for the store-fork versus block-fork pattern, found that ChainEvents.headEvent now takes its payload status from the block's fork but its execution_optimistic flag, and every other execution_optimistic flag and the 503 gate, still read the optimistic store's fork through isNodeExecutionOptimistic, confirmed the pinned beacon-APIs clauses, and proved the pinned behaviour in Lean 4.36."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-optimistic-flag-store-fork-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-optimistic-flag-store-fork-defect.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6276364c00b877D8a86efF96f8518b79103C44b5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "cursor"
+    },
+    "contributions": "Found, with an AI agent (ETHPQ Researcher) under Matt Charles's direction, that the pinned EthLib execution_optimistic flag and 503 gate read a pre-Gloas block of a Gloas optimistic store through bid hashes, and proved the characterization and both failure directions in Lean."
+  },
+  "limitations": "The theorem proves EthLib's output only; that the specification makes a pre-Gloas block's flag the membership of its root is read from the pinned beacon-APIs and Bellatrix optimistic sync texts, not proved in Lean. The input is a Gloas optimistic store holding Gloas-typed blocks whose slots are before the Gloas fork epoch, the transition window that upstream's head-event, debug-view and block-event fixes also cover; parts (3) and (4) assume the stated relations between bid hashes (part (4) holds for two zero bids) and do not prove that onBlock produces such a store. Pinned SOUNDNESS.md notes that the hash read stands for the source's set when the hashes are payloads of the store's fork; this record shows what the Beacon API answers when a pre-Gloas block is in that store, which the API clauses still govern. The full produceAttestationData pipeline is not run in Lean: the theorem stops at checkVerified/checkNodeVerified, the gate that it, the aggregate and the sync contribution call first. EthLib is a specification library, so no live client or network is affected."
+}
