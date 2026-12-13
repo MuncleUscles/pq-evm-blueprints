@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib pending-partial budget binds payments not reads: dropped queue read in full past 8, paid at most 8 of 16",
+  "claim": "At the mainnet preset, from Electra and before Gloas, the pending-partial withdrawal budget of EthLib binds payments, not reads. EIP-7251 caps one sweep at 8 pending partial withdrawals read inside the 16-withdrawal payload, but the limit in getPendingPartialWithdrawals is checked against the withdrawals accumulated so far, and an entry whose validator is not eligible is read and dropped without appending one. So when every queued entry is already withdrawable and dropped as ineligible, the processed count of the expected withdrawals is exactly the queue length, however far past 8 that runs; an exiting validator is never eligible, so a queue of partials for exiting validators is exactly such a queue. The other side is exact too: paid pending partials in any run number at most 8, the whole payload at most 16, and its withdrawal indices count up by one from the next withdrawal index. The 8-entry read budget is not enforced; only the payment budget is, and one block can drain a dropped queue of any length.",
+  "novelty": "Upstream EthLib proves the paid bound (at most MAX_PENDING_PARTIALS_PER_WITHDRAWALS_SWEEP withdrawals from one read), the payload bound and the consecutive indices, but no processed-count law for the pending-partial queue: its loop invariant tracks only accumulated withdrawals, which is exactly why the read budget escapes. No credited or open work states the processed count of getExpectedWithdrawals for this queue. Credited #1041 and #518 show queued partials of exited or delisted validators being read and dropped at the PQ upgrade, one validator at a time, without the budget consequence; credited #706 bounds withdrawal-request intake, not the sweep read. The increment is the exact two-sided budget law and the defect it exposes against EIP-7251, where the limit counts entries read, dropped or paid: here a single block reads and discards an arbitrarily long dropped queue while paying at most 8.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1041",
+      "relationship": "Credited: an exited validator's queued partial withdrawals are read and dropped after a PQ delisting; no read-budget count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/518",
+      "relationship": "Credited: the PQ upgrade drops queued partials of unregistered validators; no sweep budget law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/706",
+      "relationship": "Credited: withdrawal-request intake normal form and anti-drain bound; intake, not the pending-partial sweep read."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7251",
+      "relationship": "Normative MAX_PENDING_PARTIALS_PER_WITHDRAWALS_SWEEP read budget and get_pending_partial_withdrawals."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4895",
+      "relationship": "Normative MAX_WITHDRAWALS_PER_PAYLOAD payload budget."
+    }
+  ],
+  "research_direction": "Consensus-layer withdrawal sweep budgets over EthLib expected-withdrawals definitions.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7251",
+        "title": "EIP-7251 increase the MAX_EFFECTIVE_BALANCE",
+        "authors": [
+          "EIP authors"
+        ],
+        "relationship": "Normative pending-partial read budget of 8 per sweep.",
+        "priority_evidence": "Published EIP precedes this formalization."
+      }
+    ],
+    "discovery_basis": "Searched credited and open work for pending partial, expected withdrawals and the per-sweep budget and found only PQ-upgrade drop results and request-intake bounds; the processed-count read-budget law is absent."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pending-partial-read-budget.json",
+    "reproduce": "Compile the artifact with Lean 4.36.0 --trust=0 against the pinned Policy v7 stack and audit PendingPartialBudget.pending_partial_read_budget_exact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the exact pending-partial read-versus-payment budget law for halihalibt."
+  },
+  "limitations": "The exact processed count is stated before Gloas, where no builder withdrawals precede the queue, and for a queue whose every entry is withdrawable and dropped as ineligible with readable validator and balance; a future-dated entry stops the read earlier, and eligible entries are bounded by the paid cap of 8 rather than counted exactly. The result is about the EthLib definitions against the EIP-7251 budget, not about any deployed client."
+}
