@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-7732 builder bid limit exact: 1 ETH free forwards 1 bid but covers only value 0, 2 ETH forwards 2",
+  "claim": "For pinned EthLib@7e6e4b91 on mainnet from Gloas (EIP-7732), the gossip bid limit of a builder and the collateral rule a bid must pass count the same free balance in incompatible ways, with an exact frontier at every whole ether. Write f for the free balance, the builder balance minus what it owes in queued withdrawals and pending payments, truncated at zero. The number of bids of the builder that gossip forwards for one slot and one pair of parents (parent payload hash and parent block root) is getBuilderBidLimit, exactly floor(f / 10^9): the limit is k exactly when k * 10^9 <= f < (k + 1) * 10^9. A bid of value v is covered, canBuilderCoverBid, exactly when 10^9 + pending + v <= balance, because the cover rule reserves the mainnet minimum deposit of one ether on top of the pending debt. Hence the limit is zero exactly when not even a zero-value bid is covered, every covered value is strictly below limit * 10^9 gwei, and the bound is sharp from below: whenever the limit is at least one, some covered value reaches at least (limit - 1) * 10^9. The witness is reachable with ordinary balances: a builder with exactly 1 ETH free (for example balance 1 ETH and nothing owed) is forwarded one bid per slot and parent pair, yet the only value that passes the cover rule is zero, so every positive bid it sends on gossip is ignored as uncovered despite the unused slot; at 2 ETH minus 1 gwei free the limit is still one, and the second forwarded slot appears only at exactly 2 ETH free, where the largest covered value is 1 ETH. The gossip bookkeeping is per key: recording a valid bid raises the count of its own slot, parent hash, parent root and builder key by exactly one and leaves every other key unchanged, so the same limit is spent separately on the full parent and on the empty parent, and it replaces the best value of its own slot and parent key with the bid value, leaving every other key unchanged. EIP-7732 fixes both formulas, the limit as free balance in whole ether and the cover rule with the minimum deposit reserved; it does not state that the reserve ether is counted as a forwarded bid slot, that a one-ether builder can only ever forward a zero bid, or that no covered bid reaches limit ether. A builder that sizes its balance or its bid ladder from the limit alone overstates both how many positive bids gossip will forward and how large any one of them may be by exactly the reserved ether, and a proposer waiting on a positive bid from a one-ether builder waits for a bid gossip will never forward.",
+  "novelty": "The new content is the joint frontier of the two rules: the exact whole-ether classification of getBuilderBidLimit, the cover iff with the one-ether reserve, the strict bound value < limit * 10^9 for every covered bid with attainability of (limit - 1) * 10^9, the zero-limit iff against zero-value cover, the 1 ETH and 2 ETH witnesses, and the per-key count and best-value bookkeeping that spends the limit separately on each parent pair. Upstream EthLib proves the cover rule in isolation (canBuilderCoverBid_eq_ok_true_iff in Proofs.Builders) and states the limit only as a hypothesis inside gossip bid validation; no upstream theorem evaluates the limit, compares it with the cover rule, or characterizes the Seen count and best-value updates. Merged #1222 is the cover trichotomy alone, with no bid limit, no Seen bookkeeping and no joint bound; open #1244 is the proposer-side validateBid taxonomy and its contrast with gossip entry, which reads neither getBuilderBidLimit nor the count/best keys; open #1283 is bid slot eligibility and balance sufficiency, a different gate. Searched pq-evm-blueprints PRs on 2026-12-13 for getBuilderBidLimit, executionPayloadBidCount and bestExecutionPayloadBid: zero hits each; the 1300 most recent PR titles contain no bid-limit result. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Bid.lean",
+      "relationship": "Pinned getBuilderBidLimit, Seen.executionPayloadBidCount, Seen.bestExecutionPayloadBidFor and recordExecutionPayloadBid definitions, and the gossip gates that read them. No theorem evaluates the limit or the per-key updates."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Builders.lean",
+      "relationship": "Pinned canBuilderCoverBid and getPendingBalanceToWithdrawForBuilder definitions: the balance must hold the minimum deposit, the pending debt and the bid value."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Builders.lean",
+      "relationship": "Upstream canBuilderCoverBid_eq_ok_true_iff, the cover rule in isolation. It does not mention the gossip bid limit, the Seen keys, or any bound relating covered values to the limit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1222",
+      "relationship": "Merged EIP-7732 builder bid coverage error/true/false trichotomy. Cover alone; no bid limit, no count or best-value bookkeeping, no joint frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1244",
+      "relationship": "Open proposer-side validateBid first-failure taxonomy with proposer/gossip entry contrast. It does not read getBuilderBidLimit or the Seen count/best keys characterized here."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+      "relationship": "Normative anchor: gossip forwards at most the builder bid limit of bids per slot and parent, the limit is the free balance in whole ether, and can_builder_cover_bid reserves the minimum deposit plus pending balance. The EIP does not state the joint frontier or the one-ether zero-only witness."
+    }
+  ],
+  "research_direction": "EIP-7732 builder gossip bid limit vs cover reserve: whole-ether frontier, 1 ETH zero-only witness, per-parent keys",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Bid.lean",
+        "title": "EthLib Consensus Gossip Bid",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned getBuilderBidLimit and Seen bid count/best definitions characterized here, with canBuilderCoverBid from Consensus.Builders.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Consensus.Gossip.Bid, Consensus.Builders and Proofs.Builders, and pq-evm-blueprints PRs on 2026-12-13: upstream gives the cover iff in isolation only; searches for getBuilderBidLimit, executionPayloadBidCount, bestExecutionPayloadBid return zero PRs (merged #1222 cover trichotomy, open #1244 validateBid taxonomy)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-builder-bid-limit-cover-frontier-exact.json",
+    "reproduce": "Run pnp check research/submissions/gloas-builder-bid-limit-cover-frontier-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact joint frontier of the EIP-7732 gossip builder bid limit and the cover rule over pinned EthLib@7e6e4b91 on mainnet: limit k iff free balance in [k, k+1) ether, cover iff one ether reserve plus pending plus value fits the balance, covered values strictly below limit ether and attaining limit-minus-one ether, zero limit iff zero bid uncovered, 1 ETH free forwards one bid but covers only value zero, 2 ETH forwards two, and Seen count/best updates are per slot/parent/builder key. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib mainnet rules from Gloas for a builder in the registry whose pending total fits in 64 bits: the full gossip validation order, the best-bid strict-improvement gate, bid eligibility and proposer-side validateBid are outside the statement, and the one-ether reserve figure is the mainnet minimum deposit, equal to ETH_TO_GWEI on this preset."
+}
