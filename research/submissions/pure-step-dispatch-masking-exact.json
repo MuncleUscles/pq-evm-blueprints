@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8141 pure table exact: 6 writes + STATICCALL admitted at dispatch, SLOAD and all 9 Hegota frame opcodes impure",
+  "claim": "Normative clause first: in the EIP-8141 pure context a proof-frame verifier may run only the admitted opcodes -- opcodes that read the call, other accounts, the chain, the block or the transaction, or that call code, are out, and an opcode a later EIP adds is banned unless admitted; the writes are admitted at dispatch only because they halt anyway, as in any static call, and STATICCALL is admitted subject to its precompile callee gate. For pinned EthLib@7e6e4b91, with zero custom definitions, the exact admission table inverts the naive read-only list a verifier author would write, at reachable dispatch points. Witness: a Hegota pure proof frame whose program counter sits on one byte. Bytes 0x55 SSTORE, 0xf0 CREATE and 0xff SELFDESTRUCT -- and likewise TSTORE, LOG and CREATE2, the 6 writes -- are admitted and dispatch to their instruction or message, never impureInstruction; byte 0x54 SLOAD, and likewise 0x30 ADDRESS, 0x31 BALANCE and 0x33 CALLER, report impureInstruction with that byte before operands, gas or any state read are reached. A verifier that bans state writes and admits state reads in a proof frame therefore diverges from EthLib on the first error in both directions. Classified totally for every opcode, not sampled: admitted are exactly the arithmetic/bit/hash, input/code/returndata and stack/memory/control opcodes in the statement plus CLZ, DUPN, SWAPN, EXCHANGE, STATICCALL and the 6 writes; not admitted are SLOAD, TLOAD, ADDRESS, BALANCE, CALLER, CALL, CALLCODE, DELEGATECALL, SLOTNUM and all 9 Hegota frame opcodes (APPROVE, TXPARAM, FRAMEDATALOAD, FRAMEDATACOPY, FRAMEPARAM, HASCLAIM, TXTRACE, EVENTDATACOPY, SETCODEFROM), so even frame-native opcodes are impure in a proof frame. STATICCALL admission is only the first gate: pureCallee holds exactly for an active precompile that is not ECRECOVER at address 1 from Hegota on. Supporting dispatch: past-end is STOP success even when pure; a byte with no opcode at the fork (0x1e pre-Fusaka, 0x4b pre-Glamsterdam, 0xa7/0xb4 pre-Hegota, 0xfe at Hegota) is invalidOpcode, never impure; admitted opcodes always dispatch to an instruction or message, never unspecified; ofByte is exactly decode plus since <= fork, monotone in the fork.",
+  "novelty": "The new content is the total pure-admission table as an exact two-way classification with its reachable inversion of the naive read-only list -- SSTORE 0x55, CREATE 0xf0 and SELFDESTRUCT 0xff admitted at dispatch in a Hegota pure proof frame while SLOAD 0x54, ADDRESS 0x30, BALANCE 0x31 and CALLER 0x33 are impureInstruction, and all 9 Hegota frame opcodes banned inside a proof frame -- not that an admitted opcode then succeeds: admitted writes still halt as in a static call and admitted STATICCALL still faces the exact pureCallee gate with the Hegota ECRECOVER exclusion. Upstream Proofs.Evm.Interpreter states the past-end, invalid-byte and admitted-dispatch cases separately under an admission hypothesis; no lemma states the impure case, the total admitted set, or pureCallee as an exact two-way condition. Searched pq-evm-blueprints PRs 2026-12-12: impureInstruction and stepWith 0 hits; pureAdmitted only merged #431 (22-kind subset lift, no total table or banned classification) and pureCallee only merged #565 (proof-frame BAL reads, no admission table), both disjoint. Dispatch masking is supporting structure here, not the claim. No code copied from unmerged PRs; AI-assisted formalization disclosed in the record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Interpreter.lean",
+      "relationship": "Pinned step/stepWith dispatch characterized here, including the EIP-8141 pure gate (a proof-frame verifier runs only admitted opcodes); the definitions alone state no total admission table or impure-witness theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Op.lean",
+      "relationship": "Pinned Op.decode, Op.ofByte, Op.since and Op.pureAdmitted tables classified here, with the normative pure-context comment: reads of call/accounts/chain/block/transaction and calls are out, later-EIP opcodes banned unless admitted, writes admitted because they halt in a static call. No upstream theorem states the total admitted set or the write/read inversion."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Interpreter.lean",
+      "relationship": "Upstream step_of_size_le, step_of_ofByte_eq_none and step_of_ofByte_eq_some give the separate dispatch cases under an admission hypothesis; none states the impure case or the total pureAdmitted classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/431",
+      "relationship": "Merged honest-meter processMessage lift for subset-certified code: uses that EIP-8141's pure gate admits its 22 opcode kinds, but states no total admitted set and no banned-opcode classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/565",
+      "relationship": "Merged proof-frame block-access-list read result: uses pureCallee for executed proof frames and their reads, but states neither the pureAdmitted table nor pureCallee as an exact precompile/ECRECOVER condition."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+      "relationship": "EIP-8141 pure context is the normative source: a proof-frame verifier runs only admitted opcodes, later-EIP opcodes are banned unless admitted, writes halt as in a static call, and STATICCALL is restricted to allowed precompiles. The EIP text states no EthLib total table, byte-level impure witnesses, or Hegota frame-opcode classification proved here."
+    }
+  ],
+  "research_direction": "Upstream-ready exact EIP-8141 pure-admission table for EthLib: 6 writes and STATICCALL admitted at dispatch against banned SLOAD and Hegota frame opcodes, with dispatch masking as support.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Interpreter.lean",
+        "title": "EthLib Execution Evm Interpreter",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned step/stepWith dispatch characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Op.lean",
+        "title": "EthLib Execution Evm Op",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned decode/ofByte/since/pureAdmitted tables classified here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Evm.Interpreter/Op and pq-evm-blueprints PRs on 2026-12-12 via gh search: impureInstruction and stepWith return 0 PRs; pureAdmitted returns only merged #431 (22-kind subset lift) and pureCallee only merged #565 (proof-frame BAL reads), both disjoint from the total admission classification; upstream proofs state dispatch cases separately under an admission hypothesis, with no impure case. Reframed 2026-12-13 to lead with the EIP-8141 pure-context normative clause and concrete admitted/impure byte witnesses; statement and artifact unchanged."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pure-step-dispatch-masking-exact.json",
+    "reproduce": "Run pnp check research/submissions/pure-step-dispatch-masking-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact EIP-8141 pure-admission table over pinned EthLib@7e6e4b91: the 6 writes and STATICCALL admitted at dispatch (SSTORE 0x55, CREATE 0xf0, SELFDESTRUCT 0xff witnesses) against banned SLOAD 0x54, ADDRESS, BALANCE, CALLER and all 9 Hegota frame opcodes, classified totally for every opcode, with pureCallee exact including the Hegota ECRECOVER exclusion and dispatch masking as support. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is one step's dispatch and the pure-admission tables of pinned EthLib alone: admission at dispatch is not execution success -- admitted writes halt as in a static call and an admitted STATICCALL can still halt at its callee gate, stated here only as the exact pureCallee condition. It does not cover multi-step proof-frame execution or later EIP-8141 changes; it proves exactly which opcodes the pure context admits, at which reachable bytes the naive read-only list diverges, and which dispatch error is reported first."
+}
