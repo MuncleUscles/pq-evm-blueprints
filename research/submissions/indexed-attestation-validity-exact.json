@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib isValidIndexedAttestation exact: duplicate unknown index is ok false not error, PQ cap 32768 vs Gloas 131072 (EthLib@7e6e4b91)",
+  "claim": "Concrete disagreement first, for pinned EthLib@7e6e4b91 with no custom definitions: an indexed attestation with attesting indices [i, i], where i names no validator in the state, and an arbitrary (in particular bad) signature or leanXMSS proof returns ok false -- a plain invalid attestation, not an error -- because the duplicate fails the shape gate before any validator is read or any signature checked. A validator-first or signature-first implementation instead reports an indexOutOfRange or signature failure on this reachable malformed input, so the two observably disagree on whether the attestation is merely invalid or the check itself failed; gossip, fork-choice and slashing code must reproduce EthLib's side. The same gate fixes the PQ capacity boundary exactly: the mainnet cap is 131072 from Gloas and drops to exactly 32768 from PQ (16 committees per slot instead of 64), so from PQ 32769 distinct sorted indices are already ok false for every state and signature, however valid the aggregate proof, while before Gloas the ForkList type itself bounds the list and before Electra the bound is one committee of 2048. In full the gate is empty indices, indices that are not their own sortedSet (a duplicate or an inversion), or from Gloas more than maxAttesters indices, returning ok false and masking unknown validators, a failing domain and a bad signature alike. Only past the gate do failures become errors, in fixed order: the first index in list order naming no validator is an accessor indexOutOfRange error naming it, masking later bad indices, domain and signature; then a domain failure (accessor error), then a signing-root failure (SSZ error); only then does the aggregate check run -- fastAggregateVerify over BLS keys before PQ, xmss.verifyAggregates over leanXMSS keys from PQ -- its boolean being the answer, and conversely ok true forces the gate passed and every index a validator. The empty case is reachable from an ordinary attestation: from Electra, committee bits naming no committee make getAttestingIndices return ok [] without reading the shuffle, getIndexedAttestation still builds the indexed form with no indices, and that form is ok false.",
+  "novelty": "The new content is the observable false-versus-error disagreement and its exact boundaries, not that a valid attestation verifies and not masking order for its own sake. The witness [i, i] with i naming no validator and a bad signature is ok false without reading a validator or a signature, where a validator-first or signature-first implementation errors. Upstream Proofs.Transition.Block states only what ok true implies (nonempty strictly increasing indices within the Gloas cap, the aggregate signature, every index a validator) and a private shape lemma in the slashing-epoch proofs gives ok false for ill-shaped indices in that context; neither states this disagreement or where its boundary sits. This proves the converse directions together: the shape gate is ok false masking missing validators, domain and signature; the mainnet cap drops from exactly 131072 at Gloas to exactly 32768 at PQ, so 32769 indices are ok false from PQ for every state and signature, with the pre-Gloas type bound making the cap clause dead before Gloas; past the gate the first missing validator in list order is the named accessor error, domain and signing-root failures surface only after every index is read and in that order, and the final answer is exactly the BLS or leanXMSS aggregate boolean; and an Electra attestation naming no committee reaches the empty gate through a successfully built indexed form. A client ordering these checks differently does not reject the same attestation by another route: it classifies a reachable malformed attestation as an error where EthLib classifies it as invalid, and admits Gloas-sized aggregates at PQ that EthLib decides false.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Block.lean",
+      "relationship": "Pinned isValidIndexedAttestation characterized here: shape gate returning false, then key reads, domain, signing root, aggregate check; the definition alone states no precedence or masking theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+      "relationship": "Pinned getAttestingIndices, getIndexedAttestation and sortedSet used here: the empty-committee shortcut and the sorted-set shape test are defined there, with no theorem chaining them into the validity gate."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Block.lean",
+      "relationship": "Upstream isValidIndexedAttestation_indices, _signature and _getValidator give necessary conditions from ok true only; none states the shape gate masking, the first-missing-validator error, or the domain/root precedence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/545",
+      "relationship": "Merged PQ capacity result: an indexed attestation holds 32768 validators from PQ and blocks accept larger aggregates; it states no validity classification, masking order, or false-versus-error dichotomy."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/534",
+      "relationship": "Merged PQ statement-equivalence result for per-committee STARK statements and the indexed form; disjoint from the shape gate, first-error order and empty-committee chain proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/489",
+      "relationship": "Merged attester-slashing result on slashable common voters from PQ; it consumes indexed-attestation validity but does not classify its failures or their precedence."
+    }
+  ],
+  "research_direction": "Upstream-ready exact false-versus-error disagreement classification of EthLib indexed-attestation validity, with the PQ 32768 cap boundary",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Block.lean",
+        "title": "EthLib Consensus Transition Block",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned isValidIndexedAttestation characterized here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+        "title": "EthLib Consensus Accessors",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned getAttestingIndices/getIndexedAttestation/sortedSet chained into the gate here.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@7e6e4b91 Consensus.Transition.Block/Accessors and pq-evm-blueprints PRs on 2026-12-13 via gh: search isValidIndexedAttestation returns only merged #534 (PQ statement equivalence), #489 (slashing common voters) and #545 (PQ 32768 capacity), indexedAttestation only #534, sortedSet 0 PRs, and the 60 most recent PRs through #1049 contain no indexed-attestation validity classification; upstream proofs state necessary conditions from ok true, with no masking or first-error order."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/indexed-attestation-validity-exact.json",
+    "reproduce": "Run pnp check research/submissions/indexed-attestation-validity-exact.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the exact false-versus-error disagreement classification of isValidIndexedAttestation over pinned EthLib@7e6e4b91: a duplicate unknown index [i, i] with a bad signature is ok false, not an error, because the shape gate fires before any validator or signature is read; mainnet caps are exactly 131072 at Gloas and 32768 at PQ, so 32769 sorted indices are ok false from PQ for every state and signature; past the gate the first missing validator is the named accessor error, then domain, then signing-root precedence, with the BLS/leanXMSS aggregate boolean as the final answer, ok true forcing the gate passed and every index a validator, and the empty-committee Electra chain reaching the empty gate.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the validity classification of one indexed attestation and the empty-committee chain into it, for pinned EthLib alone: it does not cover participation flags, rewards or slashing consequences once validity is decided, the cryptographic soundness of the BLS or leanXMSS aggregate checks whose boolean is the final answer, or later EIP-7688/EIP-8530 changes. It proves exactly the observable disagreement -- which malformed attestations are plain ok false rather than an error, what that decision masks, and the exact 131072-to-32768 caps at which the shape gate fires."
+}
