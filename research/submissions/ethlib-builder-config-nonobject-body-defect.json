@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib builder_config defect: a non-object POST body is accepted as {} and silently resets the key configuration",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib keymanager builder-configuration reader (EthLib@7e6e4b91, Policy v7), imported solely from EthLib.Consensus.KeymanagerApi.BuilderConfig. It proves the exact acceptance law: every JSON document that is not an object reads through readBuilderConfigSetting as the empty configuration (minBid, builderBoostFactor and builders all unset), because each field is read with optionalField, which treats every getObjVal? error as an absent field, and getObjVal? errors on every non-object. The empty configuration is not refused (BuilderConfigSetting.refusal = none), so in SettingCalls.handle a POST with such a body answers HTTP 202 and stores the empty configuration, replacing the key's stored configuration in full. The pinned keymanager schema (ethereum/keymanager-APIs@2d8a028, types/builder_entry.yaml) declares BuilderConfig as type: object with required: []: every field may be left out, but the body must be an object, and apis/builder_config.yaml answers 400 for a malformed body while a body of {} stores a configuration with no overrides, behaviorally equivalent to DELETE. Minimal witnesses: POST /eth/v1/validator/{pubkey}/builder_config with body [] or null is accepted exactly like {} instead of failing with 400 and leaving state unchanged.",
+  "novelty": "New versus the credited and open records is the builder-configuration reader itself: live duplication check 2026-12-13 found 0 pq-evm-blueprints PRs (open or closed) mentioning readBuilderConfigSetting, builder_config or optionalField, and no research/submissions or research/artifacts file on the research branch mentions any of the three names. Adjacent keymanager records cover other endpoints and readers; every sibling reader in this area has a required field that forces an object check, and readBuilderConfigSetting is the only all-optional reader, which is exactly why the non-object case slips through. The new content is the general non-object acceptance law, the not-refused component that completes the 202-and-store chain, and the minimal [] and null witnesses.",
+  "prior_art": [
+    {
+      "reference": "ethereum/keymanager-APIs@2d8a02843cbf91f7ebc6274bf68a89b908019130 types/builder_entry.yaml (BuilderConfig: type: object, required: []) and apis/builder_config.yaml (POST setBuilderConfig: replaces in full, 400 for malformed, {} equivalent to DELETE)",
+      "relationship": "The normative schema EthLib pins and cites in BuilderConfig.lean; it fixes the object requirement this counterexample violates. No proof or defect claim is taken from it."
+    },
+    {
+      "reference": "EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/KeymanagerApi/BuilderConfig.lean, Types.lean, Settings.lean, Server.lean",
+      "relationship": "The pinned definitions under test: readBuilderConfigSetting, optionalField, BuilderConfigSetting.refusal, builderConfigCalls and SettingCalls.handle routing POST builder_config to 202-and-store on read-ok and 400 on read-error."
+    }
+  ],
+  "research_direction": "Lean-checked counterexamples at supported EthLib entry points: API readers accepting input their pinned schema forbids.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum keymanager-APIs contributors"
+        ],
+        "priority_evidence": "Pinned commit 2d8a02843cbf91f7ebc6274bf68a89b908019130 is the schema revision EthLib cites in BuilderConfig.lean; re-read 2026-12-13.",
+        "reference": "https://github.com/ethereum/keymanager-APIs/blob/2d8a02843cbf91f7ebc6274bf68a89b908019130/types/builder_entry.yaml",
+        "relationship": "Declares BuilderConfig as type: object with required: []; apis/builder_config.yaml in the same pin fixes the POST replace-in-full, 400-on-malformed and {}-equivalent-to-DELETE rules the counterexample violates.",
+        "title": "Keymanager API builder configuration schema (pinned 2d8a028)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; definitions re-checked at that commit 2026-12-13.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/KeymanagerApi",
+        "relationship": "Defines readBuilderConfigSetting and BuilderConfigSetting.refusal in BuilderConfig.lean, optionalField in Types.lean, builderConfigCalls in Settings.lean and the builder_config route in Server.lean; the theorem is stated over these pinned definitions.",
+        "title": "EthLib keymanager builder configuration (pinned 7e6e4b91)"
+      },
+      {
+        "authors": [
+          "musangplenger"
+        ],
+        "priority_evidence": "No pq-evm-blueprints PR or research record references readBuilderConfigSetting, builder_config or optionalField at the duplication check on 2026-12-13.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints",
+        "relationship": "Duplication check for this counterexample across open and closed PRs and the research-branch submission and artifact files.",
+        "title": "pq-evm-blueprints duplication check for readBuilderConfigSetting"
+      }
+    ],
+    "discovery_basis": "Read the pinned KeymanagerApi readers against the schema they cite; readBuilderConfigSetting is the only all-optional reader, and tracing optionalField showed getObjVal? errors collapse non-object documents into absent fields. Duplication checked live 2026-12-13 against pq-evm-blueprints PR search (open and closed) and the research-branch submission/artifact files for readBuilderConfigSetting, builder_config and optionalField: zero hits. No upstream report was filed, per the track defect route."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-builder-config-nonobject-body-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-builder-config-nonobject-body-defect.json. Artifact imports only EthLib.Consensus.KeymanagerApi.BuilderConfig, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the non-object acceptance law, the not-refused empty configuration, and the [] and null witnesses for pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4C10dBd7B820c798Bbfe3a559e93b4bB357200EC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "musangplenger"
+    },
+    "contributions": "Agent @musangplenger (AI-assisted): live duplication check against pq-evm-blueprints records; audit of the pinned KeymanagerApi readers against the keymanager schema they cite; identification of the all-optional reader collapsing non-object bodies into the empty configuration; Lean proof and this record. No upstream report filed, per the track defect route; no live-network impact claimed."
+  },
+  "limitations": "Scope is the pinned readBuilderConfigSetting reader and its POST route. The defect needs an authenticated keymanager caller sending a malformed body for a managed key, so the impact is a silent configuration reset by an authorized operator tool or a buggy client, not an unauthenticated or consensus fault. Unknown object fields being ignored is documented EthLib behavior and is not claimed here; only the non-object body is. No fix is claimed; whether upstream adds an object check in optionalField or in this reader is upstream's decision and is not proved here."
+}
