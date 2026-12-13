@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Consensus.Time seconds-variant exact laws: computeSlotAtTime open quadrants and computeTimeAtSlot overflow-iff",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib consensus time conversions (EthLib@7e6e4b91, Policy v7), imported from EthLib.Consensus.Time, EthLib.Base.Proofs.Uint64 and EthLib.Base.Proofs.Except, and closes the stated limitations of credited pq-evm-blueprints PR #903. With T = UINT64_MAX / 1000 the saturation threshold and d the config slot duration (nonzero where division is used), it proves the exact computeSlotAtTime law in all four quadrants: (1) genesis and time both at or below T: a time before genesis fails with .error (.underflow (time * 1000) (genesisTime * 1000)), and a time at or after genesis gives .ok ((time - genesisTime) * 1000 / d); (2) genesis above T and time at or below T: genesis saturates to UINT64_MAX while the time does not, and the result is .error (.underflow (time * 1000) UINT64_MAX); (3) genesis at or below T and time above T: the time saturates and the result is .ok ((UINT64_MAX - genesisTime * 1000) / d); (4) both above T: .ok 0, which is the #903 law, restated here only so the four quadrants form one complete case analysis. It also proves the exact computeTimeAtSlot law for all inputs: it fails with .error .overflow exactly when the checked slot * d multiplication overflows or the checked genesis-plus-elapsed addition overflows, and on success it returns the sum divided by 1000. This generalises the two #903 instances (slot 0 succeeds, slot 1 overflows at a saturating genesis) to a full iff. Concrete witnesses with the mainnet config (d = 12000): computeSlotAtTime mainnet (T+1) T = .error (.underflow (T * 1000) UINT64_MAX); computeSlotAtTime mainnet 0 UINT64_MAX = .ok (UINT64_MAX / 12000); computeTimeAtSlot mainnet UINT64_MAX 1 = .error .overflow; computeTimeAtSlot mainnet 0 1 = .ok 12. This is the Lean-checked exact law for ethereum/EthLib issue #6138, the upstream issue behind #903; no new defect is alleged, so no new upstream issue is filed. No live-network impact is claimed: real genesis times are far below the threshold and no protocol call site passes saturating values.",
+  "novelty": "New versus the credited and open records is the exact seconds-variant law in the region #903 leaves open. Credited pq-evm-blueprints PR #903 proves only the both-above-threshold quadrant of computeSlotAtTime and two computeTimeAtSlot instances, and its limitations scope to the pinned seconds-variant definitions above the threshold; the three other quadrants and the full overflow-iff are unclaimed there. Open PR #901 proves exact normal forms and the round trip for the millisecond variants computeTimeAtSlotMs and computeSlotAtTimeMs and explicitly leaves the seconds and saturating variants out of scope; this record is exactly that excluded region and does not restate its round trip (it reuses its checked-arithmetic iff lemmas as proof ingredients only). Upstream EthLib.Consensus.Proofs.Time proves toNat_secondsToMilliseconds only under the fits hypothesis seconds <= UINT64_MAX / 1000 and the round trip computeSlotAtTime_computeTimeAtSlot only under genesisTime <= UINT64_MAX / 1000; nothing characterizes the composition outside the fits regime. Fresh duplication check 2026-12-13: GitHub search over MuncleUscles/pq-evm-blueprints for computeSlotAtTime returns only #903 itself (plus #1117 Base64 noise) and for computeTimeAtSlot returns only #903 (plus #720 noise); no competitor PR claims either law. The pinned Time.lean file is unchanged on the upstream pq branch at this check, so the behaviour is not already fixed upstream.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib issue #6138: Consensus.Time computeSlotAtTime returns slot 0 for a time before genesis when both inputs saturate",
+      "relationship": "Upstream report filed by this contributor before the #903 record, as the spec-bug rule required then. This record is the Lean-checked exact law over the same pinned definitions, extending #6138 to the three open quadrants and the full computeTimeAtSlot overflow-iff. No new defect is alleged, so no new upstream issue is filed."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #903 (merged): EthLib computeSlotAtTime saturation defect, exact collapse law",
+      "relationship": "Proves only the both-above-threshold quadrant of computeSlotAtTime and two computeTimeAtSlot instances, and its limitations scope to the pinned seconds-variant definitions above the threshold. This record closes that stated limitation: the three open quadrants, the full overflow-iff and value law, and four concrete witnesses. Its quadrant 4 restates the #903 law for completeness of the case analysis."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #901 (open, wildan1986): exact slot/time conversion normal forms and round trip for EthLib Consensus.Time",
+      "relationship": "Covers the millisecond variants computeTimeAtSlotMs and computeSlotAtTimeMs, including the before-genesis guard, and explicitly scopes the seconds and saturating variants out. This result lives in that scoped out region: the exact seconds-variant laws. No statement here restates the #901 normal forms or round trip; its checked-arithmetic iff lemmas are used as proof ingredients only."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Time.lean, EthLib/Consensus/Proofs/Time.lean and EthLib/Base/Proofs/Uint64.lean",
+      "relationship": "Pinned Policy v7 source of every object in the statement, imported from EthLib.Consensus.Time, EthLib.Base.Proofs.Uint64 and EthLib.Base.Proofs.Except, not transcribed. The upstream proofs cover only the fits regime at or below UINT64_MAX / 1000; the checked-arithmetic iff lemmas are the proof ingredients for the laws outside it."
+    }
+  ],
+  "research_direction": "EthLib Consensus.Time seconds-variant exact laws: computeSlotAtTime open quadrants and computeTimeAtSlot overflow-iff",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "koplokoplokoplo"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before the #903 record; this record extends the same issue with no new defect alleged. No pq-evm-blueprints PR mentions the open quadrants or the overflow-iff at the duplication check the same day.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6138",
+        "relationship": "Upstream report of the seconds-variant saturation behaviour, filed first under the report-first rule, with the concrete witness and honest scope limits. This record is the Lean-checked exact law over the same pinned definitions.",
+        "title": "Consensus.Time: computeSlotAtTime returns slot 0 for a time before genesis when both inputs saturate"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints README; Time.lean blob identical on the upstream pq branch at the 2026-12-13 check.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus",
+        "relationship": "Defines secondsToMilliseconds, computeSlotAtTime, computeSlotAtTimeMs, computeTimeAtSlot, computeTimeAtSlotMs, mainnet and UINT64_MAX used in the statement.",
+        "title": "EthLib consensus time conversions (pinned 7e6e4b91)"
+      }
+    ],
+    "discovery_basis": "Read the limitations field of credited PR #903 and the pinned EthLib/Consensus/Time.lean definitions with the upstream Proofs/Time.lean hypotheses: the round trip and the seconds conversion value lemma both assume inputs at or below UINT64_MAX / 1000, which marks the three open quadrants and the general overflow law as uncharacterized. Composing the documented saturation with the checked-arithmetic iff lemmas of open PR #901 gives the exact quadrant laws and the overflow-iff. Checked duplication against pq-evm-blueprints PR search (computeSlotAtTime only #903, computeTimeAtSlot only #903), the open PR #901 scope statement, and the upstream EthLib issue #6138 on 2026-12-13, then built this record. No new upstream issue filed: no new defect is alleged."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-computeslotattime-computetimeatslot-exact-laws.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-computeslotattime-computetimeatslot-exact-laws.json. Local tactic check: the proof was checked against verbatim stub copies of the pinned defs and the upstream iff lemmas with Lean 4.36.0 (no EthLib oleans exist locally). Artifact imports EthLib.Consensus.Time, EthLib.Base.Proofs.Uint64 and EthLib.Base.Proofs.Except, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact quadrant and overflow laws for pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: live duplication check against pq-evm-blueprints records, open PR #901 scope and upstream EthLib issue #6138; derivation of the exact quadrant laws and the overflow-iff over the pinned EthLib.Consensus.Time definitions; Lean proof and this record. Quadrant 4 restates credited PR #903 for completeness of the case analysis. No live-network impact claimed."
+  },
+  "limitations": "Scope is the pinned seconds-variant definitions over EthLib@7e6e4b91, with a nonzero slot duration where division is used. The both-above-threshold quadrant restates the credited PR #903 law so the four quadrants form one complete case analysis; the novel content is the three open quadrants, the two computeTimeAtSlot iffs and the concrete witnesses. The saturation of secondsToMilliseconds by itself is documented in its own docstring and is not claimed as the defect; the claim is the exact characterization of the composition, extending the #6138 report. Real genesis times are far below the threshold, so no live network, client or deployed contract consequence is claimed, and the private security channel does not apply. The suggested upstream fixes in issue #6138 (fail above the threshold, compare in seconds first, or document the collapse as intended) are upstream's decision and are not proved here. If upstream documents the collapse as intended, this record stands only as the exact characterization of that behaviour."
+}
