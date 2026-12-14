@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7928/8298 BAL no-op changes: check accepts repeated post-values the builder drops",
+  "claim": "For pinned EthLib@7e6e4b91, EIP-7928 records a change at a block access index only when the post-index value differs from the value before that index, and EIP-8298 keeps that recording rule for code. EthLib's builder enforces it exactly, field by field: after recordAccountWrite, the balance and nonce entries at the current position exist precisely when the written value differs from the value at the start of the position and are absent when it is the same, an unchanged code hash records no code entry, a storage entry from recordStorageWrite exists precisely when the written word differs from the word the position started with, an unchanged storage write is recorded as a read instead, and the written account joins the builder records either way. The standalone check does not enforce it: for every slot, word, balance, nonce and code, a one-account list whose storage, balance, nonce and code changes all repeat the same post-value at positions 1 and 2 -- slot 7 repeating word 9, balance 5, nonce 7 and code 0x60 in particular -- passes BlockAccessList.check at gas limit 4000, the exact two-item frontier, failing at 3999 only with tooManyItems 2 1, and each field repeating alone passes at its own frontier (4000 for storage, 2000 for balance, nonce and code). A consumer that treats a checked list as builder-shaped therefore accepts no-op changes at an index where nothing changed, which the builder never produces and EIP-7928 recording semantics forbid; replay or parallel-execution scheduling driven by such a list would schedule a write at position 2 that no execution performed.",
+  "novelty": "The new content is the builder-versus-check recording-semantics mismatch, stated as an exact characterization on the builder side and a frontier acceptance on the check side: consecutive entries repeating one post-value across all four change lists pass the standalone check at the exact 4000/3999 item-cap frontier and in general, each field alone passes at its own frontier, while recordAccountWrite and recordStorageWrite record an entry at the current position precisely when the written value differs from the start-of-position value, drop unchanged balance, nonce, storage and code fields, and count an unchanged storage write as a read. Searched pq-evm-blueprints research submissions on 2026-12-14 for recordStorageWrite, setField and BlockAccessList.check: no hits; recordAccountWrite appears only in the credited EIP-8298 BAL new-code-hash availability theorem, which is about adopted hashes naming earlier bytecode, not no-op change entries. The nearest open work is the exact classification of block access list generation, which characterizes the builder side including unchanged balance, nonce and storage writes, and the adopted-code nonempty decoder/check mismatch; this delta is distinct from both, since it is the mismatch itself: the standalone check accepts the repeated post-values that the builder characterization shows are never recorded, at the exact item-cap frontier, in ordinary change lists. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/AccessListBuilder.lean",
+      "relationship": "Pinned builder: setField drops an unchanged field at the current position, recordStorageWrite treats an unchanged word as a read, recordAccountWrite compares balance, nonce and code hash with the start of the position."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/BlockAccessList.lean",
+      "relationship": "Pinned standalone check: ordering, uniqueness and item-cap size only; no comparison of consecutive post-values in any change list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-7928.md#recording-semantics-by-change-type",
+      "relationship": "Normative anchor: EIP-7928 recording semantics by change type and block access index assignment; a change entry exists only where the value changed at that index."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#block-level-access-lists",
+      "relationship": "Normative anchor: EIP-8298 block-level access lists for adopted code, keeping the EIP-7928 change recording form."
+    }
+  ],
+  "research_direction": "EIP-7928/8298 BAL builder-vs-check: repeated post-value no-op changes accepted by check",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/AccessListBuilder.lean",
+        "title": "EIP-7928/8298 BAL no-op changes: check accepts repeated post-values the builder drops",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned builder: setField drops an unchanged field at the current position, recordStorageWrite treats an unchanged word as a read, recordAccountWrite compares balance, nonce and code hash with the start of the position.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "The new content is the builder-versus-check recording-semantics mismatch, stated as an exact characterization on the builder side and a frontier acceptance on the check side: consecutive entries repeating one post-value across all four change lists pass the standalone check at the exact 4000/3999 item-cap frontier and in general, each field alone passes at its own frontier, while recordAccountWrite and recordStorageWrite record an entry at the current position precisely when the written value differs from the start-of-position value, drop unchanged balance, nonce, storage and code fields, and count an unchanged storage write as a read. Searched pq-evm-blueprints research submissions on 2026-12-14 for recordStorageWrite, setField and BlockAccessList.check: no hits; recordAccountWrite appears only in the credited EIP-8298 BAL new-code-hash availability theorem, which is about adopted hashes naming earlier bytecode, not no-op change entries. The nearest open work is the exact classification of block access list generation, which characterizes the builder side including unchanged balance, nonce and storage writes, and the adopted-code nonempty decoder/check mismatch; this delta is distinct from both, since it is the mismatch itself: the standalone check accepts the repeated post-values that the builder characterization shows are never recorded, at the exact item-cap frontier, in ordinary change lists. No code copied from unmerged PRs; AI-assisted formalization disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bal-noop-change-mismatch.json",
+    "reproduce": "Run pnp check research/submissions/bal-noop-change-mismatch.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the EIP-7928/8298 BAL no-op change mismatch at pinned EthLib@7e6e4b91: repeated post-values in storage, balance, nonce and code change lists pass BlockAccessList.check at the exact 4000 item-cap frontier and in general, each field alone passes at its own frontier, and the builder records balance, nonce, storage and code entries at the current position precisely when the written value differs from the start-of-position value, counting an unchanged storage write as a read. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib builder recording functions and standalone BAL check: whether a full block transition ever presents an externally supplied list to this check (it checks the builder-built list), completeness of a list against execution, and the adopted-code form are outside the statement; the code-field builder clause covers an unchanged code hash in recordAccountWrite, and the adopted-code hash form is not stated on the check side."
+}
