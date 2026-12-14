@@ -1,0 +1,76 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "Discovered the check-order mismatch by side-by-side reading of the specification order and validateSingleAttestation; proved the general ignore law and the UINT64_MAX witness in Lean; reported the defect upstream as ethereum/EthLib issue #6301 before filing this record.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x705108e983BD4b598FF734a6CECb61500BC0E448"
+  },
+  "claim": "For EthLib at the pinned revision, a `SingleAttestation` whose slot is in the future is IGNORED by `validateSingleAttestation` at the clock check before the committee-index and subnet checks are ever reached, while the gossip validation order REJECTS it at the committee-index check when the index is out of range, and at the subnet check when the subnet is wrong. Concretely, in two parts. First, the general law: for every preset, every fork at or after Pectra, every config, signature checks, seen set, fork-choice store, payload statuses, attestation, current time and subnet, if the attester has no seen attestation for the target epoch, the data index is 0, the voted block is in `store.blocks` and in `store.blockStates`, and `store.isFutureSlot` returns `.ok true`, then `validateSingleAttestation` returns `.ok (.ignore \"attestation slot is from a future slot\")`, independent of the committee index and the subnet. The store is universally quantified, so no fork-choice state is constructed: the proof never reaches the state advance, the committee, the subnet, the membership, the signature, the ancestry, or the payload steps. Second, the out-of-range witness: the same law with the extra hypothesis `attestation.committeeIndex = UINT64_MAX`. `UINT64_MAX` is at least every possible committees-per-slot count, so the gossip order rejects such an attestation at the committee-index check before it ever reaches the future-slot check, while `validateSingleAttestation` still ignores it at the clock check. The same order flip gives the wrong-subnet case: a future-slot attestation with an in-range committee index but the wrong subnet is rejected by the order at the subnet check and ignored here at the clock check. REJECT penalizes the sender; IGNORE does not, so the peer is not downscored for sending a spec-invalid attestation.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-single-attestation-clock-order-defect.json",
+    "kind": "formal",
+    "reproduce": "Run `pnp check research/submissions/ethlib-single-attestation-clock-order-defect.json` (syntax, schema, and policy checks). The Lean source proves the general ignore law by unfolding `validateSingleAttestation` and rewriting with the seen, data-index, voted-block, and future-slot steps; the `UINT64_MAX` witness is the same law with one extra hypothesis. No concrete fork-choice store is constructed."
+  },
+  "kind": "lemma",
+  "limitations": "The proof establishes the EthLib side of the mismatch (the ignore law and the witness) and the specification side is a cited order comparison, not a formalized specification: the specification's committee-index and subnet checks are not Lean definitions in this repository, so the REJECT side is stated in the claim and the upstream issue, not proved. The `UINT64_MAX` witness relies on the specification's committee count being a UInt64, so `UINT64_MAX` is at least that count for every state. The defect is a gossip-validation strictness deviation (IGNORE vs REJECT, i.e. peer scoring), not a safety or finality issue, and it only fires for attestations that are invalid anyway; no live-network impact is claimed. One merit risk is stated openly: the EthLib comment documents the clock-first order itself as an optimization (\"The clock and target checks come before the state is read, so a far slot is not advanced to\"), which a strict reviewer could read as intended per docs. The counter-argument is that the comment justifies the order as a performance optimization, not the IGNORE/REJECT flip (the peer-scoring consequence) as intended; the same structure was accepted for the merged `ethlib-computeslotattime-saturation-defect`, where the saturation itself was documented but the composition defeating the before-genesis clause was not documented as intended. The pre-Electra entry's reversed divergence is deliberately out of scope here.",
+  "novelty": "No existing credited or open record proves a spec mismatch for the Electra+ single-attestation gossip entry `validateSingleAttestation`. The closest open record, PR #2009 `gossip-beacon-attestation-validation-exact-classification`, classifies the pre-Electra entry `validateBeaconAttestation` only: it characterizes EthLib's own gate order for the pre-Electra function and makes no comparison against the specification's order, and it does not touch `validateSingleAttestation`. The defect track's open list contains no record about `validateSingleAttestation` or about gossip check order: a code search for `validateSingleAttestation` in this repository finds exactly one issue (PR #548, closed, about PQ BLS checks, not about check order), and in ethereum/EthLib it finds four closed feature PRs that implemented the validation, none of which report the order deviation. The general law is a new statement about the Electra+ entry, and the spec comparison (REJECT vs IGNORE on the same input) is new: it was reported upstream as ethereum/EthLib issue #6301 before this record was filed, as the spec-bug rule requires.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/6301",
+      "relationship": "Upstream report of this defect, filed first under the report-first rule; its witness is the future-slot attestation with committeeIndex UINT64_MAX that the specification rejects and validateSingleAttestation ignores."
+    },
+    {
+      "reference": "EthLib/Consensus/Gossip/Attestation.lean, validateSingleAttestation (EthLib@7e6e4b91)",
+      "relationship": "Defines the clock-first order: seen (IGNORE), data index (REJECT), voted block (IGNORE/REJECT), clock (IGNORE), then target epoch, committee index, subnet, membership, signature, ancestry, payload; its comment documents the order as an optimization."
+    },
+    {
+      "reference": "Gloas p2p-interface.md, validate_beacon_attestation_gossip",
+      "relationship": "The specification order: committee-index (REJECT) and subnet (REJECT) before future-slot (IGNORE) and epoch (IGNORE); the side of the mismatch that rejects the witness."
+    },
+    {
+      "reference": "PR #2009 gossip-beacon-attestation-validation-exact-classification (open)",
+      "relationship": "Classifies the pre-Electra entry validateBeaconAttestation only; it characterizes EthLib own gate order and makes no specification comparison, and it does not touch validateSingleAttestation."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Side-by-side reading of the Electra/Gloas gossip validation order against `validateSingleAttestation`, after a 52-file defect sweep of the EthLib consensus modules found no other submittable target. The general law was first proved in a standalone Lean 4.36.0 mock mirroring the real definitions' control flow, then transferred verbatim to the real names.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "bifk595732754"
+        ],
+        "priority_evidence": "Issue filed 2026-12-14 before this record; no pq-evm-blueprints record mentions validateSingleAttestation check order.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6301",
+        "relationship": "Upstream report of this defect, filed first under the report-first rule, with the concrete witness and honest scope limits.",
+        "title": "Consensus.Gossip.Attestation: validateSingleAttestation ignores a future-slot attestation the spec rejects (committee/subnet checks run after the clock check)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; Attestation.lean defines validateSingleAttestation, voteTimeOutcome, votedBlockOutcome, dataIndexOutcome, isValidDataIndex used in the statement.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Attestation.lean",
+        "relationship": "Defines validateSingleAttestation and the helpers used in the statement; its clock-first order is the EthLib side of the mismatch.",
+        "title": "EthLib consensus gossip attestation validation (pinned 7e6e4b91)"
+      },
+      {
+        "authors": [
+          "ethereum consensus-specs contributors"
+        ],
+        "priority_evidence": "validate_beacon_attestation_gossip runs the committee-index and subnet checks (REJECT) before the future-slot and epoch checks (IGNORE).",
+        "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/gloas/p2p-interface.md",
+        "relationship": "The specification side of the mismatch: its order rejects the witness the EthLib order ignores.",
+        "title": "Gloas peer-to-peer interface: validate_beacon_attestation_gossip"
+      }
+    ]
+  },
+  "research_direction": "Side-by-side reading of the Gloas gossip order against validateSingleAttestation, after a 52-file EthLib defect sweep found no other target.",
+  "schema_version": 3,
+  "title": "EthLib validateSingleAttestation clock-order defect: a future-slot attestation the spec rejects is ignored, exact ignore law"
+}
