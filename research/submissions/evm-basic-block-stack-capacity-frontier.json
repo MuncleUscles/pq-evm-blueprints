@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EVM basic-block stack-capacity frontier: feasible depths are [need, 1024-peak], summary composes exactly",
+  "claim": "Exact EVM basic-block stack-capacity frontier (theorem StackCap.result), the compositional stack-depth law for EVM bytecode refinement under the 1024-word operand-stack cap. Model: a basic block is a list of instructions, each instruction (a,b) pops a words and pushes b words; need is the minimum initial depth avoiding underflow, net the total depth change, peak the maximum depth offset above the initial depth, run the execution, depths the initial and intermediate depths. For every basic block l: (1) feasible initial depths are exactly the interval need l <= s and s + peak l <= 1024 -- execution succeeds with final depth s + net l and every intermediate depth at most 1024 iff s lies in that interval; (2) some feasible initial depth exists iff need l + peak l <= 1024, so need+peak is the exact stack-capacity consumption of the block; (3) composition law: need (l1++l2) = max (need l1) (need l2 - net l1), net (l1++l2) = net l1 + net l2, peak (l1++l2) = max (peak l1) (net l1 + peak l2), so the (need,net,peak) summary of a concatenated block is determined exactly by the summaries of its parts; (4) peak is sharp: it is 0 or attained at an intermediate depth. Pinned instances: the block [(2,1),(2,3),(1,0)] has need 3, net -1, peak 0; 1024 pushes have need 0 and peak 1024, exactly filling the cap from empty, while 1025 pushes have peak 1025 and admit no feasible initial depth. Verbatim Lean statement (inside namespace StackCap, with need/net/peak/run/depths as in the artifact):\ntheorem result (l : List (Nat × Nat)) :\n    (∀ s : Int, 0 ≤ s →\n      ((run s l = some (s + net l) ∧ ∀ d ∈ depths s l, d ≤ 1024) ↔\n        (need l : Int) ≤ s ∧ s + peak l ≤ 1024)) ∧\n    ((∃ s : Int, 0 ≤ s ∧ run s l = some (s + net l) ∧\n        ∀ d ∈ depths s l, d ≤ 1024) ↔\n      (need l : Int) + peak l ≤ 1024) ∧\n    (∀ l₁ l₂ : List (Nat × Nat),\n      (need (l₁ ++ l₂) : Int)\n          = max (need l₁ : Int) ((need l₂ : Int) - net l₁) ∧\n      net (l₁ ++ l₂) = net l₁ + net l₂ ∧\n      peak (l₁ ++ l₂) = max (peak l₁) (net l₁ + peak l₂)) ∧\n    (∀ s : Int, peak l = 0 ∨ s + peak l ∈ depths s l) ∧\n    need [(2, 1), (2, 3), (1, 0)] = 3 ∧\n    net [(2, 1), (2, 3), (1, 0)] = -1 ∧\n    peak [(2, 1), (2, 3), (1, 0)] = 0 ∧\n    need (List.replicate 1024 (0, 1)) = 0 ∧\n    peak (List.replicate 1024 (0, 1)) = 1024 ∧\n    need (List.replicate 1025 (0, 1)) = 0 ∧\n    peak (List.replicate 1025 (0, 1)) = 1025 :=",
+  "novelty": "We give the exact compositional stack-capacity frontier of an arbitrary EVM basic block: the (need,net,peak) summary determines precisely which initial stack depths execute without underflow and without exceeding the 1024-word cap (exactly the interval [need, 1024-peak]), a feasible depth exists iff need+peak <= 1024, the summary composes exactly under concatenation, and peak is attained. This is not the single push/pop overflow-underflow boundary, not the per-opcode stack-effect table (which supplies the (pop,push) inputs this law composes), not SWAP-only stack rotation, and not jumpdest segment boundaries: the new content is the block-level capacity frontier and its composition law, the invariant a bytecode-refinement or EOF-style stack validator must propagate across concatenated blocks.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2071",
+      "relationship": "Open EthLib EVM stack frontier: push overflow iff depth 1024, pop underflow iff empty, iterated push/pop capacity. Single-instruction push/pop boundary; it does not give the (need,net,peak) summary of an arbitrary pop/push basic block, its feasible initial-depth interval, or the concatenation composition law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2334",
+      "relationship": "Open exact classification of the EthLib EVM opcode stack-effect and constant-gas tables. Per-opcode (pop,push) inputs; it does not compose them over a basic block into need/net/peak or classify feasible depths under the 1024 cap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1656",
+      "relationship": "Open EthLib OpTables census: stackWords none iff EIP-8024 invalid immediate, sharp 236 bound. Opcode-table census, not block-level stack-capacity frontier or composition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2467",
+      "relationship": "Open EVM SWAP-only stack-rotation frontier: cyclic rotations of the top n words need exactly n-1 swaps. Permutation cost at fixed depth, not underflow/overflow capacity of arbitrary basic blocks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2452",
+      "relationship": "Open EVM jumpdest segment boundary frontier: overshoot 0..32, preservation iff clean. Control-flow segment boundaries, not stack-depth capacity or summary composition."
+    }
+  ],
+  "research_direction": "EVM bytecode refinement: exact basic-block stack-capacity frontier and (need,net,peak) composition law at the 1024 cap.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2071",
+        "title": "EthLib EVM stack exact frontier: push overflow iff 1024, pop underflow iff empty, iterated push/pop capacity (formal)",
+        "authors": [
+          "linluowei836"
+        ],
+        "relationship": "Nearest stack-capacity result; single push/pop boundary, complementary to this block-level compositional frontier.",
+        "priority_evidence": "Open pull request #2071 in MuncleUscles/pq-evm-blueprints (checked 2026-12-14)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2334",
+        "title": "Exact classification of the EthLib EVM opcode stack-effect and constant-gas tables",
+        "authors": [
+          "stephanbananine122-code"
+        ],
+        "relationship": "Nearest stack-effect result; per-opcode table supplying (pop,push) inputs, complementary to this composition law.",
+        "priority_evidence": "Open pull request #2334 in MuncleUscles/pq-evm-blueprints (checked 2026-12-14)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2467",
+        "title": "EVM SWAP-only stack-rotation frontier exact: displacement lower bound, both cyclic rotations of the top n words need exactly n-1 swaps and 3(n-1) gas for 2<=n<=17 (formal)",
+        "authors": [
+          "yinhan100"
+        ],
+        "relationship": "Nearest stack-manipulation frontier; rotation cost, complementary to this capacity frontier.",
+        "priority_evidence": "Open pull request #2467 in MuncleUscles/pq-evm-blueprints (checked 2026-12-14)."
+      }
+    ],
+    "discovery_basis": "Checked 2026-12-14: all 563 research-branch submission slugs in MuncleUscles/pq-evm-blueprints contain no basic-block / need-net-peak / peak / underflow / operand result (only stack slug is eip8024-stackn-opcodes-normal-form); bricks index for pq-evm-blueprints (291 bricks) contains no basic-block, peak, underflow, stack-capacity or stack-effect entry; GitHub open+closed+merged PR search: 'basic block stack', 'need net peak', 'minimum initial stack', 'stack summary EVM', 'peak stack depth basic', 'StackCap.result' and the slug all 0 hits, nearest #2071 single push/pop capacity, #2334 opcode stack-effect table, #1656 OpTables census, #2467 SWAP rotation, #2452 jumpdest boundaries, distinguished in prior_art. Bounds, interval classification and composition law verified by exhaustive Python enumeration of all 69,905 instruction sequences of length <=4 over pop/push in 0..3 (1,971,218 checks) plus the pinned 1024/1025-push instances before formalization."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-basic-block-stack-capacity-frontier.json",
+    "reproduce": "Run the pinned verifier on StackCap.result. Local Lean 4.36.0 compile with --trust=0 exits 0, imports []; #print axioms StackCap.result lists only propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide. Independent Python enumeration checks the feasible-interval classification, peak sharpness and composition law on all 69,905 basic blocks of length <=4 over pop/push in 0..3 plus pinned 1024/1025-push instances (1,971,218 checks)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xABE9cf52AC05a873d06f27D75519F7376339274a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement design, Lean proof and local compile check, with AI assistance."
+  },
+  "limitations": "Abstract basic-block model stated in the claim: each instruction is its (pop,push) stack effect, depth is the operand-stack word count, cap is the EVM 1024-word limit; no EthLib import and no gas, jumpdest, memory or opcode-table semantics, which are the complementary prior results cited. Word values and control flow inside the block are abstracted away, as in stack validation."
+}
