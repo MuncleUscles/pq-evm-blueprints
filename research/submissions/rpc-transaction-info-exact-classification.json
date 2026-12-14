@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib eth_getTransactionByHash/ByBlockAndIndex API",
+  "claim": "For EthLib at the pinned revision, RpcTransactionInfoExact.result classifies the top-level eth_getTransactionByHash, eth_getTransactionByBlockHashAndIndex and eth_getTransactionByBlockNumberAndIndex API exactly. hasHash is exact, a block search finds a transaction at its index with the searched hash and finds nothing iff no transaction of the block has that hash, and the chain search reads canonical blocks only, so side/pending (pool or reorged-out) transactions never contribute: eth_getTransactionByHash answers ok none iff that search finds nothing, otherwise delegates to transactionInfo, and fails only with internal error -32603, never not-canonical. transactionInfo checks sender recovery before the transaction hash, so a sender failure masks a missing hash behind the stated sender error; with a recovered sender a missing hash gives the stated hash error; it succeeds iff both succeed, with blockHash, blockNumber, blockTimestamp, index, sender, hash, effective gas price and tx fields as stated, and every failure has code -32603. The block base fee is 0 before London and the header base fee from London, and the effective gas price never exceeds the larger of the base fee and the transaction's maximum fee per gas. The by-block lookup propagates a resolution error unchanged, answers ok none iff the block is unknown or the index is past its transactions, otherwise delegates to transactionInfo, and fails only as not-canonical -32000 or -32603; the block-hash parameter with canonical not required (as eth_getTransactionByBlockHashAndIndex passes), the block-number parameter and tags can never raise not-canonical, so those methods fail only with -32603. transactionInfoJson emits blockHash/blockNumber/blockTimestamp/from/hash/transactionIndex in order before the transaction fields.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query transactionByHash transactionByBlockAndIndex findTransaction transactionInfoJson): all identifiers had 0 hits across the six track research artifacts/submissions and local proofs. This is the top-level eth_getTransactionByHash/eth_getTransactionByBlockHashAndIndex/eth_getTransactionByBlockNumberAndIndex API entry, not a standalone helper: it pins the canonical-only search, the ok-none conditions, the sender-before-hash check order and masking, which parameters can raise not-canonical, and the -32603/-32000 failure codes a client sees.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/TransactionInfo.lean EthLib/Execution/Rpc/View.lean EthLib/Execution/Rpc/Methods.lean EthLib/Execution/Rpc/Errors.lean",
+      "relationship": "Defines hasHash, findTransaction, transactionByHash, transactionByBlockAndIndex, transactionInfo, BlockRecord.baseFee and transactionInfoJson at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib eth_getTransactionByHash/ByBlockHashAndIndex/ByBlockNumberAndIndex top-level API: canonical-only search, check order, not-found conditions and error c...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/TransactionInfo.lean",
+        "title": "EthLib transaction lookup (TransactionInfo) definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the canonical transaction search, transactionInfo construction and JSON encoding behind the three getTransaction methods at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-transaction-info-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-transaction-info-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact getTransaction classification for EthLib, including hasHash/find exactness, canonical-only search, ok-none iff for both lookups, sender-first masking with exact -32603 errors, success iff with field equations, London/pre-London base fee, the effective-gas-price bound, not-canonical reachability per parameter kind, and the JSON field order, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned lookup definitions only; the view holds no transaction pool, so it does not prove pool/pending answers of a full node, recoverSender or transactionHash correctness, resolve's tag/hash block selection beyond its sole error, transactionFields contents beyond their position after the context fields, or valid-view inclusion of the returned transaction."
+}
