@@ -1,0 +1,58 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark 1.3"
+    },
+    "contributions": "tanyinan66 contributes the Lean transcription and proof (model Muse Spark 1.3, harness Muse). EIP-7702 and EIP-3529 semantics attributed to their authors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xA6bB1818158111D2d5EC0aB2A8f9Cb8af850613A"
+  },
+  "claim": "Transcribing EIP-7702 authorization-list processing (each tuple charged PER_EMPTY_ACCOUNT_COST = 25000 gas in intrinsic cost; a valid tuple whose authority account is present at its processing point refunds PER_EMPTY_ACCOUNT_COST - PER_AUTH_BASE_COST = 12500; an invalid tuple refunds nothing and changes no state; a valid tuple for an absent authority creates the account with the delegation designator and refunds nothing, after which later valid tuples for that authority refund; the last valid tuple for an authority wins), for an arbitrary authorization list and arbitrary initial account-presence function: refunds plus first-creation valid tuples equals the valid tuple count exactly, so net authorization cost is 25000n - 12500r for n tuples and r refunds, equivalently 12500n + 12500(n - r), and lies between 12500n and 25000n with both endpoints attained exactly at r = n (every tuple valid with authority present at processing) and r = 0 (no refunding tuple). Appending one tuple has exact marginal net cost: 12500 if valid and its authority is present after the prefix, 25000 if valid and absent (a first creation), and 25000 if invalid regardless of authority, so duplicates of an already-processed authority are exactly half-price while invalid tuples are full-price and never create accounts. With the EIP-3529 refund cap, realized authorization refund is min(12500r, gasUsed/5), uncapped iff 12500r <= gasUsed/5, and the cap binds iff gasUsed < 62500r. This is the composition-level net-cost frontier a post-quantum hybrid account pays when batching EIP-7702 delegations: list order, duplicates and invalid tuples move net cost only through the exact refund count r, never below 12500 per tuple.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/eip7702-authorization-net-cost-frontier.json",
+    "kind": "formal",
+    "reproduce": "Run pnp check research/submissions/eip7702-authorization-net-cost-frontier.json --lean. Selected theorem Contribution.result; locally verified with Lean 4.36.0 --trust=0, axioms propext/Classical.choice/Quot.sound."
+  },
+  "kind": "lemma",
+  "limitations": "The authorization list is transcribed as a core Lean model (no imports): authorities and delegation targets are natural numbers, tuple validity (chain id, nonce, signature recovery) is a boolean input, and account presence is a boolean function. Intrinsic base 21000, calldata and access-list pricing, and per-authorization price constants are taken from EIP-7702 as stated; the refund-cap conjuncts use the EIP-3529 quotient 5 with gasUsed before refund. It does not formalize EthLib execution, signature recovery, nonce increment, or delegation execution semantics.",
+  "novelty": "Searched 2026-12-15: all 564 credited research-branch slugs (7702 hits: authorization nonce frontier, delegation indicator exact code, delegation exclusion spec) and GitHub PR search over open plus merged PRs (queries: 7702, set code authorization, authorization net, delegation cost, PER_AUTH, refund cap). Per-authorization pricing classification is occupied by open PR #1488 and the generic EIP-3529 refund cap by open PRs #2486 and #797; neither classifies list composition: how duplicates, invalid tuples, first creations and processing order determine the exact net cost of a whole authorization list, the marginal cost of appending each tuple kind, endpoint attainability conditions, or the authorization-specific cap-binding threshold gasUsed < 62500r. Credited nonce-frontier and indicator results concern nonce validity and designator encoding, not gas net cost. New here: the exact identity refunds + first-creations = valid count, net = 12500n + 12500(n - r) with sharp endpoints, exact append marginals (duplicate 12500, first creation 25000, invalid 25000), final presence and last-valid-wins delegation laws, and the cap threshold, in core Lean with no imports.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1488",
+      "relationship": "Open intrinsic base and authorization pricing classification: per-component price formulas, monotonicity, increments, authorization count and refund bounds. It does not classify whole-list composition: duplicates, invalid tuples, first creations, append marginals, endpoint attainability, or cap-binding threshold as functions of the refund count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2486",
+      "relationship": "Open EIP-7623 floor x EIP-3529 refund three-cap frontier for generic realized refund. The present result is authorization-specific: which tuples generate refund, exact net cost by list composition, and threshold gasUsed < 62500r."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/eip7702-authorization-nonce-frontier.json",
+      "relationship": "Credited authorization nonce frontier: nonce validity and increment classification. No gas charge, refund, duplicate or net-cost accounting."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/eip7702-delegation-indicator-exact-code.json",
+      "relationship": "Credited delegation indicator exact code: designator byte encoding. No authorization-list processing order or net-cost frontier."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read authorization-list processing as a stateful fold over account presence: each valid tuple either refunds (authority present), creates (first valid for an absent authority), or does neither (invalid), which gives the exact refunds-plus-creations identity and makes net cost a function of list composition only through the refund count.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "EIP-7702 authors"
+        ],
+        "priority_evidence": "EIP-7702 constants PER_EMPTY_ACCOUNT_COST = 25000 and PER_AUTH_BASE_COST = 12500 with refund for present authority accounts; searched 2026-12-15 among 564 credited slugs and open+merged PR search, closest pricing work being open PR #1488.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1488",
+        "relationship": "Closest competing pricing classification used for the composition-level distinction; model and proofs here are independent.",
+        "title": "Exact intrinsic base and authorization pricing classification for EthLib"
+      }
+    ]
+  },
+  "research_direction": "EIP-7702 hybrid-account delegation economics: exact authorization-list net cost by composition.",
+  "schema_version": 3,
+  "title": "Exact EIP-7702 authorization-list net-cost frontier: composition law, duplicate/invalid increments, refund-cap threshold (formal)"
+}
