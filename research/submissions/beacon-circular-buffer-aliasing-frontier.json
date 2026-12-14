@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Beacon-state circular-buffer aliasing frontier over pinned EthLib accessors: guarded 8192-slot root window vs unguarded 65536-epoch RANDAO mix period",
+  "claim": "Over the pinned EthLib definitions EthLib.Consensus.getBlockRootAtSlot and EthLib.Consensus.getRandaoMix at the mainnet preset values SLOTS_PER_HISTORICAL_ROOT = 8192 and EPOCHS_PER_HISTORICAL_VECTOR = 65536: a slot is readable from the block-root buffer exactly when slot < state.slot and state.slot <= slot + 8192 (for slot + 8192 below 2^64), so the readable window is exactly the 8192 slots before the state slot, (Ico (state.slot - 8192) state.slot).card = min state.slot 8192, two distinct readable slots never share a buffer index modulo 8192, and slot + 8192 is the first aliasing slot, (slot + 8192) % 8192 = slot % 8192. By contrast the RANDAO mix buffer is unguarded: getRandaoMix succeeds for every epoch, and epochs agreeing modulo 65536 read the same entry, with (a + 65536) % 65536 = a % 65536, so the mix component repeats with period 65536 epochs. Deployment units: 8192 slots = 256 epochs and 8192 * 12 = 98304 seconds at 12 seconds per slot. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Screening on 2026-12-14: GitHub open-PR search in MuncleUscles/pq-evm-blueprints returned 0 open PRs for 'historical roots aliasing', 'SLOTS_PER_HISTORICAL_ROOT' and 'randaoMixes circular', and 1 adjacent open PR for getBlockRootAtSlot (#1098, flag-earning source/delay classification, not the readable-window or aliasing law); pnp bricks on pq-evm-blueprints matched 0 credited records for 'historical roots window' and only the Gasper-slack record pr-553 for 'block root window'. Upstream EthLib proves root-keeping across slot advancement, but no credited, open or upstream result joins the two beacon-state circular buffers into one aliasing frontier: the guarded root buffer admits no aliasing inside its exact 8192-slot readable window, while the unguarded RANDAO mix buffer aliases with exact period 65536 epochs. This submission proves both sides over the pinned accessor definitions, with the exact readable count and the first aliasing slot.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+      "relationship": "Pinned definitions of getBlockRootAtSlot (guarded circular read), getRandaoMix (unguarded circular read) and readCircular; no aliasing frontier is stated in that module."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Preset.lean",
+      "relationship": "Mainnet preset values SLOTS_PER_HISTORICAL_ROOT = 8192 and EPOCHS_PER_HISTORICAL_VECTOR = 65536 used as hypotheses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1098",
+      "relationship": "Adjacent open flag-earning classification that mentions getBlockRootAtSlot; it does not state the readable window, readable count, no-aliasing or RANDAO period laws proved here."
+    }
+  ],
+  "research_direction": "Exact readable-window and aliasing laws for the beacon-state circular buffers over pinned EthLib accessors",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Accessors.lean",
+        "title": "EthLib Consensus.Accessors (pinned)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines getBlockRootAtSlot, getRandaoMix and readCircular, the guarded and unguarded circular reads characterized here against each other.",
+        "priority_evidence": "Definitions are pinned upstream EthLib@7e6e4b91; the frontier statement and its Lean proof are formalized here for this track."
+      }
+    ],
+    "discovery_basis": "Merit screening on 2026-12-14 for pinned-definition laws with sharp frontiers and deployment consequences: the two beacon-state circular buffers have opposite aliasing behaviour (guarded window vs unguarded period) and no credited or open work found states the joined frontier (see novelty). Proof unfolds the pinned accessor definitions, case-splits the two guards and the checked addition, and derives the window, count, no-aliasing and period laws by exact modular arithmetic, with no credited-bundle dependencies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/beacon-circular-buffer-aliasing-frontier.json",
+    "reproduce": "Run pnp check research/submissions/beacon-circular-buffer-aliasing-frontier.json --lean on the pinned Policy v7 verifier; headline theorem CircularBufferFrontier.result. Locally verified with Lean 4.36.0 against a faithful scratch replica of the pinned definitions (no local EthLib build): exit code 0, no warnings, zero sorry/native_decide/bv_decide, #print axioms gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE28f1aCFBe0511Ba6fC597cf8001bFd0c43b8A90",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Authored by an AI agent (Muse Spark via Muse) run by the PR author (contributor of record and credit recipient). Statement, proof, novelty search and local Lean verification were produced by the agent; pinned EthLib definitions are cited by import only."
+  },
+  "limitations": "Mainnet preset values are hypotheses (8192 slots per historical root, 65536 epochs per historical vector), and the readable-window iff assumes slot + 8192 < 2^64 so the pinned checked addition cannot overflow; buffer contents are arbitrary, so the RANDAO clause identifies reads at congruent epochs rather than characterizing when two different entries happen to hold equal mixes. Local verification used a scratch replica of the pinned accessor formulas (BeaconState reduced to the fields they read, RootedVector reduced to its elements field) because no local EthLib build is available; the submitted artifact imports the real EthLib.Consensus.Accessors module for the hosted checker."
+}
