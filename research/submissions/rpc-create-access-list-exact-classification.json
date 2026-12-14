@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib eth_createAccessList generation surface",
+  "claim": "For EthLib at the pinned revision, RpcCreateAccessListExact.result classifies the top-level eth_createAccessList API (ChainView.createAccessList) exactly, as an access-list generation surface: it succeeds exactly through three gates -- the requested call runs, its fork is Berlin or later, and the call rerun with the generated list installed as the request accessList runs -- answering with the generated list, the second call's callGasUsed and the second call's callErrorMessage; it fails with error e exactly when the first call is rejected with e, or the first call succeeds before Berlin and e is the -32000 'Invalid input: transaction: no access list before Berlin' rejection (pre-Berlin being exactly frontier through phase0), or the rerun is rejected with e. A revert or halt in either call is not a method failure: the first call's tracker is used regardless, and the second call's outcome only sets the error message (none on success, 'execution reverted' on revert, 'Transaction ran out of gas' on out-of-gas, the halt message otherwise). Generated entries are exactly the accounts read or written or whose storage was read or written in the first call, with slots the read keys plus the written keys (no repeated account or slot, empty tracker giving the empty list), and a warm address -- sender, current target, precompile, or from Shapella the beneficiary -- appears only when it carries a storage key. callGasUsed is the transaction gasUsed at the second setup's fork/sender/transaction from gasLeft+reservoir and refund. The JSON answer always carries accessList and gasUsed and carries error exactly when the message is present, entries as address/storageKeys; the method is invariant under the request type field.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query createAccessList accessedList accessListResultJson callGasUsed callErrorMessage AccessListResult) found 0 hits for every key function across the six track research artifacts, submissions and local proofs. Frontier connection: this is the supported eth_createAccessList entry point itself -- the two-call generation procedure and the exact tracker-to-list construction that decides what a client is told to warm -- not a block access list (BAL) record and not access-list pricing/intrinsic-gas accounting, which are disjoint surfaces. Non-routine obstacle: the generated slots are a fold of storage writes into storage reads over tree maps, so exactness needs the fold membership characterization, and the warm-address exclusion (including EthLib's Shapella beneficiary exclusion, where the execution-apis text names only sender/target/precompiles) must be pinned without overstating the spec.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Estimate.lean EthLib/Execution/Rpc/Call.lean EthLib/Execution/Rpc/Transaction.lean",
+      "relationship": "Defines ChainView.createAccessList (eth_createAccessList), accessedList, callGasUsed, callErrorMessage, AccessListResult and accessListResultJson, and runCall/callAnswer/accessJson, at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib top-level eth_createAccessList API generation exactness (two-call gates, Berlin rejection, tracker-to-list construction, second-call gas/error answer)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Estimate.lean",
+        "title": "EthLib eth_createAccessList definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines createAccessList, accessedList, callGasUsed, callErrorMessage and the result JSON at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-create-access-list-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-create-access-list-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact eth_createAccessList classification for EthLib: three-gate success and failure characterizations with unchanged errors and the concrete pre-Berlin -32000 rejection, the fold-of-writes-into-reads slot characterization with warm-address exclusion including the Shapella beneficiary, account/slot uniqueness and the empty-tracker case, second-call gas-used and error-message answers, result JSON shape, and request-type invariance, with anti-duplicate search across track credited records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned createAccessList/accessedList definitions only; it does not prove the generated list is optimal or complete for any particular execution beyond the stated tracker characterization, does not price the access list or prove intrinsic-gas accounting, is not about block access lists, and does not cover JSON-RPC request decoding or block-parameter resolution inside runCall."
+}
