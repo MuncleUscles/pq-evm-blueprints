@@ -1,0 +1,91 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Plausible liveness of EthLib's beacon chain at PQ for any signature checks, with the PQ inclusion delay of votes",
+  "claim": "EthLib_PqPlausibleLiveness.plausible_liveness_beacon_pq proves a conditional form of Theorem 2 of Casper FFG on EthLib's beacon chain from PQ, for any signature checks, under conditions on the states that honest runs reach (slot steps succeed, honest blocks are accepted, two thirds honest stake): from a state x that a run from genesis reaches at PQ, in epoch e, a run of honest steps finalizes e + 1, above the justified epoch at x, and justifies e + 2, and no honest validator becomes slashable by its old votes and its votes in that run. It also proves that from PQ an accepted block carries only votes of slots at least d = MIN_ATTESTATION_INCLUSION_DELAY_PQ before it (2 in EthLib's mainnet preset). So the votes of the last d slots of an epoch miss the target test at the end of that epoch, and upstream's form of the theorem does not carry over when an honest validator sits in the committees of the slot just before a block.\n\nIt is stated over ethereum/EthLib at the commit the track pins (7e6e4b91), with no definition of its own. Upstream's plausible_liveness_beacon (EthLib/Consensus/Proofs/PlausibleLiveness.lean L182-380) stops before Gloas and checks BLS signatures.\n\nHypotheses. (1) Preset and configuration: valid committee counts, an epoch has a slot, MIN_SEED_LOOKAHEAD + 2 < EPOCHS_PER_HISTORICAL_VECTOR, MAX_SEED_LOOKAHEAD >= 2, and a lawful encoding of states. (2) Each honest validator is active at x in e to e + 2, is not slashed, and signed no slashable pair; its old votes have a source at most the justified epoch at x and a target at most e. (3) Each slot of e + 1 and e + 2 with d slots after it in its epoch has a proposal slot in its epoch, between d and gap slots later; when d is less than an epoch, this makes the last slot of each a proposal slot. (4) At each state that an honest run from x with blocks only at proposal slots reaches up to e + 2, the slot step succeeds and the active validators times the committees fit in 64 bits. (5) At such a state at a proposal slot of e + 1 or e + 2, with no block yet at that slot, an honest proposer, whose registered leanXMSS key accepts the prover's signatures at some leaf, has an unsigned block that meets upstream's HonestBlock, that processBlock accepts for some execution engine, with a sized result, whose votes are all honest votes, and that has a vote of each honest committee member of the slots of its epoch from gap to d before it. (6) At the last slot of e + 1 and of e + 2, a committee can be read, and some honest validators outside the committees of the last d slots hold two thirds of the active stake.",
+  "novelty": "New:\n1. Plausible liveness at PQ. No credited record states it. #657 proves finality from assumed target quorums; here the run is constructed, and that the votes count is derived.\n2. The effect of the PQ inclusion delay on it. Upstream's walk asks each block to set the flags of the slot just before it (GathersVotes, LivenessContinuation.lean L146-157), and its count leaves out one slot (LivenessVotes.lean L160). With a delay of two slots an accepted block has no vote of that slot (slot_le_of_blockVote, a conjunct of the theorem), so this fails when an honest validator sits in that slot's committees. exists_dueWalk and targetIndices_of_flags replace both, for any delay.\n3. targetFlag_of_blockVote: from Deneb, an accepted block sets the target flag of the validator of each vote whose target root is on the chain. Upstream proves the converse (voteFrame_processBlock, TargetVotes.lean L294), and the flags only under conditions that make the attestation pass (processAttestation_exists_ok, AttestationAccepted.lean L773).\n4. one_le_epoch_of_run: a run from genesis that left Phase 0 is past epoch 0, so upstream's hypothesis e >= 1 is dropped.\n\nReused: the signing step is #335 (dependency). The join of the two epochs and the proof that no honest validator is slashable follow upstream's proof; its lemmas on runs, justification and slashing are imported, some private ones by name. The target count adapts upstream's proof.",
+  "limitations": "Hypotheses (4), (5) and (6) are assumed at the states of honest runs, not derived from x, and no instance of the hypotheses is proved. (5) assumes that the accepted block exists; upstream, which also assumes slot steps at run states, derives acceptance there from detailed conditions on the state before the block. Its processBlock_honestBlock_honestSlotAggregate (HonestBlock.lean L1385) and #471 show that honest blocks are accepted under concrete conditions, and neither is applied here. (6) assumes the quorum; upstream derives it from a stake margin at x and a drift bound that stops before Gloas. With stake spread evenly over mainnet's 32 slots, leaving out two slots asks for about 71% honest stake, against 69% for one slot (arithmetic, not proved). Honest steps of this model carry only votes of the block's own epoch, so they cannot carry the votes of the last d slots of an epoch, which the next epoch's test of its previous epoch could count. Liveness is plausible, as in Casper FFG: a finalizing run exists; nothing is said about network delivery. x is at PQ, so a run across the upgrade is not covered. As upstream, the honest votes of a slot share one payload vote and an honest block builds its own payload and has no parent execution requests, slashings or exits. Nothing is said about the security of leanXMSS.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/PlausibleLiveness.lean",
+      "relationship": "Upstream's plausible_liveness_beacon L182-380, from Altair until Gloas with BLS checks: the theorem carried to PQ. Its final proof is adapted; its hypotheses on the stake margin and drift are replaced."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/LivenessContinuation.lean",
+      "relationship": "Honest runs and votes, used unchanged. The walk through one epoch (exists_epochContinuation L622) needs the votes of the slot before each block, so it is replaced."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/LivenessVotes.lean",
+      "relationship": "targetIndices_of_votesGathered L160-250, the count that leaves out one slot, adapted to any set of voters; the facts on new votes and slashing are used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Participation.lean",
+      "relationship": "minAttestationInclusionDelay L228-230: the inclusion delay of EIP-8530 from PQ, the cause of the change."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/335",
+      "relationship": "Credited (zuoji-dev), the dependency: from PQ a processed block is applied with its proposer's leanXMSS signature."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/471",
+      "relationship": "Credited (using-system): from PQ an honest block passes processBlock under concrete conditions, also when the parent payload carries execution requests. That case is outside hypothesis (5), whose HonestBlock has none. Not used in the proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/657",
+      "relationship": "Credited (Lord-Bogdanoff): finality from three previous-epoch target quorums assumed at epoch ends, at PQ too. It constructs no run and says nothing on slashability."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "pr-335-91d3ef8d9f46-dd6885582433",
+      "use": "EthLib5566_HonestBlockSignedPq.applySignedBlock_of_processBlock_pq turns the accepted unsigned block of a proposal into a signed block that applies, in exists_signed_flags.",
+      "importance": "It makes each block of the constructed run a step with a leanXMSS signature and a state root that pass the checks."
+    }
+  ],
+  "research_direction": "EthLib's consensus layer at PQ: the liveness half of Casper FFG on the beacon chain with leanXMSS checks and the EIP-8530 inclusion delay",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/PlausibleLiveness.lean",
+        "title": "ethereum/EthLib PlausibleLiveness.lean at 7e6e4b91",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The theorem before Gloas: its statement is changed for PQ and its final proof adapted.",
+        "priority_evidence": "Committed upstream at 7e6e4b91; read 2026-12-14."
+      },
+      {
+        "reference": "https://arxiv.org/abs/1710.09437v4",
+        "title": "Casper the Friendly Finality Gadget",
+        "authors": [
+          "Vitalik Buterin",
+          "Virgil Griffith"
+        ],
+        "relationship": "Theorem 2, plausible liveness.",
+        "priority_evidence": "arXiv 1710.09437, version 4."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/335",
+        "title": "Credited: from PQ a processed block is applied with its proposer's leanXMSS signature",
+        "authors": [
+          "zuoji-dev"
+        ],
+        "relationship": "The signing step, used by dependency.",
+        "priority_evidence": "Merged on the research branch; bundle hash 55e68304c0a732db9552d50acf8daea28e202ed0f92f2ef1dee4442b71f19c9e."
+      }
+    ],
+    "discovery_basis": "Upstream's plausible liveness stops before Gloas, and the inclusion delay from PQ means that no accepted block carries the votes of the slot just before it, which its block condition needs when an honest validator sits in that slot's committees."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-plausible-liveness-two-slot-inclusion-delay.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pq-plausible-liveness-two-slot-inclusion-delay.json --lean (Policy v7, EthLib@7e6e4b91). The axioms of EthLib_PqPlausibleLiveness.plausible_liveness_beacon_pq are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement for PQ with the inclusion delay, the walk and the count for any delay, the flag lemma, and the submission. The proof plan of the final step and the lemmas on runs, justification and slashing are upstream's (EthLib contributors); the signing step is #335's (zuoji-dev).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
