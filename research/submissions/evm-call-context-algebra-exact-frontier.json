@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EVM call-context algebra exact frontier: delegate chains preserve caller/current/value/static at any depth, last non-delegate step erases history, static iff…",
+  "claim": "For the exact projection of EthLib.Execution.Evm.callMessage (EthLib@7e6e4b91, Execution/Evm/Call/Instructions) onto (caller, currentTarget, value, depth, isStatic) over the four CallKinds CALL/CALLCODE/DELEGATECALL/STATICCALL, iterated over an arbitrary finite sequence of nested calls: (1) an all-DELEGATECALL sequence of any length preserves caller, currentTarget, value and isStatic exactly (only depth changes among these fields); (2) depth increases by exactly the sequence length; (3) final isStatic equals initial isStatic OR (some step is STATICCALL), so static context is monotone and never regained once entered, and is entered exactly at a STATICCALL; (4) last-reset/history-erasure frontier: for any prefix, any single non-DELEGATECALL step s, and any DELEGATECALL-only suffix, final caller equals the prefix-final currentTarget, final currentTarget is s.target for CALL/STATICCALL and the prefix-final currentTarget for CALLCODE, and final value is 0 for STATICCALL and s.value otherwise -- no delegate suffix can restore the pre-reset caller/value; (5) CALLCODE keeps currentTarget but resets caller to it, and STATICCALL forces value 0 and isStatic true. No hypotheses.",
+  "novelty": "New structural family for this track: composition algebra of nested call contexts. EthLib upstream proves only single-step callMessage field equations (caller_callMessage, currentTarget_callMessage, value_callMessage, isStatic_callMessage, depth_callMessage); no upstream or track result iterates them over arbitrary mixed sequences to get delegate-chain preservation at any depth, the exact static-entry iff, or the last-non-delegate history-erasure frontier. This is the security core for PQ proxy/verifier accounts: arbitrarily deep DELEGATECALL chains cannot spoof or lose msg.sender/msg.value/address(this), while one CALL/CALLCODE/STATICCALL irreversibly resets sender (delegate suffix cannot restore it) and STATICCALL irreversibly enters static context. Encoding (compressed to core-Lean tuples, no custom structures): context c=(caller,currentTarget,value,depth,isStatic) as Nat×Nat×Nat×Nat×Bool, step s=(kind,target,value) as Nat×Nat×Nat with kind 0=CALL,1=CALLCODE,2=DELEGATECALL,3=STATICCALL; N is field-for-field callMessage on this projection (value forced 0 for STATICCALL as in popCallOperands, ignored/preserved for DELEGATECALL), R=l.foldl N c iterates it. Core-Lean self-contained model per instructions, not a wrapper claiming to be EthLib definitions.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Evm/Call/Instructions.lean callMessage + caller/currentTarget/value/isStatic/depth_callMessage",
+      "relationship": "Single-step field equations only; present result is their exact iteration/composition frontier over arbitrary sequences, not stated upstream."
+    },
+    {
+      "reference": "EIP-7 DELEGATECALL; EIP-214 STATICCALL",
+      "relationship": "Define the two opcodes; no composition classification."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #587 approve_authorization_locality (only bricks hit for callMessage)",
+      "relationship": "EIP-8141 APPROVE dispatch locality; does not classify nested CALL/CALLCODE/DELEGATECALL/STATICCALL context evolution."
+    }
+  ],
+  "research_direction": "EthLib Execution.Evm bytecode refinement: nested-call context algebra for PQ proxy/verifier accounts",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "pnp bricks (tools-bf6e9a5, live, 516 indexed): query delegatecall matchedCount 0; callcode 0; callMessage 1 (PR #587 approve locality, different family). Ledger state/pq-evm-blueprints-list.json grep delegatecall/callcode: 0. state/prs-pq-evm-blueprints-open.json (1000) + -merged.json (628): title hits delegatecall 0, callcode 0, call-context 0. repos/pq-evm-blueprints-research/research/submissions/ (562 files): no delegatecall/callcode/call-context slug; grep hits are incidental mentions in paymaster/SETCODEFROM records, none states context-composition frontier. EthLib upstream single-step callMessage simp equations and PR #587 APPROVE locality vs here: arbitrary-length mixed-sequence exact classification (delegate preservation, static iff, last-reset history erasure). Not a parameter variant, census, readout bundle, or gated/masked variant."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-call-context-algebra-exact-frontier.json",
+    "reproduce": "Write source field to C1.lean; ELAN_HOME=~/workspace/ethpq/elan ~/workspace/ethpq/elan/bin/lean --trust=0 C1.lean exits 0 (Lean 4.36.0). Append '#print axioms callCtxFrontier': depends only on [propext, Quot.sound]. No sorry/native_decide/bv_decide; imports []. pnp check (tools-bf6e9a5) estimatedStatementBytes 6445."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7EB480005AeA8015fFA3C425Ceb0a3713cB38d75",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after credited-ledger, bricks, and open/merged PR deduplication; wrote and locally verified the Lean 4.36 proof (core Lean, imports []), checked axioms, and prepared this submission with AI assistance."
+  },
+  "limitations": "Projection model: gas, balance/value-transfer success, depth limit 1024, precompiles, EIP-7702 delegation resolution, memory/data and state are abstracted away; addresses/values are Nat. Final submission should either keep this exact projection claim or port next/run onto EthLib Message/callMessage and re-prove; do not claim full interpreter refinement."
+}
