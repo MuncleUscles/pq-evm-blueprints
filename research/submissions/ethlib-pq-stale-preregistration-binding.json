@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ deposit defect: processDepositRequest enforces an expired validator preregistration, against EIP-8205 (EthLib@7e6e4b91)",
+  "claim": "Over pinned EthLib@7e6e4b91 at fork PQ, processDepositRequest (the handler that processParentRequests runs for each deposit request of the parent payload, and the deposit_request operation export) discards a deposit whose withdrawal credentials differ from the first stored preregistration of its key, without reading the record's expiry. A record whose expiryEpoch is at or below the epoch of the latest payload bid is expired by EthLib's own rule (processPreregistrationExpiry drops it; the field doc says expiryEpoch is 'the first epoch at which the record no longer holds'), but it stays stored until the next epoch sweep, and during that window it still voids deposits. Closed instance (minimal preset, checked in Lean): a PQ state at slot 18 whose latest bid is at slot 17 (epoch 2), holding one preregistration for key K with expiryEpoch 2 and credentials C; a deposit request for K (16 zero bytes ++ K) with credentials C' != C. EthLib returns the state unchanged (the deposit is dropped and its ETH, already in the deposit contract, is credited to no one), while the same handler on the state with the expired record removed appends exactly one pending deposit. EIP-8205 (26eb924, process_deposit_request): 'Only an active binding is enforced; an expired record is ignored', with is_active_preregistration = parent_slot < expiry_slot; the consensus-specs PQ draft (67c1688e) itself states 'While the binding is active, a deposit of the same kind for the key is discarded unless it matches the binding'. The code contradicts both. Consequences of the same missing activity check (not separate claims): a new preregistration for the key is refused while the expired record is stored, and the expired record still counts toward PREREGISTRATIONS_LIMIT, whereas EIP-8205 replaces an expired record in place and counts only active records.",
+  "novelty": "No PR on this track claims this mismatch (searched 2026-12-14 for preregistration, stale, expired, usePreregistration, is_active_preregistration). Credited #729 compares sweep-before-deposit with deposit-before-sweep and characterizes when the two orders differ; it makes no specification claim and does not identify the missing activity check as a disagreement with EIP-8205. Credited #343, #613 and #1270 are positive normal forms of the preregistration and builder-deposit transitions. This record is the defect claim under objective clause (5): a Lean-checked counterexample at a supported entry point with a cited clause and a closed minimal instance. No EthLib comment marks enforcing expired records as intended: the field doc of expiryEpoch says the record no longer holds from that epoch.",
+  "prior_art": [
+    {
+      "reference": "EIP-8205 at 26eb9245919439fad389fc6802a34f9589aa1929, Consensus layer, process_deposit_request and is_active_preregistration",
+      "relationship": "Normative clause: '# Only an active binding is enforced; an expired record is ignored', guarded by is_active_preregistration (parent_slot < pre_reg.expiry_slot); process_preregistration_expiry is 'garbage collection only'. EthLib cites this revision as the source of its PQ preregistrations."
+    },
+    {
+      "reference": "ethereum/consensus-specs pq draft at 67c1688e, specs/_features/pq/beacon-chain.md",
+      "relationship": "Disclosure: its process_deposit_request has the same code as EthLib (no activity check), but its prose says 'While the binding is active, a deposit of the same kind for the key is discarded unless it matches the binding', and its expiry note evaluates expiry against the epoch of the latest payload. The fix belongs in both."
+    },
+    {
+      "reference": "pq-evm-blueprints #729 (credited)",
+      "relationship": "Sweep-order comparison over the same EthLib functions; no specification claim. This record identifies the disagreement with EIP-8205 and gives a closed counterexample."
+    },
+    {
+      "reference": "pq-evm-blueprints #343, #613, #1270 (credited)",
+      "relationship": "Positive normal forms of preregistration admission, consumption and builder deposits; none treats expiry at deposit time."
+    }
+  ],
+  "research_direction": "EthLib/spec conformance of the PQ fork (EIP-8530 with EIP-8205 preregistrations): defect at a supported consensus entry point, objective clause (5).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared EthLib@7e6e4b91 PQ preregistration code (usePreregistration, processDepositRequest, processValidatorPreregistrationRequest, processPreregistrationExpiry) line by line with EIP-8205 at 26eb924 (https://github.com/ethereum/EIPs/blob/26eb9245919439fad389fc6802a34f9589aa1929/EIPS/eip-8205.md) and the consensus-specs PQ draft at 67c1688e (specs/_features/pq/beacon-chain.md). Searched open and closed PRs on pq-evm-blueprints and verified-ethereum (preregistration, stale, expired, usePreregistration, is_active_preregistration) and the credited evidence archive. Limits: did not check client implementations or later EthLib commits beyond the pq branch head."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-stale-preregistration-binding.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-pq-stale-preregistration-binding.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x490Ab1A93b48836a5d1142df442b6E2be9fd0284",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the mismatch by comparing EthLib with EIP-8205 and the PQ draft, built the closed minimal instance and wrote the Lean proof, with automated tooling assistance."
+  },
+  "limitations": "The closed instance is a constructed PQ state on the minimal preset, not one reached by replaying blocks; reachability is argued from the transition order: the epoch sweep keeps a record whose expiryEpoch is the new epoch (it is evaluated against the last bid of the previous epoch), and once a block of that epoch records its bid, the record is expired by EthLib's own rule but still stored until the next sweep. The window is at most one epoch per record. The theorem proves EthLib's behaviour and that the expired record is the one the sweep removes; the EIP-8205 outcome is represented by running the same EthLib handler with the expired record removed, which is what 'an expired record is ignored' prescribes for a key with no other record. EthLib's epoch-granular expiry (versus EIP-8205's slot-granular expiry_slot) is an adaptation and is not claimed as a defect. The PQ fork is a draft; nothing deployed is affected."
+}
