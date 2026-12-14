@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib fork-choice data-availability gate",
+  "claim": "For EthLib at the pinned revision, ForkchoiceDataAvailabilityExact.result classifies exactly the CL forkchoice data-availability gate that validateOnBlock runs before the state transition (the frontier connection: this gate decides whether a Deneb/Electra/Fulu block reaches stateTransition at all, and its Gloas payload analogue gates the execution payload envelope). columnsAvailable errors columnsUnavailable exactly when the source returns no columns, and otherwise equals the conjunction over the returned sidecars of block membership (isDataColumnSidecarOfBlock), shape validity (verifyDataColumnSidecar) and KZG cell proofs (verifyDataColumnSidecarKzgProofs), so an empty return passes vacuously and no sampled list is read. sampledColumnsAvailable still demands a source answer (columnsUnavailable) even with no blobs, returns ok false rather than an error when a sampled column is missing from a non-empty commitment list, and otherwise re-runs columnsAvailable against the given commitments; empty commitments bypass the sampled-presence test. The sampled entry points take commitments from the block body before Gloas (isSampledDataAvailable) and from the bid from Gloas (isSampledPayloadDataAvailable). isDataAvailable is the column check from Fulu (bid commitments never read, via the absurd branch) and at Deneb/Electra the batched blob KZG check verifyBlobKzgProofBatch over blob bytes, body commitment bytes and proof bytes, erroring blobsUnavailable on absent blobs and mapping KZG errors with ForkChoiceError.kzg. validateDataAvailability passes unconditionally from Gloas and before Deneb, masking the sources entirely; between Deneb and Gloas it passes on isDataAvailable true, rejects false as invalidColumns from Fulu and blobsNotMatching before Fulu, and propagates any isDataAvailable error unchanged. Store.validatePayloadData is the same three-way split (pass / invalidColumns / propagate) on columnsAvailable against the bid commitments.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query isDataAvailable validateDataAvailability columnsAvailable sampledColumnsAvailable isSampledDataAvailable isSampledPayloadDataAvailable validatePayloadData): all seven identifiers had 0 hits across the six track research artifacts/submissions and local proofs. This is the fork-choice block-acceptance DA gate itself, not a standalone helper: it pins the fork-range gating, source masking, sampled-presence bypass and error taxonomy that decide whether a block reaches the CL state transition.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/ForkChoice/Handlers.lean EthLib/Consensus/DataAvailability/Column.lean EthLib/Consensus/ForkChoice/Store.lean EthLib/Cryptography/Kzg/Core.lean",
+      "relationship": "Defines columnsAvailable, sampledColumnsAvailable, isSampledDataAvailable, isSampledPayloadDataAvailable, isDataAvailable, validateDataAvailability and Store.validatePayloadData at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL forkchoice transition: data-availability gate fork ranges, sampled columns, source masking and error taxonomy before stateTransition",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "EthLib fork-choice handlers and data-availability gate definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the fork-choice DA gate (columnsAvailable through validateDataAvailability and validatePayloadData) at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/forkchoice-data-availability-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/forkchoice-data-availability-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact fork-choice data-availability gate classification for EthLib, including the pure-allM column conjunction and vacuous empty return, sampled-presence bypass and false-not-error missing column, Fulu/Deneb branch split with KZG error mapping, Gloas/pre-Deneb source masking, false-rejection error split by fork, error propagation, and the Gloas payload gate, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned DA-gate definitions only; it does not prove the internal correctness of verifyDataColumnSidecar, verifyDataColumnSidecarKzgProofs or verifyBlobKzgProofBatch, that the sampled list matches custody sampling, that sources return the columns they claim to sample beyond the stated presence test, or the other validateOnBlock checks around the gate."
+}
