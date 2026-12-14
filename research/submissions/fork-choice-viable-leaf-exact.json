@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EthLib fork-choice viability read: first-error order, payloads and value of getCurrentStoreEpoch, getVotingSource and isViableLeaf",
+  "claim": "Theorem `ForkChoiceViableLeafExact.result` (imports EthLib.Consensus.ForkChoice.Head; no dependencies; no definitions of this bundle in its statement) over ethereum/EthLib@7e6e4b91 (pq), for every preset, fork, config, store, root and fork-choice node. (A) getCurrentStoreEpoch: a store time before genesis fails with arith (underflow time genesis); otherwise SLOT_DURATION_MS = 0 fails with arith divisionByZero; otherwise the value is computeEpochAtSlot of floor((time - genesis) / SLOT_DURATION_MS). (B) getVotingSource root: an unknown block fails first with unknownBlock root; then an epoch error passes through unchanged; then a block of an earlier epoch returns its unrealized justification, or unknownUnrealizedJustification root when the store has none; a block of the current or a later epoch returns the current justified checkpoint of its stored state, or unknownBlockState root. (C) isViableLeaf node, the leaf filter of the head walk: the epoch error, then the voting-source error, pass through; then, when the justified epoch is not genesis and the source epoch v differs from it, v + 2 >= 2^64 fails with arith overflow; then a getCheckpointBlock error at the finalized epoch passes through; otherwise the value is exactly decide(justified epoch = genesis or v = justified epoch or current epoch <= v + 2) && (finalized epoch = genesis or finalized root = that checkpoint block). Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "isViableLeaf decides which leaves the fork-choice head walk keeps (filterNodeTree, getHead), but credited records and EthLib use it only under success: #1349 (pq-invalid-payload-forkchoice-pruning) proves isViableLeaf = ok true for one branch under successful lookups and lists those successes among its conditions, and #1259 (pq-ghost-delayed-pivot) assumes both branches viable and only transports the read between stores. EthLib@7e6e4b91 proves isViableLeaf_eq_true, documented as holding because the read is known to succeed, and isViableLeaf_checkpointBlock / isViableLeaf_finalized, consequences of an ok true read; getVotingSource has only a private bound lemma. None states when the read fails, in which order, with which payload, or its value as a formula. The new content is the complete staged law of the three reads: the time-before-genesis and zero-duration errors of the store epoch, the four outcomes of the voting source, the overflow that only a non-genesis, non-justified source near 2^64 reaches, and the exact Boolean value. Open PRs searched ('isViableLeaf', 'viable leaf', 'filterNodeTree', 'getVotingSource', 'voting source', 'unrealized justification', 'unknownBlockState'): none characterizes these reads.",
+  "limitations": "(1) getCheckpointBlock, the ancestor walk inside the finalized check, is taken as one step: its errors pass through and its value enters the formula, but its own error law (unknown blocks, non-decreasing parent slots, start-slot overflow) is not characterized here. (2) The result covers one leaf read; no claim about filterNodeTree, getHead or which head the store selects. (3) Conditions are stated for arbitrary stores, including times before genesis, a zero slot duration and epochs near 2^64 that a running node does not reach; they are characterized rather than assumed away. (4) No claim about later EthLib revisions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Head.lean",
+      "relationship": "Definitions of getVotingSource and isViableLeaf, the functions characterized here, and of filterNodeTree, which calls isViableLeaf."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Store.lean",
+      "relationship": "Definitions of getCurrentStoreEpoch, getCurrentSlot, Store.block and getCheckpointBlock."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/PayloadGhost.lean",
+      "relationship": "isViableLeaf_eq_true derives the value true from a read already known to succeed; no success or error condition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/Ghost.lean",
+      "relationship": "isViableLeaf_checkpointBlock and isViableLeaf_finalized, consequences of an ok true read only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1349",
+      "relationship": "Credited pruning result that proves one viability read ok true under successful lookups, listed among its conditions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1259",
+      "relationship": "Credited wire-vote result that assumes both branches viable and transports isViableLeaf between stores."
+    }
+  ],
+  "research_direction": "Exact success, error and regime taxonomies for EthLib consensus accessors",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "title": "EthLib fork-choice head (pinned fork)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Head.lean",
+        "relationship": "getVotingSource and isViableLeaf, the definitions this result is stated over.",
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91 (CC0-1.0); definition file read for this submission."
+      },
+      {
+        "title": "EthLib fork-choice proofs (pinned fork)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/PayloadGhost.lean",
+        "relationship": "isViableLeaf_eq_true, the success-only fact this result makes exact.",
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91 (CC0-1.0); proof file read for this submission."
+      }
+    ],
+    "discovery_basis": "Searched the 551 credited submissions and artifacts on research for isViableLeaf and getVotingSource (2 artifacts, both under success), every lemma about them in the pinned EthLib, and open PRs with seven phrasings. Search limited to the six track repositories and EthLib@7e6e4b91."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fork-choice-viable-leaf-exact.json",
+    "reproduce": "pnp check research/submissions/fork-choice-viable-leaf-exact.json --lean (Policy v7). Local: scripts/verify_full_lean.py at a99d0004 with the ba418ed1 image passes (production_verified, axioms propext, Classical.choice, Quot.sound)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent stated and proved the staged first-error laws and the exact value of the three fork-choice reads, and machine-checked the bundle with the official verifier. EthLib definitions and lemmas come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  }
+}
