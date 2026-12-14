@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib Gloas PTC payload attestation entry into forkchoice: validatePtcMessage, recordPtcVotes and notifyPtcMessages",
+  "claim": "For EthLib at the pinned revision, ForkchoicePtcVotesExact.result classifies the Gloas payload-timeliness-committee (PTC) vote entry into CL forkchoice in EthLib/Consensus/ForkChoice/Handlers.lean: validatePtcMessage, recordPtcVotes, the bridging onPayloadAttestationMessage, and notifyPtcMessages (frontier: the top-level CL forkchoice / Gloas PTC transition that decides whether a payload attestation is accepted and how its two votes enter the store, not a helper). validatePtcMessage reports a current-slot error first, then ptcVoteNotCurrent; on the current slot, before PQ it is exactly the singleton indexed vote (transition errors pass through, a false verdict is invalidPayloadAttestation), and from PQ it is validator lookup, then the DOMAIN_PTC_ATTESTER domain at the slot's epoch, then the signing root (accessor and ssz errors pass through in that order), then verifyAt. recordPtcVotes requires both vote maps to already hold the block, timeliness checked before availability, else unknownPayloadVotes; on success it writes payloadPresent into the timeliness map and blobDataAvailable into the availability map at every given position via setPtcVotes, whose nil/cons equations and the ptcPositions committee-order equation are stated. onPayloadAttestationMessage passes a missing block state through, ignores a slot mismatch as a no-op, passes a committee accessor error through, rejects empty positions as notInPtc, records directly for a block vote (wire checks skipped), and for a wire vote records exactly after validatePtcMessage passes at the first position. notifyPtcMessages changes nothing at slot 0 or on no aggregates, passes the first aggregate's indexing accessor error through, and otherwise folds each signer in order as a block vote with zero signatures, then the remaining aggregates. No claim is made about PTC majority decisions, signature validity itself, or committee selection, which are taken at their gate positions.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query validatePtcMessage recordPtcVotes notifyPtcMessages, index of 4866 records after update) found exactly 1 hit for each of the three functions, all in the same adjacent pq-evm-blueprints artifact pq-ghost-delayed-pivot, disclosed here: that record concerns the delayed GHOST pivot / payload-vote decision timing, a disjoint surface from the present exact gate-order classification of how a PTC vote is validated (current slot, pre-PQ singleton indexed vote versus from-PQ DOMAIN_PTC_ATTESTER verifyAt), recorded into both vote maps at all of the validator's positions, bridged through onPayloadAttestationMessage, and folded in order by notifyPtcMessages. Adjacent local forkchoice-payload-votes-exact-classification covers the PTC majority reads and full/empty node decisions, not this entry; no majority or pivot claim is made here.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/ForkChoice/Handlers.lean",
+      "relationship": "Defines validatePtcMessage, recordPtcVotes, onPayloadAttestationMessage, notifyPtcMessages, ptcPositions and setPtcVotes at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL forkchoice / Gloas PTC transition: payload attestation validation, vote recording and block-carried aggregate notification",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "EthLib forkchoice handler definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the Gloas PTC vote handlers at the pinned revision; recordBlockPtcVotes runs notifyPtcMessages for the votes a block carries.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/forkchoice-ptc-votes-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/forkchoice-ptc-votes-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact classification of the EthLib Gloas PTC vote entry into forkchoice: validatePtcMessage current-slot-first gate order with the pre-PQ singleton indexed vote versus from-PQ validator/domain/signing-root/verifyAt order and exact error pass-through, recordPtcVotes both-maps-must-hold-the-block requirement with timeliness checked first and the exact recorded store writing payloadPresent/blobDataAvailable at every position, setPtcVotes and ptcPositions equations, onPayloadAttestationMessage slot-mismatch no-op, notInPtc, block-vote wire-gate skip and wire-vote validate-then-record, and notifyPtcMessages slot-0/empty no-ops, first indexing error, and ordered signer fold with zero signatures.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned PTC vote entry only: signature validity (isValidIndexedPayloadAttestation and verifyAt), committee selection (getPtc, getIndexedPayloadAttestation), the current-slot computation and signing-root computation are taken at their gate positions, not classified. It does not prove PTC majority decisions, full/empty node choice, payload verification, or that a recorded vote is honest; the notifyPtcMessages fold equation is stated for a nonzero slot and a first aggregate that indexes successfully, with its indexing error and the slot-0/empty no-ops stated separately."
+}
