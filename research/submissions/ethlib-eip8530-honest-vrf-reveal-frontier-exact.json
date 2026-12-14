@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8530 honest VRF reveal frontier exact: valid below 2^31, subtree-root collision equation at and above it",
+  "claim": "Proves honest_vrf_reveal_frontier_exact over EthLib@7e6e4b91, the exact validity frontier of the honest EIP-8530 VRF reveal (EthLib.Consensus.HonestVrf over EthLib.Cryptography.Vrf). The VRF tree depth is exactly 31, so the tree has 2^31 leaves and an honest reveal has exactly 32 entries, entry 0 being the secret of the slot. For every seed and every UInt64 slot, the honest reveal isValidVrfProof (computeVrfRoot seed) slot (computeVrfProof seed slot) holds exactly when the Merkle node at level 31 and index slot/2^31 of the seed's leaf tree equals the VRF root: the climb rebuilds that block subtree root, not the tree root, once the slot leaves the tree. Below 2^31 the index is 0 and the reveal always verifies, with slot 2147483647 = 2^31-1 as the sharp last always-valid slot. At and above 2^31 the block index q = slot/2^31 lies in [1, 2^33), and validity is exactly the subtree-root collision equation hashVrfChildren (node at level 30 index 2q) (node at level 30 index 2q+1) = hashVrfChildren (node at level 30 index 0) (node at level 30 index 1); at the first slot past the frontier, 2147483648 = 2^31, validity is exactly node at level 31 index 1 equals the root. So an honest validator's reveal stops verifying at slot 2^31 unless a distinct 2^31-leaf subtree of its own secret tree has the same root as the committed tree. The supporting exact laws: equal secrets at two indices force the indices equal or a Keccak-256 collision on distinct 50-byte preimages (VRF_SECRET domain, seed, little-endian index); equal leaves force secret and index equal or a collision on distinct 48-byte preimages (VRF_LEAF domain, secret, little-endian index); a secret equal to a leaf forces a collision between a 50-byte and a 48-byte preimage; and the leaf function vrfLeaves is exactly periodic with period 2^64 in its Nat index.",
+  "novelty": "Closest credited or in-flight work: credited pq-vrf-reveal-binding (PR #490, two accepted reveals under one root carry one secret or name a collision), open PR #1104 (exact overflow threshold for computeVrfNode), and EthLib's own Consensus.Proofs.HonestVrf, which proves isValidVrfProof_computeVrfProof only under the hypothesis slot < 2^31 and notes in prose that a later slot's leaf commits to the whole slot. None of these states what the honest reveal does at or above 2^31: the exact rebuilt value (the level-31 node at index slot/2^31), the iff characterization of validity for every UInt64 slot, the block-index range [1, 2^33), the level-30 children collision equation that validity beyond the frontier is equivalent to, or the sharp 2^31-1 / 2^31 boundary witnesses. The exact new step is that frontier classification, together with the secret/leaf preimage injectivity-or-collision laws at their exact 50/48-byte sizes and the 2^64 period of vrfLeaves. The below-frontier validity clause packages the library's completeness direction through the same node equation and is not claimed as new on its own.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited record pq-vrf-reveal-binding (PR #490)",
+      "relationship": "Binds two accepted reveals under one VRF root to one secret or a collision. It does not classify when the honest reveal itself verifies, and does not state the 2^31 frontier or the subtree-root equation beyond it."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1104 (exact overflow threshold for EthLib computeVrfNode, in flight)",
+      "relationship": "Classifies when computeVrfNode returns overflow. It does not state honest-reveal validity, the rebuilt block subtree root, or the boundary slots."
+    },
+    {
+      "reference": "EthLib.Consensus.Proofs.HonestVrf",
+      "relationship": "Library lemmas used: computeVrfProof_zero and the Merkle climb_path completeness equation behind the node characterization. The library proves validity only below 2^31 and no iff, no beyond-frontier equation, and no preimage injectivity laws; those are the new content here."
+    }
+  ],
+  "research_direction": "EIP-8530 VRF reveal frontier: honest validity iff below 2^31 or a subtree-root collision equation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions: computeVrfSecret, vrfLeaves, computeVrfRoot, computeVrfProof, isValidVrfProof, computeVrfLeaf and hashVrfChildren.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#randao-reveals",
+        "title": "EIP-8530 randao reveals (VRF tree of secrets)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the depth-31 tree of secrets, the VRF root and the per-slot reveal that the pinned EthLib HonestVrf module implements.",
+        "priority_evidence": "The pinned EthLib Consensus.HonestVrf and Cryptography.Vrf modules cite this EIP-8530 revision for the tree, root and reveals."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1123 paths; the only VRF records are pq-vrf-reveal-binding, stateless-pq-vrf-gas-rungs, w3d-stateless-vrf and eip8530-deposit-key-erasure, none a reveal-frontier result) and PRs by identifier: computeVrfSecret 0 hits, vrfLeaves 0 hits, HonestVrf 0 hits, isValidVrfProof 1 hit (credited #490 reveal binding), VRF reveal slot 3 hits (none this frontier), 8530 VRF tree 1 hit (#490); a sweep of 1180 open PR titles found only #1104 (computeVrfNode overflow) on this system. Candidates screened out this run as in flight or credited: QUIC varint/wire (open #1697), EIP-8483 PQ registration defect (open #983, crowded), ERC-2334 key paths (open #1771), TXTRACE/TransactionDiff (open #900/#2120/#2235), snap ranges (open #1724), engine capabilities (open #1536), libp2p peer ID (open #1797), BIP-39 (open #1566) and keystore (open #1548). The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8530-honest-vrf-reveal-frontier-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-eip8530-honest-vrf-reveal-frontier-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the climb equation identifying the rebuilt value with the level-31 node at index slot/2^31 for every slot, the validity iff, below-frontier validity and the sharp 2^31-1/2^31 boundary, the block-index range [1, 2^33) and level-30 children collision equation beyond the frontier, secret and leaf preimage injectivity-or-collision at exact 50/48-byte sizes, the cross-domain size separation, and the 2^64 period of vrfLeaves."
+  },
+  "limitations": "About the EthLib EIP-8530 VRF definitions only: it does not model Keccak-256 collision resistance beyond the stated collision disjuncts, so validity at or above 2^31 is characterized as an exact subtree-root equality rather than proved impossible; it does not cover how processBlock or the PQ transition consumes reveals, proposer binding of accepted reveals (credited separately), or slots as reached by any concrete chain schedule. The below-frontier validity direction follows the library completeness equation packaged into the iff."
+}
