@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Remote-signing domain census exact: 18 request kinds, 15 domain types, three collision pairs, EIP-7044 exit frontier at epoch 269568",
+  "claim": "Proves remote_signing_domain_census_exact over EthLib@7e6e4b91, the exact domain-separation census of the remote signing API (EthLib.Consensus.RemoteSigningApi.SigningRoot) together with the EIP-7044 voluntary-exit fork-version frontier. The signer serves exactly 18 request kinds (RequestType.all has length 18, is duplicate-free, and contains every kind), and their domain types in schema order are exactly 05, 06, 06, 01, 00, 00, 03, 02, 04, 07, 08, 09 (each followed by three zero bytes), the application-builder domain 00 00 00 01, 0b, 0b, 0c, 0d (three zero bytes), and the builder-request-auth domain 0b 00 00 01. Exactly 15 distinct domain types occur: two kinds share a domain type exactly when they are equal or form one of the three collision pairs aggregateAndProof/aggregateAndProofV2, block/blockV2, and executionPayloadBid/executionPayloadEnvelope, so no other pair of duties can ever sign under one domain type. No request kind uses DOMAIN_BLS_TO_EXECUTION_CHANGE (0a) or DOMAIN_BUILDER_DEPOSIT (0e). The application mask byte (byte 3) is 1 exactly for validatorRegistration and builderRequestAuth and 0 for the other 16 kinds. Distinct domain types give distinct domains for every fork version and genesis validators root (via the library computeDomain_ne), so the 15 classes are separated at the domain level, not only at the type level. exitForkVersion is exactly: the Capella fork version when the fork-info epoch is at or past the Deneb fork epoch, else the fork-info version at the exit epoch. On mainnet that frontier is fork-info epoch 269568: at or past it every voluntary exit, whatever its own epoch, signs at #v[0x03, 0x00, 0x00, 0x00]; below it the version is the previous version before the fork-info epoch and the current version at or after it, with sharp witnesses at fork-info epochs 269568 (always Capella) and 269567 (previous/current versions survive). The domain sources are pinned exactly for the exceptional kinds: a deposit signs under DOMAIN_DEPOSIT at the request's own genesis fork version with the default zero genesis validators root, a validator registration under DOMAIN_APPLICATION_BUILDER and a builder-request authentication under DOMAIN_BUILDER_REQUEST_AUTH, both at the configured genesis fork version with zero root (builderDomain), a voluntary exit under DOMAIN_VOLUNTARY_EXIT at exitForkVersion with the fork-info root, and an attestation under DOMAIN_BEACON_ATTESTER at its target epoch (not its slot epoch).",
+  "novelty": "Closest in-flight work: open PR #1586 (exact fiber characterization of computeDomain equality), which classifies when two computed domains coincide in terms of domain type, fork version and root; EthLib's own Consensus.Proofs.Signing, which proves computeDomain_total, computeDomain_prefix and computeDomain_ne for abstract domain types. Neither enumerates the remote signer's 18 request kinds, their exact domain-type values, the three collision pairs and 15 distinct classes, the two unused domain types (0a bls-to-execution-change, 0e builder deposit), the application-mask census, the exceptional domain sources (deposit genesis version, registration/auth builder domain, attestation target epoch), or the EIP-7044 exit frontier at mainnet fork-info epoch 269568 with its sharp 269567 witness. The exact new step is that census plus frontier, turning the abstract domain-separation lemma into the concrete statement of which remote-signing duties can and cannot share a domain. Queued blueprints results are on other systems (relay bids, beacon API duties/pool/state queries, EIP-7934 block size, aggregator modulus, accessed sets, chain config, eth protocol census, validator lifecycle, header/body/envelope/opcode censuses, CL parameters, broadcast gate, RLPx framing, EIP-8530 VRF frontier); none touches remote-signing domains.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1586 (exact fiber characterization of computeDomain equality, in flight)",
+      "relationship": "Classifies domain equality for abstract domain types, fork versions and roots. It does not enumerate the remote signer's request kinds, their domain values, collision pairs, unused types, or the exit-version frontier."
+    },
+    {
+      "reference": "EthLib.Consensus.Proofs.Signing",
+      "relationship": "Library lemmas used: computeDomain_ne (distinct domain types give distinct domains), behind the domain-level separation clause. The library has no request-kind census and no exitForkVersion law."
+    },
+    {
+      "reference": "EthLib.Consensus.RemoteSigningApi.SigningRoot",
+      "relationship": "The pinned definitions classified here: RequestType.domainType, exitForkVersion, forkInfoDomain and requestDomain. No library proof module states their census or frontier."
+    }
+  ],
+  "research_direction": "Remote-signing domain separation: exact 18-kind census, 15 domain classes, EIP-7044 exit frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions: RequestType, RequestType.domainType, exitForkVersion, requestDomain, forkInfoDomain and computeDomain.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7044",
+        "title": "EIP-7044: Perpetually Valid Signed Voluntary Exits",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for signing voluntary exits at the Capella fork version from Deneb on, which exitForkVersion implements.",
+        "priority_evidence": "The pinned EthLib RemoteSigningApi.SigningRoot module cites EIP-7044 for exitForkVersion."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1125 paths; no remote-signing domain record) and PRs by identifier: requestSigningRoot 0 hits, exitForkVersion/EIP-7044 0 hits, RequestType domainType remote signing 0 hits, DOMAIN_PTC_ATTESTER domain census 0 hits; closest is open #1586 computeDomain fibers. Candidates screened out this run as credited or in flight: EIP-8530 deposit pubkey (open #2106/#1434, closed #946), proposerCandidates (closed #996), nextInactivityScore (open #1024), builder payments (open #1234/#1081, closed #929), syncParticipantPubkeys (open #1018), era1/e2store history (open #1743), BIP-39 (open #1566), base reward (open #1086), fast confirmation (open #1996), RFC 6979 (open #1761), DNS discovery walk (open #2255), account proof verifier (open #2156), proposer head (open #1688/#1994), engine prepare-payload (open #1779), payload bodies (open #1537), builder auth data (open #1491/#2059), shuffle permutation (open #1755/#999), committee cut (open #1980, closed #1039), deposit tree (open #1046/#1835, closed #955/#1278). The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-remote-signing-domain-census-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-remote-signing-domain-census-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the 18-kind census with exact domain-type values and 15 distinct classes, the three-pair collision classification, the unused 0a/0e types and application-mask census, domain-level separation via computeDomain_ne, the exitForkVersion dichotomy with mainnet 269568 frontier and sharp 269567/269568 witnesses, and the exact domain sources for deposit, registration, builder auth, voluntary exit and attestation requests."
+  },
+  "limitations": "About the EthLib remote-signing definitions only: it classifies domain types and domain sources, not signing roots of individual request bodies beyond the domain they use, not slashing-protection or keystore behavior, and not whether a concrete signer implements EIP-7044 client-side or signer-side (EthLib's choice, disclosed in the module, is signer-side). The domain-level separation clause packages the library computeDomain_ne lemma over the census and is not claimed as new on its own."
+}
