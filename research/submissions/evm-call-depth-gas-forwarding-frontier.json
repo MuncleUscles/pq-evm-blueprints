@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EVM nested-call depth frontier: EIP-150 forwarding binds at 501 warm levels under the EIP-7825 cap, depth 1024 needs exactly 63200587838 gas",
+  "claim": "Contribution.result, core Lean, imports []. Exact frontier of nested EVM message-call depth under EIP-150 all-but-one-64th forwarding fwd x = x - x/64, per-level burn c and stipend s, iterated as iter c s d G (depth d reachable iff iter >= 1). General exact exponential sandwich for every c, d, G with no stipend: 63^d*(G+63c) <= 64^d*(iter c 0 d G + 63c) and 64^d*iter c 0 d G + 63*63^d <= 63^d*G + 63*64^d. Under the EIP-7825 transaction cap 2^24: warm no-value nesting (burn c >= 100, EIP-2929) reaches depth exactly 501 (frame gas 17) and never 502; cold nesting (c >= 2600) reaches exactly 294, never 295; warm value calls reach exactly 234 (c >= 9100, stipend 2300), never 235, so the stipend does not rescue depth. The 1024 call-depth cap is therefore non-binding under the transaction cap: warm depth 1024 is reachable iff initial gas is at least exactly 63200587838 (about 3767 transaction caps), with impossibility below that minimum by monotonicity in initial gas.",
+  "novelty": "First iterated depth frontier for EIP-150 forwarding: the exact exponential sandwich over all burn/depth/gas, the exact maximum nesting depth at the EIP-7825 cap for warm, cold and value-transfer calls, and the exact minimum gas price of the 1024 depth cap, proving that cap non-binding under the transaction cap by a factor of about 3767. Single-call grant laws and single-frame depth rejection do not iterate the forwarding cap, do not price depth 1024, and do not classify which cap binds. No theorem of another record is used; dependencies are empty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1193",
+      "relationship": "Open: Hegota frame CALL transition at arbitrary depth, immediate rejection at parent depth 1024, stipend return and EIP-150 reserve for one frame. It does not iterate forwarding over nested levels, give a maximum reachable depth at any gas cap, or price depth 1024. No theorem of #1193 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1071",
+      "relationship": "Open: exact fiber of the single-step EthLib maxMessageCallGas cap, each grant hit once and positive multiples of 63 twice. A one-step inverse law; it states no iterated depth frontier, no sandwich over d levels, and no cap-binding classification. No theorem of #1071 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1380",
+      "relationship": "Open: exact two-branch grant frontier of EthLib messageCallGas for one call, with fork table for value and new-account prices. Single-call pricing only; no nesting iteration, no 501/294/234 depth maxima, no 1024 gas minimum. No theorem of #1380 is used."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-150 and https://eips.ethereum.org/EIPS/eip-7825",
+      "relationship": "Normative rules instantiated here: the forwarding cap fwd x = x - x/64 and the 2^24 cap at which the exact depth maxima are evaluated. The EIPs state neither the iterated frontier nor the exact gas price of depth 1024."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2929",
+      "relationship": "Source of the pinned per-level burn floors c >= 100 warm and c >= 2600 cold; value transfer adds 9000 to the burn and the 2300 stipend. The general theorems quantify over all c and s, so other fork prices inherit the same frontier at their own parameters."
+    }
+  ],
+  "research_direction": "EVM execution-layer gas dynamics: exact nested-call depth frontier from iterated EIP-150 forwarding, and which of the depth cap and transaction gas cap binds.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-150",
+        "title": "Gas cost changes for IO-heavy operations (all but one 64th forwarding cap)",
+        "authors": [
+          "Vitalik Buterin"
+        ],
+        "relationship": "Normative forwarding rule iterated here; the depth frontier, sandwich and cap classification are new in this submission.",
+        "priority_evidence": "EIP-150 is a long-finalized normative standard predating this submission."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7825",
+        "title": "Transaction Gas Limit Cap (2^24)",
+        "authors": [
+          "Ethereum core developers"
+        ],
+        "relationship": "Transaction cap at which exact maximum depths 501/294/234/214 are evaluated.",
+        "priority_evidence": "EIP-7825 predates this submission and is cited as the cap source."
+      }
+    ],
+    "discovery_basis": "Three-gate collision scan on 2026-12-14: 562 credited research slugs on the research branch, the bricks index (1136 bricks, 291 on this track; index generated 2026-12-11), and 1269 open plus 988 closed PR titles (562 merged) on MuncleUscles/pq-evm-blueprints. Searches for call depth, 63/64, gas forwarding, nested call and stipend returned no iterated depth frontier; nearest neighbours #1193, #1071 and #1380 are single-frame or single-call results and are cut against in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-call-depth-gas-forwarding-frontier.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 (core only, imports []) via lean --trust=0 and audit Contribution.result; axioms are exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse formalized this nested-call depth frontier (core Lean, no imports, no dependencies); no theorem of another record is used."
+  },
+  "limitations": "Model boundary declared in the source: exact gas-forwarding dynamics of nested message calls in core Lean (imports []), not a proof over EthLib definitions, because importing EthLib.Execution.Evm would blow the statement and checker export budget for an iterated statement. Per-level burn c is a lower bound (opcode price plus any other burn; memory expansion only increases c, which the antitone-in-c frontier already covers). Prices instantiated are warm 100 / cold 2600 access, 9000 value price and 2300 stipend; the general sandwich and monotonicity quantify over all c, s, d, G so other fork prices are covered parametrically. Depth d reachable means the frame at depth d holds at least 1 gas; reaching depth 1024 in a real execution additionally needs the depth cap itself to permit the final call."
+}
