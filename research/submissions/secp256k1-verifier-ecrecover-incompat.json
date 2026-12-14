@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 secp256k1 verifier vs ECRECOVER: disjoint v, low-s and 8151 code check",
+  "claim": "For pinned EthLib@7e6e4b91, the secp256k1 signature that EIP-8141's protocol verifier at 0x81a1 accepts is not the signature that the ECRECOVER precompile accepts, in three independent ways. The protocol verifier takes a 65-byte proof v||r||s with recovery id v at most 1 and the low s of EIP-2: any other length, any v above 1, and any high-s proof is rejected, and at exactly 3000 gas proveWithProtocolVerifier at 0x81a1 is exactly that stateless check, false below 3000. ECRECOVER instead recovers only for v in {27, 28} and returns empty output for v in {0, 1} on a signature that does recover its signer, applies no low-s rule so the malleated high-s twin still recovers a nonempty address, and from Hegota EIP-8151 makes its frame read the signer's code and empty the output when that code is neither empty nor a delegation indicator. No v encoding is therefore accepted by both surfaces, the high-s twin ECRECOVER recovers is rejected by the protocol verifier, and a coded account that EIP-8151 silences at ECRECOVER still proves its secp256k1 claim at 0x81a1, which takes no state input. A wallet or paymaster that reuses one surface's signature encoding on the other, or assumes the 8151 opt-out covers proof frames, is wrong on exactly these inputs. The recovery hypotheses are inhabited: EthLib's Ecdsa.sign signatures recover the signer by recover_sign_rfc6979.",
+  "novelty": "The new content is the joint acceptance incompatibility of the two secp256k1 surfaces: disjoint v encodings, low-s enforced only at 0x81a1 while ECRECOVER recovers the high-s twin, and the EIP-8151 signer-code emptying at ECRECOVER against the state-blind protocol verifier at its exact 3000-gas frontier. Searched pq-evm-blueprints PRs on 2026-12-14 for protocol verifier, ecrecover v 27, 8151 secp256k1 verifier and signer code HASCLAIM: the nearest credited work is the exact specification of the secp256k1 protocol verifier alone (PR #591), scheme separation of 0x81a1/0x81a2/0x81a3 (PR #517) and claim-only calls (PR #566), and the nearest 8151 work characterizes ECRECOVER opt-in isolation alone (PR #406, open); none states that the two acceptance sets are disjoint in encoding and differ on malleability and signer code. Red-team attack acknowledged: each surface's rule is separately documented, so the delta is exactly the joint incompatibility and its wallet/paymaster consequence, not either rule alone. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+      "relationship": "Pinned protocol verifiers: secp256k1Verifier v||r||s with v at most 1 and low s, proveWithProtocolVerifier dispatch and 3000 gas, no state input."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Precompiles/Ecrecover.lean",
+      "relationship": "Pinned ECRECOVER: output only for v in {27, 28}, no low-s rule; its isLowS comment states the precompile does not apply EIP-2."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#protocol-verifiers",
+      "relationship": "Normative anchor: EIP-8141 protocol verifiers and their gas."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/e2fad38cfe2d441614fbb3c7eaedce2f661b1886/EIPS/eip-8151.md#modified-ecrecover-behavior",
+      "relationship": "Normative anchor: EIP-8151 modified ECRECOVER behavior, signer-code check from Hegota."
+    }
+  ],
+  "research_direction": "EIP-8141 0x81a1 secp256k1 verifier vs ECRECOVER acceptance incompatibility, EIP-8151",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+        "title": "EIP-8141 secp256k1 verifier vs ECRECOVER: disjoint v, low-s and 8151 code check",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned protocol verifiers: secp256k1Verifier v||r||s with v at most 1 and low s, proveWithProtocolVerifier dispatch and 3000 gas, no state input.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "The new content is the joint acceptance incompatibility of the two secp256k1 surfaces: disjoint v encodings, low-s enforced only at 0x81a1 while ECRECOVER recovers the high-s twin, and the EIP-8151 signer-code emptying at ECRECOVER against the state-blind protocol verifier at its exact 3000-gas frontier. Searched pq-evm-blueprints PRs on 2026-12-14 for protocol verifier, ecrecover v 27, 8151 secp256k1 verifier and signer code HASCLAIM: the nearest credited work is the exact specification of the secp256k1 protocol verifier alone (PR #591), scheme separation of 0x81a1/0x81a2/0x81a3 (PR #517) and claim-only calls (PR #566), and the nearest 8151 work characterizes ECRECOVER opt-in isolation alone (PR #406, open); none states that the two acceptance sets are disjoint in encoding and differ on malleability and signer code. Red-team attack acknowledged: each surface's rule is separately documented, so the delta is exactly the joint incompatibility and its wallet/paymaster consequence, not either rule alone. No code copied from unmerged PRs; AI-assisted formalization disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/secp256k1-verifier-ecrecover-incompat.json",
+    "reproduce": "Run pnp check research/submissions/secp256k1-verifier-ecrecover-incompat.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the EIP-8141/EIP-8151 secp256k1 acceptance incompatibility at pinned EthLib@7e6e4b91: disjoint v encodings between 0x81a1 and ECRECOVER, low-s enforced only at the protocol verifier while ECRECOVER recovers the high-s twin, exact 3000-gas stateless dispatch, and EIP-8151 signer-code emptying. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib secp256k1Verifier, proveWithProtocolVerifier at 0x81a1, Ecrecover.output and checkSignerCode: P-256 and leanSPHINCS verifiers, HASCLAIM consumers, and whether a given deployment's verify contract binds claims to coded accounts are outside the statement; the recovery hypotheses are conditional, inhabited by EthLib signing."
+}
