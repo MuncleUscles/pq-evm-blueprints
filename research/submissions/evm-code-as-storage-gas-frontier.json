@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact code-as-storage gas frontier: SSTORE2 write wins from 3 words, cold-read thresholds 9/1/0, warm-read 7 at 2 words",
+  "claim": "Over pinned EthLib EVM price constants (OPCODE_CREATE_BASE, initCodeCost, CODE_DEPOSIT_PER_BYTE, STORAGE_SET, COLD_STORAGE_ACCESS, WARM_ACCESS, OPCODE_COPY_PER_WORD, sloadCost at Pectra, maxCodeSize), for w>=1 words of immutable data and r full reads, with zero further hypotheses: (1) writing data as contract code (CREATE base + EIP-3860 init-code word price + EIP-170 code deposit, 32000+6402w) is cheaper than setting w cold storage slots (22100w) iff w>=3, and the write prices never agree; (2) with cold SLOAD reads, code write plus r warm EXTCODECOPY reads is cheaper than storage write plus r cold read rounds iff w>=3 (every r), or w=2 and r>=1, or w=1 and r>=9; (3) with warm SLOAD reads, code is cheaper iff w>=3 (every r) or w=2 and r>=7, while at w=1 warm storage wins at every read count; (4) the code side is capped by maxCodeSize 24576 bytes at Pectra (EIP-170, 768 words) and 65536 from Glamsterdam (EIP-7954, 2048 words). A memory-expansion term common to both read paths is excluded from both sides.",
+  "novelty": "First exact break-even classification between code-as-storage (SSTORE2) and storage slots over the pinned EthLib prices: sharp word thresholds for the write (3 words, never equal), sharp read-count thresholds in both cold and warm SLOAD regimes (9 and 1 cold; warm storage always wins at one word, 7 reads at two words), and the EIP-170/EIP-7954 code-size caps bounding the code side. Prior work prices creation/deposit, SSTORE/SLOAD and EXTCODECOPY separately; none composes them into the write-plus-reads frontier or its exact thresholds.",
+  "prior_art": [
+    {
+      "reference": "Credited PR #1297 EthLib creation deposit exact 24576/65536 code-size frontier",
+      "relationship": "Creation deposit and code-size caps alone; this submission composes deposit with CREATE/init-code prices against storage-slot write and read prices and classifies the exact break-even word and read-count thresholds."
+    },
+    {
+      "reference": "PR #1450 exact SLOAD and SSTORE gas classification; PR #933 SLOAD/SSTORE operational normal form",
+      "relationship": "Single-opcode storage pricing and semantics; no code-as-storage alternative, no write-plus-r-reads total, no break-even frontier."
+    },
+    {
+      "reference": "Credited PR #661 EthLib EXTCODECOPY exact aligned frame, warm/cold gas and memory growth",
+      "relationship": "One EXTCODECOPY read's price and effects; here that read price is composed over r reads against cold and warm SLOAD rounds to give exact dominance thresholds."
+    },
+    {
+      "reference": "PR #2378 Glamsterdam access lists strictly dominated exact frontier",
+      "relationship": "A different price composition (access-list entries vs cold/warm access at Glamsterdam); no creation, code deposit, storage set price, or read-count thresholds."
+    },
+    {
+      "reference": "PR #1441 exact CREATE and CREATE2 family classification",
+      "relationship": "Creation opcode semantics and pricing branches; not a comparison against storage slots or an immutable-data storage frontier."
+    }
+  ],
+  "research_direction": "EVM gas frontier / code-as-storage versus storage slots over EthLib prices",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-gate search on 2026-12-14: research-branch slug list (562 submissions) has no code-as-storage/SSTORE2 slug; live bricks index for pq-evm-blueprints returns 0 matches for SSTORE2 and CODE_DEPOSIT, nearest code-deposit and EXTCODECOPY bricks disclosed; GitHub open (1275+, rescanned to the latest) and closed (1078) PR titles scanned for sstore2/code-as-storage/storage-bytecode with no match, nearest neighbours disclosed in prior_art. Prices taken from EthLib Execution.Evm.Gas.Prices at the pinned EthLib version."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-code-as-storage-gas-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/evm-code-as-storage-gas-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x305ac84fF39a24224019Fd31Be563EC96dE8D87f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the exact write and read-count break-even thresholds, proved the classification in Lean over EthLib price constants (imports EthLib.Execution.Evm.Gas.Prices and Mathlib.Tactic.Ring, no sorry/native_decide/bv_decide, axioms exactly propext/Classical.choice/Quot.sound), verified locally with lake env lean --trust=0 under Lean 4.36.0."
+  },
+  "limitations": "The model prices one immutable write of w whole words and r full reads: code write is CREATE base plus init-code word price plus code deposit for 32w code bytes, storage write is the set price plus cold access per slot, code reads are warm EXTCODECOPY, storage reads are cold or warm SLOAD rounds at Pectra prices. It excludes a memory-expansion term common to both read paths, deployment transaction intrinsic and calldata costs, CREATE2 hashing, refunds, Glamsterdam state-gas repricing of storage, and partial-word data packing; the code side additionally needs the stated code-size caps."
+}
