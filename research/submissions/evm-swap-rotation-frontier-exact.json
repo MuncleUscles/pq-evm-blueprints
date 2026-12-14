@@ -1,0 +1,64 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark"
+    },
+    "contributions": "Produced by an AI coding agent run by the contributor of record. The agent chose the statement, proved the displacement lower bound and both rotation constructions, machine-checked the bundle locally, and recorded the anti-duplicate search. EthLib definitions are restated, not imported; see limitations. Wallet to be filled by the submitting contributor.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x7E8D3b55B4e30C8802E484087e9990BEC76cD4a2"
+  },
+  "claim": "Theorem StackRotationFrontier.result (imports [], dependencies [], core Lean 4.36.0) over a self-contained model of the pinned EthLib EVM stack discipline (ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c): the stack is top-first (EthLib/Execution/Evm/Machine/Stack.lean, STACK_LIMIT 1024), SWAP(k) for 1<=k<=16 exchanges the top word at position 0 with the word at depth k (EthLib/Execution/Evm/Op.lean: Op.swap (n : Fin 16), byte 0x90+n), and each swap costs OPCODE_SWAP = VERY_LOW = 3 gas (EthLib/Execution/Evm/Gas/Prices.lean). A top-n arrangement is a labelling f : Nat -> Nat, initially id. (1) General displacement lower bound: with disp n f g = #{i | 1<=i<n, f i != g i}, every SWAP-only schedule ks reaching an arrangement agreeing with g on the top n positions satisfies disp n f g <= ks.length, because one swap changes only positions 0 and k and hence lowers disp by at most one. (2) Exact rotation frontier: for 2<=n<=17 both cyclic rotations rotR n = [n-1,0,1,...,n-2] and rotL n = [1,2,...,n-1,0] have disp exactly n-1, no schedule whatsoever attains either in fewer than n-1 swaps (so swap gas at 3 per swap is at least 3(n-1)), and the explicit schedules SWAP1,...,SWAP(n-1) (right rotation) and SWAP(n-1),...,SWAP1 (left rotation), using only depths 1..16 and exactly n-1 swaps, attain them. Hence the minimum SWAP-only rotation cost of the top n words is exactly n-1 swaps and exactly 3(n-1) gas, sharp at every n in the SWAP1..SWAP16 reach.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/evm-swap-rotation-frontier-exact.json",
+    "kind": "formal",
+    "reproduce": "pnp check research/submissions/evm-swap-rotation-frontier-exact.json --lean (Policy v7, six checkers). Standalone: lean --trust=0 on the artifact source (imports [], Lean 4.36.0) exits 0; #print axioms StackRotationFrontier.result gives exactly [propext, Classical.choice, Quot.sound]. Estimated rendered statement about 1.7 KB (statement type about 1.0 KB plus the seven referenced definitions about 0.6 KB), source about 13.7 KB."
+  },
+  "kind": "lemma",
+  "limitations": "(1) Self-contained restatement, not an EthLib import: the statement uses bundle-defined upd/swapTop/applySwaps/disp/EqBelow/rotR/rotL (functions, no custom wrapper structs) and names no EthLib declaration, so ethlibLint / Policy v7 objective compliance (theorems exclusively over EthLib@7e6e4b91) is a jury risk; the correspondence to Op.swap (Fin 16), OPCODE_SWAP = 3 and the top-first Stack is documented in the claim and prior_art, and the proof is imports [] so it checks in isolation. (2) SWAP-only schedules with distinct word labels: DUP/POP/PUSH/memory-assisted rotations can beat the bound and are not classified; duplicate words can only lower the true minimum. (3) Top n words with 2<=n<=17 (classic SWAP1..SWAP16 reach); EIP-8024 SWAPN/EXCHANGE schedules are out of scope. (4) Gas is the swap opcode price only (3 per swap); no stack-underflow, gas-meter or frame semantics is formalized. (5) Exactness is for the two cyclic rotations; for arbitrary target arrangements only the displacement lower bound is proved, and it is not always sharp (e.g. transposing two sub-top positions has disp 2 but needs 3 swaps).",
+  "novelty": "No credited bundle or open/merged PR states a displacement-potential lower bound for SWAP-only stack schedules or the exact minimum schedule length/gas for cyclically rotating the top n stack words. The nearest work classifies reachability and operational semantics, not distance: open #2353 proves the SWAP1..SWAP16 orbit is exactly the top 17 positions (which permutations are reachable, with no bound on schedule length); open #2408 proves the EIP-8024 SWAPN/EXCHANGE reach frontier (top 236 / depths 1..29); open #1485 and merged #725 classify PUSH/POP/DUP/SWAP dispatch, gas, underflow/overflow precedence and SWAP involution; open #2407/#2071 classify stack-height effects and the 1024 cap. None of them bounds how many swaps a target arrangement needs. The potential disp (displaced positions below the top) is new here: a swap can repair at most one displaced sub-top position, which makes n-1 a hard floor for both rotations and the two monotone schedules optimal. This is the scheduling frontier a PQ verifier bytecode pays when it rotates its top words (fold state, chain words) with SWAPs alone: at the full SWAP16 reach, rotating 17 words costs at least 16 swaps / 48 gas and that is attainable, while no shorter SWAP-only schedule exists at any depth allowance.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Op.lean",
+      "relationship": "Pinned definition of the swap opcode family: Op.swap (n : Fin 16) exchanges the top of the stack with the item at depth n+1, encoded 0x90+n (SWAP1..SWAP16). Source of the depth range 1..16 and hence of the top-17 reach; no schedule-length bound is stated there. Gas price OPCODE_SWAP = VERY_LOW = 3 is pinned in EthLib/Execution/Evm/Gas/Prices.lean at the same commit, and the top-first stack model (STACK_LIMIT = 1024) in EthLib/Execution/Evm/Machine/Stack.lean; the artifact restates only these pinned semantics."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2353",
+      "relationship": "Open. Exact SWAP1..SWAP16 orbit frontier: top 17 positions form one orbit, depth >=17 frozen, reachable permutations bijective. Reachability only; it gives no lower bound on the number of swaps and no rotation schedule length or gas frontier. This bundle is the distance counterpart for the two cyclic rotations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2408",
+      "relationship": "Open. EIP-8024 stack reach frontier: SWAPN/EXCHANGE decoder images, combined reach top 236, EXCHANGE alone depths 1..29. Different opcode family (Glamsterdam StackN) and again reach, not minimum schedule length for classic SWAP rotations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1485",
+      "relationship": "Open. Joint PUSH/POP/DUP/SWAP operational classification at every fork: dispatch, exact gas (SWAP 3), success iff operands/room/gas, failure precedence. Single-step semantics; no multi-swap schedule bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/725",
+      "relationship": "Merged. PUSH0..32/POP/DUP1..16/SWAP1..16/EXP/KECCAK256 normal forms, PUSH-POP round-trip and SWAP involution. One-step normal forms; the involution is the length-2 padding fact, not a rotation distance frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2407",
+      "relationship": "Open. Stack-effect sequence frontier: need/rise decide 1024-cap execution. Heights only; word positions and rotation cost are not classified."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2071",
+      "relationship": "Open. EVM stack frontier: push overflow iff 1024, pop underflow iff empty, iterated push/pop capacity. Capacity only."
+    },
+    {
+      "reference": "research/submissions/eip8024-stackn-opcodes-normal-form.json (credited, research branch)",
+      "relationship": "Credited EIP-8024 DUPN/SWAPN/EXCHANGE normal forms and involution. Glamsterdam StackN family, not classic SWAP1..16 schedule distance."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the track policy (.open-math/open-policy.json, Policy v7, EthLib@7e6e4b91, ethlibLint) and AGENTS.md/README on research; enumerated the research branch tree (563 credited submissions, 523 artifacts) and all PR titles (2405 unique PRs fetched: 1284 open, 1121 closed, 629 merged; search API total 2419 PRs / 1298 open at query time, difference is page shift and new PRs). Keyword searches for stack rotation / minimum swaps returned no PR; swap/stack titles are the orbit, reach, classification, stack-effect and capacity results distinguished in prior_art. PeerDAS reconstruction/sampling/custody, CL PQ aggregation/quorum/registration, EL frame/SETCODEFROM/ECRECOVER and WHIR/SPHINCS verifier families were each found saturated by credited bundles plus open frontier PRs, so the target was chosen in the EVM bytecode-refinement territory as a new structural family: schedule distance, not reachability or single-step semantics. EthLib Op.lean, Gas/Prices.lean and Machine/Stack.lean at the pin were read to ground the swap depth range, the 3-gas price and the top-first stack model.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "EVM bytecode refinement (EthLib.Execution.Evm): exact SWAP-only stack-scheduling frontier for rotating the top words of a PQ verifier frame.",
+  "schema_version": 3,
+  "title": "EVM SWAP-only stack-rotation frontier exact: displacement bound, cyclic rotations need exactly n-1 swaps, 3(n-1) gas (formal)"
+}
