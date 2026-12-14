@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Pending partial withdrawal balance exact: owed sum, 2^64 overflow frontier, zero iff no positive matching entry",
+  "claim": "Proves pending_partial_withdrawal_balance_exact over EthLib@7e6e4b91, the complete exact law of getPendingBalanceToWithdraw, the amount a validator already owes in the Electra pending partial withdrawal queue (EIP-7002). For every preset, fork, state, Electra proof and validator index, with q the pending partial withdrawal queue and total the sum of the amounts of exactly the entries naming the index: the call returns ok owed if and only if total < 2^64 and owed.toNat = total, and it returns the exact error balanceOverflow total if and only if 2^64 <= total, so 2^64 - 1 is the largest payable owed amount and 2^64 the first overflowing one. The total is the sum over the filtered matching entries, so duplicate entries for one validator each count in full, unlike the deduplicated total active balance; total plus the complementary sum over entries naming other validators is exactly the sum of all queued amounts. The call returns ok 0 if and only if every matching entry has amount 0, so a zero-amount matching entry does not block a full exit, while any positive matching entry makes the owed amount at least that entry. The total is at most the whole queue sum, with equality if and only if every non-matching entry has amount 0; it is at most queue length times (2^64 - 1); overflow therefore needs at least two matching entries, and a queue of length at most one never overflows. The total is invariant under permuting the queue and under changing only the withdrawable epochs of its entries: it depends only on the validator-index and amount pairs. Before Glamsterdam the queue length is at most the preset pending partial withdrawals limit, exactly 2^27 = 134217728 entries at mainnet and 2^6 = 64 at the minimal preset; from Glamsterdam the progressive list type imposes no such bound.",
+  "novelty": "Closest credited work is the EIP-7002 pending partial exit settlement record (an exited validator's queued partial withdrawals are read and dropped with zero payment in the sweep) and the process-withdrawal-request normal form (request gates, amount capping and conservation); neither states the owed-balance function itself. Closest in-flight work is open PR #2087 and credited ethlib-total-active-balance-exact on getTotalBalance, whose indices are deduplicated before summing; the exact new step here is the opposite accounting for the pending queue, where duplicate entries for one validator each count in full, together with the sharp 2^64 success/overflow frontier with the exact balanceOverflow error value, the zero-iff-no-positive-matching-entry criterion that decides the full-exit gate, the matching/complement partition of the whole queue sum, the at-least-two-matching-entries overflow necessity, permutation and withdrawable-epoch invariance, and the pre-Glamsterdam queue-length limit 2^27 mainnet / 2^6 minimal with no type bound from Glamsterdam. Searches in this repository for getPendingBalanceToWithdraw return only the closed settlement PR #1041, and the research tree (1133 paths, 563 records) has no pending-balance record.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited record eip7002-pending-partial-exit-settlement (closed PR #1041)",
+      "relationship": "Sweep settlement of an exited validator's queued partial withdrawals. It uses the owed amount as a gate but does not classify getPendingBalanceToWithdraw: no sum formula, overflow frontier, zero criterion, partition, or queue-length limit."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited record process-withdrawal-request-normal-form",
+      "relationship": "Withdrawal request processing, including the full-exit gate on a zero owed amount and partial amount capping. It does not state the owed sum over the queue, its overflow error, duplicate counting, or epoch/permutation invariance."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2087 and credited record ethlib-total-active-balance-exact",
+      "relationship": "Total effective balance over an index set, deduplicated, with its own 2^64 overflow frontier and increment floor. The pending partial withdrawal queue is a list, not a set: duplicate entries count each time and there is no increment floor."
+    },
+    {
+      "reference": "EthLib.Consensus.Accessors and EthLib.Base.Proofs.Uint64",
+      "relationship": "The pinned definitions classified here: getPendingBalanceToWithdraw as a filtered amount sum read through Uint64.ofNat?, and the ofNat? success/error characterizations reused and disclosed."
+    }
+  ],
+  "research_direction": "Exact Electra pending partial withdrawal owed-balance accounting: sum, overflow frontier, zero criterion, partition and queue limit.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib getPendingBalanceToWithdraw definition, the PendingPartialWithdrawal container and the preset queue limits.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      }
+    ],
+    "discovery_basis": "Screened queued batches #21-48 and the research tree (1133 paths, 563 records; no pending-balance record) and PRs by identifier: getPendingBalanceToWithdraw 1 hit (closed #1041, sweep settlement), processWithdrawalRequest credited normal form, getTotalBalance open #2087 plus credited total-active-balance record (deduplicated set sum, the contrast case). Screened out as crowded this run: epoch slashing penalties (open #1080/#2298/#791/#1269), participation flag earning (open #1098/#1631/#1446), fork-choice head/viability (open #2022/#2325), light-client update validation (open #2305/#2249), account RLP encoding (open #1490), receipt encoding (open #1494), JSON document surface (open #1693), CrossSeed sidecar import (open #1764/#2146). The proof was written independently against the pinned EthLib checkout, reusing its disclosed ofNat? characterizations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pending-partial-withdrawal-balance-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-pending-partial-withdrawal-balance-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the owed-sum success and exact balanceOverflow error iff at the 2^64 frontier, filtered-sum and matching/complement partition identities, zero and whole-queue equality criteria, per-entry and queue-length bounds, overflow needing at least two matching entries, permutation and withdrawable-epoch invariance, and the pre-Glamsterdam queue-length limit at mainnet and minimal presets."
+  },
+  "limitations": "About the owed-balance read getPendingBalanceToWithdraw only, for an arbitrary state queue: it does not classify withdrawal request processing, the withdrawals sweep, churn or withdrawable-epoch scheduling, and it does not claim a reachable state realizes an overflowing queue, since amounts queued through requests are capped by balances; the overflow frontier is the exact behaviour of the pinned function on its full input domain."
+}
