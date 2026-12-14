@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8365 deposit burn exact: Hegota new-key byte-0 credentials leave state unchanged, byte-1 and known keys escape, burn persists at PQ",
+  "claim": "Proves eip8365_hegota_deposit_burn_frontier_exact over EthLib@7e6e4b91, the exact frontier law of the EIP-8365 deposit burn in applyPendingDeposit, the consensus-layer step that credits a pending deposit. The BLS withdrawal prefix byte is exactly 0 and the execution-address prefix byte exactly 1. From Hegota on, a deposit whose registry key (depositRegistryKey at that fork) matches no validator and whose withdrawal credentials start with byte 0 is burned: the result is exactly the unchanged state, for every config, signature checks, amount, signature, slot and credentials tail, so no validator is created, no balance moves and nothing is refunded; two such deposits with the same key but different amounts, signatures, slots or credential tails both leave the state exactly unchanged. The burn masks every later check: it precedes the signature acceptance test, the PQ extras overflow check and registry capacity. The frontier is exactly the first credentials byte and exactly the Hegota fork: a new-key deposit that is before Hegota or whose first credentials byte is not 0 (in particular byte 1, execution-address credentials, from Hegota on) takes the ordinary branch verbatim, namely the signature-acceptance test, then the extras check and addValidatorToRegistry with the deposit key, credentials, amount and extras, or the unchanged state when the signature is rejected. A deposit to a known key is never burned, even from Hegota on with byte-0 credentials: it takes the top-up branch verbatim, converting the first matching registry position with ofNatChecked, refusing only under the PQ legacy credential-mismatch rule, and otherwise increaseBalance by the amount; at Hegota itself the refusal never fires (it needs PQ) and a position below 2^64 gives exactly increaseBalance at that index. The burn persists at PQ, where depositSignatureAccepted is unconditionally true, so a new-key byte-0 deposit is burned even though no signature check could reject it and its registry key is the derived leanXMSS request key.",
+  "novelty": "Closest in-flight work: open PR #1257 (from PQ a second deposit of a new legacy key waits without churn until epoch e + D) and open PR #2351 (Electra pending-deposits epoch transition classification); closest credited records are the PQ deposit family (pending-deposits-pq-total, pq-deposit-churn-wait, eip8530-deposit-key-erasure, ethlib5566-legacy-deposit-griefing, deposit-budget-law, eip6110-deposit-request-intake). Those classify PQ/Electra queueing, churn, key erasure and request intake; none states the EIP-8365 Hegota rule. A search for 8365 in this repository returns no PR at all. The exact new step is the complete burn frontier of applyPendingDeposit: burn iff Hegota-or-later, new registry key and first credentials byte 0, with amount, signature, slot and credentials tail all irrelevant and every later check masked; the sharp contrasts that byte-1 credentials from Hegota and byte-0 credentials before Hegota take the ordinary signature/registry branch verbatim, that a known key with byte-0 credentials from Hegota is topped up instead of burned (at Hegota exactly increaseBalance at the first matching position below 2^64, the PQ refusal being unreachable there), and that the burn persists at PQ where signature acceptance is unconditional. Queued blueprints results are on other systems (relay bids, aggregator modulus, accessed sets, chain config, validator lifecycle, header, body, envelope and opcode censuses, CL parameters, RLPx and Noise framing, EIP-8530 VRF frontier, remote-signing domains, pooled announcements, builder pending payments, EIP-3155 trace lines); none touches deposit crediting. Adjacency to the credited PQ deposit records is disclosed: this result is about the Hegota fork gate and first-byte frontier inside applyPendingDeposit, not queue accounting or churn.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1257 (PQ second deposit of a new legacy key waits without churn)",
+      "relationship": "Classifies PQ legacy-deposit churn timing. It does not state the EIP-8365 Hegota burn branch, its first-byte frontier, or the known-key top-up contrast."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2351 (Electra pending-deposits epoch transition)",
+      "relationship": "Classifies the Electra epoch queue transition. It does not state the Hegota new-key byte-0 burn inside applyPendingDeposit."
+    },
+    {
+      "reference": "Credited records pending-deposits-pq-total, pq-deposit-churn-wait, eip8530-deposit-key-erasure, ethlib5566-legacy-deposit-griefing",
+      "relationship": "PQ deposit queueing, churn, key erasure and griefing laws. None states the EIP-8365 fork gate, the byte-0/byte-1 frontier, or burn masking of signature and registry checks."
+    },
+    {
+      "reference": "EthLib.Consensus.Transition.Operations applyPendingDeposit and EIP-8365",
+      "relationship": "The pinned definition classified here; EIP-8365 specifies that from Heze a deposit to a new key with BLS withdrawal credentials changes nothing and is not refunded."
+    }
+  ],
+  "research_direction": "EIP-8365 Hegota deposit burn frontier inside applyPendingDeposit.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions: applyPendingDeposit, depositRegistryKey, depositSignatureAccepted, checkDepositExtras, addValidatorToRegistry, topUpRefused and increaseBalance.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8365",
+        "title": "EIP-8365",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the deposit-processing rule that a new-key deposit with BLS withdrawal credentials from Heze changes nothing and is not refunded, as cited by the pinned EthLib module.",
+        "priority_evidence": "The pinned EthLib Transition.Operations module cites EIP-8365 deposit processing at the burn branch."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1131 paths; deposit records are the PQ/Electra family listed in prior art, no EIP-8365 record) and PRs by identifier: 8365 0 hits, applyPendingDeposit 10 hits (closest open #1257 PQ legacy churn and #2351 Electra epoch transition, neither this law). Candidates screened out this run as credited or in flight: TXTRACE/transactionDiff (open #2235, #2120), e2hs decode (open #2211, #1636), devp2p ForkId (open #1792, #1359), gossipsub scoring (open #1622, #1756), optimistic sync (open #1767), CREATE2 (open #1441), sync aggregate (open #1982), slashing protection (open #2254), call gas (open #1436), engine transition configuration (open #1783), JWT (open #1659), keystore (open #1647), custody (open #1692), transient storage (open #2336), memory expansion (open #1430), epoch rewards (open #1535), withdrawal sweep (open #2064), discv5/dnsdisc/QUIC/RLPx handshake/uvarint (open #1662, #1807, #1720, #1748), snap (open #1724), EIP-7954 code size (closed #1297), EIP-8246 SELFDESTRUCT (closed #844). The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8365-hegota-new-key-deposit-burn-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-eip8365-hegota-new-key-deposit-burn-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the Hegota new-key byte-0 burn with amount, signature, slot and credentials-tail irrelevance and masking of later checks, the byte-1 and pre-Hegota ordinary-branch equations, the known-key top-up equation with the Hegota increaseBalance specialization, the PQ refusal unreachability before PQ, and persistence of the burn at PQ under unconditional signature acceptance."
+  },
+  "limitations": "About applyPendingDeposit only: it does not classify the Electra pending-deposit queue or epoch transition, deposit request intake and preregistration matching, the contents of addValidatorToRegistry or increaseBalance beyond their verbatim occurrence in the branch equations, or whether EIP-8365 itself is final. The new-key condition is stated as absence of the fork's registry key from the validator registry, exactly as the pinned definition tests it."
+}
