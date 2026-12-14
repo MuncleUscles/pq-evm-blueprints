@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Gloas max payload gas limit walk exact: one EIP-1559 step over any empty ancestors, original bid on store exit, slot check only on empty branch",
+  "claim": "Proves gloas_max_payload_gas_limit_walk_exact over EthLib@7e6e4b91, the exact classification of Store.getMaxPayloadGasLimit and its ancestor walk in EthLib.Consensus.Gossip.Payload, the bound a Gloas payload envelope's gas limit must respect. Under Gloas a parent is full if and only if the child's bid parentBlockHash equals the parent bid's blockHash, empty if and only if they differ, and never pending. The walk from any child whose parent root is absent from the store returns the gas limit of the bid of the original block, not of the child, so crossing empty ancestors and then leaving the store charges no EIP-1559 step at all and the intermediate ancestors' bids are irrelevant. On a full parent with no stored envelope it fails with payloadNotVerified at the child's parent root, and on a full parent with an envelope it is exactly maxGasLimitAfter of that envelope's payload gas limit, in both cases with no slot check on the parent. On a parent that is not full it recurses unchanged when the parent slot is lower, charging no step for the empty ancestor, and fails with parentSlotNotLower at the child's parent root exactly when the parent slot is not lower, so the slot check exists only on the empty branch. The single charged step is sharp: maxGasLimitAfter p succeeds with value p + (p/1024 - 1), truncated at zero, if and only if p is at most 18428747250223005712, where it lands exactly on 2^64-1, and overflows above that threshold. Two-step corollaries: an empty parent whose own parent is absent returns the original block's bid gas limit, and an empty parent below a full grandparent is bounded by exactly one EIP-1559 step above the grandparent envelope's payload gas limit, not two, however many slots the empty ancestors span.",
+  "novelty": "Closest in-flight work is open PR #2081 (Gloas payload gossip validation gate order, which checks an envelope against this bound but does not classify the walk that computes it), open PR #2632 (execution-request limits gate in the same module), open PR #1466 and #1474 (gasLimitToward clamp laws) and closed PR #954 (maxGasLimitAfter overflow threshold alone). Searches on 2026-12-15 for getMaxPayloadGasLimit return no PR, and the research branch (1,139 paths) contains no max-payload-gas-limit or walk record. Adjacency is disclosed: the overflow threshold quantity overlaps closed #954, but here it is one clause of the walk classification that determines when that step is charged, skipped, or replaced by the original bid. The exact new step is the whole walk frontier the library does not state: full/empty/never-pending status dichotomy, original-block bid fallback on store exit at any depth, payloadNotVerified and the single EIP-1559 step on the full branch with no slot check, unchanged recursion over empty ancestors, parentSlotNotLower only on the empty branch, and the sharp step threshold, with two-step corollaries showing one step over an empty ancestor and none on store exit.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2081 (Gloas payload gossip validation gate order)",
+      "relationship": "Orders the checks validateExecutionPayloadEnvelope performs, including against this bound. It does not classify getMaxPayloadGasLimit or its walk."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2632 (gossip execution-request limits gate)",
+      "relationship": "Same module, the request-count limits gate. It does not state the gas-limit walk."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1466 and #1474 (gasLimitToward exact laws)",
+      "relationship": "Classify the clamp toward a target gas limit. They do not state when the walk charges, skips, or replaces the step."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #954 (maxGasLimitAfter overflow threshold)",
+      "relationship": "The step overflow threshold alone. Disclosed overlap: here that quantity is one clause of the walk classification."
+    }
+  ],
+  "research_direction": "Gloas (EIP-7732) payload gas-limit bound: exact ancestor-walk frontier for the maximum payload gas limit in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions of Store.getMaxPayloadGasLimit, its walk, parentPayloadStatus and maxGasLimitAfter.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+        "title": "EIP-7732: Enshrined Proposer-Builder Separation",
+        "authors": [
+          "Toni Wahrstätter",
+          "Mike Neuder",
+          "Francesco D'Amato",
+          "Potuz"
+        ],
+        "relationship": "Normative source for the Gloas payload envelope and its gas-limit bound.",
+        "priority_evidence": "The pinned EthLib Gossip.Payload module states the envelope bound from Gloas."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1559",
+        "title": "EIP-1559: Fee market change for ETH 1.0 chain",
+        "authors": [
+          "Vitalik Buterin",
+          "Eric Conner",
+          "Rick Dudley",
+          "Matthew Slipper",
+          "Ian Norden",
+          "Abdelhamid Bakhta"
+        ],
+        "relationship": "Normative source for the per-block gas-limit step of a 1024th minus one.",
+        "priority_evidence": "The pinned EthLib Base.GasLimit module states the 1024th-minus-one step."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1,139 paths; no max-payload-gas-limit or walk record) and PRs by identifier and plain words on 2026-12-15: getMaxPayloadGasLimit 0 hits, getMaxPayloadGasLimit-adjacent checkExecutionRequestsLimits 2 (#2632 limits gate, #2081 envelope gate order), maxGasLimitAfter 2 (#1466 clamp laws, closed #954 threshold alone), gasLimitToward 3. Screened out occupied this run: Engine JWT #1407/#1659/#2779, capabilities/client-version #2331/#1536/#2085, transition configuration #1783, light-client isBetterUpdate #1220, custody columns #1692/#1059, sampling #2234, CrossSeed #1764, varint/uvarint #1213/#1748, snappy framed encoder #2263, secp256r1 #2549/#1686, BIP-39 #1566, AES-CTR #2499, CRC #1715, CREATE2 #1441, Base64 #1476, Unicode #2522/#1852, BLS keygen #1780, MODEXP errors #2569, bloom #1138, discv4 #1714, devp2p negotiation #1455, weak subjectivity, slasher, withdrawal credentials, error format #2461, era1/e2hs/ere #1743/#2211/#1745, DNS discovery #1662, snap sync #1724, QUIC, TLS certificate #1751, optimistic sync, X25519/ChaCha, HMAC/PBKDF2, Ethash, SSZ text/rooted, RLP scalar, prepare-payload #1779, payload-attributes event #1955, engine node view #1747, getBlobs, payload bodies #1537, build payload #1544, payloadBounds #2158, gossip decode-at-topic #2147. The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gloas-max-payload-gas-limit-walk-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-gloas-max-payload-gas-limit-walk-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the full/empty/never-pending status dichotomy under Gloas, the five walk branches (store exit returning the original bid, full parent missing envelope, full parent single EIP-1559 step, unchanged recursion over empty ancestors, parentSlotNotLower only on the empty branch), the sharp overflow threshold 18428747250223005712 for the charged step, and the two-step empty-ancestor corollaries."
+  },
+  "limitations": "About the bound computation only: it does not show that an envelope respecting the bound is accepted, that the store's blocks or envelopes are authentic, or that the bid hashes name real payloads. The walk is classified one step at a time for an arbitrary child, with the original block fixed, plus two-step corollaries; termination and the bound over an arbitrary-length empty chain follow by iterating the recursion clause but are not stated as a separate induction. Whether charging one step over several empty slots, or none on store exit, matches the intended Gloas rule is stated as the pinned behaviour, not judged here."
+}
