@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Evm.ProtocolVerifiers"
+  ],
+  "source": "open EthLib.Execution.Evm EthLib.Execution.FrameTransactions\n\nset_option maxHeartbeats 2000000\n\ntheorem proveWithProtocolVerifier_gas_threshold_and_monotone\n    {verifiers : ProofVerifiers} {address : EthLib.Base.Address}\n    {key msg : EthLib.Base.Bytes32} {proof : ByteArray} :\n    (∀ gas gas' : Nat, gas ≤ gas' →\n      proveWithProtocolVerifier verifiers address key msg proof gas = true →\n      proveWithProtocolVerifier verifiers address key msg proof gas' = true) ∧\n    (∀ gas : Nat,\n      proveWithProtocolVerifier verifiers address key msg proof gas = true ↔\n        ∃ cost : Nat, protocolVerifierGas address = some cost ∧ cost ≤ gas ∧\n          (if address = SECP256K1_VERIFIER then secp256k1Verifier key msg proof\n           else if address = P256_VERIFIER then p256Verifier key msg proof\n           else leanSphincsVerifier verifiers key msg proof) = true) := by\n  constructor\n  · intro gas gas' hle h\n    unfold proveWithProtocolVerifier at h ⊢\n    cases hg : protocolVerifierGas address with\n    | none => simp [hg] at h\n    | some cost =>\n      rw [hg] at h\n      rw [Bool.and_eq_true] at h ⊢\n      exact ⟨by simp at h ⊢; omega, h.2⟩\n  · intro gas\n    unfold proveWithProtocolVerifier\n    cases hg : protocolVerifierGas address with\n    | none =>\n      constructor\n      · intro h; simp at h\n      · rintro ⟨cost, hcost, -, -⟩; simp at hcost\n    | some cost =>\n      simp only [hg]\n      rw [Bool.and_eq_true]\n      constructor\n      · rintro ⟨hgas, hcheck⟩\n        exact ⟨cost, rfl, by simpa using hgas, hcheck⟩\n      · rintro ⟨cost', hcost, hgas, hcheck⟩\n        simp at hcost\n        subst hcost\n        exact ⟨by simpa using hgas, hcheck⟩\n\n",
+  "theorem": "proveWithProtocolVerifier_gas_threshold_and_monotone",
+  "dependencies": []
+}
