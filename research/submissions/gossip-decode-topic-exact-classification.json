@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib gossip decode-at-topic entry",
+  "claim": "For EthLib at the pinned revision, GossipDecodeTopicExact.result classifies decodeGossipAtTopic in EthLib/Consensus/Gossip/Decode.lean (frontier: the top-level CL gossip decode entry that, before any subscription, clock or SSZ-deserialization check, turns a raw gossip topic string and Snappy data into the fork, topic and payload every gossip validator then dispatches on; not a helper). Gate order is exact: topic-string parse first, then the scheduled-fork digest, then the topic name, then the topic bound, then payload decode at that bound under MAX_PAYLOAD_SIZE. A parse failure is exactly .topic of the parser error; a digest failure is exactly .bounds of the forkOfScheduledDigest error, which is unknownDigest iff no epoch has the digest and unscheduledDigest iff only FAR_FUTURE_EPOCH does, and which succeeds iff some scheduled start epoch has the digest, with fork = forkAtEpoch start. An unknown name, or a known topic with no bound, is exactly .bounds (.topicNotAtFork name fork), and a topic has some bound iff the fork lists it in gossipTopics. A payload failure after all earlier gates is exactly .payload of the decodePayload error. Success .ok (fork, topic, payload) holds iff all five gates pass with those values, and every error is one of the four first-failure cases (topic, digest-bounds, topicNotAtFork, payload), so no later gate can mask an earlier failure.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query decodeGossipAtTopic GossipDecodeError forkOfScheduledDigest topicBound; 4806 records) across the six track research artifacts and submissions and local proofs: decodeGossipAtTopic and GossipDecodeError 0 hits; forkOfScheduledDigest 1 hit, the local reqresp-chunk proof, which classifies the disjoint req/resp chunk entry; topicBound 3 hits, the local gossip-topics-message proof and the pq gossip-size-limits record, which cover topic bounds/size limits and do not classify this entry's gate order, error tagging, accept-iff or error exhaustion.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Gossip/Decode.lean",
+      "relationship": "Defines decodeGossipAtTopic and GossipDecodeError at the pinned revision (with forkOfScheduledDigest in Consensus/ReqResp/Bounds.lean and topicBound in Consensus/Gossip/Bounds.lean); the present result is the exact gate-order, first-failure, accept-iff and error-exhaustion classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL gossip decode: topic/digest/name/bound/payload gate order, first-failure errors, accept characterization",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Decode.lean",
+        "title": "EthLib gossip decode-at-topic definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines decodeGossipAtTopic and GossipDecodeError at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-decode-topic-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/gossip-decode-topic-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact decodeGossipAtTopic classification for EthLib: the five-gate order with each first failure's exact tagged error, the unknownDigest/unscheduledDigest/scheduled-fork characterization of the digest gate, some-bound iff listed at the fork, the success iff over all five gates, and exhaustion of every error into the four first-failure cases.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned decode entry only: it does not classify parseTopic, decodePayload (Snappy, compressed/payload caps) or topicBound size-limit internals beyond their gate positions and error tags, and it proves nothing about subscriptions, gossip clock checks, SSZ deserialization of the payload, or validation of the decoded message on its topic."
+}
