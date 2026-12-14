@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib Remote Signing API entry",
+  "claim": "For EthLib at the pinned revision, RemoteSigningApiExact.result classifies the top-level Remote Signing API entry (frontier: the sign and public-keys endpoints in EthLib/Consensus/RemoteSigningApi/Endpoints.lean, with the public-keys response in Response.lean). publicKeys is exactly the public key of each held secret key in order, and readIdentifier is exactly the 48-byte hex parse. The eight SignResult statuses are exactly 200 signed, 400 badRequest, 400 badIdentifier, 400 rootMismatch, 404 unknownKey, 412 slashable, 500 rootFailed and 500 signingFailed. The sign endpoint checks in order: request JSON, then path identifier, then a held key for that public key, then signing-root computation, then agreement of any client signing root (mismatch reports the client root then the signer root), and only then delegates to protectAndSign; each of these refusals returns the signer state unchanged. protectAndSign refuses with slashable and unchanged state when slashing protection errors, refuses with signingFailed and the original state when BLS signing errors after protection passes, and on success returns signed with exactly the protection record replaced and the keys kept. Signing succeeds if and only if some request, public key, held key, root and updated record make every stage succeed: JSON parse, identifier parse, key lookup, root computation, no mismatched client root, protection, and BLS signing of the packed root. Under the EIP-3076 policy, block and blockV2 requests are refused with the checkBlock error or recorded by slot and root exactly when that check passes, attestation requests likewise by source epoch, target epoch and root via checkAttestation/recordAttestation, and a randaoReveal request passes with the record unchanged. The empty public-keys list encodes as the empty JSON array, and a non-array public-keys document is a typeMismatch error.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query remoteSign signRequest protectAndSign eip3076Policy SignResult readIdentifier publicKeysJson readPublicKeys requestSigningRoot): all nine identifiers had 0 hits across the six track research artifacts/submissions and local proofs. This is the top-level Remote Signing API entry, not a standalone helper: it pins the ordered refusal precedence, HTTP status mapping, state-unchanged-on-refusal versus record-only-on-signature transition, the exact success iff, and the EIP-3076 recording branches that decide what a remote signer signs or refuses.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/RemoteSigningApi/Endpoints.lean EthLib/Consensus/RemoteSigningApi/Response.lean",
+      "relationship": "Defines SignerState, publicKeys, readIdentifier, eip3076Policy, SignResult and its status, protectAndSign, sign, publicKeysJson and readPublicKeys at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib Remote Signing API top-level entry: ordered sign-endpoint refusals, HTTP statuses, signer-state transition, success iff, EIP-3076 slashing-protection...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/RemoteSigningApi/Endpoints.lean",
+        "title": "EthLib Remote Signing API endpoint definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the public-keys and sign endpoints at the pinned revision; the companion Response.lean at the same revision defines the public-keys JSON response.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/remote-signing-api-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/remote-signing-api-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact Remote Signing API classification for EthLib, including the public-keys and identifier equations, the full SignResult status table, the ordered badRequest/badIdentifier/unknownKey/rootFailed/rootMismatch refusal branches with unchanged state, protectAndSign slashable/signingFailed/signed branches, the exact signing-success iff over all stages, EIP-3076 block/blockV2/attestation check-and-record branches and randao pass-through, and the empty/non-array public-keys response cases, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned endpoint definitions only at the stated branches; it does not prove request JSON parsing internals, signing-root computation for concrete request kinds, slashing-protection check/record internals, BLS signing internals, EIP-3076 pass-through for non-block/non-attestation kinds other than randaoReveal, publicKeysJson for nonempty lists, or readPublicKeys on array documents."
+}
