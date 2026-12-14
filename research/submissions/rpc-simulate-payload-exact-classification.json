@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib eth_simulateV1 request surface",
+  "claim": "For EthLib at the pinned revision, RpcSimulatePayloadExact.result classifies the request surface of the top-level eth_simulateV1 API exactly: the block-override schema keys are number/prevRandao/time/gasLimit/feeRecipient/baseFeePerGas/withdrawals/blobBaseFee and the account-override keys are nonce/balance/code/movePrecompileToAddress/state/stateDiff; an empty blockStateCalls payload parses with traceTransfers/validation/returnFullTransactions all false, a null flag likewise counts as absent, a payload without blockStateCalls rejects as 'payload: no field blockStateCalls' and a non-object payload as 'payload: not an object'; empty block and account overrides parse to the defaults, non-object overrides reject with the stated messages, an unknown key rejects even when its value is null (concretely and for every object carrying a key outside either schema), and state together with stateDiff rejects even when both are null, for every such object; planBlocks assigns each request block the override number or the next number, gap = number-(base+1), and the override time or base time plus blockTime*(gap+1), recursing from that block, preserving request order and length; expandBlocks emits the gap blocks (number+1+i, time+blockTime*(i+1)) before each planned block, with total length exactly PlannedBlock.count; checkOrder passes a block exactly when its number strictly increases and is below 2^64 and its time exceeds base time plus blockTime*gap and is below 2^64, recursively, fails only with code -38020 (number, checked first) or -38021 (time), beside move-precompile -38022 and client-limit -38026, and the default choices are blockTime 12, maxBlocks 256 and gasCap 50000000.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query simulatePayload planBlocks expandBlocks blockOverrides accountOverride RpcSimulatePayloadExact): simulatePayload, planBlocks, blockOverrides, accountOverride and RpcSimulatePayloadExact had 0 hits; the single expandBlocks hit is an unrelated local HKDF expansion function in aes-gcm-hkdf-exact-classification, not this eth_simulateV1 planner. This is the top-level eth_simulateV1 API entry (request reader and block planner feeding planSimulate/execution), not a standalone helper: it pins the exact payload/override rejection behaviour, including the null-key versus null-flag asymmetry, and the exact order/error-code gate that decides which simulated block sequences reach execution.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Simulate.lean EthLib/Serialization/JsonRpc.lean EthLib/Execution/Rpc/Errors.lean",
+      "relationship": "Defines simulatePayload, blockOverrides, accountOverride, blockOverrideKeys, accountOverrideKeys, planBlocks, expandBlocks, checkOrder and the -38020/-38021/-38022/-38026 codes at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib eth_simulateV1 top-level API request parsing, override rejection and block-plan order/error codes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Simulate.lean",
+        "title": "EthLib eth_simulateV1 request and block planner definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the eth_simulateV1 payload reader, override schemas, planBlocks/expandBlocks and checkOrder at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-simulate-payload-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-simulate-payload-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact eth_simulateV1 request-surface classification for EthLib, including generic unknown-key and state/stateDiff rejection, the null asymmetry, plan/expand equations with request order and counted length, and the checkOrder four-gate characterization with first-failure error codes, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned request reader and planner only; it does not prove planSimulate base-block resolution, fork selection, precompile-move checks, call execution, or response encoding, and the concrete payload cases use empty blockStateCalls."
+}
