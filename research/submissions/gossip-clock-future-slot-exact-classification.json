@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib gossip clock future-slot gate",
+  "claim": "For EthLib at the pinned revision, GossipClockFutureSlotExact.result classifies isFutureSlotAt in EthLib/Consensus/Gossip/Clock.lean (frontier: the shared clock gate of CL gossip validation -- the Clock.lean header states the gossip checks of blocks, attestations, sidecars and light client updates share it, and Store.isFutureSlot in Gossip/Seen.lean feeds it the fork-choice store genesis time and maps its arithmetic errors into ForkChoiceError -- so its true/false/error split decides whether a gossip message is ignored as future before entering fork choice, proceeds to the remaining gossip checks, or propagates an arithmetic error instead of an ignore; not helper-only). It answers true exactly when the checked clock-plus-MAXIMUM_GOSSIP_CLOCK_DISPARITY addition succeeds and either that time is before genesis or the slot at that time is before the message slot; false exactly when the addition succeeds, the time is not before genesis, the slot at that time computes and is not before the message slot; and an error exactly when the addition errors, or it succeeds at or after genesis and computing the slot at that time errors. Before genesis every slot is future. The addition is the checked 64-bit sum, overflowing exactly when the natural sum reaches 2^64, and then the gate is that overflow. At or after genesis the slot at a time is divisionByZero exactly for a zero SLOT_DURATION_MS and otherwise the plain quotient of the difference by the duration, so the gate's errors are exactly disparity-addition overflow or, at or after genesis, zero slot duration; in particular it never underflows, because the pre-genesis guard runs before the subtraction inside computeSlotAtTimeMs. Futurity is monotone in the message slot and non-futurity antitone.",
+  "novelty": "Anti-duplicate search on 2026-12-14 before writing (novelty_index.py query isFutureSlotAt importBuiltDataColumnSidecars topicBound topicDesc, then isFutureSlot isFutureEpoch isWithinSlotRange isCurrentSlot isPastSlot isWithinEpoch computeSlotAtTimeMs, then MAXIMUM_GOSSIP_CLOCK_DISPARITY) found isFutureSlotAt 0 hits and MAXIMUM_GOSSIP_CLOCK_DISPARITY 0 hits across the six track research artifacts/submissions and local proofs. Adjacent hits disclosed: pq-evm-blueprints ethlib-gossip-seen-spec mentions the Seen.lean store wrappers isFutureSlot/isWithinSlotRange/isCurrentSlot/isPastSlot/isWithinEpoch but not isFutureSlotAt itself; computeSlotAtTimeMs has 5 hits (local forkchoice-handlers, forkchoice-store-anchor and gossip-lightclient-validation exact classifications, and pq-evm-blueprints ethlib-computeslotattime-saturation-defect artifact+submission) covering fork-choice handlers/store anchoring, light-client gossip and a saturation defect, none classifying the shared gossip clock gate's true/false/error split, its pre-genesis universality, its overflow/zero-duration-only error set, its never-underflow guard order, or slot monotonicity, which is the present result. Existing local gossip-* slugs classify per-topic validation entries that consume clock gates; none is the Clock.lean gate itself.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Gossip/Clock.lean",
+      "relationship": "Defines isFutureSlotAt at the pinned revision (importing Consensus/Time.lean for computeSlotAtTimeMs and Base/Uint64 checked arithmetic); the present result is its exact classification, proved from the definitions."
+    }
+  ],
+  "research_direction": "EthLib CL gossip validation clock gate: future-slot admission before fork choice",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Clock.lean",
+        "title": "EthLib gossip clock future-slot gate definition",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines isFutureSlotAt, shared by the gossip checks of blocks, attestations, sidecars and light client updates, at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-clock-future-slot-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/gossip-clock-future-slot-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact classification of EthLib's gossip clock future-slot gate: true/false/error trichotomy in terms of the checked disparity addition and the slot at the shifted time; pre-genesis universality (every slot future); the addition as the checked 64-bit sum with overflow exactly at 2^64 propagated as the gate error; the slot-at-time form past genesis (divisionByZero exactly for zero slot duration, else the plain quotient); the primitive error set (overflow, or past-genesis zero duration) and never-underflow from the guard order; and monotonicity of futurity / antitonicity of non-futurity in the message slot.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned isFutureSlotAt gate only: it does not classify the per-topic gossip validation entries that consume it, the Seen.lean store wrappers (isFutureSlot/isFutureEpoch/isWithinSlotRange/isCurrentSlot/isPastSlot/isWithinEpoch) beyond the gate they feed, fork-choice admission of a non-future message, or whether the configured disparity and slot duration match any network preset; a zero slot duration is treated as the definition treats it, as a divisionByZero error past genesis."
+}
