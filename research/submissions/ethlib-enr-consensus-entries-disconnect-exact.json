@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ENR consensus entries exact: five-key fork census, Fulu entries written once scheduled, disconnect iff at earlier next fork",
+  "claim": "Proves enr_consensus_entries_disconnect_exact over EthLib@7e6e4b91, the exact frontier of the consensus-layer ENR entries in EthLib.Consensus.Enr and EthLib.Networking.Enr.Consensus. The five consensus keys eth2, attnets, syncnets, cgc and nfd exist at a fork exactly as follows: none before Phase 0; eth2 and attnets from Phase 0 to Altair; those plus syncnets from Altair to Fulu; all five from Fulu to PQ; and eth2, attnets, cgc and nfd from PQ on, syncnets being the only entry any fork removes. A node writes the Fulu entries cgc and nfd exactly when Fulu has a scheduled epoch at all or the fork at its epoch is at least Fulu, and fails to write them exactly when the Fulu epoch is the far-future sentinel and its fork is before Fulu, so a pre-Fulu node on a chain that has scheduled Fulu already writes cgc and nfd although those entries do not yet exist at its fork. When the written pairs are produced their keys are exactly attnets, then cgc if the Fulu entries are written, then eth2, then nfd if the Fulu entries are written, then syncnets exactly from Altair until PQ, in that order, without repetition, of length 2 plus 2 if the Fulu entries are written plus 1 in the syncnets window; production succeeds exactly when the eth2 fork ID and its SSZ encoding, the attnets and syncnets encodings, and the next fork digest all succeed. The next digest epoch, when one is returned, is the least epoch in the digest-epoch list strictly after the current epoch and is never the far-future sentinel; none is returned exactly when every digest epoch is at most the current epoch or is the sentinel. That list always contains epoch 0, is strictly increasing, and has at most 10 plus the number of blob schedule entries. The eth2 value then carries that next epoch and its fork version, or the sentinel and the current fork version when there is none, and the nfd value is the fork digest at that next epoch or four zero bytes when there is none. Disconnecting from a peer for its fork entries is exact: it is allowed if and only if the current fork digests differ, or the two eth2 and nfd entries are not both equal and the epoch has reached the earlier of the two next fork epochs; the rule is symmetric in the two peers and never disconnects a peer from itself. The boundary is sharp: with the same eth2 entry, a present nfd against an absent one keeps the peer one epoch before the next fork epoch and allows disconnect exactly at it, while a different current digest allows disconnect at epoch 0.",
+  "novelty": "Closest credited work is the fork-digest computation and the gossip subnet routing law, which say how a digest is formed and which subnets a node joins, not which ENR entries a node writes or when it may disconnect for them. Closest in-flight work is open PR #2787 (fork-digest export classification, the only PR naming enrForkId or bootnodeForkId), open PR #1438 and #1652 (ENR record classification) and open PR #1825 (the execution-layer eth entry); none states a consensus-entry write set or a disconnect law, and searches for consensusPairs, writesFuluEntries, mayDisconnect, nextDigestEpoch, ENR eth2 nfd disconnect and fork digest disconnect peer return no PR, while the research branch contains no ENR record. The library proof module already shows that a record built from the pairs reads its entries back at the writer fork, that cgc and nfd are present once Fulu is scheduled, that syncnets is absent from PQ, and one-directional disconnect bounds; those lemmas are reused where they apply and disclosed. The exact new step is the whole write-versus-exist classification the library does not state: the five-key existence census at every fork including the empty pre-Phase-0 case, the Fulu-entry writing condition as an if and only if with its scheduled-but-not-yet-active mismatch against existence at the writer fork, the exact ordered key list, length and no-repetition of the written pairs with the five-part success condition, the least-next-digest-epoch characterization with the sentinel case and the digest-epoch census, the eth2 and nfd branch values, and the disconnect if and only if with symmetry and the sharp nfd-mismatch and digest-mismatch witnesses. Adjacency to fork digests, subnet routing and ENR record decoding is disclosed; no digest computation, record signature, subnet choice or custody-group law is claimed here.",
+  "prior_art": [
+    {
+      "reference": "Credited fork-digest computation work",
+      "relationship": "Forms the four-byte fork digest of an epoch. It does not classify which ENR entries exist or are written, or the disconnect rule."
+    },
+    {
+      "reference": "Credited gossip subnet routing exact law",
+      "relationship": "Chooses the attestation subnets a node subscribes to. It does not state the ENR entry write set or the fork-entry disconnect frontier."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2787 (exact fork-digest export classification)",
+      "relationship": "The only PR naming enrForkId or bootnodeForkId, at the export entry. Adjacency disclosed; it does not state the consensusPairs key census or the mayDisconnect if and only if."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1438 and #1652 (ENR record classification) and #1825 (ENR eth entry)",
+      "relationship": "Record decoding and the execution-layer entry. They do not classify the consensus entries a node writes or when it may disconnect for a peer's entries."
+    },
+    {
+      "reference": "EthLib.Consensus.Enr, EthLib.Networking.Enr.Consensus and their proof modules",
+      "relationship": "The pinned definitions classified here, with the read-back, scheduled-Fulu presence, PQ syncnets absence and one-directional disconnect lemmas reused and disclosed."
+    }
+  ],
+  "research_direction": "Exact ENR consensus-entry existence and writing frontier, next-digest-epoch selection, and the peer disconnect rule.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions and proof lemmas for Consensus.Enr and Networking.Enr.Consensus.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-778",
+        "title": "EIP-778: Ethereum Node Records (ENR)",
+        "authors": [
+          "Felix Lange"
+        ],
+        "relationship": "Normative source for the node record whose consensus entries the pinned module writes in key order.",
+        "priority_evidence": "The pinned EthLib consensusPairs comment cites EIP-778 for the sorted key order."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7892",
+        "title": "EIP-7892: Blob parameter only hardforks",
+        "authors": [
+          "Ethereum"
+        ],
+        "relationship": "Normative source for the nfd next-fork-digest entry and for blob schedule epochs at which the fork digest can change.",
+        "priority_evidence": "The pinned EthLib Enr and ForkDigest modules cite EIP-7892 for the nfd entry and the digest epochs."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8530",
+        "title": "EIP-8530: Post-quantum consensus changes",
+        "authors": [
+          "Ethereum"
+        ],
+        "relationship": "Normative source for removing the sync committees, and with them the syncnets entry, from PQ.",
+        "priority_evidence": "The pinned EthLib Networking.Enr.Consensus module cites EIP-8530 for the syncnets removal."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1,139 paths; no ENR record) and PRs by identifier and plain words: consensusPairs 0 hits, writesFuluEntries 0, mayDisconnect 0, nextDigestEpoch 0, ENR eth2 nfd disconnect 0, fork digest disconnect peer 0, enrForkId 1 and bootnodeForkId 1 (both #2787 fork-digest export). Screened out occupied this run: attester slashing #2102/#2077/#1610, sync aggregate #1018/#1534, fork-choice head and proposer boost #1688/#1075, eth_createAccessList #1936/#1577, sync committee indices #1038, Unicode NFKD #1852/#2522, gossipsub parameters #1821, ommer validation #2743/#2296, trie proof verifier #2167, account proof #2156, sync committee period #1478/#950, devp2p capability negotiation #1455/#2189, engine newPayload version #1916, churn limits #2553/#2484, committee window #1084/#1766, keymanager remote keys (already in the queued keymanager delete/import result). The proof was written independently against the pinned EthLib checkout, reusing its disclosed read-back and digest-epoch lemmas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-enr-consensus-entries-disconnect-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-enr-consensus-entries-disconnect-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the five-key existence census at every fork, the Fulu-entry writing if and only if and its mismatch with existence before Fulu, the exact ordered key list, length, no-repetition and five-part success condition of the written pairs, the least next digest epoch and sentinel characterization with the digest-epoch census, the eth2 and nfd branch values, and the disconnect if and only if with symmetry, self-keeping and sharp boundary witnesses."
+  },
+  "limitations": "About the entry write set and the disconnect predicate only: it does not show that a record built from the pairs is signed or accepted by a peer, that the fork digest itself is computed correctly, that the attnets or syncnets bits name the right subnets, or that the custody group count is the node's true count. Writing cgc and nfd before Fulu once Fulu is scheduled is stated as the pinned rule, with its mismatch against entry existence at the writer fork; whether a pre-Fulu reader ignores or rejects those entries is a reader property not claimed here. The disconnect law is for the fork entries alone and says nothing about other reasons a node may drop a peer."
+}
