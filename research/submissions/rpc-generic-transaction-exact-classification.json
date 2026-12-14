@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib generic RPC transaction entry",
+  "claim": "For EthLib at the pinned revision, RpcGenericTransactionExact.result classifies exactly the top-level RPC transaction-object entry (genericTransaction, kind, namesFee, genericTransactionFields) shared by eth_call, eth_estimateGas and the calls of eth_simulateV1 -- the frontier API entry that decides which call request reaches execution, not a standalone helper. The schema is exactly the 18 fields type, nonce, to, from, gas, value, input, gasPrice, maxPriorityFeePerGas, maxFeePerGas, maxFeePerBlobGas, accessList, blobVersionedHashes, blobs, commitments, proofs, chainId and authorizationList (from, not sender, fills the sender). A non-object rejects as 'transaction: not an object'; any key outside the schema rejects as 'transaction: a field outside the schema' for every such object, even when null and masking field errors, while an object whose known fields are all null parses to the empty transaction -- the leniency beyond the schema, where only to may be null. Field errors surface in reader order: type before nonce before gas, and chainId before authorizationList. The type is one or two hex digits (0x5 and 0x05 alike) and is not range-checked: 0xff parses to type 255, and an explicit type is the kind verbatim. A non-array accessList rejects as 'accessList: not an array'; empty access, authorization and blob-hash lists parse as present (presence, not content, drives inference), as do empty blobs/proofs. Without a type, kind inference is exactly the priority authorizationList 4, blobVersionedHashes or maxFeePerBlobGas 3, maxFeePerGas or maxPriorityFeePerGas 2, accessList 1, else legacy 0, with exact iff characterizations of kind 4 (explicit 4, or inferred from an authorization list) and kind 0 (explicit 0, or no typed field present). namesFee holds exactly when gasPrice, maxFeePerGas or maxPriorityFeePerGas is present, and fails exactly when all three are absent; hence a blob fee cap alone infers kind 3 yet names no fee, while a gas price alone names a fee yet stays legacy.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query genericTransaction GenericTransaction namesFee genericTransactionFields): genericTransaction, namesFee and genericTransactionFields had 0 hits across the six track research artifacts/submissions and local proofs; GenericTransaction appears only as a parameter type in the adjacent rpc-create-access-list, rpc-estimate-gas, rpc-prepare-call and rpc-trace-call local proofs, which classify downstream call preparation/execution and do not classify this reader, its schema, kind inference or namesFee. This is the top-level API entry shared by eth_call, eth_estimateGas and eth_simulateV1 calls, not a standalone helper.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/GenericTransaction.lean EthLib/Execution/Rpc/Methods.lean EthLib/Execution/Rpc/Simulate.lean EthLib/Serialization/JsonRpc.lean",
+      "relationship": "Defines genericTransaction, genericTransactionFields, GenericTransaction.kind and GenericTransaction.namesFee at the pinned revision, read by eth_call/eth_estimateGas in Methods.lean and by simulate calls; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib top-level RPC API entry: generic transaction schema, null/unknown asymmetry, first-error order, kind inference and namesFee",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/GenericTransaction.lean",
+        "title": "EthLib generic transaction reader, kind and namesFee definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the call-request transaction schema and reader, kind inference and namesFee at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-generic-transaction-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-generic-transaction-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact generic-transaction classification for EthLib, including generic unknown-key masking and all-null leniency for every object, reader-order first errors, the unchecked explicit type byte, empty-list presence, kind priority with kind-4/legacy iff characterizations, and the namesFee/blob-fee/gas-price asymmetry, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned reader/kind/namesFee only; it does not prove downstream toTransaction/prepareCall bounds or rejection of explicit types above 4, simulateType/withDefaults defaults, access/authorization entry contents, or numeric uint values beyond the stated leading-zero and type-byte cases."
+}
