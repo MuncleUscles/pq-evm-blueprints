@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Builder bid and payload envelope share one domain: exact same-domain replay frontier for leanXMSS signatures (formal)",
+  "claim": "In EthLib@7e6e4b91 an execution payload bid and an execution payload envelope are both signed under DOMAIN_BEACON_BUILDER (0x0B), the one pair of builder messages with no domain-type separation and no bid case in the XmssDuty family. For honest leanXMSS signatures of a bid and an envelope at the same key and leaf, the theorem pins both signing roots exactly: the bid domain uses the fork version of the bid slot epoch, the envelope and verification domains use the fork version of the current state epoch, the first four bytes of both domains are the shared domain type, and the remaining bytes are the first 28 bytes of the respective fork data roots, so the domains agree if and only if their tails agree. The honest signing roots agree if and only if the bid and envelope object roots and the domains both agree, or the two SigningData collide under the SSZ root. The bid verification root agrees with the envelope root if and only if the object roots agree or the SigningData collide, with no domain condition, and it agrees with the honest bid root if and only if the two domains agree or the SigningData collide. When the object roots and the two fork versions agree, the two honest signatures are literally equal: one leanXMSS signature at one leaf serves both messages.",
+  "novelty": "Credited CL-A3 (ethlib5566-xmss-duty-domain-sep, PR #325) separates the six XmssDuty kinds by domain first byte, but XmssDuty has an envelope case only for a self-built payload and no bid case at all, so the bid/envelope pair is outside that separation. Credited CL-A4 (ethlib5566-external-payload-bid-pq) proves an external bid is accepted and keeps attestation reads; it states nothing about signing-root equality between bid and envelope. Open classifications of honest-builder bid production (#2076), bid validation (#2008), envelope entry (#1983) and SSZ bid/envelope layout (#2031) do not state a cross-message root dichotomy. New here is the exact frontier for the only same-domain builder pair: shared 0x0B prefix, tail-only domain equality, honest-root equality iff object roots and domains agree or SigningData collide, verification-root equality with no domain condition, and literal signature equality when object roots and fork versions agree.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged PR #325 / ethlib5566-xmss-duty-domain-sep (CL-A3): cross-duty leanXMSS SigningData domain separation over XmssDuty.SignedAt",
+      "relationship": "Separates the six duty kinds by domain byte. XmssDuty has no bid constructor and its envelope case requires a self-build, so the external-builder bid/envelope pair sharing DOMAIN_BEACON_BUILDER is not covered; that uncovered pair is the subject here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged ethlib5566-external-payload-bid-pq (CL-A4) and open PR #2076 honest-builder bid production classification",
+      "relationship": "Acceptance and production of external builder bids. Neither compares the bid signing root with the envelope signing root or states when one signature serves both; the root and signature dichotomies here are new."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1983 builder envelope entry classification and PR #2031 SSZ active fields census and bid envelope layout",
+      "relationship": "Entry-point and layout classifications for envelopes and bids. They do not relate the two signing domains, fork versions, or roots; the same-domain replay frontier here is distinct."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited pq-xmss-cold-recovery-duty-scheduling (PR #702) and pq-duty-leaf-indices-no-leaf-index-reused",
+      "relationship": "Leaf scheduling and non-reuse across the six duty types. A bid signature is not a duty in that family, so leaf reuse between a bid and an envelope is outside their guarantees; this bundle pins exactly when that reuse is a literal signature replay."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 EthLib/Consensus/HonestBuilder.lean getExecutionPayloadBidXmssSignature and getExecutionPayloadEnvelopeXmssSignature, EthLib/Consensus/Transition/Payload.lean builderSigningRoot, EthLib/Consensus/Signing.lean computeDomain and computeSigningRoot",
+      "relationship": "Pinned definitions used verbatim, including the bid-slot fork version for the honest bid root versus the current-epoch fork version for envelope and verification roots. Upstream proves no cross-message equality dichotomy; the theorem and proof here are new."
+    }
+  ],
+  "research_direction": "EIP-7732 builder messages: exact same-domain replay frontier between payload bid and payload envelope leanXMSS signatures",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Prior-art search 2026-12-14: refreshed full title scan of MuncleUscles/pq-evm-blueprints open PRs (1229) and closed PRs (1045, 562 merged) by keywords builder bid, payload bid, envelope, XmssDuty, beacon builder, builder domain, same-domain, cross-type; research branch submission slug scan (562 submissions) for bid/envelope/builder/xmss/duty/domain/signing; live bricks index queries (516 bricks) for builder bid envelope, XmssDuty, DOMAIN_BEACON_BUILDER, builderSigningRoot, executionPayloadBidSigningRoot. Closest items are CL-A3 #325, CL-A4, #702, #1983, #2031, #2076; none states the bid/envelope same-domain root or signature dichotomy."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/builder-bid-envelope-same-domain-replay-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/builder-bid-envelope-same-domain-replay-exact.json --lean. Locally the proof was compiled against EthLib@7e6e4b91 modules (126-module import closure of EthLib.Consensus.HonestBuilder built with Lean 4.36.0, lean --trust=0 exit 0) and #print axioms gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x66471FaABEd41bB26F63511F709c7C2d817CdF92",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection after open/merged PR, credited slug and bricks collision scans, theorem statement, complete Lean proof (zero self-defined definitions in the statement, four private helper theorems), local compilation against the pinned EthLib import closure, and submission packaging were performed by the contributor agent for wallet 0x66471FaABEd41bB26F63511F709c7C2d817CdF92."
+  },
+  "limitations": "The dichotomies are at the signing-root and honest-signature level for one state, one prover, one key and one leaf; they do not claim a bid and an envelope with equal object roots are reachable in a valid chain, and the collision disjuncts are exact logical alternatives, not exhibited collisions. Signature equality is proved for the honest prover.sign outputs; no injectivity of prover.sign is assumed, so equal signatures alone do not imply equal roots. The result is about the pinned EthLib model of EIP-7732, not about any deployed implementation."
+}
