@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact next-block fork and fee derivation for EthLib eth_feeHistory/eth_baseFee",
+  "claim": "For EthLib at the pinned revision, RpcNextBlockFeeForkExact.result classifies exactly the next-block derivation inside the top-level EL RPC methods eth_feeHistory and eth_baseFee (frontier: the last entries of both reported fee lists are the fees of the block after the newest block, so the fork gate, the blob schedule read point, and the per-transaction gas/tip pairing decide what fee market the API reports; the outer feeHistory window, percentile reader and JSON encoding are covered locally by rpc-fee-history and are not restated). forkAfter is exactly: the record's own fork when no fork is active at the next number and the given time, the active fork when it is at or after the record's fork, and the record's own fork when the active fork is earlier; hence the record's fork is always at most forkAfter. historyFork is forkAfter at the newest block's own timestamp and nextFork is forkAfter one second later, pinning the exact time each entry point reads. nextBaseFee is expectedBaseFeeAcross of the header exactly when London is at or before historyFork, and 0 otherwise. nextBlobBaseFee is 0 when Dencun is after historyFork, 0 when the record itself is before London, and otherwise exactly getBaseFeePerBlobGas of the chain blob schedule read at historyFork, the next block number and the newest timestamp, applied to expectedExcessBlobGas under that same schedule. blobGasRatio is exactly the pair of parentBlobGasUsed and the block environment's maxBlobGasPerBlock. gasUsedList is the zipWith subtraction of cumulative receipt gas against itself shifted by 0, with length exactly the receipt count; tips pairs each transaction's effective price minus the block base fee with that gas list, truncated to the shorter of transactions and receipts; sortedTips is its mergeSort by tip with the same length; rewards maps tipAt over the sorted tips at the total sorted gas, one entry per percentile.",
+  "novelty": "Anti-duplicate search on 2026-12-15 (novelty_index.py update, then query forkAfter historyFork nextFork nextBaseFee nextBlobBaseFee blobGasRatio gasUsedList sortedTips BlockRecord.nextBaseFee BlockRecord.forkAfter) across the six track research artifacts and submissions and local proofs: forkAfter, historyFork, nextBaseFee, nextBlobBaseFee, gasUsedList, sortedTips and BlockRecord.forkAfter each 0 hits. Adjacent disclosed: nextFork 1 local hit (cl-cross-fork-transition, a consensus-layer nextFork, disjoint); blobGasRatio and BlockRecord.nextBaseFee 1 local hit each (rpc-fee-history, which states only the appended feeHistory fields and the pre-London zero case, not the fork derivation, the live blob-fee equation, or the gas/tip lists); generic tokens tips/rewards hit unrelated frame-tip and consensus-reward records. No local proof mentions forkAfter/historyFork/nextBlobBaseFee.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Fees.lean",
+      "relationship": "Defines BlockRecord.forkAfter/nextFork/historyFork/nextBaseFee/nextBlobBaseFee/blobGasRatio and gasUsedList/tips/sortedTips/rewards at the pinned revision, with comments noting the history reads the next fork at the newest block's time; the present result is their exact classification, proved from the definitions without importing upstream Proofs."
+    }
+  ],
+  "research_direction": "EthLib EL RPC top-level fee entry: eth_feeHistory/eth_baseFee next-block fork, base/blob fee derivation, reward tip lists",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Fees.lean",
+        "title": "EthLib eth_feeHistory/eth_baseFee definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the next-block fork/fee derivation and per-transaction gas/tip lists at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-next-block-fee-fork-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-next-block-fee-fork-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact next-block fork/fee classification for EthLib EL RPC: all three forkAfter cases plus fork monotonicity, the exact timestamps historyFork and nextFork read, both nextBaseFee cases, all three nextBlobBaseFee cases including the live schedule/excess equation with its exact read point, the blobGasRatio pair, and the gasUsedList/tips/sortedTips/rewards equations with their exact lengths and truncation.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned derivation equations only: it does not classify ChainConfig.activeFork, expectedBaseFeeAcross, expectedExcessBlobGas, chainBlobSchedule or getBaseFeePerBlobGas internals, the feeHistory window/percentile/JSON surface (covered locally), or prove the reported next-block fees match a real child header when a fork or blob schedule activates by time after the newest block (the pinned time-reading choice is classified as defined)."
+}
