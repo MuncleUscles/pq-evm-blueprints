@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib debug raw getters: header, block, receipts and transaction",
+  "claim": "For EthLib at the pinned revision, RpcRawGettersExact.result classifies the top-level debug_getRawHeader, debug_getRawBlock, debug_getRawReceipts and debug_getRawTransaction entries (ChainView.rawHeader/rawBlock/rawReceipts/rawTransaction, EthLib/Execution/Rpc/Raw.lean) exactly. Every encoding failure collapses to BlockRecord.encodingError: code -32603, message 'Internal error: <what>: cannot be encoded', no data; every unknown object is ChainView.unknown: code -32001, message 'Resource not found: unknown <what>', no data. A record's raw header is the RLP Codec.encode of its header, its raw block is bodyItems (each typed transaction as the byte string of its EIP-2718 bytes) then the block encoding, and its raw receipts are the per-receipt encodeReceipt bytes in order, each stage collapsing any RLP failure to the one encoding error; successful receipt bytes have exactly the receipt count and no receipts give the empty list. The three block getters are ofBlock over the record getters: a resolution error propagates unchanged, an ok-none resolution gives unknown 'block' before any encoding, and a resolved record gives its raw encoding; hence each block getter's error is exactly a resolution error, unknown 'block', or its encoding error ('header', 'block' or 'receipt'), and its success is exactly a resolved record whose staged encoding succeeds. The raw transaction searches only the canonical blocks (findTransaction over canonical, first match): no match gives unknown 'transaction', a match gives encodeTransaction of that transaction with failure collapsed to the 'transaction' encoding error, so its error is exactly one of those two and its success exactly a canonical match whose encoding succeeds. No raw getter returns null or the 4444 pruned-history error.",
+  "novelty": "The assigned eth_blobBaseFee/eth_maxPriorityFeePerGas surface does not exist in EthLib at the pinned revision: grep of EthLib/ finds no ethBlobBaseFee/ethMaxPriorityFeePerGas definition and Rpc/Methods.lean serves neither method (nor eth_gasPrice), so both fall to method-not-found; novelty_index.py query ethBlobBaseFee ethMaxPriorityFeePerGas on 2026-12-14 also gave 0 hits. Per instructions the target switched to the uncovered top-level raw getters: novelty_index.py query rawHeader rawBlock rawTransaction rawReceipts encodingError gave 0 hits for each. Adjacent local records are disjoint: rpc-block-view-exact-classification covers blockJson/size (bodyItems only inside size), rpc-block-access-list-exact-classification the retained access-list getter, receipt-encoding-exact-classification encodeReceipt itself, frame-body-transaction-entry and tx-pool-ordering encodeTransaction at their surfaces, rpc-transaction-info the transaction object and hash search, and rpc-chain-view-resolve BlockParam resolution itself. The present result is the complementary raw-getter entry classification.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Raw.lean",
+      "relationship": "Defines BlockRecord.encodingError/rawHeader/rawBlock/rawReceipts and ChainView.unknown/ofBlock/rawHeader/rawBlock/rawReceipts/rawTransaction at the pinned revision; the present result is their exact classification, proved from the definitions."
+    }
+  ],
+  "research_direction": "EthLib top-level RPC API: debug raw getters, consensus encodings, unknown/encoding error staging",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Raw.lean",
+        "title": "EthLib debug raw getter definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the raw header/block/receipts/transaction getters and their error values at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-raw-getters-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-raw-getters-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact raw-getter classification for EthLib: the -32603/-32001 error tables with exact messages, collapsed encoding failures, receipt-count preservation, the ofBlock resolution/unknown/encoding trichotomy for the three block getters, and the canonical-only raw-transaction success and error classification, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned raw getters and their named staging definitions only: BlockParam resolution branches, the RLP Codec/bodyItems/encodeReceipt/encodeTransaction encoders, the transaction-hash predicate and JSON-RPC parameter decoding in Methods dispatch are taken at their staged positions and not reclassified; it does not prove the encodings decode back or match an external client's bytes."
+}
