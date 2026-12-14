@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EthLib balance after withdrawals: first-error order, exact payloads and value of getBalanceAfterWithdrawals",
+  "claim": "Theorem `BalanceAfterWithdrawalsExact.result` (imports EthLib.Consensus.Proofs.Transition.Withdrawals; no dependencies; no definitions of this bundle in its statement) over ethereum/EthLib@7e6e4b91 (pq), for every preset, fork, state, validator index and array of withdrawals. Let W = withdrawnFrom withdrawals index, the sum on natural numbers of the amounts of the withdrawals that name the validator. (1) A validator without a balance entry fails first, with indexOutOfRange index. (2) Otherwise, with balance b, 2^64 <= W fails with arith overflow: the checked running sum overflows exactly when the total does, whatever the order of the withdrawals and wherever the large amounts sit. (3) Otherwise b < W fails with arith (underflow b W). (4) Otherwise the result is ok (b - W). So the read succeeds exactly when the balance entry exists and W <= b, its errors come in this order with these payloads, and it depends on the withdrawals only through W: other validators' withdrawals and the order are irrelevant. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "getBalanceAfterWithdrawals is the balance read inside the Electra pending partial withdrawals and the validators sweep of getExpectedWithdrawals, but credited work uses it only under success: #1041 (eip7002-pending-partial-exit-settlement) takes getBalanceAfterWithdrawals = ok balance as a hypothesis and states its no-payment component as conditional on the read succeeding. EthLib@7e6e4b91 proves only the direction from success, getBalanceAfterWithdrawals_ok (an ok result plus withdrawnFrom equals the balance), and the payment lemmas in WithdrawalAmounts assume an ok read. It states no condition for success, no error condition, no error order and no payloads. The new content is the exact law: first-error order (missing entry, then running-sum overflow, then underflow) with exact payloads, the proof that the running-sum overflow is order-independent and fires exactly at total W >= 2^64, and the closed value b - W. Open PRs searched ('getBalanceAfterWithdrawals', 'balance after withdrawals', 'withdrawnFrom', 'partial withdrawal balance', 'withdrawal sum underflow'): none characterizes this accessor.",
+  "limitations": "(1) The result characterizes one accessor; no claim about getPendingPartialWithdrawals, the validators sweep or processWithdrawals beyond what follows by substitution. (2) The conditions are stated for arbitrary states and withdrawal arrays, including sums of 2^64 or more and sums above the balance that a valid chain may not reach; they are characterized rather than assumed away. (3) W is the upstream withdrawnFrom, a sum on natural numbers; the error payload carries its 64-bit form, which equals W in that case. (4) No claim about later EthLib revisions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+      "relationship": "Definition of getBalanceAfterWithdrawals, the function characterized here, and of its callers getPendingPartialWithdrawals and getValidatorsSweepWithdrawals."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+      "relationship": "withdrawnFrom (used in the statement) and getBalanceAfterWithdrawals_ok, which gives the balance relation of a successful read only; no success condition, error law or order."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/WithdrawalAmounts.lean",
+      "relationship": "Payment lemmas for pending partial and sweep withdrawals that assume getBalanceAfterWithdrawals = ok."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1041",
+      "relationship": "Credited EIP-7002 settlement result that takes getBalanceAfterWithdrawals = ok as a hypothesis and is conditional on the read succeeding."
+    }
+  ],
+  "research_direction": "Exact success, error and regime taxonomies for EthLib consensus accessors",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "title": "EthLib withdrawals transition (pinned fork)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+        "relationship": "getBalanceAfterWithdrawals, the definition this result is stated over.",
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91 (CC0-1.0); definition file read for this submission."
+      },
+      {
+        "title": "EthLib withdrawals proofs (pinned fork)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+        "relationship": "withdrawnFrom and getBalanceAfterWithdrawals_ok, the success-only fact this result makes exact.",
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91 (CC0-1.0); proof file read for this submission."
+      }
+    ],
+    "discovery_basis": "Searched the 551 credited submissions and artifacts on research for getBalanceAfterWithdrawals (1 artifact, assuming success), every use in the pinned EthLib proofs (all from an ok read), and open PRs with five phrasings. Search limited to the six track repositories and EthLib@7e6e4b91."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/balance-after-withdrawals-exact.json",
+    "reproduce": "pnp check research/submissions/balance-after-withdrawals-exact.json --lean (Policy v7). Local: scripts/verify_full_lean.py at a99d0004 with the ba418ed1 image passes (production_verified, axioms propext, Classical.choice, Quot.sound)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent stated and proved the first-error order, the order-independent overflow law and the value, and machine-checked the bundle with the official verifier. EthLib definitions and lemmas come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  }
+}
