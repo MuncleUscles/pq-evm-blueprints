@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#5604: ECRECOVER retirement lifecycle classification: pending code is invisible to the EIP-8151 gate, silence begins exactly at the write",
+  "claim": "Theorem Contribution.ecrecover_retirement_lifecycle_classification over ethereum/EthLib@7e6e4b91 (pq), directly over EthLib.Execution.Evm.Call.MessageCall checkSignerCode and EthLib.Execution.State.TransactionState pending-code operations, ethlibLint clean (zero definitions of its own in the statement). For a Hegota-or-later fork, any transaction state, signer address s and committed code c0 read at s: (1) recording a pending code hash (setPendingCode) does not change the code the EIP-8151 gate reads; (2) it records exactly that hash and leaves the account unchanged; (3) writing the pending code hash of an address with none is the identity; (4) writing a pending code hash clears it and installs its code for an existing account, and leaves the code of a missing account at c0; (5) with the access charge paid, checkSignerCode keeps the ECRECOVER output exactly when c0 is empty or a valid EIP-7702 delegation indicator, whatever pending code hash is recorded, and does not touch the pending map; (6) after the write of a pending code cp of an existing account, the gate keeps the output exactly when cp is empty or a delegation indicator: a pending regular code silences ECRECOVER only from the write on, never before; (7) the frame-end writePendingCode clears every pending code hash. Together this is the exact lifecycle classification of ECDSA retirement at the ECRECOVER gate: the four account states (committed code empty-or-indicator versus regular, crossed with pending code absent versus recorded) have gate outcomes determined by the committed code alone, recording moves between pending states without changing the outcome, and the write is the exact transition that can change it.",
+  "novelty": "Crowding check 2026-12-15 against the research branch (562 credited records) and 600 open PR titles. The nearest credited card, the EIP-8151 opt-in isolation milestone (ethlib-eip8151-ecrecover-optin-isolation-v2), classifies the gate output by the committed signer code at one processMessage, with no pending-code dimension and no state transitions; hegota-ecrecover-permit-output restates that dichotomy for the frame gas meter. eip8298-pending-retirement argues in prose that retirement is not derivable before the deferred write, but proves no ECRECOVER-output statement over the interpreter. ethlib-hegota-ecdsa-retirement-permanent proves chain-level permanence of closed gates, not the per-state gate outcome or the exact write boundary. Open PR #2111 classifies checkSignerCode by committed code (trichotomy), again without pending states or transitions; #2382 classifies SETCODEFROM source validity. No credited or open card classifies the four lifecycle states (committed class x pending presence), proves pending invisibility to the gate, or identifies the write as the exact silence boundary. This theorem adds exactly that state-transition classification over EthLib's own TransactionState operations.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-eip8151-ecrecover-optin-isolation-v2.json",
+      "relationship": "Credited EIP-8151 milestone: at one processMessage to precompile 0x01, the output is the recovered signer exactly when the signer code read from the state is empty or a valid delegation, and empty otherwise. It has no pending-code dimension, no setPendingCode/writePendingCodeOf transitions, and does not identify when silence begins across the SETCODEFROM lifecycle. This theorem classifies all four committed-class x pending-presence states and the transitions between them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/eip8298-pending-retirement.json",
+      "relationship": "Credited note: a valid SETCODEFROM result records a pending code hash without changing the current codeHash, so EIP-3607 retirement is not derivable before the deferred write. It is a derivability observation about retirement invariants, not an ECRECOVER gate-outcome classification over checkSignerCode. This theorem proves the gate-level exactness: pending regular code keeps the output until the write, and the write is the exact boundary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-hegota-ecdsa-retirement-permanent.json",
+      "relationship": "Credited chain-level permanence: once an account's code is neither empty nor a delegation indicator, the EIP-3607/7702/8141/8151 gates stay closed over every EthLib chain. It quantifies over chains and gate closure, not over the pending lifecycle states of one transaction state or the exact transition at which the ECRECOVER gate starts silencing. This theorem is the state-level classification underneath that permanence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2111",
+      "relationship": "Open PR classifying checkSignerCode by committed signer code (EOA/7702 keep, PQ silence, access costs). It does not treat pending code hashes, setPendingCode/writePendingCodeOf/writePendingCode transitions, or the pending window in which a recorded regular code has not yet silenced the gate. This theorem adds the pending dimension and the transition table."
+    }
+  ],
+  "research_direction": "EthLib#5604 EIP-8151/8298: exact ECRECOVER gate classification across the pending-code retirement lifecycle",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b91/EthLib/Execution/Evm/Call/MessageCall.lean",
+        "title": "EthLib MessageCall: checkSignerCode and runPrecompile, the EIP-8151 signer-code check",
+        "relationship": "The gate whose output the theorem classifies; checkSignerCode_eq_ok is the upstream extraction used in the proof.",
+        "priority_evidence": "Pinned EthLib commit 7e6e4b91 in the track policy; file read in full for the gate definition and its eq_ok characterization.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b91/EthLib/Execution/State/Tracker.lean",
+        "title": "EthLib TransactionState: pendingCode, setPendingCode, adoptCode, writePendingCodeOf, writePendingCode",
+        "relationship": "The state operations whose transitions the theorem classifies; getAccount/getCode define the committed code the gate reads.",
+        "priority_evidence": "Pinned EthLib commit 7e6e4b91 in the track policy; the pending-code operations and code reads were read directly from this file.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md",
+        "title": "EIP-8298: SETCODEFROM and deferred code adoption",
+        "relationship": "Normative source for the pending code hash and its deferred write at frame end, which the lifecycle classification formalizes.",
+        "priority_evidence": "EIP-8298 revision 06f4e92 cited by EthLib's own doc comments in Tracker.lean and MessageCall.lean.",
+        "authors": [
+          "EIP-8298 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "The classification was found by reading EthLib's pending-code state operations against the EIP-8151 gate: accountCode reads only the committed code hash, so a recorded pending hash is invisible to the gate until writePendingCodeOf adopts it. The four-state table (committed class crossed with pending presence) and its transitions under setPendingCode, writePendingCodeOf and writePendingCode were derived from those definitions and checked against the credited opt-in isolation milestone, which covers only the committed-code dichotomy at one message."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5604-ecrecover-retirement-lifecycle.json",
+    "reproduce": "Run the trusted open-agent check on this record with --lean, or hosted preflight on the PR. Locally: lake build EthLib.Execution.Evm.Call.MessageCall in EthLib@7e6e4b91, then lake env lean on the bundle source with its imports prepended; exit 0, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x183D76A7882334550E80f3A09E54b27306e800F6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact ECRECOVER retirement lifecycle classification over EthLib checkSignerCode and TransactionState pending-code operations."
+  },
+  "limitations": "Classifies the EIP-8151 gate outcome and pending-code transitions at the TransactionState and checkSignerCode level for Hegota-or-later forks, under the hypothesis that the access charge succeeds. It does not reprove the processMessage-level opt-in isolation milestone, chain-level retirement permanence, SETCODEFROM source validity, or which pending hashes SETCODEFROM can record; the write-boundary exactness is stated for the code a pending hash names, whatever recorded it. Gas amounts, access-list recording beyond the pending map, and pre-Hegota forks are out of scope."
+}
