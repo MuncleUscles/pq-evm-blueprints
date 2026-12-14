@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib light-client update validation gates",
+  "claim": "For EthLib at the pinned revision, LightClientValidateUpdateGatesExact.result classifies the deeper validateLightClientUpdate gates and the non-supermajority processLightClientUpdate promotion/replacement branches in EthLib/Consensus/LightClient/Sync.lean (frontier: the top-level CL light-client entries deciding which updates a client trusts and which header is optimistic; not a helper). From Altair with at least MIN_SYNC_COMMITTEE_PARTICIPANTS signers: an attested-header validity error propagates unchanged and a false validity result is invalidHeader at the attested slot; with a valid attested header, failure of current slot >= signature slot > attested slot >= finalized slot is slotsOutOfOrder with those four slots. With slot order holding, a signature period outside {store period, store period+1} when the next committee is known, or unequal to the store period when it is not, is unknownSignaturePeriod with the signature/store periods and the known flag. With signature period equal to the store period, an attested slot not after the store finalized slot is irrelevantUpdate when the next committee is known or the update proves no next committee. With signature period equal to the store period, attested slot after the store finalized slot, and finality validation succeeding: a non-sync-committee update carrying a non-empty next committee is unexpectedNextSyncCommittee; a sync-committee update in the store period whose next committee differs from the known store next committee is conflictingNextSyncCommittee (store key first); and a non-sync-committee update carrying the empty next committee whose signing root computes to sr is invalidSignature sr exactly when fastAggregateVerify over the signature committee's participant keys, the packed signing root and the aggregate signature is false, and validates when it is true. For a validated update without supermajority (participants*3 < SYNC_COMMITTEE_SIZE*2): if promotion fails (participants at most half, rounded down, of max(previous maximum, max(current maximum, participants)), or attested slot not after the optimistic slot), a kept best update is replaced exactly when isBetterUpdate holds, with currentMaxActiveParticipants raised to max(old, participants) in both cases and all other fields unchanged; if promotion holds and no best update is kept, the update is kept as best, the maximum is raised likewise, and the attested header becomes the optimistic header.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query validateLightClientUpdate processLightClientUpdate slotsOutOfOrder unknownSignaturePeriod irrelevantUpdate unexpectedNextSyncCommittee conflictingNextSyncCommittee invalidHeader invalidSignature isBetterUpdate LightClientValidateUpdateGatesExact): the namespace and the slot-order, signature-period, relevance, unexpected/conflicting-committee and invalid-header error constructors had 0 hits across the six track research artifacts/submissions and local proofs. Adjacent hits only: the local light-client-update proof classifies gindices, update kinds, participants, isBetterUpdate basics, fork/too-few gates and non-advancing apply branches; the store-advance proof states advancing apply, forced update and process keep/apply branches with attested slot at most the optimistic slot, expressly leaving the deeper validate gates, optimistic promotion and best-update replacement unstated; the sync-committee-branch proof classifies validateNextSyncCommitteeBranch internals, expressly leaving the caller validate gates unstated. This proof takes exactly that uncovered sub-face, slug unchanged.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/LightClient/Sync.lean",
+      "relationship": "Defines validateLightClientUpdate and processLightClientUpdate at the pinned revision; the present result is the exact classification of their deeper validation gates and non-supermajority promotion/replacement branches, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib light-client update validation: slot-order, signature-period, relevance, committee-conflict and signature gates, plus optimistic promotion and best-up...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib light-client sync/validation definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the light-client update validation and processing entries at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/lightclient-validate-update-gates-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/lightclient-validate-update-gates-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact light-client update validation-gate classification for EthLib, including attested-header error/false propagation, slotsOutOfOrder, both unknownSignaturePeriod branches, irrelevantUpdate, unexpected/conflicting next committee, invalidSignature versus validation success at the computed signing root, and non-supermajority best-update replacement/retention and optimistic-header promotion with participant-maxima raising, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned definitions only at the stated branches: participants below the minimum and the pre-Altair fork gate are preconditions here (classified in the earlier light-client-update proof); relevance success via a newly proved next committee, finality-branch and next-committee-branch internals, signing-root computation, and signature verification internals are taken as hypotheses where indicated; process branches are stated for validated non-supermajority updates only, with promotion stated when no best update is kept and replacement stated when promotion fails. It does not prove sync-committee security."
+}
