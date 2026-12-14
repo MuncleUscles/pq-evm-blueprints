@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-8141 frame gas meter pool-separation classification for EthLib",
+  "claim": "For EthLib at the pinned revision, FrameGasMeterPoolExact.result classifies FrameGasMeter, the meter executeFrame runs every frame of an EIP-8141 frame transaction with, exactly (frontier: frame gas/fee conservation, because a successful frame's receipt state gas is its state limit minus the pool left in this meter, refills return to the paying frame's pool, and halt/revert pool restoration decides what settlement later charges; not the EIP-8037 StateGasMeter reservoir/spill lifecycle, FRAMEPARAM live gas, state-gas owner attribution, child-frame incorporation or step charges covered locally). Start grants execution gas and pool with the pool as baseline, gas held is gasLeft, reservoir is the pool and net state gas used is baseline minus pool. An execution charge fails exactly with outOfGas past gasLeft and otherwise lowers only gasLeft, leaving reservoir and net state gas used unchanged; a state charge fails exactly with outOfGas past the pool and otherwise lowers only the pool, leaving gasLeft unchanged, raising net state gas used by exactly the amount, and a refill of the same amount restores the meter exactly. A refill credits only the pool and lowers net state gas used by exactly its amount. Exhaust zeroes gasLeft and restores the pool to baseline, rollback restores the pool to baseline (both net state gas used zero), drain empties the pool, credit and absorb add both budgets with absorb keeping the caller's baseline whatever the child outcome, and commit moves the baseline to the pool so a later rollback keeps the state gas paid.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query FrameGasMeter FrameGasMeter.chargeState LawfulGasMeter; also settleFrameGas, frameDisbursement, applyRefunds, frameFees and attemptApproval, which are heavily covered upstream and were avoided) across the six track research artifacts and submissions and local proofs: FrameGasMeter has 41 hits and LawfulGasMeter 28, all using the meter inside larger frame-execution invariants or the upstream lawful-meter laws, and FrameGasMeter.chargeState only 3 hits; none states the exact two-pool separation equations proved here (charge touching only gasLeft, chargeState only pool, refill exactly inverting a state charge, exhaust/rollback/commit baseline discipline, absorb keeping the caller baseline). Local state-gas-meter-lifecycle classifies the distinct EIP-8037 StateGasMeter where state charges spill into execution gas; frame-param-live-gas, frame-state-gas-owner-attribution, child-frame-incorporation and evm-step-charges cover disjoint surfaces, and their limitations exclude receipt/settlement pool accounting.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Evm/Machine/FrameGas.lean",
+      "relationship": "Machine/FrameGas.lean defines FrameGasMeter and its GasMeter instance (EIP-8141 frame gas pools: each frame its own two budgets, execution gas never pays for state gas) at the pinned revision; executeFrame in EthLib/Execution/Transactions/FrameProcess.lean runs frames with this meter and reads the pool left for the receipt state gas; the present result is its exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EIP-8141 frame execution: two-pool gas meter separation, refill inversion, baseline rollback/commit, absorb conservation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Machine/FrameGas.lean",
+        "title": "EthLib EIP-8141 frame gas meter definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines FrameGasMeter and its GasMeter instance at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-gas-meter-pool-separation-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/frame-gas-meter-pool-separation-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact EIP-8141 frame gas meter pool-separation classification for EthLib: start/projection equations, exact outOfGas boundaries and single-budget effects of execution and state charges, refill crediting only the pool, lowering net state gas used exactly and exactly inverting a state charge, exhaust/rollback restoring the pool to baseline with zero net state gas used, drain, credit and absorb adding both budgets with absorb keeping the caller baseline for either outcome, and commit-then-rollback keeping state gas paid.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned FrameGasMeter operations only: it does not classify which instructions charge state gas or their prices, SSTORE/account-creation refill triggers or owner attribution, receipt assembly, applyRefunds, settleFrameGas/frameDisbursement fee splitting, or prove reachable meters satisfy pool-at-most-baseline bounds beyond the equations stated."
+}
