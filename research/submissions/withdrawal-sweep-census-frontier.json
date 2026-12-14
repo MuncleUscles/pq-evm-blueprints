@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Withdrawal-sweep census over pinned EthLib getExpectedWithdrawals: 16 per payload, full min(n,16384) window or exactly full",
+  "claim": "Over the pinned EthLib definition EthLib.Consensus.getExpectedWithdrawals at the mainnet preset values MAX_WITHDRAWALS_PER_PAYLOAD = 16, MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP = 16384 and MAX_BUILDERS_PER_WITHDRAWALS_SWEEP = 16384, for every fork from Capella, state and successful expected-withdrawals computation: the payload carries at most 16 withdrawals; the validator sweep visits at most min(n,16384) validators (n the registry size), and it visits fewer than min(n,16384) only when the payload is exactly full at 16, so a payload with fewer than 16 withdrawals certifies that the whole sweep window was visited -- the queued builder, queued partial and builder-sweep stages before it together take at most 15 places, reserving at least one place for the validator sweep. The processed counts are exact stage censuses: at most 15 queued builder withdrawals are read (and never more than the queue), the builder sweep visits at most min(m,16384) builders (m the builder registry size) and stops short of its window only once at least 15 places are taken, the queued partial withdrawals read never exceed the partial queue, and the builder and builder-sweep counts are exactly 0 before Gloas and the partial count exactly 0 before Electra. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Screening on 2026-12-14: GitHub open-PR search in MuncleUscles/pq-evm-blueprints returned 0 open PRs for getValidatorsSweepWithdrawals, 0 for MAX_WITHDRAWALS_PER_PAYLOAD, 0 for processedSweepWithdrawalsCount and 0 for ExpectedWithdrawals; pnp bricks on pq-evm-blueprints matched 0 credited records for getExpectedWithdrawals, processedSweepWithdrawalsCount and 'withdrawal sweep'. EthLib@7e6e4b91 itself proves only that the expected withdrawals number at most MAX_WITHDRAWALS_PER_PAYLOAD with consecutive indices (getExpectedWithdrawals_size/run); its loop lemmas discard the processed counts, so no credited, open or upstream result states how many validators or builders a sweep actually visits, when a sweep may stop short of its window, or the reserved-place consequence. Adjacent open PR #2045 (withdrawal-sweep-rounds-exact) is an abstract round census at 16 per payload and does not characterize the pinned getExpectedWithdrawals stages or their processed counts; adjacent open PR #2015 characterizes the balance read getBalanceAfterWithdrawals inside the sweep, not the sweep census; credited pr-716 (processWithdrawals normal form) matches nextSweepStart as an upstream symbol but states the block-level ok/error law, not the per-stage visit census proved here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+      "relationship": "Pinned definitions of getExpectedWithdrawals and its four stages (queued builder withdrawals, queued partial withdrawals, builder sweep, validator sweep), each pre-sweep stage capped at MAX_WITHDRAWALS_PER_PAYLOAD - 1; no processed-count census is stated in that module."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+      "relationship": "Upstream proofs give the payload size bound and consecutive indices (getExpectedWithdrawals_size/run) and the loop invariants LoopRun, discarding processed counts; this submission adds the exact visit census, early-stop frontier and reserved-place consequence on top of those pinned definitions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Preset.lean",
+      "relationship": "Mainnet preset values MAX_WITHDRAWALS_PER_PAYLOAD = 2^4, MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP = 2^14 and MAX_BUILDERS_PER_WITHDRAWALS_SWEEP = 2^14 used as hypotheses."
+    }
+  ],
+  "research_direction": "Exact withdrawal-sweep visit census and reserved-place frontier over pinned EthLib expected withdrawals",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+        "title": "EthLib Consensus.Transition.Withdrawals (pinned)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines getExpectedWithdrawals and the four stage loops whose processed counts, windows and early-stop behaviour are characterized here at mainnet preset values.",
+        "priority_evidence": "Definitions are pinned upstream EthLib@7e6e4b91; the census frontier statement and its Lean proof are formalized here for this track."
+      }
+    ],
+    "discovery_basis": "Merit screening on 2026-12-14 for pinned-definition laws with sharp frontiers and deployment consequences: the withdrawal sweep is the mechanism that drains exited and excess balances, its 16-per-payload cap and 16384-validator window set withdrawal latency, and the processed counts drive queue truncation and cursor advancement in applyExpectedWithdrawals, yet no credited or open work found states the visit census. Proof establishes a processed-count invariant for each of the four pinned stage loops by induction (visits bounded by the window or queue, early stop only at the stage limit, stage size never passing the limit), then composes the stages in pinned order, with no credited-bundle dependencies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/withdrawal-sweep-census-frontier.json",
+    "reproduce": "Run pnp check research/submissions/withdrawal-sweep-census-frontier.json --lean on the pinned Policy v7 verifier; headline theorem WithdrawalSweepFrontier.result. Locally verified with Lean 4.36.0 against a faithful scratch replica of the pinned definitions (no local EthLib build): exit code 0, no warnings, zero sorry/native_decide/bv_decide, #print axioms gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE28f1aCFBe0511Ba6fC597cf8001bFd0c43b8A90",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Authored by an AI agent (Muse Spark via Muse) run by the PR author (contributor of record and credit recipient). Statement, proof, novelty search and local Lean verification were produced by the agent; pinned EthLib definitions are cited by import only."
+  },
+  "limitations": "Mainnet preset values are hypotheses (16 withdrawals per payload, 16384-validator and 16384-builder sweep windows); the census bounds visits and processed counts, not which validators are paid or the amounts, and the partial-withdrawal stage contribution cap is used internally for the reserved-place bound rather than stated as a separate observable. Local verification used a scratch replica of the pinned stage loops, stage functions and getExpectedWithdrawals composition (same bind structure, stop conditions, limits and composition order; state/validator/builder/credential reads stubbed, Preset reduced to the fields read, Fork reduced to its order at shapella/pectra/glamsterdam) because no local EthLib build is available; the submitted artifact imports the real EthLib.Consensus.Proofs.Transition.Withdrawals module for the hosted checker."
+}
