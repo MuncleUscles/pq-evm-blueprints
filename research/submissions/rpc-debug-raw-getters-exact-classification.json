@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib debug_getRawHeader/debug_getRawBlock/debug_getRawReceipts/debug_getRawTransaction top-level entries",
+  "claim": "For EthLib at the pinned revision, RpcDebugRawGettersExact.result classifies the top-level debug_getRawHeader, debug_getRawBlock, debug_getRawReceipts and debug_getRawTransaction entries (EthLib/Execution/Rpc/Raw.lean, dispatched in Methods.lean) exactly. The encoding error is code -32603 'Internal error: <what>: cannot be encoded' and the unknown error code -32001 'Resource not found: unknown <what>'. At a block record, the raw header is the RLP Codec.encode of its header with any failure masked as the header encoding error; the raw block succeeds exactly when bodyItems of the block and the encoding of those items both succeed, returning that encoding; the raw receipts are the per-receipt encodeReceipt results in receipt order with failures masked as the receipt encoding error, and a successful list has exactly as many entries as the record has receipts; every record-level failure is exactly its object's encoding error (header, block or receipt). At the chain view, the three block getters are ofBlock of the record getters: a resolve error passes through unchanged and first, a resolve-ok-none block answers the unknown-block -32001 error (never null), a resolved record answers exactly its raw header/block/receipts, and every failure of each getter is exactly one of those three stages in that order. The raw transaction answers unknown-transaction -32001 when the canonical findTransaction lookup finds none, and otherwise the found transaction's encodeTransaction bytes with any failure masked as the transaction encoding error; those are its only two failures. Dispatch of each of the four methods takes exactly one parameter: no parameter is invalid-params 'missing parameter', two or more is invalid-params 'the method takes one parameter', and one parameter is read by blockNumberOrTag (header/block), blockNumberOrTagOrHash (receipts) or the transaction-hash reader, the getter's bytes answering as dataJson and the receipts as a listJson of dataJson.",
+  "novelty": "Assigned txpool_status/txpool_content/txpool_inspect surface does not exist in EthLib at the pinned revision: grep of EthLib/EthLib finds only txPoolErrors (Errors.lean/Submit.lean), no txpool RPC entry, so the slug was renamed to this uncovered top-level RPC surface. Anti-duplicate search on 2026-12-14 (novelty_index.py query rawHeader rawBlock rawTransaction rawReceipts) found 0 hits for each; debug_getRawBlock had 1 hit, rpc-methods-dispatch-exact-classification, which only pins the name in the 39-method served table and generic arity/serve behaviour. Adjacent local records are disjoint: rpc-block-view-exact-classification classifies eth_getBlockByHash/ByNumber blockJson (using rawBlock internally only for the size error), rpc-block-access-list-exact-classification the distinct raw block-access-list getter, rpc-transaction-info-exact-classification the findTransaction lookup itself, and tx-pool-admission/tx-pool-check-transaction pool admission/checking, not any txpool RPC. EthLib's own Proofs/Rpc/Raw.lean proves validity-dependent success/hash/receipts-root facts, not this error-stage and dispatch classification.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Raw.lean and EthLib/Execution/Rpc/Methods.lean",
+      "relationship": "Defines BlockRecord/ChainView rawHeader, rawBlock, rawReceipts, rawTransaction, encodingError, unknown and ofBlock, and routes the four debug_getRaw* methods to them at the pinned revision; the present result is their exact classification, proved from the definitions."
+    }
+  ],
+  "research_direction": "EthLib top-level RPC API: debug raw getters, unknown-versus-encoding error stages, resolve passthrough and one-parameter dispatch",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Raw.lean",
+        "title": "EthLib debug raw getter definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the raw header/block/receipts/transaction getters and their unknown and encoding errors at the pinned revision; Methods.lean in the same directory dispatches the four debug_getRaw* methods to them.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-debug-raw-getters-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-debug-raw-getters-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact debug raw-getter classification: -32603 encoding and -32001 unknown error codes/messages, record raw header equation, raw block success iff bodyItems and item encoding succeed, raw receipts order/count with masked failures, resolve-error/unknown-block/record three-stage failure trichotomy for the three block getters with no null answer, unknown-transaction versus transaction-encoding failures, and the exact one-parameter dispatch equations with missing/extra-parameter invalid-params errors for all four methods.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned raw getters and their dispatch equations only: BlockParam resolution, the canonical transaction lookup, bodyItems, and the RLP/receipt/transaction encoders are taken at their staged positions, not classified. It does not prove that a valid view's raw bytes hash to the stored block/transaction hash, that receipts match a receipts root, or JSON text serialization; nor does it cover any txpool RPC, which EthLib does not define."
+}
