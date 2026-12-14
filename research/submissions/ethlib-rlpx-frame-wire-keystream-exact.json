@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "RLPx frame wire exact: 48-to-63-byte overhead, 2^24 size cap, and egress/ingress share one keystream",
+  "claim": "Proves rlpx_frame_wire_and_keystream_exact over EthLib@7e6e4b91, the exact wire law of RLPx framing (EthLib.Networking.Rlpx.Frame) and the keystream identity of its two directions. Padding rounds the data size up to a multiple of 16, adding exactly (16 - n % 16) % 16 bytes, adding nothing exactly when 16 divides the size, and paddedSize (n + 16) = paddedSize n + 16. The header is exactly 16 bytes and carries the size in its first 3 bytes, so the size read back is the size modulo 16777216 = 2^24 and headers of sizes in one residue class modulo 2^24 are equal. Writing a frame fails exactly at 16777216 data bytes or more, with the exact tooLarge error carrying the size; below that bound the wire frame is exactly 48 + paddedSize size bytes (16-byte header ciphertext, 16-byte header MAC, padded ciphertext, 16-byte frame MAC), so the overhead over the data is between 48 and 63 bytes and is 48 exactly when 16 divides the size. The counter advances by one header block plus one block per padded 16 bytes, both keys are unchanged, and the reader in step with the writer reads the data back, ends in the writer's state and leaves trailing bytes. The bounds are sharp: empty data gives exactly 48 wire bytes, 1-byte and 16-byte data both give exactly 64 wire bytes (overheads 63 and 48), 16777215-byte data still writes to exactly 16777264 wire bytes, and 16777216-byte data is rejected. Reading at an offset with fewer than 32 bytes left fails with the exact tooShort 32 left error before any MAC is checked, and a header MAC mismatch is reported before the body length is checked, so it masks a truncated body. The four frame errors carry codes 201, 202, 203 and 204. Finally the sending and receiving directions built from one set of secrets share the same AES key, the same zero counter block and the same MAC key, differing only in the MAC state: the cipher stream of the two directions is the same function on every input, so whoever knows the plaintext of one direction at a position can decrypt the other direction at that position, and the two direction states are equal exactly when their MAC states are equal.",
+  "novelty": "Closest credited or in-flight work: open PR #1720 (exact classification of the EthLib RLPx ECIES handshake, the auth/ack packets and secret derivation above framing), open PR #1849 (devp2p session phase error precedence) and open PR #2123 (devp2p eth session dispatch and outbound gate), plus the queued eth protocol message census (message IDs inside frames, not the frame wire format). None of these states the RLPx frame wire law: the exact 48 + paddedSize size wire length with the 48-to-63 overhead spectrum and its 48-iff-16-divides threshold, the 2^24 write cap with sharp 16777215/16777216 boundary, the header size read back modulo 2^24, the tooShort-before-MAC and header-MAC-before-body-length read precedence, or the egress/ingress keystream identity. EthLib's own Proofs.Rlpx.Frame proves the reader/writer round trip, header size and size read back below 2^24; the round-trip clause here packages that library lemma and is not claimed as new. The exact new step is the wire-size/overhead spectrum, the cap and precedence classification, and the defect witness that both directions of a connection run the identical AES-CTR keystream from the zero counter, so the two directions are cryptographically the same stream and differ only in MAC state.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1720 (exact classification of EthLib RLPx ECIES handshake, in flight)",
+      "relationship": "Classifies the ECIES auth/ack handshake that derives the session secrets. It does not state the frame wire length, padding spectrum, 2^24 cap, read precedence, or that egress and ingress share one keystream."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1849 (exact devp2p session phase error precedence, in flight) and PR #2123 (devp2p eth session dispatch, in flight)",
+      "relationship": "Classify session phases and eth message dispatch above the transport. Neither states the RLPx frame format or the direction keystream identity."
+    },
+    {
+      "reference": "Queued ethlib-eth-protocol-message-census-exact (devp2p eth/68-72 message table census, in flight)",
+      "relationship": "Counts assigned eth message IDs carried inside frames. It does not state frame padding, wire size, size cap or MAC precedence."
+    },
+    {
+      "reference": "EthLib.Networking.Proofs.Rlpx.Frame",
+      "relationship": "Library lemmas used: size_crypt, size_header, size_macBytes, le_paddedSize and readFrame_writeFrame (the round-trip clause). The library proves no wire-size spectrum, overhead bounds, cap classification, read precedence or egress/ingress keystream identity, and those are the new content here."
+    }
+  ],
+  "research_direction": "RLPx frame wire format: padding spectrum, 24-bit size cap, read precedence, shared egress/ingress keystream.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib RLPx Frame definitions: paddedSize, header, readSize, writeFrame, readFrameAt, FrameError and Secrets.egress/ingress.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/277ceb399c15df86efb17d51eb58200c26879784/rlpx.md#framing",
+        "title": "RLPx framing and MAC specification",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the frame layout (header ciphertext, header MAC, frame ciphertext, frame MAC), the 24-bit frame size, zero-fill padding to a 16-byte boundary, and the known issue that both directions use the same keystream.",
+        "priority_evidence": "The pinned EthLib Networking.Rlpx.Frame module cites this rlpx.md revision for its framing and MAC sections and records the shared-keystream weakness from its Known Issues section."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1123 paths; no rlpx record) and PRs by identifier: writeFrame 0 hits, paddedSize 0 hits, readFrameAt 0 hits, Secrets.egress 0 hits; a sweep of all 1160 open PR titles found only PR #1720 (RLPx ECIES handshake) touching RLPx, with no frame wire result. Candidates screened out this run as in flight: light-client isBetterUpdate ranking (open #1220), eth_feeHistory percentile law (open #1935), EXP gas (open #1444), logs bloom (open #1427), validateTransaction contents defect (open #1006) and historical roots/summaries update (open #2134). The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlpx-frame-wire-keystream-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-rlpx-frame-wire-keystream-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the padding law with exact added-byte count and 16-divides threshold, the header size modulo 2^24 and residue-class header equality, the write classification with exact tooLarge cap, wire length 48 + paddedSize size, overhead spectrum 48..63 with sharp empty/1-byte/16-byte/16777215/16777216 witnesses, counter advance by 1 + paddedSize/16 blocks, the read precedence (tooShort 32 before MAC, header MAC mismatch masking a truncated body), the error codes 201-204, and the egress/ingress shared-keystream identity with equality exactly when the MAC states agree."
+  },
+  "limitations": "About the EthLib RLPx frame definitions only: it does not model MAC forgery or collision resistance, AES-CTR security beyond the stated keystream identity, the ECIES handshake or secret derivation, the header-data and header-padding bytes the reader ignores, or the eth message encoding carried inside frames. The round-trip clause is the library lemma readFrame_writeFrame packaged with the new wire law, not a new round-trip proof. The keystream identity is stated for the two direction states built from one Secrets value at the zero counter; after frames are exchanged the counters advance by the stated block counts in each direction independently."
+}
