@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib CL processSlot and Gloas next payload availability",
+  "claim": "For EthLib at the pinned revision, ProcessSlotPayloadAvailabilityExact.result classifies the top-level CL slot-caching step processSlot and its final Gloas step processNextPayloadAvailability exactly (frontier: process_slot runs on every slot advance before the epoch gate, caching the roots later blocks and fork choice read, and from Gloas (EIP-7732) it clears the next slot's payload-availability bit; not a helper). processNextPayloadAvailability is the identity before Gloas; from Gloas it is exactly liftAccessor (unsetNextPayloadAvailability), with success and error iff characterizations: an error occurs only from Gloas and is the accessor wrapping of the unset error. Inside unset, the checked next slot addChecked slot 1 succeeds exactly when slot.toNat+1<2^64, giving slot+1, and overflows exactly otherwise, yielding arith overflow; a circular-write error is propagated unchanged, and on success only executionPayloadAvailability is replaced, by the written bits. The circular writes themselves fail with arith divisionByZero exactly in the stated zero-length case (SLOTS_PER_HISTORICAL_ROOT=0), and for nonzero length set position (index % SLOTS_PER_HISTORICAL_ROOT).toNat: false for the availability bits at the next slot, and the given root for a rooted buffer at the current slot. In processSlot, errors mask in fixed order: hashing the state (ssz error), writing its root into stateRoots (accessor error), hashing the header (ssz), then writing the header root into blockRoots (accessor), where the header is the latest header with its state root filled by the state root exactly when that field was 32 zero bytes and is otherwise the latest header unchanged. When all four stages succeed, processSlot is exactly processNextPayloadAvailability applied to the state with only stateRoots, latestBlockHeader and blockRoots replaced as above, so the pre-Gloas identity and the Gloas clearing/overflow outcomes above compose with it directly. No claim is made about hashTreeRoot values, epoch processing, or slot increment, which advanceSlot performs outside processSlot.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py update, 4881 records) found processNextPayloadAvailability 0 hits across the six track research artifacts/submissions and local proofs. Adjacent hits are disclosed: unsetNextPayloadAvailability 1 (pq-parent-payload-availability-frame), executionPayloadAvailability 1, writeCircularRooted 4, and processSlot 6, including local epoch-boundary-slot-advance-exact-classification, which treats processSlot as opaque and classifies only the epoch gate and slot advance around it. None opens processSlot's root-caching stages, header state-root fill, error masking order, or the Gloas next-slot availability clearing classified here.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Transition/StateTransition.lean",
+      "relationship": "Defines processSlot, processNextPayloadAvailability and unsetNextPayloadAvailability at the pinned revision (writeCircular/writeCircularRooted in EthLib/Consensus/Accessors.lean); the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL state transition process_slot top-level entry: root caching, header fill, Gloas next payload availability",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/StateTransition.lean",
+        "title": "EthLib CL state transition slot step definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines processSlot and the Gloas next-payload-availability step at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/process-slot-payload-availability-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/process-slot-payload-availability-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact CL process_slot classification for EthLib: pre-Gloas identity and Gloas dispatch of processNextPayloadAvailability with success/error iff forms, checked-next-slot overflow boundary, availability-bit clearing at the circular position with zero-length divisionByZero cases for both circular writes, the four root-caching stages with ssz/accessor error masking in order, the zero-state-root header fill, and the final composition equality, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned processSlot/processNextPayloadAvailability definitions only; it does not prove hashTreeRoot values or totality, that SLOTS_PER_HISTORICAL_ROOT is nonzero for a concrete preset, epoch-transition behavior, or the slot increment in advanceSlot."
+}
