@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib CL PTC window epoch transition stage",
+  "claim": "For EthLib at the pinned revision, PtcWindowEpochTransitionExact.result classifies processPtcWindow, the Gloas (EIP-7732) CL epoch-transition stage that moves the payload timeliness committee window by one epoch, together with its ptc_window handler in runEpochStep behind the top-level eth_consensus_process_epoch export (a frontier CL epoch transition stage surface, not a helper). The stage first computes the epoch after the lookahead, current epoch plus MIN_SEED_LOOKAHEAD plus one, by two checked additions in that order; a failure of either is exactly the arithmetic overflow accessor error, and no other error arises there. It then computes one fresh committee per slot of that epoch, each entry gating in order on its slot, the shared epoch inputs, and computePtcOf: for an offset inside the epoch the slot is exactly the checked start slot of the epoch plus the offset; the shared inputs fail first at the PTC-attester seed and then at the attester shuffle, with the committee count per slot read purely between them, and otherwise are exactly that seed, count and shuffle; a computePtcOf failure is then the entry failure. The stage succeeds exactly when the epoch computation and the fresh-committee computation both succeed, and fails exactly at the first of those two, with that error unchanged. On success it changes only the ptcWindow field: slot, validators and balances are unchanged, and the new window is the old window shifted by one epoch, its elements exactly the old elements after the first epoch followed by the fresh committees. The ptc_window handler runs the stage through liftAccessor and toResult exactly from Gloas, refuses before Gloas with code 0 naming the fork, returns the stage's state on success, and reports a stage failure with code 1 and the printed accessor transition error. Internals of getSeed, attesterShuffle and computePtcOf are not classified.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query processPtcWindow PtcWindowEpochTransitionExact ptc-window-epoch-transition-exact-classification committeeWindowSlot computePtcOf) across the six track research artifacts and submissions and local proofs found zero hits for the namespace and slug. Adjacent hits only: processPtcWindow appears in the local cl-epoch-step-dispatch proof, which classifies the handler dispatch table and explicitly excludes each step's internals, and in three pq-evm-blueprints artifacts (ethlib2060-pq-effective-fall-bound-every-fork, ethlib2060-pq-quorum-drift-within-reserve, pq-bid-first-flag-settlement) that mention it inside broader PQ bounds; committeeWindowSlot appears in aggregation-window-pq and pq-upgrade-to-pq-succeeds, and computePtcOf in the local payload-timeliness proof (committee construction, position and initialization, not this epoch stage) and pq-fixed-input-committee-recomputation. None states this stage's first-failure gate order, its overflow-only epoch computation, the per-entry slot/inputs/computePtcOf gates, the only-ptcWindow-changes success form with the shifted elements, or the handler's code-0 refusal versus code-1 stage failure.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/PayloadTimeliness.lean",
+      "relationship": "Defines processPtcWindow, committeeWindowSlot and computePtcOf at the pinned revision, with the ptc_window handler in EthLib/Consensus/Exports/Transition.lean; the present result is their exact classification, proved from the definitions without importing any upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL epoch transition: Gloas PTC window stage and ptc_window export handler",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus",
+        "title": "EthLib CL PTC window epoch transition definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the Gloas payload timeliness committee window epoch stage and its epoch-step handler at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ptc-window-epoch-transition-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ptc-window-epoch-transition-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact CL PTC window epoch transition classification for EthLib, including the two checked additions computing the lookahead epoch with overflow as their only failure, the per-entry first-failure order (slot as checked epoch start plus offset, then PTC seed, then attester shuffle with the per-slot committee count between them, then computePtcOf), the exact success/failure dichotomy of the stage, the only-ptcWindow-changes success form with slot/validators/balances preserved and the shifted window elements spelled out, and the ptc_window handler's Gloas gate with code-0 refusal versus code-1 stage failure, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned processPtcWindow stage and its ptc_window handler only; it does not classify the internals of getSeed, attesterShuffle, getCommitteeCountPerSlot or computePtcOf (including the balance-weighted selection), the position of the stage inside processEpochAltair, initializePtcWindow, or interoperability with external CL clients."
+}
