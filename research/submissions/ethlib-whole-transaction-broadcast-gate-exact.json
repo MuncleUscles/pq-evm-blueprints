@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Whole-transaction broadcast gate exact: only type 3 and blob-carrying frame transactions held back, unknown types pass",
+  "claim": "Proves whole_transaction_broadcast_gate_exact over EthLib@7e6e4b91, the exact classification of the gate that decides whether a node may send a transaction whole in a Transactions message instead of only announcing it. At the type level mayBroadcastType holds back exactly type 3, the blob type of EIP-4844, and passes every other type byte, with the table 0, 1, 2, 4 and 6 passing and 3 held back; in particular every type byte that no fork defines passes the broadcast gate, even though peerAction disconnects a peer that sends a transaction of such a type. A decoded transaction is held back exactly when it is a blob transaction, whatever its blob versioned hashes, or a frame transaction carrying at least one blob versioned hash, as EIP-8141 requires, and it passes exactly when it is not a blob transaction and carries no blob hashes, so the legacy, access-list, fee-market and set-code kinds and a frame transaction with no blob hashes always pass. A frame payload is held back exactly when it does not decode as a frame transaction or decodes to one carrying blob hashes. On the wire a transaction is held back exactly when its item is a byte string whose first byte is 3, even if the payload after it is malformed, or whose first byte is 6 and whose remaining payload is held back by the frame gate; an empty byte string, an RLP list, and byte strings starting with the unknown type bytes 5 and 255 all pass, while the single bytes 3 and 6 are both held back. The wire gate agrees with the decoded gate on the encoding of every transaction.",
+  "novelty": "Closest work: open PR #1836 (pool peer disconnect frontier, admitToPool and peerAction, not the broadcast gate), closed PR #1224 (frame transactions are block-includable but never pool-admissible, pool admission rather than whole-transaction broadcast), and open PR #1701 (pooled frame transactions are identified by the wrong hash, checkPooled and wireHash, not mayBroadcastWire). The pinned EthLib library proves only one direction for decoded transactions, that a broadcastable transaction carries no blob hashes, and the agreement of the wire and decoded gates on encodings. The exact new step is the complete two-sided classification at all three levels: the type gate holds back exactly type 3 and passes all 250 type bytes that no fork defines while the peer action for those types is disconnect, the decoded gate is held back exactly for blob transactions and blob-carrying frame transactions, and the wire gate is held back exactly for first byte 3 or a held-back frame payload after first byte 6, with the empty, list and unknown-type witnesses passing and the malformed single-byte 3 and 6 witnesses held back.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1836 (pool peer disconnect frontier, in flight)",
+      "relationship": "Classifies admitToPool and peerAction, including disconnect only for a type no fork defines. It does not classify mayBroadcastType, mayBroadcastWhole or mayBroadcastWire, or their asymmetry with the disconnect rule."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1224 (frame transactions never pool-admissible, closed)",
+      "relationship": "Pool admission of frame transactions. It does not give the exact whole-transaction broadcast classification for decoded or wire transactions."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1701 (pooled frame transaction hash, in flight)",
+      "relationship": "checkPooled and wireHash for pooled transactions. It does not classify which transactions may be sent whole."
+    },
+    {
+      "reference": "EthLib.Execution.Proofs.Network.Pool",
+      "relationship": "Proves that a broadcastable decoded transaction carries no blob hashes and that the wire gate agrees with the decoded gate on encodings. It does not prove the converse classification, the type-level census, the unknown-type asymmetry, or the wire-level first-byte characterization."
+    }
+  ],
+  "research_direction": "Execution-layer transaction networking: exact whole-transaction broadcast gate for blob and frame transactions in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions of mayBroadcastType, mayBroadcastFrame, mayBroadcastWire, mayBroadcastWhole and peerAction.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4844",
+        "title": "EIP-4844: Shard Blob Transactions",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the rule that blob transactions are not automatically broadcast whole and are only announced, as the pinned EthLib module comments state.",
+        "priority_evidence": "The pinned EthLib Execution.Network.Transactions module cites EIP-4844 networking for mayBroadcastType."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+        "title": "EIP-8141: Frame Transactions",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the rule that a frame transaction with blobs is not broadcast whole, as the pinned EthLib module comments state.",
+        "priority_evidence": "The pinned EthLib Execution.Network.Transactions module cites EIP-8141 networking for mayBroadcastFrame."
+      }
+    ],
+    "discovery_basis": "Checked the research branch records (1119 paths, 556 submission records, not truncated; no broadcast-gate record) and PRs by single identifier: mayBroadcastType 0 hits, mayBroadcastFrame 0 hits, BLOB_TX_TYPE 0 hits, mayBroadcastWire 1 hit (open PR #1836, pool disconnect), mayBroadcastWhole 1 hit (closed PR #1224, pool admission), wireHash and checkPooled 1 hit each (open PR #1701). Candidates screened out as crowded this run: PeerDAS custody and sampling (open PRs #1059, #1692, #1765, #1966, #2055, #2088, #2103), era and ere history files (open PRs #1695 and #1745), ommers (13 hits), PTC majority (open PRs #1558, #1997, #2002), eth_getLogs (open PRs #1563 and #1921), discv5 logDistance (open PR #984), sync subcommittees (open PRs #1982 and #2104), and yamux, snappy and multistream classifications. The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-whole-transaction-broadcast-gate-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-whole-transaction-broadcast-gate-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the exact type-level census of the broadcast gate with the unknown-type disconnect asymmetry, the two-sided decoded classification over all six transaction kinds, the frame payload classification, the wire-level first-byte characterization with sharp empty, list, unknown-type and malformed witnesses, and the agreement with the decoded gate on encodings."
+  },
+  "limitations": "About the EthLib whole-transaction broadcast gate only: it classifies mayBroadcastType, mayBroadcastFrame, mayBroadcastWire and mayBroadcastWhole and contrasts the unknown-type case with peerAction; it does not model pool admission, announcement or pooled-transaction serving, peer scoring or disconnection policy beyond that one contrast, or whether passing the gate is desirable for unknown types."
+}
