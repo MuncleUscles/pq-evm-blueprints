@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Sync aggregate join frontier: out-of-range or repeated subcommittee rejects before signature checks; otherwise exactly the BLS aggregate",
+  "claim": "Contribution.syncContributions_frontier is stated over the pinned EthLib honest proposer definitions (EthLib@7e6e4b91, Policy v7), imported from EthLib.Consensus.HonestProposer, for every preset and every list of sync committee contributions. It proves the exact failure frontier of processSyncCommitteeContributions, the proposer step that joins subcommittee contributions into the sync aggregate of a block. (1) It fails with subcommitteeOutOfRange if and only if some contribution names a subcommittee index at or past SYNC_COMMITTEE_SUBNET_COUNT, regardless of whether that contribution sets any bit, and this rejection precedes every other check. (2) When every index is in range, it fails with repeatedSubcommittee if and only if some subcommittee is named twice, and this rejection precedes signature decoding. (3) When every index is in range and no subcommittee repeats, the only remaining failure is the BLS aggregate blsAggregateSignatures of the contribution signatures in order, passed through unchanged as a bls error (so in particular an empty contribution list fails there); when that aggregate is the point at infinity the result is not an error but the sync aggregate with all-zero bits and the point at infinity as signature; otherwise the result succeeds with that aggregate signature verbatim and a committee bit is set if and only if the contribution of that seat's subcommittee (index = seat / subcommittee size) sets the seat's bit (seat mod subcommittee size).",
+  "novelty": "New versus credited and open records is the exact error frontier and precedence order of the proposer sync-aggregate join. Upstream EthLib proves only the success direction (processSyncCommitteeContributions_spec in Proofs/HonestProposer.lean: a successful join has in-range indices, no repeats, and the bit/signature dichotomy); it does not state that an out-of-range or repeated subcommittee always rejects, that an out-of-range contribution rejects even when it sets no bit (the definition's own comment notes the source specification fails on a larger index only when its contribution sets a bit, so this entry point is strictly stricter), that both rejections precede signature decoding, or that the BLS aggregate failure is the only remaining failure and passes through unchanged. The credited ethlib-sync-aggregate-replay-double-reward record characterizes replaying the state-transition processSyncAggregate step, ethlib-sync-committee-updates-collapse characterizes epoch rotation of the committees, and the open next-sync-committee record characterizes getNextSyncCommitteeIndices; none states the contribution-join frontier. Collision searches on 2026-12-14 for processSyncCommitteeContributions, subcommitteeOutOfRange, repeatedSubcommittee, sync committee contributions and sync aggregate contributions found no records, and credited submissions carry no contribution-join slug. The obstacle is the two-stage find? precedence over the raw contribution list followed by the dependent BLS aggregate match, whose infinity branch silently zeroes every bit instead of failing.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus.HonestProposer at EthLib@7e6e4b91 (github.com/ethereum/EthLib)",
+      "relationship": "Defines processSyncCommitteeContributions (out-of-range check, repeated-subcommittee check, BLS aggregate of contribution signatures, infinity zeroing) and proves the success-direction specification processSyncCommitteeContributions_spec. This contribution imports those definitions and proves the exact failure frontier, precedence and BLS passthrough, not stated upstream."
+    },
+    {
+      "reference": "Ethereum consensus specification, sync committee contributions (altair honest validator / proposer)",
+      "relationship": "The source specification joins subcommittee contributions into the sync aggregate and fails on an out-of-range subcommittee only when its contribution sets a bit; the pinned EthLib entry point rejects such a contribution unconditionally, which is the strictness this frontier makes exact."
+    }
+  ],
+  "research_direction": "EthLib honest proposer sync aggregate construction: exact rejection precedence and BLS passthrough frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints README at the 2026-12-14 check; definitions and upstream proofs read at statement level.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/HonestProposer.lean",
+        "relationship": "Pinned processSyncCommitteeContributions definition imported; the failure frontier, precedence and passthrough are original to this contribution.",
+        "title": "EthLib honest proposer duties (pinned 7e6e4b91)"
+      }
+    ],
+    "discovery_basis": "Read the pinned processSyncCommitteeContributions definition and its upstream proof: the proof covers only successful joins, leaving the rejection conditions, their precedence over signature decoding, the unconditional out-of-range rejection of bit-less contributions (flagged in the definition's own comment against the source specification), the BLS error passthrough and the infinity zeroing unstated as a frontier. Checked duplication against pq-evm-blueprints PR search on 2026-12-14 (processSyncCommitteeContributions, subcommitteeOutOfRange, repeatedSubcommittee, sync committee contributions, sync aggregate contributions all zero hits; sync committee search only the distinct credited replay/rotation records and the open next-committee record, read at statement level; credited submissions carry no contribution-join slug). A shouldBroadcastAggregate topic was dropped after upstream Proofs/HonestAggregation was found to already prove its exact iff, and a getAggregateXmssSignatures topic was dropped as covered by the credited witness-schedules record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-sync-contributions-join-frontier.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local: Lean 4.36.0 compile of the artifact source against EthLib@7e6e4b91 using the prebuilt EthLib cache, plus pnp check on this submission. Artifact imports EthLib.Consensus.HonestProposer, no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib honest proposer definitions and upstream proofs; theorem design, Lean proof, local compilation and size measurement, and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art."
+  },
+  "limitations": "Scope is the pinned proposer definition at EthLib@7e6e4b91 for an arbitrary preset and contribution list. The result is the exact rejection frontier and precedence, BLS error passthrough, infinity zeroing and success bit characterization of the join; it does not prove signature validity, gossip acceptance of contributions, or the state-transition sync aggregate step, and does not restate the upstream success-direction specification."
+}
