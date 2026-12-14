@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Execution configuration file gate exact: 10 named forks, Hegota/PQ unnamed, schedule bound max <= 2^47-1, Shanghai entry written but never read",
+  "claim": "Proves execution_config_file_gate_exact over EthLib@7e6e4b91, the exact gate law of the execution-layer configuration file reader and writer (EthLib.Base.ExecutionConfig, EIP-7840 blob schedules and EIP-7892 fork times). Exactly 10 forks have a file name, in timeline order shapella/shanghai, dencun/cancun, pectra/prague, fusaka/osaka, bpo1-bpo5 under their own names, and glamsterdam/amsterdam; the fork list and the name list are duplicate-free, no named fork is before Shapella, and Hegota and PQ have no name at all, so a hegotaTime or pqTime key is an unknown key: reading a file that sets both over mainnet returns exactly mainnet's activations, and writing a configuration whose only activations are Hegota at time 5 and PQ at time 6 yields exactly the empty blobSchedule object with no time keys, and that configuration is not Writable. The seven ConfigError constructors carry codes 1 to 7 in declaration order and every code lies in that range. A fork time reads as: absent key gives no time, a natural number below 2^64 gives that time, a natural number at or above 2^64 and any non-number both give timeNotNumber for that fork. A blob schedule entry is accepted exactly when target <= max, 0 < max, max <= 140737488355327 = 2^47 - 1 (the sharp form of 131072 * max < 2^64, so max = 2^47 is refused and max = 2^47 - 1 is accepted), and 0 < baseFeeUpdateFraction, and then the stored target, max and fraction are exactly the file's numbers; a missing or non-number field is scheduleMalformed and an in-range-shaped but out-of-bounds entry is scheduleOutOfBounds. Per fork, readFork falls back to the base configuration's time when the file gives none; before Dencun the schedule entry is ignored whatever it holds, so Shanghai's entry can never be read, while from Dencun on an entry with no time from file or base is exactly scheduleWithoutTime, an entry with a time is kept at that time, and a time error masks every schedule error. At the file level a non-object is notObject and a blobSchedule that is neither object nor null is schedulesNotObject. Two asymmetries are witnessed exactly: an empty file over a base that sets a Dencun schedule returns mainnet's activations but zero blob schedules, because file schedules replace the base's while file times fall back to the base's; and the writer emits a shanghai blobSchedule entry for a Shapella schedule that the reader then drops, returning zero schedules, and that configuration is not Writable. A cancun entry over a base with no Dencun time is scheduleWithoutTime dencun, while over mainnet the same entry is kept as exactly the single schedule (dencun, time 1710338135, target 3, max 6, fraction 3338477).",
+  "novelty": "Closest in-flight work: open PR #2196 (exact timeOf and scheduleOf first-match laws for the same module), which classifies the two lookup functions over a configuration's activation and schedule lists, and open PR #2027 (EIP-7892 blob schedule lookup, last reached entry wins). Closest credited work: ethlib-schedule-validity-exact (CL blob/gas-limit schedule validity) and the queued chain-config active-fork census (which fork is active at a block number and timestamp). None of these states the configuration-file gate: the exact 10-name census with Hegota and PQ unnamed and their time keys ignored on read and dropped on write, the 2^64 fork-time frontier, the sharp blob-schedule bound max <= 2^47 - 1 with exact stored fields, the pre-Dencun schedule ignore against the writer emitting a shanghai entry that does not read back, scheduleWithoutTime exactly when neither file nor base times the fork, time errors masking schedule errors, or the empty file erasing base blob schedules while preserving base activations. The exact new step is that reader/writer gate classification with its two witnessed asymmetries. Queued blueprints results are on other systems (relay bids, beacon API duties/pool/state queries, EIP-7934 block size, aggregator modulus, accessed sets, chain config, eth protocol census, validator lifecycle, header/body/envelope/opcode censuses, CL parameters, broadcast gate, RLPx framing, EIP-8530 VRF frontier, remote-signing domains); none touches the execution configuration file.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2196 (exact execution-config timeOf and scheduleOf first-match laws, in flight)",
+      "relationship": "Classifies the two lookup functions over activation and schedule lists. It does not state the file reader/writer gate, the named-fork census, the time and schedule bounds, or the read/write asymmetries proved here; this proof uses timeOf only as the base fallback value and does not classify its fibers."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2027 (EIP-7892 blob schedule lookup exact, in flight)",
+      "relationship": "Classifies which configured schedule holds at a block. It does not state which schedule entries a configuration file accepts, the sharp max <= 2^47 - 1 bound, or scheduleWithoutTime."
+    },
+    {
+      "reference": "EthLib.Base.ExecutionConfig",
+      "relationship": "The pinned definitions classified here: forkNames, readTime, readSchedule, readFork, readExecutionConfig, writeExecutionConfig and Writable. No library proof module states their gate law."
+    }
+  ],
+  "research_direction": "Execution configuration file: exact named-fork census, time/schedule bounds, read/write asymmetries.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions: forkNames, ConfigError, readTime, readSchedule, readFork, readExecutionConfig, writeExecutionConfig and Writable.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7840",
+        "title": "EIP-7840: Add blob schedule to EL config files",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the blobSchedule object of the configuration file that readSchedule and readFork implement.",
+        "priority_evidence": "The pinned EthLib Base.ExecutionConfig module cites EIP-7840 for the blob schedule object."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7892",
+        "title": "EIP-7892: Blob parameter only forks",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for fork times in the execution-layer configuration and for blob parameters as chain configuration.",
+        "priority_evidence": "The pinned EthLib Base.ExecutionConfig and Base.ChainConfig modules cite EIP-7892 for fork times and blob schedules."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1125 paths; no execution-config, EIP-7840 or chain-config record) and PRs by identifier: readExecutionConfig 0 hits, writeExecutionConfig 0, scheduleWithoutTime 0, forkNames ExecutionConfig 0, blobSchedule config file 0; closest are open #2196 (timeOf/scheduleOf first-match, same module, different law) and open #2027 (EIP-7892 schedule lookup). Candidates screened out this run as credited or in flight: consensus ENR entries (open #1652), eth Status handshake (open #1723), gossipsub parameters (open #1778), slot deadlines and aggregator stagger (open #1231/#1351/#1325), consensus version (open #2266), BuilderConfig entry terms (closed #1016), epoch slots (open #1713), light-client force update (open #1332/#2137), snap range proof (open #2252/#1724), gossip caches (open #1802/#1521), SSZ packBits (open #1346/#1339), PQ preregistrations (open #726/#1729). The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-execution-config-file-gate-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-execution-config-file-gate-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the 10-name fork census with Hegota/PQ unnamed, error codes 1-7, the 2^64 fork-time frontier, the sharp blob-schedule bound max <= 2^47 - 1 with exact stored fields, per-fork fallback and pre-Dencun schedule ignore, scheduleWithoutTime and time-error masking, the notObject/schedulesNotObject gates, and the witnessed empty-file schedule erasure and Shanghai write-but-never-read asymmetries with non-Writable witnesses."
+  },
+  "limitations": "About the EthLib configuration-file definitions only: it classifies which fork times and blob schedule entries the reader accepts, keeps, ignores or refuses, and what the writer emits for the witnessed configurations; it does not classify timeOf/scheduleOf first-match fibers (open #2196), which schedule holds at a block (open #2027), the Ordered check beyond the witnessed files, or whether a concrete client accepts the same files. The Hegota/PQ unnamed defect is EthLib's stated position (no source names their time keys yet), disclosed as such."
+}
