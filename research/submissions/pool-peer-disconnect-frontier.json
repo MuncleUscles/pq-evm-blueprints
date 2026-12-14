@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 pool peer disconnect frontier is decode-only: admitToPool never disconnects",
+  "claim": "For pinned EthLib@7e6e4b91, devp2p asks a node to disconnect a peer that sends a transaction of a type that no fork defines, and to keep a peer that sends any other invalid transaction, but in EthLib that disconnect frontier is decode-only. admitToPool, the pool admission check on an already decoded transaction, never produces a disconnect: every error it can return, at every fork, chain and state and for every transaction, maps under peerAction to discard, because the only unsupportedType it can raise names the type of a decoded transaction, which some fork defines (or, for a legacy transaction, whose fork is Frontier). The disconnect case is reachable only one layer down, at decoding: the skipped type byte 5 decodes at Hegota to unsupportedType 5 and disconnects, while the EIP-8141 frame type byte 6 before Hegota decodes to unsupportedType 6 and only discards, since a later fork defines it. The legacy type byte 0 is the anomaly on the frontier: typeFork 0 is none, so a wrapped unsupportedType 0 would disconnect, even though every decoded legacy transaction has type 0 and is never refused for its type; in general a decoded transaction has typeFork none exactly when its type is 0, and peerAction disconnects on unsupportedType t exactly when t is outside {1,2,3,4,6}. A node that wires peerAction only to pool-admission errors therefore never disconnects anyone, however unknown the type byte a peer sent was; it must feed the decoding error to peerAction.",
+  "novelty": "The new content is the composition frontier between pool admission and peer handling: admitToPool errors always discard, for every fork, chain, state and transaction, while the disconnect case is reachable only from a decoding error (type byte 5 at Hegota disconnects, the EIP-8141 frame type byte 6 before Hegota only discards), with the legacy type-0 anomaly and the exact disconnect type set {1,2,3,4,6} complement. Searched pq-evm-blueprints research submissions on 2026-12-14 for peerAction, mayBroadcastWire, decodeTransaction and admitToPool: peerAction and decodeTransaction have no hits; the nearest credited work is the frame pool-admission theorem (a block-includable frame transaction is never pool-admissible, always invalidSignature), which says nothing about which errors disconnect a peer, and EthLib's own peerAction iff lemma, which characterizes the error shape but not that admission can never produce it. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Network/Pool.lean",
+      "relationship": "Pinned pool admission and peerAction: admitToPool routes through checkTransaction, peerAction disconnects only on an unsupported type no fork defines. Its comment says only decoding can disconnect; the theorem proves admission never does and gives the exact frontier."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Envelope.lean",
+      "relationship": "Pinned decodeTransaction: a type byte no fork defines, such as the skipped 5, fails as unsupportedType, and the frame type 6 fails so before Hegota. This is the layer where the disconnect case is reachable."
+    },
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/277ceb399c15df86efb17d51eb58200c26879784/caps/eth.md#transaction-encoding-and-validity",
+      "relationship": "Normative anchor: transaction encoding and validity rules for the pool, including known type, valid signature, intrinsic gas, balance and nonce."
+    }
+  ],
+  "research_direction": "EIP-8141/devp2p pool peerAction disconnect frontier: decode-only, admitToPool always discard",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Network/Pool.lean",
+        "title": "EIP-8141 pool peer disconnect frontier is decode-only: admitToPool never disconnects",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned pool admission and peerAction: admitToPool routes through checkTransaction, peerAction disconnects only on an unsupported type no fork defines. Its comment says only decoding can disconnect; the theorem proves admission never does and gives the exact frontier.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "The new content is the composition frontier between pool admission and peer handling: admitToPool errors always discard, for every fork, chain, state and transaction, while the disconnect case is reachable only from a decoding error (type byte 5 at Hegota disconnects, the EIP-8141 frame type byte 6 before Hegota only discards), with the legacy type-0 anomaly and the exact disconnect type set {1,2,3,4,6} complement. Searched pq-evm-blueprints research submissions on 2026-12-14 for peerAction, mayBroadcastWire, decodeTransaction and admitToPool: peerAction and decodeTransaction have no hits; the nearest credited work is the frame pool-admission theorem (a block-includable frame transaction is never pool-admissible, always invalidSignature), which says nothing about which errors disconnect a peer, and EthLib's own peerAction iff lemma, which characterizes the error shape but not that admission can never produce it. No code copied from unmerged PRs; AI-assisted formalization disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pool-peer-disconnect-frontier.json",
+    "reproduce": "Run pnp check research/submissions/pool-peer-disconnect-frontier.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the EIP-8141/devp2p pool peer disconnect frontier at pinned EthLib@7e6e4b91: admitToPool errors always map to discard at every fork, chain, state and transaction, while decoding the skipped type byte 5 disconnects and the frame type byte 6 before Hegota only discards, with the legacy type-0 anomaly and exact disconnect type set. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib admitToPool, peerAction and decodeTransaction functions: how a particular node wires decoding and admission errors to peer handling, and devp2p session policy beyond the disconnect/discard distinction, are outside the statement."
+}
