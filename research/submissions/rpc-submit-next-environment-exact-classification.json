@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact next-block inclusion environment for EthLib eth_sendRawTransaction",
+  "claim": "For EthLib at the pinned revision, RpcSubmitNextEnvironmentExact.result classifies exactly the next-block environment in which the top-level EL RPC entry eth_sendRawTransaction runs its inclusion checks (frontier: the gas allowance, the base fee every fee-cap check compares against, and the excess blob gas / blob schedule behind the blob fee are exactly these fields, so a wrong field silently admits or rejects submitted transactions against fees no child block will charge; the admission pipeline itself is covered locally by rpc-send-raw-transaction with this environment opaque and is not restated). The environment is at the head's nextFork: chainId is the config chainId, coinbase and gasLimit are the head header's own, number is the head number plus one, timestamp is the head timestamp plus one, difficulty is 0 and blockHashes is empty. Whenever London is at or before that fork, baseFeePerGas is exactly expectedBaseFeeAcross of the head header, with no further gate; prevRandao, parentBeaconBlockRoot and slotNumber are 0 whenever their forks are reached. Whenever Dencun is at or before that fork, excessBlobGas is exactly nextExcessBlobGas truncated to 64 bits under the caller's fit proof, and its toNat is nextExcessBlobGas itself, so no excess is lost. blobSchedule is nextBlobSchedule, namely the chain blob schedule read at the nextFork, the next block number and one second after the head timestamp (the nextFork time reading, unlike the fee-history historyFork reading at the head's own time); blobGasPrice is none and zeroNonceAccounts is empty, so no simulation price override or EIP-8253 account seeding enters submission checks. nextExcessBlobGas is childExcessBlobGas at that same fork, number and time: 0 when Dencun is after the nextFork, 0 when the head itself is before London, and otherwise exactly expectedExcessBlobGas of the head header under that same chain blob schedule.",
+  "novelty": "Anti-duplicate search on 2026-12-15 (novelty_index.py query nextEnvironment nextExcessBlobGas nextBlobSchedule ChainView.nextEnvironment childExcessBlobGas expectedBaseFeeAcross sendRawTransaction RpcSubmitNextEnvironmentExact) across the six track research artifacts and submissions and local proofs: nextEnvironment, nextExcessBlobGas, nextBlobSchedule, ChainView.nextEnvironment and the namespace each 0 index hits. Adjacent disclosed: the local rpc-send-raw-transaction proof mentions nextEnvironment/nextExcessBlobGas only as the opaque environment and fit bound inside the admission pipeline, never classifying any field; childExcessBlobGas 1 local hit (execution-payload-building, payload construction, disjoint entry); expectedBaseFeeAcross 5 hits (block-validation, ommer-header, payload-building, rpc-next-block-fee-fork, and a pq-evm-blueprints blob-orbit artifact), none classifying the submission environment; sendRawTransaction 1 pq-evm-blueprints submission hit (frame pool admission signature case, disjoint).",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Submit.lean",
+      "relationship": "Defines ChainView.nextBlobSchedule/nextExcessBlobGas/nextEnvironment at the pinned revision, with comments noting the next block is one second after the head with the head's gas limit; the present result is their exact field classification, proved from the definitions without importing upstream Proofs."
+    }
+  ],
+  "research_direction": "EthLib EL RPC top-level submission entry: eth_sendRawTransaction next-block inclusion environment gas/fee fields",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Submit.lean",
+        "title": "EthLib eth_sendRawTransaction definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the next-block environment, excess blob gas and blob schedule used by submission inclusion checks at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-submit-next-environment-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-submit-next-environment-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact next-block inclusion-environment classification for EthLib eth_sendRawTransaction: every environment field (chain, coinbase, number, gas limit, timestamp, difficulty, block hashes, base fee, prevRandao, excess blob gas with exact 64-bit round-trip, beacon root, slot number, blob schedule, no price override, no zero-nonce accounts), the exact fork/number/time read point of the blob schedule, and all three nextExcessBlobGas cases including the live expected-excess equation under that schedule.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned environment equations only: it does not classify checkInclusion, childExcessBlobGas/expectedExcessBlobGas/chainBlobSchedule internals, or the admission pipeline (covered locally), and does not prove the environment matches a real child header when the actual next block arrives later than one second after the head or with a different gas limit (the pinned one-second, head-gas-limit choice is classified as defined)."
+}
