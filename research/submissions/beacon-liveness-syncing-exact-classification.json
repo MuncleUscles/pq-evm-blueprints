@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib Beacon API liveness and syncing entries",
+  "claim": "For EthLib at the pinned revision, BeaconLivenessSyncingExact.result classifies two top-level Beacon API entries (frontier: the validator liveness endpoint livenessResponse in EthLib/Consensus/BeaconApi/Liveness.lean and the node syncing endpoint syncingResponse/syncingStatus in EthLib/Consensus/BeaconApi/Syncing.lean, the latter reading the fork-choice head, its block, the store clock slot and the optimistic-payload status of the head node). Liveness answers keep request order and repeats: the entry indices are exactly the requested indices, each flag is membership of the epoch-index pair in the caller-supplied observed pairs, entry membership is exactly that form, and no observations means every flag is false. The liveness response fails exactly on an empty request, with code 400, the stated message and no stack traces; otherwise it succeeds with a metadata-free envelope whose data is the JSON array of the entries, each writing its index as decimal text and is_live as a boolean. Sync distance is current slot minus head slot when the head is not ahead and 0 when it is ahead (in particular 0 at the current slot); slots write as quoted decimals and the syncing data writes head_slot, sync_distance, is_syncing, is_optimistic and el_offline. syncingStatus gates in order: an unreadable fork-choice head gives the 500 internal error 'no head', a head block absent from the store gives 'unknown head block', an unreadable current slot gives 'no current slot', and every failure is one of these three 500s. Success holds exactly when all three reads succeed, and then headSlot is the head block's slot, syncDistance is the distance from that slot to the current slot, the caller-supplied syncing and execution-client-offline flags pass through, and isOptimistic reads the head node: before Gloas, and on any other Gloas node-optimistic read error, membership of the head root in the optimistic roots; from Gloas the node-optimistic answer, with an unverified payload reading false. syncingResponse is exactly the status mapped into a metadata-free envelope, so its failures are exactly those 500s.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query livenessResponse syncingResponse syncingStatus, per assignment): 0 hits across the six track research artifacts/submissions and local proofs. This is the top-level Beacon API liveness-plus-syncing entry surface, not a standalone helper: it pins the empty-request 400 gate, exact observed-pair liveness flags in request order, the ordered fork-choice head/block/clock 500 gates, the sync-distance truncation, the optimistic-flag fork switch, and both metadata-free envelopes that decide what a beacon node reports to validators and operators.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/BeaconApi/Liveness.lean EthLib/Consensus/BeaconApi/Syncing.lean",
+      "relationship": "Defines ValidatorLiveness, livenessOf, livenessResponse, SyncingStatus, syncDistance, syncingStatus and syncingResponse at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib Beacon API liveness and syncing top-level entries: empty-request 400 gate, observed-pair flags, ordered fork-choice 500 gates, sync-distance truncatio...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/BeaconApi/Syncing.lean",
+        "title": "EthLib Beacon API syncing and liveness definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines syncingStatus and syncingResponse at the pinned revision; the companion Liveness.lean at the same revision defines livenessOf and livenessResponse.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/beacon-liveness-syncing-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/beacon-liveness-syncing-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact Beacon API liveness and syncing classification for EthLib, including request-order/repeat preservation and observed-pair membership flags, the empty-request 400 iff and error fields, the metadata-free success envelope and entry JSON, sync-distance truncation at an ahead head, syncing-data JSON keys, the ordered no-head/unknown-head-block/no-current-slot 500 gates with exhaustive failure classification, the success iff over the three fork-choice reads with exact field equations, the pre-/post-Gloas optimistic-flag switch including unverified-payload false and other-error fallback, and the response-as-map envelope equation, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned liveness and syncing definitions only at the stated branches; it does not prove how a node observes liveness (the observed pairs are caller-supplied and best effort), the caller-supplied isSyncing/elOffline values, when the fork-choice head or current slot reads succeed, the internal computation of isNodeOptimistic from Gloas beyond its ok/unverified/other-error outcomes, or any HTTP transport behaviour."
+}
