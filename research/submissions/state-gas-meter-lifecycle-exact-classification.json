@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-8037 state-gas meter lifecycle classification for EthLib",
+  "claim": "For EthLib at the pinned revision, StateGasMeterLifecycleExact.result classifies the EIP-8037 StateGasMeter lifecycle carried by every EVM call frame of a Glamsterdam / EIP-8141 frame transaction exactly (frontier: EVM verifier refinement and frame gas/fee conservation, because state creation charges, refills, rollbacks and child-frame merges all move gas between the execution pool and the state-gas reservoir, and the net state gas used at the top frame is what settlement charges; not the frame codec, keyed nonces, FRAMEPARAM live gas, state-gas owner attribution, step charges or child-frame incorporation covered locally). Start: gas held is the granted execution gas, reservoir and baseline are the granted reservoir, spill is 0 and net state gas used is 0. An execution charge within gasLeft lowers gas held (gasLeft plus spill) by exactly its amount and leaves reservoir, spill and net state gas used unchanged, and above gasLeft it is outOfGas. A state charge within the reservoir drains the reservoir by exactly its amount; past the reservoir but within reservoir plus gasLeft it empties the reservoir, spills the remainder into execution gas, and in both cases gas held is unchanged and net state gas used rises by exactly the amount; past both pools it is outOfGas. A refill credits execution gas first up to the spill and the rest to the reservoir, leaves gas held unchanged and lowers net state gas used by exactly its amount. Commit moves the spill into committed and the reservoir into the baseline with net state gas used unchanged; restore returns the spill to execution gas and the reservoir to the baseline with gas held unchanged; restoreToEntry also undoes commits, restoring the granted reservoir with net state gas used 0; halt is restore with no execution gas left. Repay moves the least of reservoir and spill back to execution gas, leaving gas held and net state gas used unchanged and emptying at least one of reservoir and spill. Enter drains the caller's reservoir into a fresh child meter, conserving the summed reservoir; cancel returns the child's gasLeft and reservoir to the caller; absorb of a failed child sums gasLeft, reservoir, spill and gas held, and absorb of a succeeded child additionally repays, still conserving summed gas held, with net state gas used exactly the caller's grant minus the summed reservoirs plus the summed spills plus the caller's committed.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query StateGasMeter.refill StateGasMeter.absorb StateGasMeter.restore StateGasMeter.enter restoreToEntry repay stateGasUsed gasHeld; index 4916 records) across the six track research artifacts and submissions and local proofs: the qualified lifecycle operations StateGasMeter.refill, .absorb, .restore and .enter and the names restoreToEntry and repay each have 0 hits. Adjacent hits disclosed: stateGasUsed has 2 hits (ethlib-glamsterdam-block-gas-exact-accounting, leansphincs-evm-m5-statement-unsound) and gasHeld 5 hits (e.g. ethlib-frame-memory-within-gas), which use these measures inside larger block/frame accounting and do not state the meter lifecycle equations or conservation laws proved here; StateGasMeter.commit has 3 adjacent hits in setcodefrom/history records. Local frame-state-gas-owner-attribution (which frame owns a slot charge), frame-param-live-gas, frame-transaction-codec, frame-keyed-nonces, evm-step-charges and child-frame-incorporation proofs cover disjoint surfaces.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Evm/Gas/StateGas.lean",
+      "relationship": "StateGas.lean defines StateGasMeter with start, charge, chargeState, refill, commit, restore, restoreToEntry, halt, repay, drain, enter, cancel, absorb, gasHeld and stateGasUsed at the pinned revision; the present result is their exact lifecycle classification and conservation laws, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EVM frame execution: EIP-8037 state-gas reservoir meter lifecycle and gas conservation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/StateGas.lean",
+        "title": "EthLib StateGasMeter definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines StateGasMeter and its lifecycle operations at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/state-gas-meter-lifecycle-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/state-gas-meter-lifecycle-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact StateGasMeter lifecycle classification for EthLib: start values; execution charge exact gas-held decrease and outOfGas case; state charge reservoir-first and spill cases with gas held conserved and net state gas used rising by exactly the amount, plus the joint outOfGas case; refill reverse-order crediting with net state gas used falling by exactly the amount; commit, restore, restoreToEntry and halt equations; repay emptying reservoir or spill with both measures conserved; enter reservoir handover to a fresh child; cancel return; and absorb of failed and succeeded children conserving summed gas held with the exact net state gas used equation.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned meter operations only: it does not classify which instructions or state creations charge state gas or their prices, the SSTORE / account-creation refill triggers, owner attribution of slot charges, how the top-frame net state gas used feeds frame settlement and fee disbursement, or that reachable meters satisfy reservoir/spill bounds beyond the equations stated."
+}
