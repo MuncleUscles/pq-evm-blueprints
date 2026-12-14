@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact CREATE/CREATE2 address fiber: disjoint preimage regimes, equality iff same inputs or truncated Keccak collision (formal)",
+  "claim": "Over EthLib@7e6e4b91, contract-address derivation has an exact fiber classification. A CREATE preimage for a nonce below 2^256 always exists, has 23 to 55 bytes, and starts with a byte from 0xd6 to 0xf6. A CREATE2 preimage has exactly 85 bytes and starts with 0xff, so the two preimage regimes are disjoint in both length and first byte. Two CREATE addresses (nonces below 2^256) are equal only if the sender and nonce are identical or the two distinct CREATE preimages collide under Keccak-256 truncated to the last 20 bytes. Two CREATE2 addresses are equal only if sender, salt and init-code hash are identical or their distinct 85-byte preimages collide under the same truncation. A CREATE address equal to a CREATE2 address always witnesses such a truncated collision between a CREATE preimage and a CREATE2 preimage, never a shared preimage.",
+  "novelty": "Upstream EthLib proves preimage-level injectivity and that no CREATE preimage is a CREATE2 preimage, but states no address-level result: its module header notes addresses still collide whenever Keccak-256 collides on the last 20 bytes. This submission proves the complete address fiber classification across all three pairings (CREATE/CREATE, CREATE2/CREATE2, CREATE/CREATE2), and sharpens the CREATE preimage regime with the exact 23-byte floor and the 0xd6 to 0xf6 first-byte range, which upstream does not state (only the 55-byte ceiling). No dependency bundle is reused.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 EthLib/Execution/Proofs/Evm/Call/ContractAddress.lean createPreimage_injective, create2Preimage_injective, createPreimage_ne_create2Preimage",
+      "relationship": "Upstream preimage injectivity and disjointness used as library lemmas; it proves no statement about createAddress or create2Address equality, no CREATE preimage length floor and no first-byte range."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1441 exact CREATE and CREATE2 family classification",
+      "relationship": "Gas pricing of the create family (base gas, init-code cost, hashing words); it does not classify address equality or preimage fibers."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1005 EthLib CREATE/CREATE2 exact admission frontier",
+      "relationship": "createStep admission, error precedence and nonce movement on collision or skip; execution semantics, not the address-derivation fiber proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1353 factory CREATE2 SETCODEFROM adoption exact",
+      "relationship": "A factory adoption program landing at create2Address; it assumes the address formula and does not classify when two derivations agree."
+    }
+  ],
+  "research_direction": "EVM contract creation: exact address-derivation fiber and CREATE/CREATE2 domain separation over EthLib@pq.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/ContractAddress.lean",
+        "title": "EthLib ContractAddress at pinned commit",
+        "relationship": "Defines addressOfHash, createPreimage, createAddress, create2Preimage and create2Address whose equality fibers this theorem classifies.",
+        "priority_evidence": "Pinned EthLib commit 7e6e4b91 is the Policy v7 library pin in .open-math/open-policy.json.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1014#specification",
+        "title": "EIP-1014 CREATE2",
+        "relationship": "Normative source for the 0xff-prefixed 85-byte CREATE2 preimage formalized in EthLib and separated from the CREATE regime here.",
+        "priority_evidence": "EthLib ContractAddress module header cites EIP-1014 for create2Preimage.",
+        "authors": [
+          "EIP-1014 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Triple dedup on 2026-12-15: credited artifact and submission slugs on the research branch (525 artifacts, 565 submissions) contain no contract-address derivation result; research notes contain none; GitHub search over open and closed PRs for createPreimage, create2Preimage, addressOfHash and create_create2_address_fiber_exact returns zero, and contract-address fiber / address-derivation collision searches return only the gas and admission PRs cited in prior_art. Closest open titles are #1441 (create gas family), #1005 (create admission) and #1353 (factory adoption)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/create-create2-address-fiber-exact.json",
+    "reproduce": "Run pnp check research/submissions/create-create2-address-fiber-exact.json for static diagnostics; hosted Lean verification runs after the signed claim is submitted. Locally verified against EthLib@7e6e4b91 with Lean 4.36.0: lake build EthLib.Execution.Proofs.Evm.Call.ContractAddress, then lake env lean --trust=0 on the import plus source; compiles with exit 0 and #print axioms gives exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x75DF70d06e0709BFB501Ff7a6fCEB0eC91Ac4fc4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scanned credited slugs, research notes and open/closed PR titles across custody, churn, fee, nonce, committee, PeerDAS and create families before selecting contract-address derivation; proved the CREATE preimage length floor and first-byte range and the three-way address fiber classification; verified locally against pinned EthLib. AI-assisted formalization."
+  },
+  "limitations": "The classification is conditional on truncated Keccak-256 collisions as explicit witnesses; it does not prove collision resistance, and CREATE2 determines only the init-code hash, not the init code itself. CREATE is stated for nonces below 2^256, the account-nonce range; larger Nat nonces still encode in EthLib but are outside the stated length regime."
+}
