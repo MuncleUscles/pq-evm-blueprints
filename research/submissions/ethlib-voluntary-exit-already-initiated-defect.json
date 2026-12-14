@@ -1,0 +1,89 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "Discovered the check-order mismatch by side-by-side reading of the specification gossip rule and validateVoluntaryExit; proved the general ignore law and the active witness in Lean; reported the defect upstream as ethereum/EthLib issue #6305 before filing this record.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x705108e983BD4b598FF734a6CECb61500BC0E448"
+  },
+  "claim": "For EthLib at the pinned revision, a `SignedVoluntaryExit` that was never seen, whose epoch is not in the future, and whose validator is in the head state with `exitEpoch ≠ FAR_FUTURE_EPOCH` is IGNORED by `validateVoluntaryExit` at the already-initiated check before the active, eligible, pending-withdrawal, and signature checks are ever reached, while the gossip validation rule REJECTS it because `process_voluntary_exit` fails its second assertion (`validator.exit_epoch == FAR_FUTURE_EPOCH`). Concretely, in two parts. First, the general law: for every preset, every fork, every config, signature checks, seen set, fork-choice store, signed exit, current time, head state, and validator, if the validator index is not in `seen.voluntaryExitIndices`, `store.isFutureEpoch` returns `.ok false`, `store.headState` returns `.ok state`, `state.validators.data[index.toNat]? = some validator`, and `validator.exitEpoch ≠ FAR_FUTURE_EPOCH`, then `validateVoluntaryExit` returns `.ok (.ignore \"validator has already initiated exit\")`, independent of the validator's activity, eligibility, pending withdrawals, and signature. The store is universally quantified, so no fork-choice state is constructed: the proof never reaches the active, eligible, pending-withdrawal, or signature steps. Second, the active witness: the same law with the extra hypothesis `isActiveValidator validator (getCurrentEpoch state) = true`. With an active validator, the specification's `process_voluntary_exit` passes its first assertion and fails exactly at the second, so the gossip rule rejects this exit while `validateVoluntaryExit` still ignores it at the already-initiated check. REJECT penalizes the sender; IGNORE does not, so the peer is not downscored for sending a spec-invalid exit.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-voluntary-exit-already-initiated-defect.json",
+    "kind": "formal",
+    "reproduce": "Run `pnp check research/submissions/ethlib-voluntary-exit-already-initiated-defect.json` (syntax, schema, and policy checks). The Lean source proves the general ignore law by unfolding `validateVoluntaryExit` and rewriting with the seen, future-epoch, head-state, validator, and exit-epoch steps; the active witness is the same law with one extra hypothesis. No concrete fork-choice store is constructed."
+  },
+  "kind": "lemma",
+  "limitations": "The proof establishes the EthLib side of the mismatch (the ignore law and the active witness) and the specification side is a cited order comparison, not a formalized specification: `process_voluntary_exit` and the gossip rule are not Lean definitions in this repository, so the REJECT side is stated in the claim and the upstream issue, not proved. The defect is a gossip-validation strictness deviation (IGNORE vs REJECT, i.e. peer scoring), not a safety or finality issue, and it only fires for exits that are invalid anyway; no live-network impact is claimed. One merit risk is stated openly: a strict reviewer could read the already-initiated IGNORE as an intentional optimization in the same spirit as the clock-first order documented in `validateSingleAttestation`. The counter-argument is that the module doc states the rule the code breaks (\"An operation that a block could not include is rejected\"), its leniency sentence covers only duplicates and the clock, and the inline comment only states the behavior without justifying the IGNORE; the neighboring pending-withdrawal check's comment acknowledges the same shape as a deviation (\"The block would reject the exit.\"). The future-epoch IGNORE (spec REJECT via the third `process_voluntary_exit` assertion) and the pending-partial-withdrawal IGNORE are deliberately out of scope here: the first is documented as intended by the module doc's clock sentence, the second is a separate finding.",
+  "novelty": "No existing credited or open record proves a spec mismatch for the voluntary-exit gossip entry `validateVoluntaryExit`. A GitHub search for `validateVoluntaryExit` in this repository returns 0 issues or PRs, and a search for voluntary-exit gossip returns only unrelated records. The closest open records are different functions: `ethlib-voluntary-exit-replay-rejected` is about `processVoluntaryExit` failing on a replayed exit in block processing, not the gossip validator; `ethlib5566-voluntary-exit-request-security` is about EIP-8530 execution-layer exit requests; PR #1986 classifies BLS-to-execution-change validation; PR #1962 classifies the Beacon API pool entry. The general law is a new statement about the voluntary-exit gossip entry, and the spec comparison (REJECT vs IGNORE on the same input) is new: it was reported upstream as ethereum/EthLib issue #6305 before this record was filed, as the spec-bug rule requires.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/6305",
+      "relationship": "Upstream report of this defect, filed first under the report-first rule; its witness is the active validator with exitEpoch ≠ FAR_FUTURE_EPOCH that the specification rejects and validateVoluntaryExit ignores."
+    },
+    {
+      "reference": "EthLib/Consensus/Gossip/Operations.lean, validateVoluntaryExit (EthLib@7e6e4b91)",
+      "relationship": "Defines the seen, future-epoch, head-state, validator-index, already-initiated, active, eligible, pending-withdrawal, and signature checks in that order; its already-initiated check returns IGNORE before the process_voluntary_exit conditions are checked."
+    },
+    {
+      "reference": "Phase0 p2p-interface.md, validate_voluntary_exit_gossip",
+      "relationship": "The specification gossip rule: [IGNORE] the first valid exit for the validator, [REJECT] all conditions within process_voluntary_exit pass; the side of the mismatch that rejects the witness. No later fork modifies this rule."
+    },
+    {
+      "reference": "Phase0 beacon-chain.md, process_voluntary_exit; Electra beacon-chain.md, modified process_voluntary_exit",
+      "relationship": "The assertions the gossip rule defers to: active, exit_epoch == FAR_FUTURE_EPOCH, current epoch >= exit epoch, current epoch >= activation + SHARD_COMMITTEE_PERIOD, signature; Electra keeps the first two unchanged and only adds the pending-withdrawal assertion."
+    },
+    {
+      "reference": "ethlib-voluntary-exit-replay-rejected.json (merged)",
+      "relationship": "Closest existing record; it is about processVoluntaryExit failing on a replayed exit in block processing, not about the gossip validator validateVoluntaryExit or its check order."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Side-by-side reading of the phase0/Electra voluntary-exit gossip rule against `validateVoluntaryExit`, generalizing the ignore-law method of the `ethlib-single-attestation-clock-order-defect` record (PR #2174). The general law was first proved in a standalone Lean 4.36.0 mock mirroring the real definitions' control flow, then transferred verbatim to the real names.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "bifk595732754"
+        ],
+        "priority_evidence": "Issue filed 2026-12-14 before this record; no pq-evm-blueprints record mentions validateVoluntaryExit check order.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6305",
+        "relationship": "Upstream report of this defect, filed first under the report-first rule, with the concrete witness and honest scope limits.",
+        "title": "Consensus.Gossip.Operations: validateVoluntaryExit ignores an already-initiated exit the spec rejects (a process_voluntary_exit condition demoted to IGNORE)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; Operations.lean defines validateVoluntaryExit, isActiveValidator, getCurrentEpoch used in the statement.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Operations.lean",
+        "relationship": "Defines validateVoluntaryExit and the helpers used in the statement; its already-initiated IGNORE is the EthLib side of the mismatch.",
+        "title": "EthLib consensus gossip voluntary-exit validation (pinned 7e6e4b91)"
+      },
+      {
+        "authors": [
+          "ethereum consensus-specs contributors"
+        ],
+        "priority_evidence": "validate_voluntary_exit_gossip defers to process_voluntary_exit: [IGNORE] first valid exit, [REJECT] all process conditions pass.",
+        "reference": "https://github.com/ethereum/consensus-specs/blob/v1.6.0/specs/phase0/p2p-interface.md",
+        "relationship": "The specification side of the mismatch: its rule rejects the witness the EthLib order ignores.",
+        "title": "Phase0 peer-to-peer interface: validate_voluntary_exit_gossip"
+      },
+      {
+        "authors": [
+          "ethereum consensus-specs contributors"
+        ],
+        "priority_evidence": "Asserts active, then exit_epoch == FAR_FUTURE_EPOCH, then the epoch and activation conditions, then the signature.",
+        "reference": "https://github.com/ethereum/consensus-specs/blob/v1.6.0/specs/phase0/beacon-chain.md",
+        "relationship": "The assertions whose second member the witness fails, making the spec reject it.",
+        "title": "Phase0 beacon chain: process_voluntary_exit"
+      }
+    ]
+  },
+  "research_direction": "Side-by-side reading of the phase0/Electra voluntary-exit gossip rule against validateVoluntaryExit, generalizing the #2174 ignore-law method.",
+  "schema_version": 3,
+  "title": "EthLib validateVoluntaryExit already-initiated defect: an exit the spec rejects is ignored, exact ignore law"
+}
