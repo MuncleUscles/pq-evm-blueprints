@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8298): a code with no SETCODEFROM instruction (0xa7 in push data allowed) is immutable along every chain; EthLib BlockApart proved (formal)",
+  "claim": "Theorem `InstrChain.no_setcodefrom_instruction_immutable_on_chains` (one dependency, #1367, which itself depends on #620; its statement uses only EthLib definitions) over ethereum/EthLib@7e6e4b91 (pq). For every address w and code C. Hypotheses: CodeHyp C (EthLib: not the empty code, names no EIP-7702 delegate); no byte 0xa7 at an opcode position of C (`forall i in opcodePositions C, byteAtOrZero C i != 0xa7`: EthLib's jump-destination scan, which skips the data of PUSH1-PUSH32, so 0xa7 bytes inside push data are allowed); `unique`: no other byte string has the Keccak-256 hash of C; `allowed` is any condition on blocks that implies a fork from Cancun on; chain reaches chain' by EthLib's BlockChain.Reaches allowed (each block passes stateTransition); the state of chain returns each code under its hash; w holds C there (EthLib HoldsCode). Conclusions. (1) chain reaches chain' also by Reaches (allowed and BlockApart w C): EthLib's side condition BlockApart holds for every block on the way, so no system call, no regular transaction and no frame of a frame transaction outputs or sets a colliding code, and from Hegota none leaves a pending code hash of SETCODEFROM at w. (2) w holds C in the state of chain', with no premise on what the frames of C do (storage writes, calls, DELEGATECALL into libraries, SELFDESTRUCT). (3) The state of chain' returns each code under its hash, so (1)-(3) compose over further blocks. (4) For every storage predicate Inv, under EthLib's frame premises FramesKeepCode (three gas meters) and NonceSafe: Inv of the storage of w at chain gives Inv at chain'. This is Reaches.goodAt without its premise `apart`. A checked side theorem `InstrChain.witness_code` shows the condition is strictly wider than \"no byte 0xa7\": PUSH1 0xa7, STOP meets it and CodeHyp, and its second byte is 0xa7. Proof. The invariant is #620's Good (stored codes have their hashes, w holds C) with \"no pending code hash at w\". #1367's kept_processMessage_pos and kept_processCreateMessage_pos carry it through the run of a message under the opcode-position condition. It is carried through the first frame and authorizations, the write of the pending code hashes, gas purchase and settlement, the deletions, a system call, the EIP-8141 frame loop (EthLib FrameSteps), the joins into the block, withdrawals, requests, rewards and applyChanges; EthLib's premises CallApart, TransactionApart, SystemCallApart and FrameTransactionApart follow from #1367's selected theorem; then induction over Reaches. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EIP-8298 states its guarantee for codes with no SETCODEFROM instruction. Two credited records prove parts of it. #1367 (merged, 413 points, another contributor) proves it under exactly that condition, but only for one message, one regular transaction and one frame call; its limitation (3) reads \"BlockApart is not restated\". #1360 (merged, 960 points, ours) proves BlockApart and immutability along whole chains, but only for codes with no byte 0xa7 at all; its limitation (5) reads \"A code with the byte 0xa7 anywhere, also inside PUSH data, is not covered\". A 0xa7 byte inside a PUSH constant or address is ordinary, so #1360 misses such contracts. This record gives the chain-level result, BlockApart included, under the EIP's exact instruction condition: it closes #1367's limitation (3) and #1360's limitation (5) at once. Not claimed as new: the message-level arguments (#620, #1367) and the shape of the block and chain lift, which is #1360's, ported to #1367's lemmas. Other records: #1069 (open) fixes held code inside one top-level frame; #1818 (open) reports system contracts that SETCODEFROM does not protect; #1045, #636, #34 (open) and #932 (rejected) are local SETCODEFROM facts; none proves BlockApart. Checked on 2026-12-14 at 18:18 UTC against research@263152e0 (merged records and artifacts searched for BlockApart, opcodePositions, Reaches), the evidence index (1104 entries) and the heads of all 2710 pull requests up to #2721.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1367",
+      "relationship": "Merged, 413 points, by another contributor; the dependency. Immutability under the opcode-position condition for one message, one regular transaction and one frame call (its opcode-position invariant OnB is the new idea there). Its selected theorem gives our CallApart and FrameTransactionApart; its kept_processMessage_pos and kept_processCreateMessage_pos carry our invariant through messages. This record settles its limitation (3)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1360",
+      "relationship": "Merged, 960 points, ours. BlockApart and immutability along chains for codes with no byte 0xa7. Our block and chain lift has the same structure; here it runs on #1367's lemmas, so the premise is the opcode-position one. It is not a dependency: its lemmas take the byte-free premise. This record settles its limitation (5)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/620",
+      "relationship": "Merged, 475 points, another contributor; dependency of #1367. Its invariant Good and primitives Good.*, hashed_prepareFirstFrame and buyGas_keeps are used through #1367's dependency closure."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/StorageInvariant.lean",
+      "relationship": "Defines BodyApart, BlockApart, BlockChain.Reaches and Reaches.goodAt, which assumes BlockApart and is proved for no contract. Conclusion (1) proves BlockApart, conclusion (4) is Reaches.goodAt without that premise."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/FrameSteps.lean",
+      "relationship": "FrameSteps: a state predicate carried through the frame loop of EIP-8141. We instantiate it with our invariant and use FrameSteps.runFrames and FrameSteps.processFrameTransaction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#setcodefrom",
+      "relationship": "The specification (the revision that EthLib@7e6e4b91 implements). Its section SETCODEFROM concludes that a code with no SETCODEFROM instruction is never changed; the EIP gives no proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1069, #1818, #1045, #636, #34 (open), #932 (rejected)",
+      "relationship": "#1069: held code fixed inside one top-level frame. #1818: system contracts that SETCODEFROM leaves unprotected. #1045, #636, #34, #932: local SETCODEFROM facts. None proves BlockApart or works at block level. Not used."
+    }
+  ],
+  "research_direction": "IV-H / EIP-8298: chain-level code immutability under the exact no-SETCODEFROM-instruction condition; EthLib BlockApart.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1367",
+        "title": "IV-H (EIP-8298): the pc stays at an opcode position for any code, so a code with no SETCODEFROM instruction is immutable, 0xa7 in push data allowed",
+        "authors": [
+          "wallet 0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC"
+        ],
+        "relationship": "The dependency: the message, transaction and frame-call result under the opcode-position condition. Its limitation (3), BlockApart not restated, is what this record proves.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-1367-82e9ed714544-8acce045bdd6 (413 points)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1360",
+        "title": "IV-H (EIP-8298): code with no SETCODEFROM byte is immutable along every chain; EthLib BlockApart proved, EIP-2935 ring with no premise on blocks (formal)",
+        "authors": [
+          "wallet 0x61A20910667331e7507e2c3B7442816D82446601"
+        ],
+        "relationship": "Ours. The block and chain lift for byte-free codes, whose structure this record reuses with #1367's lemmas in place of #620's.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-1360-184abf3a5a03-ed34df1f8a52 (960 points)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#setcodefrom",
+        "title": "EIP-8298: SETCODEFROM Code Reuse Instruction",
+        "authors": [
+          "Liyi Guo",
+          "Ben Adams",
+          "Carlos Perez",
+          "Nicolas Consigny"
+        ],
+        "relationship": "The specification and its instruction condition. The statement over whole chains of EthLib blocks is proved here; the EIP gives no proof.",
+        "priority_evidence": "EIP draft created 2026-06-11; EIPs commit 06f4e92e is the revision that EthLib@7e6e4b91 implements, as cited by records #620 and #1367."
+      }
+    ],
+    "discovery_basis": "After #1360 was credited, its limitation (5) and #1367's limitation (3) pointed at the same gap: the chain level under the EIP's instruction condition. We checked that #1367's restated lemmas have the shape of #620's with the opcode-position premise, then proved, in order: the invariant through processMessageCall, a regular transaction, a system call and the frame loop; EthLib's premises from #1367's selected theorem; the block body, the end of the block and the induction over Reaches; and the witness code. Search limits: EthLib at the pin 7e6e4b91 only; pq-evm-blueprints research@263152e0 (merged records and artifacts searched for BlockApart, opcodePositions, Reaches.goodAt, RunKeepsPending), its evidence index (1104 entries) and the heads of all 2710 pull requests up to #2721 on 2026-12-14 at 18:18 UTC, searched for the same names, SETCODEFROM, 0xa7, push data and immutable code. Nothing outside these two repositories and the EIP text was searched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8298-no-setcodefrom-instruction-immutable-on-chains.json",
+    "reproduce": "pnp check research/submissions/eip8298-no-setcodefrom-instruction-immutable-on-chains.json --lean on the pinned Policy v7 verifier. Selected theorem: InstrChain.no_setcodefrom_instruction_immutable_on_chains; dependency pr-1367-82e9ed714544-8acce045bdd6 (closure: #620). The source is about 930 lines, none generated; its only kernel computations are on the 3-byte witness code. A local run of scripts/verify_full_lean.py with the dependency manifest (protocol 89ed6956, image open-math-full-lean-v7@sha256:ba418ed1) passes all six checkers in about 549 s; the rendered statement is 16,068 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-1367-82e9ed714544-8acce045bdd6",
+      "use": "Its selected theorem NoSetcodefromInstruction.eip8298_no_setcodefrom_instruction_immutable gives RunKeepsPending for the message of each transaction and system call and FrameCallApart for each frame call, from which CallApart, TransactionApart, SystemCallApart and FrameTransactionApart are built. Its kept_processMessage_pos and kept_processCreateMessage_pos carry the invariant through the run of a message. Through its own dependency #620 we use the invariant Good and its primitives.",
+      "importance": "Essential. Without it the opcode-position invariant for every instruction and the message-level lift would have to be proved again, about 1,700 lines. What is new here does not repeat it: everything between the messages of a block, the block, the chain and BlockApart."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the statement; the invariant with no pending code hash and its proof through processMessageCall, transactions, system calls, the frame loop, the block body, the end of the block and chains (first written for #1360, also ours); the derivation of EthLib's premises up to BlockApart; the witness code. #1367's (another contributor): the opcode-position invariant and the message-level lemmas. #620's (another contributor): the invariant Good. EthLib's (ethereum/EthLib@7e6e4b91, CC0-1.0): every definition of the model, FrameSteps, FoldVisits and the KeepsAt framework."
+  },
+  "limitations": "(1) `unique` is an assumption on Keccak-256 at one point: no second preimage of the hash of C. It is not proved; it replaces EthLib's premises that no block outputs or sets a colliding code. (2) The start state must return each code under its Keccak-256 hash; conclusion (3) shows that blocks keep this, but it is not derived from a genesis. (3) HoldsCode is a hypothesis on the first state: deployment and initcode are out of scope. (4) Blocks from Cancun on only. (5) The condition is EthLib's opcodePositions, as in #1367: an EIP-8024 immediate byte of DUPN, SWAPN or EXCHANGE counts as a position, so a 0xa7 immediate there is excluded although it never runs; 0xa7 at an opcode position that is never reached is excluded too. No converse is proved. (6) Immutability is of the code. Storage is covered only through (4), where FramesKeepCode remains a hypothesis. (7) Chains are EthLib's BlockChain.Reaches; no reorgs. (8) The result is over EthLib's model at the pin 7e6e4b91 and EIP-8298 at 06f4e92, not a client or a later revision. (9) The lift repeats the structure of our #1360 on #1367's lemmas: the new content is the chain-level theorem under the exact condition, not a new technique."
+}
