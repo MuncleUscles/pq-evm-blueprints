@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "State trie entries exact: one per account and per nonzero word, code map and orphan storage invisible to entries and root",
+  "claim": "Proves state_trie_entries_kernel_exact over EthLib@7e6e4b91, the exact census and invariance kernel of the state and storage trie entries in EthLib.Execution.State.Root, for an arbitrary hash function. Storage entries always succeed: there is exactly one entry for each nonzero word, in the order of the storage map, with distinct 32-byte keys, each value the RLP encoding of the word in at most 33 bytes; a key holding zero has no entry, and a storage whose words are all zero has no entries and the empty-trie root, the hash of the single byte 0x80. State entries succeed if and only if every account in the accounts map has a storage root and an account encoding; when they succeed there is exactly one entry per account, in the order of the accounts map, with distinct 20-byte address keys, each value the encoding of that account with the root of its own storage, an address present in the map always has an entry (an empty account included) and an absent address never does. Two states with the same accounts map and the same storage root at every account address have identical entries and identical state root, whatever their code maps and whatever storage they hold at addresses with no account; in particular changing only the code map changes neither, and a state with no accounts has no entries and the empty-trie root whatever storage and code it holds.",
+  "novelty": "Closest in-flight work is open PR #1490 (exact account encoding classification: the four-field RLP form of one account), open PR #2156 (exact account and storage proof verifier entries) and open PR #1782 (exact state tracker classification). None states which entries the state and storage tries are built from, how many there are, or what the entries and root cannot see. Searches on 2026-12-15 for storageEntries, stateEntries and storageRoot return no PR, stateRoot returns five PRs on other systems, and the research branch (1,141 paths) contains no state-trie, storage-entries or empty-account record. The library proof module already shows that setting a slot to zero gives the root of erasing it, that empty storage and an accountless state have the hash of 0x80 as root, that entry keys are distinct, that any order of entries gives the root up to a hash collision, and that each root binds its entries up to a collision; the distinct-key and accountless-root lemmas are reused and disclosed. The exact new step is the whole entries census and kernel the library does not state: storage entries always succeed with the nonzero-word count, order, membership in both directions, zero-key absence and the 33-byte value bound; the all-zero storage root; the state-entries success if and only if over the accounts map; the one-entry-per-account count and order with present-address and absent-address sharpness; and the invariance kernel, that accounts plus per-account storage roots decide the entries and root while the code map and orphan storage are invisible. Adjacency to account encoding, account proofs and the state tracker is disclosed; no account-field, proof-verification or tracker law is claimed.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1490 (exact account encoding classification)",
+      "relationship": "The four-field RLP form of one account. It does not state which accounts and words become trie entries, their count and order, or the invariance kernel."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2156 (exact account/storage proof verifier entries)",
+      "relationship": "Verifying proofs against a root. It does not classify the entries the root is built from."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1782 (exact classification of the EthLib state tracker)",
+      "relationship": "The transaction state tracker. Adjacency disclosed; it does not state the stateEntries/storageEntries census or kernel."
+    },
+    {
+      "reference": "EthLib.Execution.Proofs.State.Root at the pinned commit",
+      "relationship": "Library lemmas reused and disclosed: distinct entry keys, empty and accountless roots as the hash of 0x80, zero-slot erasure, order and binding up to collision. The entries census, success condition and kernel here are new."
+    }
+  ],
+  "research_direction": "EL-core state trie: exact entries census and invariance kernel for pinned EthLib state/storage roots.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions of storageEntries, storageRoot, stateEntries and stateRoot, reusing its disclosed distinct-key and empty-root lemmas.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/State/Root.lean",
+        "title": "EthLib Execution.State.Root at the pinned commit",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned definitions: storage entries drop zero words, state entries read only the accounts map and each account's storage, and the code map is never read.",
+        "priority_evidence": "The pinned module cites Yellow Paper section 4.1 for the entries of each trie and notes that a zero word is no entry."
+      },
+      {
+        "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+        "title": "Ethereum Yellow Paper, Shanghai version, section 4.1",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the account state, the storage trie entries and the state trie entries that the pinned module formalizes.",
+        "priority_evidence": "The pinned EthLib State.Root module cites this revision and section for its entry definitions."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1,141 paths; no state-trie, storage-entries, account-encoding or empty-account record) and PRs by identifier and plain words on 2026-12-15: storageEntries 0 hits, stateEntries 0, storageRoot 0, encodeAccount/decodeAccount 0, stateRoot 5 (CL transition gates, processSlot, engine block conversion, EIP-3155 trace, CL-A1 milestone; none this system), account RLP nonce 6 (closest #1490 account encoding), EMPTY_ACCOUNT 5 (closest #1782 state tracker), zero storage slot trie root 1 (#2156 proof verifier). Screened out occupied this run: block access list check #1019/#1516/#1833, PTC payload votes #1997/#1558, PQ preregistrations #726/#2537, gossip caches #1802/#1521, hex-prefix codec #2821, eth_getLogs and RPC filter #1921/#2258, discv5 exchange #2328, e2store #2810, era files #1695, eth_estimateGas #1919, gossip clock windows (closed #1437) and superset bits (closed #513). The proof was written independently against the pinned EthLib checkout, reusing its disclosed distinct-key and empty-root lemmas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-state-trie-entries-kernel-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-state-trie-entries-kernel-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: storage entries always succeed with the nonzero-word count, order, distinct keys, membership in both directions, zero-key absence and 33-byte value bound; the all-zero storage root; the state-entries success if and only if; the one-entry-per-account count and order with present and absent address sharpness; and the invariance kernel over accounts and per-account storage roots, with code-map invisibility and the accountless case."
+  },
+  "limitations": "About the entries and what they cannot see, for an arbitrary hash: it does not show that two different entry lists have different roots (a hash collision is not ruled out), that the secured trie hashes keys as intended, or that an account encoding succeeds for a nonce with a huge big-endian form; the success condition is stated exactly instead. An empty account present in the accounts map gets an entry, stated as the pinned behaviour, not judged against the intended rule. Storage at an address with no account and the code map are invisible to the entries and root, which says nothing about whether other parts of execution read them."
+}
