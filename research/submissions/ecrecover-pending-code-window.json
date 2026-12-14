@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8151 x 8298: pending adopted code does not retire ECRECOVER in the adopting frame",
+  "claim": "For pinned EthLib@7e6e4b91 at Hegota or later, for every gas meter, frame, signer and pending hash whose held code is regular (nonempty, not a delegation indicator; the 1-byte code 0x60 is the smallest witness, while every indicator the check keeps has exactly 23 bytes): after setPendingCode, the exact state step SETCODEFROM performs, records that hash for a signer whose current code is empty or a delegation indicator, the actual ECRECOVER entry point runPrecompile at address 1, when it recovers that signer and both its price and the signer-code access charge are paid, still returns the full 32-byte recovered address, the signer's pending entry survives, and the adopted set is unchanged. Only the pending write flips the pair: writePendingCodeOf then persistently points the account at the pending hash with every other account field kept, the signer joins the adopted set, no pending entry remains for the signer, and the same ECRECOVER call empties the output. Retirement by adoption is therefore not effective inside the adopting frame: a delegated account that records PQ code with SETCODEFROM and then calls ECRECOVER in the same frame still validates its ECDSA signature, and only the frame-end write silences it.",
+  "novelty": "The new content is the quantified same-frame window between the two Hegota mechanisms at the actual ECRECOVER entry point runPrecompile, not only its signer-code helper, stated as a minimal pair around the pending write with the persistent account and adopted-set effects of that write. Searched pq-evm-blueprints research submissions and 500 open PRs on 2026-12-14 for pendingCode, checkSignerCode, runPrecompile and SETCODEFROM with ecrecover: no submission states this window. The nearest credited work is the held-code-fixed-in-frame theorem (held code is fixed while a frame runs), the SETCODEFROM migration theorem (the transaction leaves a delegated EOA holding the source code), the permanent ECDSA retirement theorem (accounts already holding regular code stay retired), and the ECRECOVER signer gas budget and signer-read block-access-list theorems; the nearest open PR is a checkSignerCode trichotomy over current code with no pending entry. None covers a signer whose regular code is only pending, because each reads the code the account already holds. The strongest objection is that EIP-8298 deferred effect is normative, so the window is configured behavior; the delta is the mismatch it creates against EIP-8151 retirement at the entry point itself, that a migration recorded in a frame does not retire ECDSA validation later in that same frame, which the credited retirement results do not state. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+      "relationship": "Pinned checkSignerCode: reads the signer's current raw code, keeps the address only for empty code or a delegation indicator, never reads pendingCode."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "Pinned SETCODEFROM: records the source code hash as pending; until the frame-end write every frame runs the code the account held before."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/e2fad38cfe2d441614fbb3c7eaedce2f661b1886/EIPS/eip-8151.md#modified-ecrecover-behavior",
+      "relationship": "Normative anchor: modified ECRECOVER behavior checks the code of the account that signed. It does not address a pending adopted code hash."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#deferred-effect",
+      "relationship": "Normative anchor: SETCODEFROM deferred effect, the pending hash is written at the end of the top-level frame."
+    }
+  ],
+  "research_direction": "EIP-8151 signer-code check ignores EIP-8298 pending adopted code until the frame-end write",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Call/MessageCall.lean",
+        "title": "EIP-8151 x 8298: pending adopted code does not retire ECRECOVER in the adopting frame",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned checkSignerCode: reads the signer's current raw code, keeps the address only for empty code or a delegation indicator, never reads pendingCode.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "The new content is the quantified same-frame window between the two Hegota mechanisms at the actual ECRECOVER entry point runPrecompile, not only its signer-code helper, stated as a minimal pair around the pending write with the persistent account and adopted-set effects of that write. Searched pq-evm-blueprints research submissions and 500 open PRs on 2026-12-14 for pendingCode, checkSignerCode, runPrecompile and SETCODEFROM with ecrecover: no submission states this window. The nearest credited work is the held-code-fixed-in-frame theorem (held code is fixed while a frame runs), the SETCODEFROM migration theorem (the transaction leaves a delegated EOA holding the source code), the permanent ECDSA retirement theorem (accounts already holding regular code stay retired), and the ECRECOVER signer gas budget and signer-read block-access-list theorems; the nearest open PR is a checkSignerCode trichotomy over current code with no pending entry. None covers a signer whose regular code is only pending, because each reads the code the account already holds. The strongest objection is that EIP-8298 deferred effect is normative, so the window is configured behavior; the delta is the mismatch it creates against EIP-8151 retirement at the entry point itself, that a migration recorded in a frame does not retire ECDSA validation later in that same frame, which the credited retirement results do not state. No code copied from unmerged PRs; AI-assisted formalization disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ecrecover-pending-code-window.json",
+    "reproduce": "Run pnp check research/submissions/ecrecover-pending-code-window.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the quantified EIP-8151 x EIP-8298 pending-code window at pinned EthLib@7e6e4b91 at the runPrecompile ECRECOVER entry point: after setPendingCode records regular code for an empty-code or delegated signer, ECRECOVER still returns the 32-byte recovered address with the pending entry intact and nothing adopted; after writePendingCodeOf the account persistently holds the pending hash, the signer is adopted, and the same call empties the output. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib composition setPendingCode, runPrecompile at address 1 (which internally performs the EIP-8151 signer-code check) and writePendingCodeOf, the exact state steps SETCODEFROM, the ECRECOVER call and the frame-end write perform, for a recovery that succeeds and pays both charges: full frame execution reaching SETCODEFROM then ECRECOVER, and whether clients or wallets rely on same-frame silencing, are outside the statement. Deferred effect itself is normative EIP-8298 behavior; the claim is the unstated same-frame ECDSA validation window it creates against EIP-8151 retirement."
+}
