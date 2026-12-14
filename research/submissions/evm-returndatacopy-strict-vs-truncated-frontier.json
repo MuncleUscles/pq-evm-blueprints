@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "RETURNDATACOPY strict frontier vs call-output truncation: acceptance iff offset+size<=returndata length, empty copy at length+1 rejects, zero-pad/truncated…",
+  "claim": "For EthLib return data (Evm.returnData, set to child.output by resumeCall and emptied by skipCall) and RETURNDATACOPY (EthLib.Execution.Evm.Instructions.MemoryData.returndatacopyStep, EIP-211): strict copy acceptance is exactly offset+size <= returnData length; on acceptance the segment is exactly (returnData.drop offset).take size with length exactly size; the would-be segment length in all cases is exactly min size (length-offset), giving the exact shortfall; rejection is exactly length<offset OR size>length-offset; sharp boundary: empty copy at offset=length accepts with [], empty copy at offset=length+1 rejects (zero size does not rescue an out-of-range offset). Contrast frontier: the call-output copy in resumeCall truncates to min size output.length and always delivers that many bytes, and a zero-padded CALLDATACOPY/CODECOPY-style copy always delivers exactly size bytes -- RETURNDATACOPY is the unique strict member of the copy family. No hypotheses.",
+  "novelty": "New family for this track (returndata: 0 PR titles, 0 bricks). EthLib upstream proves returndatacopyStep success/byte equations in isolation; no track or upstream statement gives the joint exact frontier across the three copy disciplines (strict RETURNDATACOPY vs truncating resumeCall output copy vs zero-padded calldata/code copy) with the sharp empty-copy-at-length+1 rejection and exact shortfall min size (length-offset). Security relevance: PQ verifier contracts reading variable-length proof/signature outputs must not assume zero-padding or truncation; one byte past the end is exceptional halt, even for size 0 past the end. Correspondence: rd = Evm.returnData bytes as List Nat, strictCopy = returndatacopyStep bound check (throw outOfBoundsRead iff length < offset+size) plus memoryReadBytes segment, truncatedCopy = resumeCall child.output.extract 0 (min outputSize output.size). Core-Lean model, correspondence stated, no fake EthLib wrapper.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Evm/Instructions/MemoryData.lean returndatacopyStep; Call/Instructions.lean resumeCall/skipCall",
+      "relationship": "Defines strict throw and truncating output copy separately; joint frontier/sharp empty boundary not stated."
+    },
+    {
+      "reference": "EIP-211 RETURNDATASIZE/RETURNDATACOPY",
+      "relationship": "Defines opcode and out-of-bounds failure; no three-discipline classification."
+    },
+    {
+      "reference": "pq-evm-blueprints submission calldata-copy-keccak",
+      "relationship": "CALLDATACOPY/CODECOPY zero-padded window hashing; opposite (lenient) discipline, no returndata strictness."
+    }
+  ],
+  "research_direction": "EthLib Execution.Evm bytecode refinement: return-data copy discipline for variable-length PQ verifier outputs",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "pnp bricks (tools-bf6e9a5, live, 516 indexed): query returndatacopy matchedCount 0. Ledger grep returndata: 0. open (1000) + merged (628) titles: returndata hits 0. 562 submission files: no returndata slug; incidental grep mentions only, none states strict-vs-truncated frontier. calldata-copy-keccak (zero-padded lenient copy) and EthLib returndatacopyStep isolated equations vs here: exact acceptance iff, shortfall formula, sharp size-0 boundary, and strict/truncate/zero-pad trichotomy in one statement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-returndatacopy-strict-vs-truncated-frontier.json",
+    "reproduce": "Write source field to C2.lean; ELAN_HOME=~/workspace/ethpq/elan ~/workspace/ethpq/elan/bin/lean --trust=0 C2.lean exits 0 (Lean 4.36.0). Append '#print axioms ReturnDataCopy.returndata_copy_exact_frontier': [propext, Classical.choice, Quot.sound]. No sorry/native_decide/bv_decide; imports []."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7EB480005AeA8015fFA3C425Ceb0a3713cB38d75",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after credited-ledger, bricks, and open/merged PR deduplication; wrote and locally verified the Lean 4.36 proof (core Lean, imports []), checked axioms, and prepared this submission with AI assistance."
+  },
+  "limitations": "Byte-list projection: gas (3+3/word+memory expansion), memory destination/write, stack and fork gating (Byzantium+) abstracted away. Port to EthLib ByteArray/memoryWrite for final if jury requires; claim here is the exact acceptance/shortfall frontier."
+}
