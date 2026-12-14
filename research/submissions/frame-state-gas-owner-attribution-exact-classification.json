@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-8141 frame state-gas owner attribution and refill/charge classification for EthLib",
+  "claim": "For EthLib at the pinned revision, FrameStateGasOwnerExact.result classifies the EIP-8141 frame state-gas attribution surface exactly (frontier: frame gas settlement in frame transaction execution, where a slot creation charge paid by one frame is later refilled when SSTORE clears the slot; the refill must credit exactly the frame that paid, either back into its pool or off its receipt, so misattribution would break frame gas/fee conservation; not the frame codec, keyed nonces, body entry, txtrace or nonce-slot surfaces already covered locally). The owner ledger laws are exact: setOwner makes owner? of that address/key exactly the recorded frame and leaves every other address and every other key of the same address unchanged; eraseOwner makes owner? of that address/key exactly none and likewise leaves all other slots unchanged; both preserve payer, senderApproved and refunds. refillStateGas replaces exactly the meter by GasMeter.refill. refillSlotStateGas is exactly: plain refillStateGas outside a frame transaction; the unchanged EVM for a zero refill inside one; for a nonzero refill whose recorded owner (defaulting to the running frame, including the unowned case) is the running frame, refillStateGas with the owner record erased; and for a nonzero refill owned by another frame, the EVM with gas untouched, the owner record erased and addRefund of exactly the amount to exactly that owner frame. chargeSlotStateGas is exactly: chargeStateGas errors propagate unchanged; on success outside a frame transaction, or for a zero charge inside one, the charged EVM unchanged; and on success for a nonzero charge inside one, the charged EVM with exactly the running frame index recorded via setOwner for that address/key.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query owner? setOwner eraseOwner) across the six track research artifacts and submissions and local proofs found 0 hits for each of owner?, setOwner and eraseOwner. Adjacent records disclosed: refillSlotStateGas and chargeSlotStateGas each have 5 artifact hits (e.g. eip8141-sstore-live-owner-invariant, eip8141-mempool-prefix-payer-finality) that use them inside larger invariants and do not state the owner-ledger laws or the exact refill/charge case equations proved here; addRefund has 2 hits (addrefund-exact-ledger) covering the refund ledger itself, not owner attribution. Local frame-transaction-codec, frame-body-transaction-entry, frame-keyed-nonces, frame-txtrace-execution and frame-nonce-slot proofs cover disjoint surfaces.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Evm/FrameContext.lean and EthLib/Execution/Evm/Machine/Frame.lean",
+      "relationship": "FrameContext.lean defines FrameTxState with owner?/setOwner/eraseOwner/addRefund at the pinned revision; Machine/Frame.lean defines refillStateGas, refillSlotStateGas and chargeSlotStateGas (EIP-8141 state-gas attribution and refills, EIP-8037 refill order noted there); the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EIP-8141 frame execution: state-gas charge owner attribution, refill crediting to pool vs owner receipt, charge recording",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Machine/Frame.lean",
+        "title": "EthLib frame state-gas attribution definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines refillSlotStateGas/chargeSlotStateGas at the pinned revision; owner ledger in EthLib/Execution/Evm/FrameContext.lean.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-state-gas-owner-attribution-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/frame-state-gas-owner-attribution-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact frame state-gas owner attribution classification for EthLib: setOwner/eraseOwner read-after-write, other-address and other-key frame preservation, payer/senderApproved/refunds preservation, the refillStateGas meter equation, all four refillSlotStateGas cases (no frame view, zero amount, owner is the running frame including the unowned default, owner is another frame with exact addRefund and untouched gas), and all chargeSlotStateGas cases (error propagation, no frame view, zero charge, nonzero charge recording exactly the running frame as owner).",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned owner ledger and the refill/charge attribution equations only: it does not classify chargeStateGas or GasMeter.refill internals, SSTORE itself, receipt assembly or applyRefunds, frame fees/disbursement, or prove that a recorded owner always exists before a refill (the unowned default case is classified as defined)."
+}
