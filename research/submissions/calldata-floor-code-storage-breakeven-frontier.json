@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Calldata floor vs code-as-storage break-even exact: 6 txs repay deposit from 26 words, 33 always; all-zero 21/134, 177 (formal)",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, for every fork from Pectra to before Glamsterdam, Contribution.result gives the exact break-even frontier between paying the EIP-7623 calldata floor charge on every transaction and storing the same data once as contract code (SSTORE2-style), read back by warm EXTCODECOPY. (1) Floor dominance: for z zero bytes and n nonzero bytes, the per-transaction data charge max(TX_DATA_PER_ZERO*z + TX_DATA_PER_NON_ZERO*n, TX_DATA_TOKEN_FLOOR*(z + TX_DATA_TOKEN_STANDARD*n)) over the pinned gasSchedule equals exactly 10*z + 40*n at every composition, so one all-nonzero word costs 1280 gas per transaction and one all-zero word costs 320. (2) Code route: writing w words costs CREATE_BASE + initCodeCost(32w) + CODE_DEPOSIT_PER_BYTE*32w = 32000 + 6402w exactly, and each full warm read costs externalBaseCost fork false + OPCODE_COPY_PER_WORD*w = 100 + 3w exactly. (3) All-nonzero frontier: the code route is strictly cheaper than r calldata transactions iff 32000 + 6402w + 100r < 1277rw. Hence r <= 5 never repays the deposit at any w >= 1; r = 6 repays it iff w >= 26; and r >= 33 repays it at every w >= 1 (32 does not repay it at w = 1, by the iff). (4) All-zero frontier: the code route is strictly cheaper iff 32000 + 6402w + 100r < 317rw. Hence r <= 20 never repays the deposit; r = 21 repays it iff w >= 134; and r >= 177 repays it at every w >= 1 (176 does not repay it at w = 1, by the iff). The code side is in any case bounded by the EIP-170 cap of 768 words at these forks. Axioms: propext, Classical.choice, Quot.sound; dependencies [].",
+  "novelty": "Checked 2026-12-15 three ways: (i) the credited ledger research-slug list for pq-evm-blueprints (562 slugs; calldata hits are calldata-floor-threshold, calldata-copy-keccak, calldata-aligned-word-binding, whir-multiproof-calldata-floor, bitctrl-whir-calldata-envelope, eip7997-factory-short-calldata-pq, koalabear-calldata-horner-65 — none compares calldata against code deposit); (ii) the bricks index (ethpq.org/bricks.json generated 2026-12-14T15:16Z, 522 pq-evm-blueprints bricks; the only calldata-floor brick is the EIP-7623/EIP-3529 refund-cap settlement result, no code-as-storage break-even); (iii) GitHub open+merged PR titles (1504 open PRs on base research swept in full, plus targeted searches for code deposit / deployment gas / calldata vs code / break-even calldata): the closest are open PR #2375 (blob vs calldata floor), open PR #2430 (code-as-storage vs storage slots), open PR #2550 (memory vs transient crossover), open PR #2397 (creation-route price inversion) and open PR #2419 (initCodeCost inverse). None compares the per-transaction EIP-7623 calldata floor charge against the one-time code-deposit route over a transaction count, and none states the 5/6/26/33 or 20/21/134/177 bands. The new step is the exact two-composition break-even frontier in (w, r) with sharp never/always bands on both sides, proved from the pinned EthLib price definitions with no self-owned wrapper definitions in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7623#specification",
+      "relationship": "EIP-7623 sets the calldata floor price per token; clause (1) proves the floor dominates the standard intrinsic data price at every composition over the pinned schedule."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-170#specification",
+      "relationship": "EIP-170 caps deployed code at 24576 bytes (768 words), bounding the word counts at which the code route can be used at these forks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Gas/Prices.lean",
+      "relationship": "Defines gasSchedule, initCodeCost, maxCodeSize, externalBaseCost and the price constants used unchanged; it proves no break-even comparison."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2375",
+      "relationship": "Open: blob vs calldata floor break-even. Different alternative route (blobs, priced per blob gas); no code deposit, no transaction-count frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2430",
+      "relationship": "Open: code-as-storage vs storage slots (SSTORE/SLOAD) read-count thresholds. Different alternative route; no calldata floor term and no per-transaction charge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2550",
+      "relationship": "Open: memory vs transient storage crossover in word count. Different media and a single-transaction working set; no deposit amortization over transactions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2397",
+      "relationship": "Open: transaction-creation vs CREATE-route price inversion across forks. Compares creation routes for one deployment; no calldata data charge and no repetition count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2419",
+      "relationship": "Open: initCodeCost budget inverse and cap prices. Prices one component of the code route; no comparison against calldata."
+    }
+  ],
+  "research_direction": "IV-H EthLib EL: exact data-availability pricing frontiers, EIP-7623 calldata floor vs one-time code deposit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Swept the credited slug ledger, the bricks index and all 1504 open PR titles plus targeted GitHub searches for code-deposit/calldata break-even terms; found only single-route pricing and other pairwise comparisons (blob vs calldata, code vs storage, memory vs transient). Derived the floor-dominance form 10z+40n and the code-route write/read prices from the pinned EthLib definitions, then solved the two strict-inequality frontiers in (w, r) for the sharp bands."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/calldata-floor-code-storage-breakeven-frontier.json",
+    "reproduce": "Run pnp check research/submissions/calldata-floor-code-storage-breakeven-frontier.json on the pinned Policy v7 verifier, then pnp preflight PR_NUMBER --wait. Locally: lake env lean --trust=0 on the artifact source with import EthLib.Execution.Evm.Gas.Prices exits 0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x94dB2628107d998df76B61DF3fB10b2a41B7ca35",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote all Lean in the artifact: floor-dominance, code-route write/read price forms, and the two break-even band classifications. Work done by an AI coding agent operated by the account holder, over pinned EthLib definitions used unchanged."
+  },
+  "limitations": "Price arithmetic only, for forks from Pectra to before Glamsterdam: from Glamsterdam the floor price per token rises and code deposit moves to state gas, so the bands change and are not claimed. The calldata side is the EIP-7623 floor data charge per transaction (the binding term when execution gas is below the floor); a transaction whose execution gas already exceeds the floor pays no marginal floor charge, which only delays break-even. The code side models one CREATE deployment of exactly the data as init code returning it as code, plus warm EXTCODECOPY full reads; memory-expansion terms common to both routes are excluded, and the first (cold) read adds a one-time 2500 gas not modeled. Data is assumed word-aligned (w whole words) with the two extreme compositions; intermediate compositions interpolate by clause (1)."
+}
