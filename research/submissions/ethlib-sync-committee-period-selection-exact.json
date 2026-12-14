@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Sync committee period selection exact: exactly the current and next periods served, none from PQ, a slot served by the following slot's period",
+  "claim": "Proves sync_committee_period_selection_exact over EthLib@7e6e4b91, the exact classification of syncCommitteeOfPeriod and syncCommitteeAtSlot in EthLib.Consensus.Gossip.SyncCommittee, the functions gossip validation uses to find the sync committee that signs in a slot. From PQ no period and no slot is served: both functions are constantly none, because the state holds no sync committee. Before PQ exactly two periods are served: the period q of the current epoch, by the current committee, and the next period, named by the natural number q+1, by the next committee; every other period gives none, so a committee exists for a period if and only if it is q or q+1, and none holds if and only if it is neither. The next committee is reachable exactly below the top period: q+1 as a 64-bit period serves it when q+1 is below 2^64, and when q is 2^64-1 no 64-bit period names q+1 at all. The current period is the state slot divided by the slots per epoch and then by the epochs per period. The committee that signs in a slot is the committee of the period of the following slot, so at the end of a period the next committee already signs; the last slot 2^64-1 is served by none because the following slot leaves the 64-bit range. The slot classification through the period of slot+1 is exact in the same three cases. On mainnet a period is 256 epochs of 32 slots, so the period of a slot is the slot divided by 8192; on the minimal preset it is 8 epochs of 8 slots, the slot divided by 64.",
+  "novelty": "Closest credited records are ethlib-sync-committee-updates-collapse (replaying processSyncCommitteeUpdates collapses in at most two steps: rotation of the current/next committees plus a deterministic redraw) and ethlib-sync-aggregate-replay-double-reward (replaying a successful sync aggregate pays the rewards again). Neither classifies which period or slot a state serves. Closest in-flight work is open PR #1478 (sync committee period arithmetic: slot composition law and epoch/slot interval iffs for computeSyncCommitteePeriod), open PR #1534 (exact sync committee classification) and open PR #2621 (sync subnets of a pubkey). Searches on 2026-12-15 for syncCommitteeOfPeriod and computeSyncCommitteePeriod return no PR, and the research branch (1,141 paths) contains only the two credited sync records above, no period-selection record. Adjacency is disclosed: #1478 prices the period arithmetic this result uses in closed form (mainnet slot/8192, minimal slot/64), and the queued sync-committee aggregate-pubkeys result aggregates a committee's keys; neither states the selection frontier. The exact new step is the whole selection classification the library does not state: constant none from PQ, exactly two served periods before PQ with existence and none iffs, the unreachable next committee at the top period 2^64-1, the following-slot rule with the last slot served by none, and the three-case slot classification through the period of slot+1.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited record ethlib-sync-committee-updates-collapse",
+      "relationship": "Replaying the epoch update that rotates current/next sync committees collapses to a fixed point. It does not classify which period or slot a state serves."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited record ethlib-sync-aggregate-replay-double-reward",
+      "relationship": "Replaying a successful sync aggregate pays the sync rewards again. It does not state the period selection."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1478 (sync committee period exact: slot composition and interval iffs)",
+      "relationship": "Prices computeSyncCommitteePeriod arithmetic. Disclosed adjacency: the closed forms slot/8192 and slot/64 overlap that quantity; the selection frontier here is new."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1534 (exact sync committee classification) and #2621 (sync subnets of a pubkey)",
+      "relationship": "Adjacent sync committee laws. Neither classifies syncCommitteeOfPeriod or syncCommitteeAtSlot."
+    }
+  ],
+  "research_direction": "CL-core sync committee selection: exact period/slot frontier for the committee a state serves in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions of syncCommitteeOfPeriod, syncCommitteeAtSlot, computeSyncCommitteePeriod and computeSyncCommitteePeriodAtSlot.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/SyncCommittee.lean",
+        "title": "EthLib Consensus.Gossip.SyncCommittee at the pinned commit",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned definitions of syncCommitteeOfPeriod and syncCommitteeAtSlot, including the following-slot rule and the current/next period selection.",
+        "priority_evidence": "The pinned module states that members sign in a slot for the block of that slot, so the committee of the following slot serves, and that from PQ a state holds no sync committee."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1,141 paths; only ethlib-sync-committee-updates-collapse and ethlib-sync-aggregate-replay-double-reward sync records, no period-selection record) and PRs by identifier and plain words on 2026-12-15: syncCommitteeOfPeriod 0 hits, computeSyncCommitteePeriod 0 hits, sync committee period selection 1 (#1534 classification), EPOCHS_PER_SYNC_COMMITTEE_PERIOD 4 (#1478 period arithmetic, light-client period wrap). Screened out occupied this run: proposerCandidates/EIP-8045 #996/#2322, EIP-8015 #2069, EIP-8272 recent root #2524, EIP-2681 nonce #2533, EIP-3541 #2357, EIP-7610/7523 #2343, EIP-8061 churn #2649, EIP-8038 creation #2397, EIP-8189 snap #2713, EIP-7045 inclusion #2503, BLOBBASEFEE/PREVRANDAO #1480/#723, blob schedule lookup #2027, fake-exponential #1429, EIP-7495 progressive container #2540/#2547, deposit tree, EIP-2929 access prices #1050, call stipend #1436, LOG gas #2441, CREATE2 #1441, SELFDESTRUCT #915, transient storage #2336, getTotalBalance #2087, finality delay/inactivity leak #1293, sync subnets of a pubkey #2621, BLS-to-execution change gossip #1968, proposer boost #2440. The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-sync-committee-period-selection-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-sync-committee-period-selection-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: constant none from PQ for both selection functions, the exact two-period classification before PQ with existence and none iffs, the unreachable next committee at the top period, the current-period closed form from the state slot, the following-slot rule with the last slot served by none, the three-case slot classification, and the mainnet slot/8192 and minimal slot/64 period forms."
+  },
+  "limitations": "About selection only: it does not show that a served committee's signatures verify, that its members are the validators the draw chose, or that gossip validation accepts a message. The current and next committees may be equal as values; the classification is by period, not by distinguishing the two values. Whether serving the following slot's period, or nothing from PQ, matches the intended rule is stated as the pinned behaviour, not judged here. The top-period and last-slot cases are exact 64-bit frontier statements, not reachable on a live chain."
+}
