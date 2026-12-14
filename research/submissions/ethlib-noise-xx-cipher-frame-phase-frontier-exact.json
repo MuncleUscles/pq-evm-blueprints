@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Noise XX frontier exact: keyed maximum 65519 vs unkeyed 65535, nonce/AAD precedence, frame inverse, phase overheads 32/96/64, transport at step 3",
+  "claim": "Proves noise_xx_cipher_frame_phase_frontier_exact over EthLib@7e6e4b91, the exact frontier law of the core Noise XX state machine of consensus-layer libp2p peers. The protocol name is exactly 32 bytes, so the initial symmetric state takes the name itself as handshake hash and chaining key, with no padding or hashing, and an empty cipher at nonce 0; the cipher nonce encoding (four zero bytes then the 64-bit little-endian counter) is injective. Encryption is classified completely with error precedence: unkeyed, a plaintext of at most 65535 bytes passes through unchanged with the state untouched and a longer one is messageTooLong; keyed, a plaintext of 65520 bytes or more is messageTooLong for plaintext plus the 16-byte tag (65519 is the exact keyed maximum), then the reserved nonce 2^64-1 is nonceExhausted, then associated data of 2^64 bytes or more is the AEAD aadTooLong error, and otherwise encryption always succeeds, appends the tag for exactly plaintext plus 16 bytes, keeps the key and advances the nonce by one. Decryption is classified with its own precedence: a ciphertext over 65535 bytes is messageTooLong before any key or nonce check, unkeyed input within the limit passes through unchanged, keyed input at the reserved nonce is nonceExhausted even when shorter than a tag, keyed input under 16 bytes is truncated, associated data of 2^64 bytes or more is aadTooLong, and otherwise decryption either succeeds with plaintext exactly ciphertext minus 16 bytes and the nonce advanced, or fails with exactly the AEAD authenticationFailed error; decrypting an honest encryption under the same state returns the plaintext and the advanced state. The libp2p frame is exact: a message of at most 65535 bytes frames to exactly two bytes more and unframes back, a longer message is messageTooLong, unframing under two bytes is truncated, and otherwise the declared big-endian length, at most 65535, either equals the bytes that follow, giving the message whose frame is the original bytes, or differs, giving frameLength with both numbers. The XX phase gates are exact: writing outside initiator steps 0 and 2 and responder step 1 is wrongPhase, the payload maxima at those steps are set by overheads of exactly 32, 96 and 64 bytes with messageTooLong checked before the missing remote ephemeral key at steps 1 and 2, reading a message over 65535 bytes is messageTooLong masking even a wrong phase, reading outside responder steps 0 and 2 and initiator step 1 within the limit is wrongPhase, and the read minima are exactly 32, 96 and 64 bytes as truncated errors. Split and mixKey install fresh keyed ciphers at nonce 0 (mixKey keeping the transcript hash, mixHash keeping chaining key and cipher), and transport ciphers exist exactly at step 3, ordered initiator-to-responder then responder-to-initiator with the roles swapped for the responder, both keyed at nonce 0; any other step is wrongPhase.",
+  "novelty": "Closest in-flight work: open PR #1728, the exact classification of the libp2p Noise identity surface (identity payload protobuf, signed static key, authenticatePayload, writeLibp2p/readLibp2p and complete). That is the identity layer above this state machine: it does not classify encryptWithAd/decryptWithAd precedence and maxima, the frame/unframe length gate, the write/read phase overheads and minima, or the transport step gate, and this result does not classify the identity payload. Closest credited work is on other networking systems (gossip subnet routing, the queued RLPx frame and eth message census results); none states a Noise XX law. The EthLib library proves one-direction fragments (unkeyed pass-through, single-error equations, the decrypt-encrypt round trip, unframe of a written frame, handshake completeness); the exact new step is the complete two-sided frontier classification packaging those fragments with the parts the library does not state: the 65519 keyed maximum against the 65535 unkeyed maximum, associated-data length 2^64 as the exact remaining AEAD failure for encryption and as a precedence step for decryption, authenticationFailed as the only remaining decryption failure, the protocol name sitting exactly at the 32-byte hash length so neither padding nor hashing applies, cipher-nonce injectivity, frame/unframe as exact inverses with the declared-length dichotomy, write overheads 32/96/64 checked before missingKey, read messageTooLong masking wrongPhase, and transport existing exactly at step 3 with role-swapped keyed nonce-0 ciphers. Queued blueprints results are on other systems (relay bids, EIP-7934 block size, aggregator modulus, accessed sets, chain config, validator lifecycle, header, body, envelope and opcode censuses, CL parameters, RLPx framing, EIP-8530 VRF frontier, remote-signing domains, execution configuration file, pooled announcements, builder pending payments, EIP-3155 trace lines); none touches Noise XX.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1728 (Noise identity classification, in flight)",
+      "relationship": "Classifies the libp2p identity layer (payload protobuf, signed static key, authenticatePayload, writeLibp2p/readLibp2p, complete). It does not state the core cipher-state precedence and maxima, frame gate, phase overheads/minima, or transport step gate proved here."
+    },
+    {
+      "reference": "EthLib.Networking.Noise and EthLib.Networking.Proofs.Noise",
+      "relationship": "The pinned definitions classified here, and library fragments reused: unkeyed pass-through, single-error equations, decrypt-encrypt round trip, unframe of a written frame. The library does not state the complete classification, the AAD-length frontier, or the phase/transport gates as exact laws."
+    },
+    {
+      "reference": "Noise Protocol Framework revision 34 and noise-libp2p specification",
+      "relationship": "Normative sources for the XX pattern, the 65535-byte message limit, the reserved nonce, and the two-byte big-endian libp2p frame length."
+    }
+  ],
+  "research_direction": "Noise XX core frontier: cipher maxima and precedence, frame inverse, phase gates, transport.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions: encryptWithAd, decryptWithAd, frame, unframe, writeMessage, readMessage, split, mixKey, mixHash, transport and initializeSymmetric.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://noiseprotocol.org/noise_rev34.pdf",
+        "title": "The Noise Protocol Framework, revision 34",
+        "authors": [
+          "Trevor Perrin"
+        ],
+        "relationship": "Normative source for the XX handshake pattern, cipher-state nonce rules, symmetric-state initialization and the 65535-byte message limit.",
+        "priority_evidence": "The pinned EthLib Networking.Noise module cites Noise revision 34 sections 3, 4, 5 and 7.5."
+      },
+      {
+        "reference": "https://github.com/libp2p/specs/blob/master/noise/README.md",
+        "title": "noise-libp2p specification",
+        "authors": [
+          "libp2p"
+        ],
+        "relationship": "Normative source for the protocol name Noise_XX_25519_ChaChaPoly_SHA256 and the two-byte big-endian wire frame length.",
+        "priority_evidence": "The pinned EthLib Networking.Noise module cites the noise-libp2p protocol name and wire format sections."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1129 paths; no Noise record) and PRs by identifier: Noise_XX 0 hits, encryptWithAd 0 hits, cipherNonce 0 hits; closest is open #1728 (Noise identity classification, the identity layer, not this core frontier). Candidates screened out this run as credited or in flight: generic RPC transaction entry (open #1952), slot deadlines (open #1231), discv5 message decode (open #1785), light-client cross-fork upgrade (open #2311), snap range proof (open #2252), queueExcessActiveBalance and switchToCompoundingValidator (open #1350, #1394), ommer validation (open #2296). The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-noise-xx-cipher-frame-phase-frontier-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-noise-xx-cipher-frame-phase-frontier-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: protocol name exactly at hash length and initial state, cipher-nonce injectivity, the complete encrypt and decrypt classifications with exact maxima and error precedence including the associated-data frontier and the sole remaining authentication failure, the round trip, frame/unframe exact inverse dichotomy, write/read phase gates with overheads and minima, split/mixKey/mixHash nonce and key laws, and transport exactly at step 3 with role ordering."
+  },
+  "limitations": "About the EthLib core Noise XX definitions only: it does not classify the libp2p identity payload layer (open #1728), the contents of handshake messages beyond the phase, overhead, minimum and missing-key gates, or any cryptographic security property of X25519, ChaCha20-Poly1305, HKDF or SHA-256. Associated data of 2^64 bytes or more is classified as a length frontier; no such input is constructed."
+}
