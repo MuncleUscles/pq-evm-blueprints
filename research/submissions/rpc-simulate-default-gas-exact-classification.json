@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact eth_simulateV1 default gas and fee rules for EthLib",
+  "claim": "For EthLib at the pinned revision, RpcSimulateDefaultGasExact.result classifies the gas/fee defaults of the top-level EL JSON-RPC eth_simulateV1 entry exactly (frontier: top-level API gas/fee conservation, because defaultCallGas decides what a call naming no gas may spend in a simulated block and simulatedBlobGasPrice/simulateLifted decide its blob fee and which caps apply; not the request parsing, block planning or checkOrder of rpc-simulate-payload, nor eth_call/estimateGas preparation covered locally). simulatedBlobGasPrice returns a blobBaseFee override unchanged in either mode, is none exactly when there is no override and validation is on (so excess blob gas prices it), and is some 0 with no override and validation off. simulateLifted lifts only the 2^32-1 total gas cap under validation, and additionally the nonce check, the 2^24 gas caps and the zero-fee rule without validation, field by field. defaultCallGas is always capped by the simulation budget left and by the block gas limit: from Glamsterdam with validation it is the state-gas remainder capped by budget once at least TX_MAX_GAS_LIMIT=16777216 execution gas remains, else the smaller execution/state remainder capped by budget; from Fusaka to before Glamsterdam with validation it is min(TX_MAX_GAS_LIMIT, gasLimit-used.gasUsed) capped by budget, where used.gasUsed is the larger of the execution and state counts; in every other case, and in particular whenever validation is off at any fork, it is exactly the block remainder gasLimit-used.gasUsed capped by budget.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query defaultCallGas simulatedBlobGasPrice simulateLifted fillCalls) across the six track research artifacts and submissions and local proofs found zero hits for each of the four identifiers. Adjacent local rpc-simulate-payload classifies only the eth_simulateV1 request reader, override schemas, planBlocks/expandBlocks and checkOrder, and does not state any default-gas, blob-price or lifted-rules equation; rpc-eth-call, rpc-prepare-call and rpc-estimate-gas cover the distinct eth_call/eth_estimateGas entries. Frame-gas surfaces (frameFees, frameDisbursement, settleFrameGas, attemptApproval, txParam) were checked and avoided as heavily covered upstream.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Simulate/Blocks.lean",
+      "relationship": "Simulate/Blocks.lean defines simulatedBlobGasPrice, simulateLifted and defaultCallGas for eth_simulateV1 simulated blocks at the pinned revision, with BlockGas from Transactions/Settlement.lean and LiftedRules from Transactions/Validity.lean; the present result is their exact classification, proved from the definitions without importing upstream Proofs modules."
+    }
+  ],
+  "research_direction": "EthLib EL JSON-RPC eth_simulateV1: default call gas by fork/validation, simulated blob base fee, lifted transaction rules",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Simulate/Blocks.lean",
+        "title": "EthLib eth_simulateV1 simulated-block defaults",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines simulatedBlobGasPrice, simulateLifted and defaultCallGas at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-simulate-default-gas-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-simulate-default-gas-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact eth_simulateV1 gas/fee defaults for EthLib: blob-price override/validation/zero trichotomy with an exact none characterization, both simulateLifted modes field by field, the Glamsterdam two-dimensional default-gas cases split at TX_MAX_GAS_LIMIT execution remainder, the Fusaka-to-Glamsterdam 2^24-capped case, the remaining block-remainder case including validation-off at every fork, and the universal budget and block-limit caps.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned default-gas, blob-price and lifted-rules definitions only: it does not classify fillCalls' per-call budget deduction or named-gas handling, simulated headers, block execution, error mapping, or the answer JSON, and it makes no claim that the Glamsterdam/Fusaka defaults match other clients where EthLib records its own choice."
+}
