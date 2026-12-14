@@ -1,0 +1,64 @@
+{
+  "attribution": {
+    "contributions": "Formalized the EIP-1459 DNS shared-subtree poisoning dichotomy over EthLib's pinned DnsDisc model. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves dns_shared_subtree_poisons_resolve in Lean 4.36.0 (import EthLib.Networking.DnsDisc; no credited dependencies) over EthLib at the pinned fork. For an EIP-1459 DNS node list whose signed root has the same branch hash as enr-root and link-root, the branch holding one verified node record under a different leaf hash: the records-only walk imports the record at every budget from 2 on and fails with tooManyEntries at budget 1, and the links-only walk over the same branch fails with wrongSubtree at budget 2. But resolve, which walks both subtrees at once, never succeeds at any budget: below budget 4 it reports tooManyEntries (at budget 2 discarding the record it already imported), and at every budget from 4 on it reaches the same record leaf under the links subtree and fails with wrongSubtree at the leaf's name, because hashes are tracked with their subtree so the visited set does not skip the second visit. A companion theorem in the artifact proves the mirror image for a shared branch holding one link, with the error flipping from tooManyEntries to wrongSubtree at budget 2 instead of 4. So a list whose two roots coincide is unresolvable in the pinned model even though each subtree on its own is a valid one-leaf list, and raising the budget only changes which error is reported.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/dns-shared-subtree-poisons-resolve.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/dns-shared-subtree-poisons-resolve.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib DnsDisc model at the resolve and walk entries for a root whose enr-root and link-root are one shared branch holding a single leaf (a verified record in the main theorem, a link in the companion), with the leaf hash different from the branch hash. The hypotheses are the exact parse, hash-binding, root-verification and sequence interfaces of those entries; no hypothesis is made about other names in the lookup. It does not model DNS transport, caching or following links into other lists, which the pinned model also leaves to the caller, and it does not claim the dnsdisc specification requires accepting a shared subtree: the result is that the pinned combined walk rejects it at every budget while each subtree alone succeeds, so a publisher who reuses one branch for both roots gets an unresolvable list rather than a redundant one.",
+  "novelty": "EthLib's DnsDisc proof files prove parse/text round trips, root sign/verify, and that two successful resolves agree unless a truncated-hash collision is found, but never state what resolve does when the two subtree roots coincide. No credited or open work in this track treats EIP-1459 DNS discovery except one open exact-classification paper covering parse and walk gate order and budget/visited taxonomy, which does not state the shared-root poisoning dichotomy: records-only success from budget exactly 2, combined resolve tooManyEntries below budget 4 and wrongSubtree from budget 4 on, no budget succeeding, and the link mirror flipping at budget 2. The consequence is priced in budgets and in the lost record: syncing the subtrees independently, as the specification intends, succeeds, while the pinned combined resolve discards the imported record and fails.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Networking/Proofs/DnsDisc.lean",
+      "relationship": "EthLib's own DnsDisc laws (round trips, sign/verify, resolve agreement up to hash collision); shared-root resolve behaviour is not stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/277ceb399c15df86efb17d51eb58200c26879784/dnsdisc.md",
+      "relationship": "The dnsdisc specification EthLib implements: root, branch, link and record entries, the two subtrees, and the client protocol resolve follows."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched pull requests (open, closed and merged) by operation names DnsDisc, enrtree, dnsdisc, tooManyEntries and wrongSubtree (no hits) and by title concepts EIP-1459 and DNS node list: the only relevant hit is one open exact DNS discovery classification covering parse/walk gate order and budget/visited taxonomy, read at statement level; it does not state shared-root resolve poisoning or its budget thresholds. Broader candidate families were killed at the gate as saturated or merit-dead: EIP-7918 blob reserve (several merged and open), EIP-7702 authorization (merged and open classifications), SELFDESTRUCT (merged normal form, open lifecycle), Engine JWT (open classifications), modexp/BLAKE2f/point-evaluation precompiles, PeerDAS custody/sampling, and gossipsub/mplex/yamux classifications. Reading the pinned DnsDisc walk showed hashes are tracked with their subtree and a leaf of the wrong type throws wrongSubtree, so a branch shared by both roots is read in each subtree and its leaf poisons the combined walk; the exact budget thresholds 2 and 4 follow from the step order.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition file read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Networking/DnsDisc.lean",
+        "relationship": "The pinned resolve and walk entries, subtree tracking and wrongSubtree error characterized here.",
+        "title": "EthLib DNS discovery (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; proof file read at statement level for the neighbour check.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Networking/Proofs/DnsDisc.lean",
+        "relationship": "EthLib's own DnsDisc laws; shared-root resolve behaviour is not stated there.",
+        "title": "EthLib DNS discovery proofs (pinned fork)"
+      },
+      {
+        "authors": [
+          "ethereum devp2p contributors"
+        ],
+        "priority_evidence": "Commit cited in the pinned EthLib source header.",
+        "reference": "https://github.com/ethereum/devp2p/blob/277ceb399c15df86efb17d51eb58200c26879784/dnsdisc.md",
+        "relationship": "The dnsdisc specification: entry forms, the record and link subtrees, and the client protocol.",
+        "title": "DNS node list discovery specification"
+      }
+    ]
+  },
+  "research_direction": "devp2p DNS discovery: EIP-1459 enrtree subtree separation and resolve budget behaviour",
+  "schema_version": 3,
+  "title": "EIP-1459 DNS shared subtree poisons resolve: records ok at budget 2, resolve wrongSubtree from 4, never ok (formal)"
+}
