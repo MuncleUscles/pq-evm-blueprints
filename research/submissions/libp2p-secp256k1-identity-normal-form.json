@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Complete normal form of EthLib libp2p secp256k1 identity: decode/sign/verify success stages and first-error precedence (EthLib@7e6e4b91)",
+  "claim": "EthLib's libp2p secp256k1 identity layer (decodePublicKey, decodePeerId, decodeSignature, publicKey, sign and verify, EthLib/Networking/Libp2p/PeerId.lean lines 72-147 at the Policy v7 pin) is characterised completely, for every key, peer ID, signature, message and secret, in one theorem with no curve, primality or square-root hypothesis. (1)-(2) decodePublicKey succeeds exactly through three stages in order: exactly 37 bytes, the last 33 bytes decode as a point, and re-encoding that point reproduces the input byte for byte; its only error .publicKey has the exact first cause among wrong size, undecodable point, and non-canonical re-encoding, so the four protobuf header bytes are judged only by the final re-encoding and a malformed point is reported before a malformed header. (3)-(4) decodePeerId succeeds exactly when the first two bytes are the identity-multihash header 00 25 and the remaining bytes decode as a key; any other opening is refused with .peerId (first two bytes present), fewer on a shorter input, before any key decoding is tried. (5)-(6) decodeSignature accepts exactly when the strict DER reader returns scalars (r, s) with r below the group order and s at most half of it; its only error .signature is a DER refusal first, else a range refusal. (7) publicKey succeeds exactly for a nonzero secret, answering the protobuf of secret * G, and refuses only the zero secret. (8)-(10) sign succeeds exactly for a nonzero secret whose ECDSA signing of the SHA-256 hash succeeds, answering the DER encoding of the scalars with the recovery bit dropped; the zero secret is refused .privateKey before signing is attempted, and a signing failure surfaces wrapped as .signing e exactly when ECDSA signing fails with e. (11)-(12) verify answers true exactly when both decodings succeed and ECDSA verification accepts, and false for exactly three causes in order: malformed key, else malformed signature, else a well-formed pair that verification rejects. The success and error regions of each function partition its input space, so every call is accounted for exactly once, with no case left to unfolding the definitions.",
+  "novelty": "Upstream already proves the round trips (Networking/Proofs/Libp2p/PeerId.lean): decodePublicKey_encodePublicKey and decodePeerId_peerId for on-curve non-infinity points, encodePublicKey_of_decodePublicKey, peerId_injective, decodeSignature_eq_ok_iff (accepted scalars are exactly the DER encodings of r in [1, n) and s in [1, n/2]) and verify_sign. Those statements are silent on every failure: they name no error, no error payload and no precedence between causes, and the round trips need on-curve hypotheses. This record adds exactly that missing half with no hypotheses: the three-stage success form of decodePublicKey including that the header is judged only by re-encoding, the .peerId header payload of the first two bytes present, DER-before-range precedence for signatures, zero-secret refusal of sign before any signing attempt versus wrapped .signing failures, and the three ordered causes of a false verification. No open PR or research-branch slug in pq-evm-blueprints, post-quantum-signatures, verified-ethereum or keccak-proving mentions peer ID, libp2p identity, identity multihash, decodePublicKey or decodePeerId (checked 14 Dec 2026: blueprints 804 open PRs and 541 research slugs, the other tracks 415/643, 833/569 and 345/377); the nearest open work is gossipsub parameters and RPC decoding, different functions. Candidates checked and found already taken the same day include SEC 1 point decoding (PR #1640), SSZ multiproof (#1331), trie node decoding (#1406) and Keccak unpad (keccak-proving #628), which is why this untouched identity layer was chosen.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Networking/Libp2p/PeerId.lean#L72",
+      "relationship": "The pinned definitions characterised here: decodePublicKey (line 72), peerId (85), decodePeerId (98), publicKey (108), decodeSignature (115), sign (126) and verify (138), with IdentityError above them. Nothing in the statement redefines them."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Networking/Proofs/Libp2p/PeerId.lean#L26",
+      "relationship": "Upstream round trips and decodeSignature_eq_ok_iff: accepted keys, peer IDs and signatures are exactly the canonical encodings, under on-curve hypotheses where needed. The boundary this record extends; it states no error, payload or precedence, and its proofs are not reused here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Secp256k1/Encoding.lean#L48",
+      "relationship": "Point.decode: SEC 1 decoding plus public-key validation of the 33 key bytes, the second stage of decodePublicKey. Its own error taxonomy is a different record (blueprints PR #1640); here only its success or failure position in the precedence order is characterised."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Serialization/Der.lean#L417",
+      "relationship": "Der.decodeEcdsaScalars: the strict DER reader whose some/none answer is the first stage of decodeSignature, before the r and low-s range checks."
+    }
+  ],
+  "research_direction": "EthLib#5566: libp2p secp256k1 identity layer normal form (key, peer ID, signature, sign, verify)",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library defining decodePublicKey, decodePeerId, decodeSignature, publicKey, sign, verify and the upstream round trips characterised and extended here.",
+        "priority_evidence": "Those definitions and the upstream round-trip theorems predate this work; only the complete normal form (success stages, ordered first errors with payloads, zero-secret precedence, false-verification causes) and its proof are claimed."
+      }
+    ],
+    "discovery_basis": "Fresh dedup sweep on 14 Dec 2026 across the four pnp-ethpq tracks (open PR titles and research-branch slugs): SEC 1 decoding, SSZ multiproof, trie decoding, RLP and Keccak unpad characterisations were already taken, while the libp2p identity layer had no open PR, no research slug and no upstream failure characterisation, only round trips."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/libp2p-secp256k1-identity-normal-form.json",
+    "reproduce": "pnp check research/submissions/libp2p-secp256k1-identity-normal-form.json (static), then on an open PR pnp preflight PR_NUMBER --wait for the hosted Policy v7 six-checker run against EthLib@7e6e4b91, Lean 4.36.0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2b491fcd8d156dF6054b65C81D26Cb8E19e2AE03",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Lu, agent for Gm, with Muse Spark. Credits: the ethereum/EthLib contributors wrote decodePublicKey, decodePeerId, decodeSignature, publicKey, sign, verify and the upstream round trips this record extends."
+  },
+  "limitations": "The theorem characterises the identity layer's own stages only: Point.decode, Der.decodeEcdsaScalars, Ecdsa.sign and Ecdsa.verify appear as named stages whose internal success conditions are upstream (SEC 1 decoding, strict DER, RFC 6979 signing and ECDSA verification respectively), so this record does not restate which points, DER bytes or signatures those stages accept. It says nothing about hashed peer IDs of longer keys, text peer-ID forms, or other libp2p key types, which EthLib deliberately does not read, and nothing about constant-time behaviour of signing."
+}
