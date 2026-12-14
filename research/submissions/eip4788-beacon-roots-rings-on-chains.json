@@ -1,0 +1,98 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-4788: every call keeps the beacon roots contract's two rings, and from Cancun to BPO5 its code and rings hold along every chain; BlockApart proved (formal)",
+  "claim": "Theorem `BeaconRing.beacon_roots_rings_on_chains` (one dependency, our credited #1360, which depends on #620; its statement uses only EthLib definitions, the invariant written out) over ethereum/EthLib@7e6e4b91. Let R be the layout invariant of the two rings of EIP-4788 on the storage s of BEACON_ROOTS_ADDRESS: every slot at or above 16382 reads 0, and each slot i < 8191 reads 0 or a word t with t mod 8191 = i. (1) For every fork from Shapella: FramesKeepCode BEACON_ROOTS_ADDRESS BeaconRoots.CODE fork Nat R. So every frame that runs the 97-byte code and ends with no error keeps R and the code: from any caller (the system address or not), static or not, pure (EIP-8141) or not, with any input, also one of 2^256 bytes or more, and with any gas. (2) For all chains chain, chain' with BlockChain.Reaches (Cancun <= fork < Glamsterdam) chain chain' (every block passes stateTransition), if no other byte string has the Keccak-256 hash of the code, the state of chain returns each code under its hash, and there the contract holds its code and meets R (EthLib GoodAt), then: every block on the way meets EthLib's BlockApart for the contract, the state of chain' returns each code under its hash, and there the contract still holds its code and meets R. There is no premise on what the blocks run: any transactions, system calls and calls into the contract. Proof. (1) follows EthLib's HistoryStorage.framesKeepCode: by cases on the frame, a pure frame is stuck at CALLER; a non-static call from the system address writes slot t mod 8191 := t and slot t mod 8191 + 8191 := the input word (specG_set, a new version of EthLib's spec_set over the steps monotone in gas), which keeps R for every t and input; a static one is stuck at its first SSTORE; any other call only reads, for every input size. low_of_halts_or_stuck then covers every gas. (2) The code holds no byte 0xa7, so the selected theorem of #1360 gives BlockApart, the code and the hashes along the chain, and its conclusion on storage invariants turns (1) into R at chain'; before Glamsterdam its premises for the state gas meter, the frame gas meter and keyed nonces are empty. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EthLib proves what one call of the EIP-4788 contract does (BeaconRoots.spec_set, specG_get) but no invariant of its storage and no FramesKeepCode for it; it has both only for the EIP-2935 history contract (HistoryStorage.framesKeepCode, ring_of_reaches, which also keeps BlockApart as a premise). #1239 (merged, 225 points, another contributor) proves exact root survival for EIP-4788, but through isolated system calls only; its limitations read \"does not prove full start/end block processing, arbitrary intervening transactions, code replacement resistance\". This record gives, for the layout of the two rings, exactly those three: whole blocks, any transactions and calls into the contract by anyone, and the code kept, along whole chains from Cancun to BPO5 with BlockApart proved. Part (1) is a reusable EthLib-level fact: the first FramesKeepCode instance for the beacon roots contract. Not claimed as new: the frame-by-cases method (EthLib's HistoryRing) and the chain lift (our #1360, used as the dependency, whose Part B did the same for EIP-2935). Other records: #1002 (EIP-2935 reads across system calls), open #2344 (classification of system-call transitions), open #1513 (genesis system calls), open #1818 (system contracts and SETCODEFROM); none proves an invariant of the EIP-4788 storage across blocks. Checked on 2026-12-14 at 18:44 UTC against research@263152e0 (merged records and artifacts searched for BEACON_ROOTS_ADDRESS, BeaconRoots, FramesKeepCode), the evidence index (1124 entries) and the heads of all 2725 pull requests up to #2736.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1360",
+      "relationship": "Merged, 960 points, ours; the dependency. Its selected theorem gives BlockApart, the held code and the hashes along every chain for a code with no byte 0xa7, and Reaches.goodAt without the premise apart. Its Part B did this for the EIP-2935 ring; this record adds the EIP-4788 contract, whose FramesKeepCode was missing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1239",
+      "relationship": "Merged, 225 points, another contributor. Exact survival of beacon roots through isolated native system calls from Glamsterdam. It does not treat whole blocks, intervening transactions or code replacement; this record does, for the layout invariant only, and before Glamsterdam. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/BeaconRoots.lean",
+      "relationship": "The code, setRoot, spec_set and the query path. We add specG_set (spec_set over the steps monotone in gas) and copy its four private query helpers get_revertG, get_returnG, get_compareG and get_lookupG."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/SystemCall/HistoryRing.lean",
+      "relationship": "The model for part (1): framesKeepCode and ring_of_reaches for EIP-2935. We follow its case split and its use of low_of_halts_or_stuck, and copy its private impure_stuck."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/StorageInvariant.lean",
+      "relationship": "Defines GoodAt, FramesKeepCode, BlockApart, BlockChain.Reaches and Reaches.goodAt, the premises and the conclusion of this record."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4788",
+      "relationship": "The specification of the two rings of 8191 slots and of the contract code; it gives no proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1002 (merged), #2344, #1513, #1818 (open)",
+      "relationship": "#1002: EIP-2935 reads across committed system calls. #2344: classification of system-call transitions. #1513: genesis system calls. #1818: system contracts that SETCODEFROM leaves unprotected. None proves a storage invariant of the EIP-4788 contract across blocks. Not used."
+    }
+  ],
+  "research_direction": "EIP-4788 / system contracts: chain-level storage invariants via FramesKeepCode and EthLib BlockApart.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1360",
+        "title": "IV-H (EIP-8298): code with no SETCODEFROM byte is immutable along every chain; EthLib BlockApart proved, EIP-2935 ring with no premise on blocks (formal)",
+        "authors": [
+          "wallet 0x61A20910667331e7507e2c3B7442816D82446601"
+        ],
+        "relationship": "Ours; the dependency. Its chain lift, applied to the EIP-4788 contract with the new FramesKeepCode.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-1360-184abf3a5a03-ed34df1f8a52 (960 points)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1239",
+        "title": "EIP-4788 exact parent-root survival and missed-timestamp rejection after native commits",
+        "authors": [
+          "wallet 0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa"
+        ],
+        "relationship": "Its limitations name whole blocks, intervening transactions and code replacement as open; this record closes them for the layout of the rings.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-1239-21ab3855b32f-088f6c6bb538 (225 points)."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4788",
+        "title": "EIP-4788: Beacon block root in the EVM",
+        "authors": [
+          "Alex Stokes",
+          "Ansgar Dietrichs",
+          "Danny Ryan",
+          "Martin Holst Swende",
+          "lightclient"
+        ],
+        "relationship": "The two rings and the code. The chain-level layout invariant is proved here; the EIP gives no proof.",
+        "priority_evidence": "Final EIP, active on mainnet since Cancun (Dencun, March 2024)."
+      }
+    ],
+    "discovery_basis": "Screening the track for chain-level invariants of system contracts, we saw that EthLib has FramesKeepCode only for the EIP-2935 contract and that #1239 left whole blocks, intervening transactions and code replacement open for EIP-4788. We checked that the 97 bytes hold no 0xa7, so our #1360 gives BlockApart, then wrote specG_set, the frame proof by cases and the chain theorem. Search limits: EthLib at the pin 7e6e4b91 only; pq-evm-blueprints research@263152e0 (merged records and artifacts searched for BEACON_ROOTS_ADDRESS, BeaconRoots, FramesKeepCode), its evidence index (1124 entries, titles searched for 4788, beacon root, system call, system contract) and the heads of all 2725 pull requests up to #2736 on 2026-12-14 at 18:44 UTC. Nothing outside these two repositories and the EIP text was searched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip4788-beacon-roots-rings-on-chains.json",
+    "reproduce": "pnp check research/submissions/eip4788-beacon-roots-rings-on-chains.json --lean on the pinned Policy v7 verifier. Selected theorem: BeaconRing.beacon_roots_rings_on_chains; dependency pr-1360-184abf3a5a03-ed34df1f8a52 (closure: #620). The source is about 540 lines, none generated; its kernel computations are the first byte of two hashes and the 97 bytes of the code. A local run of scripts/verify_full_lean.py with the dependency manifest (protocol 89ed6956, image open-math-full-lean-v7@sha256:ba418ed1) passes all six checkers in about 497 s; the rendered statement is 12,611 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-1360-184abf3a5a03-ed34df1f8a52",
+      "use": "Its selected theorem FreeChain.setcodefrom_free_code_immutable_on_chains, part one, applied to BEACON_ROOTS_ADDRESS and the 97-byte code (no byte 0xa7): it gives BlockApart for every block, the held code and the hashes at the end of the chain, and Reaches.goodAt without apart, which with our FramesKeepCode gives the invariant at the end.",
+      "importance": "Essential for the chain part: without it BlockApart would remain a premise on every block, as in EthLib's ring_of_reaches, and the block and chain lift (about 900 lines) would have to be proved again. Part (1) does not use it."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the statement and the invariant; specG_set; the frame proof by cases and FramesKeepCode for the beacon roots contract; the byte check and the chain theorem; the chain lift of #1360 (also ours). EthLib's (ethereum/EthLib@7e6e4b91, CC0-1.0): the model, the code, spec_set and the query lemmas (four private helpers copied verbatim), impure_stuck (copied from HistoryRing), low_of_halts_or_stuck and the storage-invariant framework. #620's (another contributor): the invariant Good under #1360."
+  },
+  "limitations": "(1) The invariant is the layout of the rings: slots at or above 16382 stay 0, and the timestamp ring holds only 0 or timestamps in their own slot. Which root a slot holds, and for how long it survives, is not tracked across blocks (see #1239 for isolated system calls). (2) Forks from Cancun to BPO5 for the chain part: EthLib has no FramesKeepCode for the state gas meter of Glamsterdam, so Reaches.goodAt cannot be used later; part (1) holds from Shapella with the one-counter meter. (3) `unique` assumes no second preimage of the Keccak-256 hash of the code (one instance of collision resistance). (4) The start state must return each code under its hash, and the contract must hold its code and meet the invariant there; deployment is not modelled. (5) Chains are EthLib's BlockChain.Reaches; no reorgs. (6) The method follows EthLib's HistoryRing and our #1360; the new content is the instance for EIP-4788, not a new technique. (7) The result is over EthLib's model at the pin 7e6e4b91."
+}
