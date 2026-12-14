@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib nextSweepStart builder-flag defect: full payload ending on builder withdrawal skips validator sweep start",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib consensus withdrawals transition (EthLib@7e6e4b91, Policy v7), imported solely from EthLib.Consensus.Transition.Withdrawals. From Gloas (EIP-7732) a payload withdrawal list begins with queued builder withdrawals whose validator index carries BUILDER_INDEX_FLAG = 2^40, then pending partial and builder sweep withdrawals, before the validator sweep, so a full payload (size = MAX_WITHDRAWALS_PER_PAYLOAD) can end on a withdrawal that is not a validator sweep withdrawal. nextSweepStart nevertheless computes the next validator sweep start in the full-payload case as last.validatorIndex + 1 with no check on the last withdrawal's origin; its comment reads 'the validator after that of the last one'. The bundle proves: (1) for every preset, fork, state and full withdrawal list, nextSweepStart is exactly last.validatorIndex + 1, checked (overflow iff last.validatorIndex.toNat + 1 >= 2^64), whatever isBuilderIndex last.validatorIndex is; (2) updateNextWithdrawalValidatorIndex therefore sets the next sweep start to (last.validatorIndex.toNat + 1) % registry size; (3) concretely, a full payload whose last withdrawal is builder 1 (index BUILDER_INDEX_FLAG + 1, isBuilderIndex = true) over a 4-validator registry moves the next sweep start to validator 2 although no validator sweep ran, skipping validators 0 and 1 until the sweep wraps. The sweep order thus depends on an unrelated builder index.",
+  "novelty": "New versus credited and open records is the builder-flag sweep-start defect law. The credited process-withdrawals-normal-form gives the ok/error normal form of processWithdrawals but does not state that a builder-flagged last withdrawal determines nextWithdrawalValidatorIndex, nor the concrete skip. At the duplication check on 2026-12-15, gh search for open pq-evm-blueprints PRs mentioning nextSweepStart returned none, no credited submission states this law, and no ethereum/EthLib issue mentions nextSweepStart.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited process-withdrawals-normal-form",
+      "relationship": "Adjacent normal form for processWithdrawals; does not isolate the builder-flag next-sweep-start defect or the skip witness."
+    },
+    {
+      "reference": "EIP-7732 builder withdrawals (BUILDER_INDEX_FLAG)",
+      "relationship": "Normative source of builder-flagged withdrawal indices entering the payload withdrawal list before the validator sweep."
+    }
+  ],
+  "research_direction": "EthLib consensus withdrawals transition: builder-flagged last withdrawal hijacks next validator sweep start",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Withdrawals.lean",
+        "title": "EthLib consensus withdrawals transition",
+        "relationship": "Defines nextSweepStart and updateNextWithdrawalValidatorIndex at the pinned revision; the defect law and concrete skip are original to this submission.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Duplication check 2026-12-15: no open pq-evm-blueprints PR and no EthLib issue mentions nextSweepStart; credited process-withdrawals-normal-form does not state this defect law."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-next-sweep-builder-flag-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Local: compiled clean with -DwarningAsError=true against EthLib@7e6e4b91 module EthLib.Consensus.Transition.Withdrawals; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x40d5957EfB3bC183a9789a4A73002eF98acc3753",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: EthLib defect audit, duplication check against credited/open records, proof derivation and local compile verification."
+  },
+  "limitations": "Scope is the pinned nextSweepStart/updateNextWithdrawalValidatorIndex definitions in the full-payload case. The claim is the exact law plus the concrete skip; whether upstream intends the builder index to seed the sweep is not documented in the pinned source, whose comment assumes the last withdrawal is a validator's."
+}
