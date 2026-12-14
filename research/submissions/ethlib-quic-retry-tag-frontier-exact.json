@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "QUIC Retry integrity and payload tag frontier exact: 20-byte DCID cap, 16-byte tags",
+  "claim": "Proves quic_retry_tag_frontier_exact over EthLib@7e6e4b91, the exact authentication-tag frontier of the pinned QUIC v1 packet-protection module (RFC 9001 sections 5.3 and 5.8). The protection error codes are exactly header 1, tagLength 4, aes 5, chacha 6, connectionId 7, reservedBits 8, and every error code lies in 1..8. The Retry integrity key and nonce are exactly the fixed 16-byte and 12-byte RFC 9001 section 5.8 values. retryTag fails with exactly connectionId d.size (code 7) for every retry packet whenever the original destination connection ID exceeds 20 bytes, and this cap is sharp: a 20-byte original DCID with an empty retry packet succeeds with a 16-byte tag while 21 bytes fails with connectionId 21. For DCID at most 20 bytes, retryTag succeeds with an exactly 16-byte tag iff 8*(1+d.size+r.size) is at most 2^64-1, and otherwise fails with exactly aes (aadLength (1+d.size+r.size)); the full error classification is exactly those two cases. The length-prefixed Retry AAD has exact fiber: equal AADs with both DCIDs at most 20 bytes force equal DCIDs and equal retry packets. Payload tag handling is asymmetric by suite: ChaCha20-Poly1305 decryption with tag size other than 16 fails before authentication with exactly tagLength tag.size (code 4) for every keys, packet number, header and ciphertext, while AES-128-GCM decryption with a wrong tag size surfaces exactly aes (tagLength 16 tag.size) (code 5) once ciphertext and header pass their length bounds, and an over-long ciphertext masks the tag error with exactly aes (textLength ct.size) at the sharp bound 8*ct.size > 2^39-256. ChaCha decryption errors are exactly tagLength or chacha errors, AES decryption errors are exactly aes errors, and successful payload encryption in either suite preserves plaintext length, appends an exactly 16-byte tag, and decrypts back to the plaintext.",
+  "novelty": "Closest queued work is the networking family already prepared in batches #21-74 (reqresp protocol table, ENR consensus entries, Noise XX, RLPx frame, eth protocol message census); none states any QUIC Retry integrity or payload tag-length law. Closest in-flight adjacency, disclosed: open #1637 classifies QUIC header-protection checks, open #2367 the packet-number window, open #1697 QUIC wire format and open #1906 QUIC frames; none states the Retry tag frontier or the suite-asymmetric tag-length errors. Searches on 2026-12-15 return retryTag 0 hits, quic retry 0, initialSecrets 0, removeHeaderProtection 0, checkReservedBits 0, headerMask 0, applyMask 0, and the research branch (1,147 paths, 570 records) has no Retry or payload-protection record. The library already proves payload encrypt/decrypt roundtrip and encryptPayload_sizes, reused and disclosed for the final conjunct only. The exact new step is the complete retryTag error classification with the sharp 20/21-byte original-DCID threshold and the exact GCM AAD-length boundary, the length-prefixed AAD fiber, the fixed Retry key/nonce census, and the ChaCha-versus-AES tag-length error precedence including ciphertext-length masking.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1637 (QUIC header-protection checks)",
+      "relationship": "Neighbouring QUIC protection classification: header and reserved-bit checks. It does not state Retry integrity tags or payload tag-length error precedence."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2367 (QUIC packet-number window)",
+      "relationship": "Neighbouring QUIC packet-number law. Adjacency disclosed; no Retry tag, AAD fiber or tag-length frontier."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1697 and open PR #1906 (QUIC wire and frames)",
+      "relationship": "Neighbouring QUIC wire/frame classification. Neither states the authentication-tag error frontier proved here."
+    },
+    {
+      "reference": "EthLib.Networking.Proofs.Quic.Protection at the pinned commit",
+      "relationship": "Library results disclosed and reused only for the last conjunct: decryptPayload_encryptPayload and encryptPayload_sizes. No library theorem mentions retryTag; the Retry classification, AAD fiber and tag-length precedence are new."
+    }
+  ],
+  "research_direction": "CL networking QUIC v1 packet protection: exact Retry integrity tag and payload tag-length error frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib QUIC packet-protection module.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Networking/Quic/Protection.lean",
+        "title": "EthLib Networking.Quic.Protection at the pinned commit",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned definitions: Protection.Error and its codes, RETRY_KEY, RETRY_NONCE, retryTag, encryptPayload and decryptPayload for AES-128-GCM and ChaCha20-Poly1305.",
+        "priority_evidence": "The pinned module defines the Retry integrity tag of RFC 9001 section 5.8 and payload protection of section 5.3."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Aes/Gcm.lean",
+        "title": "EthLib Cryptography.Aes.Gcm at the pinned commit",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned AES-GCM length checks fixing the exact AAD bound 8*aad.size at most 2^64-1, ciphertext bound 8*text.size at most 2^39-256 and tagLength error shape.",
+        "priority_evidence": "The pinned module defines Gcm.checkLengths, encrypt and decrypt."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree on 2026-12-15 (1,147 paths, 570 records, 530 artifacts; no Retry or payload-protection record, only engine record eip7685-engine-request-correspondence) and PRs by identifier and plain words: retryTag 0 hits, quic retry 0, initialSecrets 0, removeHeaderProtection 0, checkReservedBits 0, headerMask 0, applyMask 0, quic header protection 1 (open #1637, adjacent), quic initial secret 0. Screened out occupied this run incl. engine payload bodies (#1537/#1536/#2641 open), slot deadlines (#1231/#1351/#2763/#2113), builder chooseSource (#1451), EIP-8024 (#2366), precompiles, SSZ union/gindex, QUIC packet-number width (#2367), Discv5 session packets (#1901), ENR checkKeys (#1781), builder config (#2291), system calls (#2344/#1011), eth/69-71 messages and new EIPs 8246/8272/8061/8045/8015. The proof was written independently against the pinned EthLib checkout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-quic-retry-tag-frontier-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-quic-retry-tag-frontier-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: protection error-code census; fixed Retry key/nonce census; sharp 20/21-byte original-DCID threshold; complete retryTag success/error classification at the exact GCM AAD-length boundary; length-prefixed AAD fiber; ChaCha pre-authentication tagLength error versus AES aes-wrapped tagLength error with ciphertext-length masking; suite error-kind classification; and payload tag size and roundtrip via disclosed library lemmas."
+  },
+  "limitations": "About the pinned QUIC v1 protection module only: no claim about Retry packet header validity, retry tokens, connection-ID negotiation, key update, nonce reuse or AEAD usage limits (the module tracks none), and no constant-time claim. The AAD-length failure case is the formal GCM bound and is practically unreachable. Payload roundtrip and encrypt sizes reuse disclosed library lemmas."
+}
