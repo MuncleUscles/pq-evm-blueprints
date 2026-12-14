@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-150 forwarding depth frontier: exact least gas for d nested calls, stack-sum bound, 565 stipend depth at the 2^24 cap",
+  "claim": "Let f(g) = g - floor(g/64) be the EIP-150 all-but-one-64th forwarding cap (the cap shape of EthLib maxMessageCallGas at the pinned EthLib@7e6e4b91) and h(t) = t + floor((t-1)/63) its inverse step, both written with Nat.repeat and zero custom definitions in the statement. Selected theorem Eip150ForwardingDepth.result proves, in core Lean with imports []: (1) exact iterated frontier: for all depths d and gas g, m, m <= f^d(g) iff h^d(m) <= g, so h^d(m) is exactly the least initial gas that still delivers m after d nested forwards, and it is attained; (2) call-stack sum bound: sum_{i=0}^{d} f^i(g) <= 64*g + 63*(d+1); (3) fixed points of f are exactly g <= 63, and every forwarding chain reaches that regime within g steps; (4) at the EIP-7825 transaction cap 2^24, h^565(2300) = 16609462 <= 2^24 < 16873104 = h^566(2300) and h^829(64) = 16767760 <= 2^24 < 17033914 = h^830(64), while f^1024(2^24) = 63. Hence pure 63/64 forwarding delivers a stipend-sized 2300 gas at depth at most 565 under the transaction cap, far below the 1024 call-depth cap, and above-fixed-point gas survives at most 829 forwards from the cap. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Three-gate check on 2026-12-14: settled ledger (560 blueprints records) and open PR titles (1210) contain forwarding 0/0 and 63/64 0/0; maxMessageCallGas appears only in open PR 1071 and stipend only in open PR 1193. Live bricks index (516 indexed) matches forwarding, stipend, maxMessageCallGas and 63/64 zero times. Full-text search of the 560 research submissions finds the 63/64 rule only inside limitations of settled cards, never as an iterated result. The essential difference from the closest prior work is iteration: PR 1071 classifies the fiber of one cap application and PR 1193 classifies one frame CALL, whereas this result inverts the d-fold cap exactly for every depth, bounds the summed gas over the whole forwarding chain (the quantity the settled frame-memory card explicitly leaves open), and settles the interaction of the 2^24 transaction cap with the 1024 depth cap.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1071",
+      "relationship": "Open: exact fiber of one EthLib maxMessageCallGas application (each grant hit once, positive multiples of 63 twice). One step only; it does not iterate the cap, give least initial gas at depth d, bound the chain sum, or evaluate the 2^24 depth frontier proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1193",
+      "relationship": "Open: Hegota frame CALL depth-1024 rejection, stipend return and the EIP-150 reserve inside EthLib frame execution. Single-call operational classification; no iterated forwarding frontier or cap-versus-depth comparison."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-frame-memory-within-gas.json",
+      "relationship": "Settled: frame memory within gas; its limitations state the memory of all frames of a call stack is not bounded there because each level gets at most 63/64 of its caller gas, which a sum would need. Clause (2) here supplies exactly that forwarding-chain sum bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2071",
+      "relationship": "Open: EVM operand-stack exact frontier at 1024 entries. Different 1024: stack capacity, not call depth or forwarded gas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1436",
+      "relationship": "Open: call-family gas classification per opcode across forks. Per-call pricing, not composition of the forwarding cap over nested calls."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-150",
+      "relationship": "Source of the all-but-one-64th forwarding rule transcribed as f(g) = g - floor(g/64); the EIP states no iterated inverse, chain-sum bound or depth frontier."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7825",
+      "relationship": "Source of the 2^24 transaction gas cap used for the exact depth instances 565/566 and 829/830."
+    }
+  ],
+  "research_direction": "IV-H execution layer: exact gas-forwarding frontiers for nested EVM calls under the EIP-7825 cap.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the 560 settled and 1210 open pq-evm-blueprints records, the live 516-brick index and the full text of research submissions on 2026-12-14 for forwarding, 63/64, maxMessageCallGas and stipend; only one-step and single-call records exist. Inverting one cap step in closed form and iterating the inverse gives the exact depth frontier; the chain-sum bound follows by telescoping the retained 1/64 shares."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip150-forwarding-depth-frontier.json",
+    "reproduce": "Run pnp check research/submissions/eip150-forwarding-depth-frontier.json. Locally verified with Lean 4.36.0 (611c117b), imports [], lean --trust=0 exit 0; #print axioms Eip150ForwardingDepth.result gives exactly propext, Classical.choice, Quot.sound; no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4F904966121DB3B2504cF8C14887E208598a10FA",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse agent selected the target by three-gate deduplication, derived the closed-form inverse step, formalized the iterated frontier, chain-sum bound, fixed-point classification and cap instances in core Lean, and verified them locally on Lean 4.36.0 with the allowed axiom set."
+  },
+  "limitations": "The theorem is exact for the forwarding cap iteration itself, stated over Nat.repeat with no EthLib import: real nested calls also pay CALL base, memory and value-transfer costs and may request less than the cap, so 565 is an exact frontier for cap-only forwarding and an upper bound on stipend-sized delivery depth in full EthLib execution, not a processMessage theorem. The 2300 figure is a benchmark amount; the protocol stipend itself is added, not forwarded. No claim is made about frame transactions, where EIP-8141 gas pools replace this rule."
+}
