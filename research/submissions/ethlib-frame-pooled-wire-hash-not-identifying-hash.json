@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Pooled frame transactions are identified by the wrong hash: checkPooled rejects the EIP-8141 identifying hash (EthLib@7e6e4b91)",
+  "claim": "Selected theorem `Candidate5FramePooledWireHash.frame_pooled_response_rejected` over pinned ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, with a Lean-evaluated concrete counterexample. tx0 is the minimal blob-free frame transaction (chainId 1, no nonce keys, nonceSeq 0, zero sender, one default frame with zero limits/value/data, zero fees, no blobs); its typed encoding is the 40-byte string 06 e6 01 c0 80 94 <20 zero bytes> c9 c8 80 80 80 c2 80 80 80 80 c2 80 80 c0, proved by kernel evaluation to be FrameTransaction.encode tx0 with the type byte prepended. frameTransactionHash tx0 evaluates in Lean (decide +kernel, no native_decide) to identifyingHash0 = f2f2fcd9d2bd4c58049d5fff15780290b744e0a5d8048bc7271d027d94f11e05. wireHash of the pooled item carrying those typed bytes equals keccak256(typedBytes) (payload starts with the scalar chain ID, so startsWithList is false and the network-form branch is not taken), which kernel-evaluates to a different hash. Therefore checkPooled [identifyingHash0] [wire0] = .error .notRequested: a correct PooledTransactions response to GetPooledTransactions([identifyingHash]) is rejected. Compiles under lean --trust=0 (Lean 4.36.0); axioms exactly propext, Classical.choice, Quot.sound.",
+  "novelty": "Normative clause: EIP-8141 (pinned commit 75fa26cc) Transaction Hash defines the identifying hash keccak256(0x06 || rlp([compute_sig_hash(tx), witness_hash])); its Networking section says transaction announcements (NewPooledTransactionHashes) and requests (GetPooledTransactions) use the transaction hash computed from the transaction itself, not from a pooled wrapper or blob sidecar; a frame transaction with empty blob_versioned_hashes uses the plain TransactionPayload form with no wrapper, exactly the concrete form proved here. EthLib already implements that hash as frameTransactionHash/transactionHash (.frame tx), and exports wireHash/checkPooled (eth_wire_hash/eth_check_pooled), but wireHash hashes the typed bytes for a plain frame transaction, so the pooled check identifies it by a hash no peer will request. Distinct from the credited pool-admission result (admitToPool ECDSA routing), the rejected body-gas result (neutral gas field), and EL-A2 (injectivity of frameTransactionHash itself). Duplicate check 2026-12-14: gh PR search in MuncleUscles/pq-evm-blueprints for wireHash, checkPooled, pooledTransactions, transactionHashes, eth_wire_hash all returned 0 hits; frameTransactionHash hits are EL-A2 injectivity only. Non-milestone defect characterization at a supported networking entry point under valid parameters.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+      "relationship": "EIP-8141 Transaction Hash and Networking sections: identifying hash definition; announcements/requests use the transaction hash from the transaction itself, not a pooled wrapper/sidecar; empty blob_versioned_hashes uses plain form."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+      "relationship": "Pinned EthLib definitions: wireHash/checkPooled (Execution/Network/Transactions.lean), frameTransactionHash/transactionHash (Execution/Transactions/Envelope.lean), Message.transactionHashes (Execution/Network/Session.lean)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/AGENTS.md",
+      "relationship": "Track guide: defect must affect a supported protocol/verifier/public API entry point under valid parameters; no upstream report required for credit."
+    }
+  ],
+  "limitations": "Statement about the pinned EthLib model, not a live client. The concrete tx0 is a minimal statically-shaped blob-free frame transaction; the networking hash definition applies to the transaction itself regardless of eventual payer approval, and checkPooled is the generic response check, so validity of the payer path is not part of the claim. The blob-carrying network form has the analogous issue (wireHash hashes 0x06 || rlp(tx_payload_body), also not the identifying hash) but is not formalized here. Hash values are kernel-evaluated with decide +kernel; no native_decide and no extra axioms.",
+  "research_direction": "EIP-8141 frame transactions in pinned EthLib: devp2p pooled-transaction identification vs the identifying transaction hash.",
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-frame-pooled-wire-hash-not-identifying-hash.json",
+    "reproduce": "Run `pnp preflight PR_NUMBER --wait` on the PR, or `pnp check research/submissions/ethlib-frame-pooled-wire-hash-not-identifying-hash.json --lean` with the Policy v7 image. Locally compiled with Lean 4.36.0 `lean --trust=0` against EthLib@7e6e4b91; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x901365F0dC755d4580cd10d2E69923ED9bbE54aB",
+    "contributions": "Produced by an AI coding agent (Muse) run by the PR author shohag69g, contributor of record and credit recipient. The agent scouted duplicate/reservation status, audited pinned EthLib networking entry points against EIP-8141, constructed and kernel-evaluated the concrete counterexample, proved and compiled the characterization under lean --trust=0, and drafted this record.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib at the Policy v7 pin 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned wireHash/checkPooled and frameTransactionHash definitions characterized here.",
+        "priority_evidence": "Exact EthLib commit pinned by track Policy v7; no pooled wire-hash theorem exists in its proof files."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+        "title": "EIP-8141 frame transactions",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Normative identifying-hash and networking clauses the pinned wireHash violates for plain frame transactions.",
+        "priority_evidence": "EIP commit pinned in EthLib FrameTransactions.Types header."
+      }
+    ],
+    "discovery_basis": "On 2026-12-14, after a prior candidate was rejected for lacking a concrete counterexample and normative clause, the agent audited pinned EthLib networking entry points against EIP-8141, found wireHash/checkPooled identify plain frame transactions by keccak256(typed bytes) instead of the identifying hash, duplicate-checked wireHash/checkPooled/pooledTransactions/transactionHashes/eth_wire_hash (0 PR hits), and proved the concrete minimal counterexample by kernel evaluation under lean --trust=0."
+  }
+}
