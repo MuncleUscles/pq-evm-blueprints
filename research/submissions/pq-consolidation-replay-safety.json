@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PQ consolidation settlement: replay fixed point and balance-independent residual barrier",
+  "claim": "At Fork.pq, after EthLib processPendingConsolidations succeeds, rerunning that actual top-level epoch transition returns the identical complete BeaconState. More strongly, the remaining queue stays quiescent in any state with the same epoch, validator registry and remaining queue, regardless of its balances or other state fields. The proof identifies the residual pass as empty or stopped at an unslashed source that is not yet withdrawable, transports this barrier across arbitrary balance changes, and re-establishes the checked next-epoch arithmetic. It does not merely assert balance conservation for one pass or assume that a second run succeeds.",
+  "novelty": "The contribution establishes a two-run full-state fixed point and a balance-independent quiescence theorem at the PQ consolidation entry point. Upstream proves one-pass registry/balance-sum preservation and the dropped queue prefix; PR 616 determines a single invocation's prefix-settlement ledger. This work instead proves that the output of every successful invocation is terminal for the same epoch, even after arbitrary balance perturbations that leave the registry and queue fixed. This is an integration/formalization of deterministic replay safety, not a novel general fixed-point principle or a claimed implementation defect.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Requests.lean",
+      "relationship": "Actual passPendingConsolidations and processPendingConsolidations implementation; the selected theorem invokes the latter at Fork.pq, directly within the configured deposit/consolidation-transition territory."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Requests.lean",
+      "relationship": "Upstream one-pass invariants and generic relation-lifting lemma used to preserve the slot. The new residual-barrier induction supplies the replay and arbitrary-balance stability conclusions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/616",
+      "relationship": "Related prior result gives a complete one-invocation prefix ledger and errors. This record does not re-claim that result or its proof; it targets same-epoch repeated-execution quiescence under balance perturbations."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-7251.md",
+      "relationship": "Normative consolidation background only. The checked result is explicitly about the pinned EthLib implementation and is not a claim to proving the whole EIP or finding a specification mismatch."
+    }
+  ],
+  "research_direction": "Configured CL post-quantum deposit/consolidation transitions: same-epoch replay and residual-queue stability",
+  "provenance": {
+    "mode": "integration",
+    "discovery_basis": "Inspected the pinned consolidation implementation and its upstream proof declarations. Searched track PRs for consolidation idempotent, rerun, fixed point, chunk, and prefix. Identified PR 616 as related and disclosed its scope. Search does not guarantee exhaustive originality.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Requests.lean",
+        "title": "EthLib consolidation request and epoch settlement transitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Supplies the actual PQ transition functions and BeaconState types used in the conclusion, without a substitute model.",
+        "priority_evidence": "Pinned public upstream implementation predates this contribution and is fully attributed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Requests.lean",
+        "title": "EthLib consolidation pass invariants",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Supplies access and balance-update lemmas and the generic pass relation theorem used to prove slot preservation.",
+        "priority_evidence": "Existing one-pass conservation and prefix-removal proofs are prior work, not new discoveries claimed here."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-consolidation-replay-safety.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/pq-consolidation-replay-safety.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xcA162f48bd514FcaC365734c31dF379A5cf25c4b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for klopp78 inspected the target scope and prior work, developed the residual-barrier induction and top-level replay proof, and prepared this record. EthLib contributors supplied the implementation and upstream lemmas. Machine-check status is determined only by the official preflight, not by static validation.",
+    "agent": {
+      "harness": "Codex",
+      "workflow": "Scope mapping, prior-art review, transition proof, hosted preflight"
+    }
+  },
+  "limitations": "Assumes the first top-level settlement succeeds; it does not guarantee initial success or repair overflow, missing-validator or balance-access errors. The follow-up state must retain the same epoch, full validator registry and residual queue. Advancing an epoch, slashing a validator or changing its withdrawability can release the barrier. This is a deterministic property of the pinned PQ transition, not a concurrent client implementation, new cryptographic theorem or defect report. Formal verification and research merit remain separate requirements."
+}
