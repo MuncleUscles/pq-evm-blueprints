@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8037 new storage slot capacity frontier exact: 765 to 1385 slots per transaction, access-list route flips",
+  "claim": "Exact per-transaction capacity frontier for creating new storage slots, at EthLib gas schedule constants. Before Glamsterdam (EIP-7825 cap 16777216, base 21000, slot set 20000 plus 2100 cold): the cold route fits iff n <= 758 new slots, while listing the slots in an access list (2400 once plus 1900 per key, warm writes) fits iff n <= 765, so the access-list route wins by 7 slots with slack exactly 316. From Glamsterdam (EIP-8037 execution-plus-intrinsic cap 16777216, total cap 4294967295; EIP-2780 base 15000; a filling write costs 12100 cold or 10100 warm in execution gas plus 97920 state gas; EIP-8038/EIP-7981 access list at 2900/2000 plus 64 gas per byte): the cold route fits iff n <= 1385 with execution slack exactly 3716, the access-list route fits iff n <= 1184, so the route ranking flips and cold wins by 201 slots. The total-gas cap alone would allow n <= 39037, so the execution cap binds long before the total cap; at the 1385 maximum the state gas is exactly 135619200 and the total gas needed is exactly 152392700. Capacity rises by exactly 620 slots across the fork despite the 97920 state price, because the cap-side per-slot price falls from 21900 to 12100.",
+  "novelty": "Credited and open work prices SSTORE cases, classifies the state gas meter, and frontiers code deposit size; nobody has computed the per-transaction new-slot capacity as an exact binding-constraint frontier. The new structure is the interaction of four repricings at once: the execution cap binds while the total cap is slack by a factor of 28, and the optimal access route flips at the fork because EIP-7981 data pricing makes listing slots cap-side more expensive than touching them cold, reversing the pre-Glamsterdam ranking. This is a quantitative capacity frontier, not a pricing classification or readout.",
+  "prior_art": [
+    {
+      "reference": "Open PR #1450 Exact SLOAD and SSTORE gas classification for EthLib; credited ethlib-sstore-net-metering-path-independent",
+      "relationship": "Per-operation SSTORE price classification; this result is the per-transaction capacity frontier obtained by composing those prices with the EIP-7825/EIP-8037 caps and both access routes, with exact maxima, slacks and the route-ranking flip."
+    },
+    {
+      "reference": "Merged PR #1297 EthLib creation deposit code-size frontier; credited ethlib-creation-code-size-cap-exact",
+      "relationship": "Code deposit size cap and Glamsterdam charge; this result concerns storage slot creation capacity, a different state-creation channel whose binding constraint is the execution cap, not a size cap."
+    },
+    {
+      "reference": "Open PR #1727 EIP-8037 StateGasMeter conservation laws; credited eip8037-undo-pools-pq",
+      "relationship": "Meter accounting laws; no capacity bound, route comparison or cap-binding dichotomy is stated there."
+    }
+  ],
+  "research_direction": "EVM state-creation capacity frontiers under Glamsterdam repricing: exact per-transaction maxima and binding constraints",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Ethereum EIP editors"
+        ],
+        "priority_evidence": "Public EIPs predate this contribution.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+        "relationship": "State gas per new storage slot 64 bytes at 1530 gas per state byte (97920), execution cap 2^24 retained, total gas limit cap 2^32-1; EIP-7825 transaction cap, EIP-2780 base 12000 plus 3000, EIP-8038 storage write 10000 and access list repricing, EIP-7981 access list data at 64 gas per byte, as in the EthLib gas schedule.",
+        "title": "EIP-8037 state creation gas cost increase"
+      }
+    ],
+    "discovery_basis": "Searched credited pq-evm-blueprints slugs (562), open PR titles (1000), the bricks index (queries refund/inactivity/deposit/reservoir and state creation capacity) and GitHub merged PRs for 8037/7954/slot capacity on 2026-12-15: SSTORE pricing classification and code-deposit frontier exist, zero new-slot capacity results. Title-level search cannot exclude uncredited full-text overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8037-new-slot-capacity-frontier-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip8037-new-slot-capacity-frontier-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x53B336b06d06E402040885db344C0f053399F734",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formulated the exact capacity iffs for both access routes in both eras, the route-ranking flip, the execution-versus-total cap binding dichotomy and the exact slacks and totals at the maxima; proved in core Lean with no imports, axioms propext/Classical.choice/Quot.sound only. Agent-assisted formalization."
+  },
+  "limitations": "Gas-budget frontier: counts base, access-list and SSTORE charges exactly and treats every other charge (calldata, loop overhead, value transfer) as nonnegative, so the maxima are exact budget upper bounds attained only as budget identities with the stated slacks; a concrete contract loop spends additional execution gas and creates fewer slots. One account's slots, one address entry; refunds and slot clearing are not modeled."
+}
