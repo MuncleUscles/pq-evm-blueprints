@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Activation queue FIFO frontier: churn-limited prefix is exactly the lexicographic lower set of finalized-eligible validators",
+  "claim": "For every preset, fork and beacon state with registry below 2^64, EthLib's activationQueue - the list processRegistryUpdates takes its churn-limited activation prefix from before Electra - is characterized exactly. Membership is finalized eligibility: an index is queued iff its validator's activationEligibilityEpoch is at most the finalized checkpoint epoch and its activationEpoch is FAR_FUTURE_EPOCH. The queue length is exactly the eligible-validator count and the queue is duplicate-free. For every limit, the activated prefix (activationQueue state).take limit has length exactly min limit (queue length), and it is a lower set of the lexicographic order on (activationEligibilityEpoch, index): every validator in the prefix has eligibility epoch strictly below every waiting validator's, or the same epoch and index at most the waiting index; and whenever a waiting validator's epoch is at most an activated validator's epoch, the activated index is strictly smaller. So no eligible validator is ever skipped by a later-eligible or same-epoch higher-index validator: churn-limited activation is exactly first-eligible-first-activated with index tie-breaking, for every churn limit, with no parameter or fork restriction beyond the registry-size bound that makes 64-bit indices name positions uniquely.",
+  "novelty": "The credited queue results on this track concern other queues and other orders: pq-exit-queue-prefix pins the exit queue's prefix-sum epoch law, pq-activation-exit-order-across-pq compares activation and exit epochs across the PQ upgrade, and pq-consolidation-queue-ordered-across-pq orders pending consolidations. None characterizes the activation queue itself or its churn-limited prefix. Upstream EthLib proves only one-way membership (mem_activationQueue) and duplicate-freedom (activationQueue_nodup); it does not state the converse membership, the exact eligible count, or any order property of the sorted queue. This submission adds the missing exact frontier: membership iff finalized eligibility, exact count, and the prefix lower-set law for every limit, which is the fairness boundary that churn limiting (EIP-7514) relies on - the activated set is always exactly the earliest-eligible validators, never a later one jumping the queue.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/pq-exit-queue-prefix.json",
+      "relationship": "Credited exit-queue prefix-sum epoch law. Different queue (exits, not activations), different quantity (epoch sums, not set membership or order), and no churn-prefix lower-set statement. This submission is about which validators a churn-limited activation prefix contains and in what order they may be skipped - never."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/pq-activation-exit-order-across-pq.json",
+      "relationship": "Credited comparison of activation epoch versus exit epoch across the PQ upgrade for a single validator. It does not describe the activation queue's contents, count, or ordering between distinct validators."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/RegistryLifecycle.lean",
+      "relationship": "Upstream EthLib lemmas mem_activationQueue (one-way: queued implies eligible) and activationQueue_nodup. This submission proves the converse membership direction, the exact length, and the sorted prefix order that upstream does not state; duplicate-freedom is reproved inside the bundle rather than imported from the proofs tree."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7514",
+      "relationship": "EIP-7514 caps the per-epoch activation churn limit. It motivates why the prefix law must hold for every limit, but states no queue-order theorem; this submission supplies the exact lower-set characterization for arbitrary limits, including the EIP-7514 cap."
+    }
+  ],
+  "research_direction": "Consensus-layer activation churn fairness and registry-update queue order in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochUpdates.lean",
+        "title": "EthLib Consensus Transition EpochUpdates (pinned 7e6e4b91)",
+        "relationship": "Defines activationQueue as eligible validators merge-sorted by (activationEligibilityEpoch, index) and processRegistryUpdates activating its churn-limited prefix before Electra; this theorem characterizes that queue and prefix exactly.",
+        "priority_evidence": "activationQueue definition and the pre-Electra branch of processRegistryUpdates taking (activationQueue state).take limit.toNat.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7514",
+        "title": "EIP-7514: Add Max Epoch Churn Limit",
+        "relationship": "Caps activations per epoch, making the identity of the churn-limited prefix consensus-critical; the theorem proves the prefix is exactly the earliest-eligible lower set for every limit.",
+        "priority_evidence": "EIP-7514 specification of MAX_PER_EPOCH_ACTIVATION_CHURN_LIMIT in get_validator_activation_churn_limit.",
+        "authors": [
+          "Dapplion",
+          "Herman Junge"
+        ]
+      }
+    ],
+    "discovery_basis": "Deduplication 2026-12-14: all 562 research-branch submission slugs scanned (no activation-queue result; closest credited are pq-exit-queue-prefix and pq-activation-exit-order-across-pq, distinguished above); 1,274 open PR titles with base research scanned plus GitHub issue search for the exact function names activationQueue and queueForActivation, both returning zero hits in this repository; README bricks index checked (no queue-order brick). Open lifecycle/churn PRs concern eligibility windows, balance ladders and churn-limit values, not queue order or the activated prefix set."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/activation-queue-fifo-churn-prefix.json",
+    "reproduce": "Compile the bundle source with lake env lean --trust=0 in the pinned EthLib workspace (EthLib 7e6e4b91, Lean 4.36.0) with the single import EthLib.Consensus.Transition.EpochUpdates; exit code 0 and axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a1FD6a7442114B4f15458209D393A125302D2fd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Agent selected the target after credited-ledger, bricks and open-PR deduplication, wrote the Lean proof (comparator transitivity/totality, eligible-entry counting, membership iff, duplicate-freedom, and the take-prefix lower-set law via mergeSort pairwise order), verified it locally with lean --trust=0 and axiom check, and prepared this submission."
+  },
+  "limitations": "The registry-size hypothesis (below 2^64) is necessary for 64-bit indices to name registry positions uniquely and matches upstream activationQueue_nodup. The theorem characterizes the queue and every churn-limited prefix of it; it does not unfold the subsequent foldlM of activateValidator over the prefix in processRegistryUpdates, nor the Electra one-pass regime where no churn limit applies. It is a queue-order fairness frontier, not a liveness bound on how many epochs activation takes."
+}
