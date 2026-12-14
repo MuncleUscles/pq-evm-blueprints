@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib RFC 6979 nonce seed exact frontier: key/hash aliasing classes, candidate window (formal)",
+  "claim": "Exact aliasing and candidate frontier for the pinned EthLib RFC 6979 deterministic nonce generator (EthLib.Cryptography.Rfc6979, HMAC-SHA-256, 256-bit group order), used by both EthLib secp256k1 and P-256 signing. Jointly: (1) int2octets x is always 32 bytes and reads back big-endian as exactly x mod 2^256, so the encoding keeps precisely the low 256 bits. (2) Private-key aliasing: nonceSeed q (x + 2^256) h = nonceSeed q x h for every order q, key x and hash h; the seed factors through x mod 2^256. (3) Message-hash aliasing: hashes h1, h2 with ofBE h1 mod q = ofBE h2 mod q give identical seeds nonceSeed q x h1 = nonceSeed q x h2, the bits2octets reduction; distinct hashes in one residue class mod q are indistinguishable to the generator. (4) The seeded state key and value are each exactly 32 bytes. (5) Every nonceNext candidate is below 2^256, the step leaves the HMAC key unchanged and the new value is 32 bytes; nonceReject also returns 32-byte key and value. (6) EthLib caps signing at MAX_NONCES = 16 candidates, and for 1 <= q <= 2^256 the candidate space splits exactly into q - 1 accepted values in [1, q) and 2^256 - q + 1 rejected values (zero or at least q), summing to 2^256.",
+  "novelty": "RFC 6979 is absent from this track: title sweep of 1000 research PRs on 14 Dec 2026 (latest #1753) returned 6979 0 and nonce seed aliasing 0; nearest are the EthLib KDF frontiers HKDF #1617/#1667, PBKDF2 #1672/#1683, scrypt #1683 and ChaCha20-Poly1305 #1583/#1668, none of which touches the deterministic nonce generator. The contribution is the exact joint frontier over the pinned definitions: the seed factors through x mod 2^256 and through ofBE h mod q (both aliasing classes stated as equalities of the full seeded state, not just of the material), state components are exactly 32 bytes, candidates lie in [0, 2^256) with the key fixed across nonceNext, and the accepted/rejected candidate census q-1 versus 2^256-q+1 is exact with the 16-candidate EthLib cap. Disjoint from credited and queued families on this track (DAO fork #1411, SEC1 #1640, PBKDF2 #1672).",
+  "prior_art": [
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc6979#section-3.2",
+      "relationship": "RFC 6979 section 3.2 defines the HMAC_DRBG nonce generation, int2octets and bits2octets formalized in the pinned EthLib module. It states no aliasing-class or candidate-census theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1672",
+      "relationship": "Queued EthLib PBKDF2 exact frontier. Different pinned module and error taxonomy; no nonce seed, aliasing or candidate window."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1617",
+      "relationship": "Queued EthLib HKDF exact frontier, demoted after overlap with #1667. KDF output frontier, no deterministic nonce generator."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1583",
+      "relationship": "EthLib ChaCha20-Poly1305 exact frontier. AEAD error precedence, unrelated to ECDSA nonce generation."
+    }
+  ],
+  "research_direction": "EthLib deterministic ECDSA nonce generation: exact seed aliasing classes and candidate acceptance census over pinned definitions.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc6979#section-3.2",
+        "title": "Deterministic Usage of the Digital Signature Algorithm (DSA) and Elliptic Curve Digital Signature Algorithm (ECDSA)",
+        "authors": [
+          "Thomas Pornin"
+        ],
+        "relationship": "Defines the nonce generator whose EthLib formalization is analyzed here.",
+        "priority_evidence": "RFC 6979, August 2013; deterministic nonce generation long predates this formalization."
+      }
+    ],
+    "discovery_basis": "Prior-art refresh on 2026-12-14 over pq-evm-blueprints (1000 research PR titles, latest #1753): 6979 0 hits, concatKdf 0, chacha taken by #1583/#1668, scrypt taken by #1683, BIP39 by rejected #1566. Nearest #1672 PBKDF2, #1617/#1667 HKDF, #1583 ChaCha20-Poly1305. The exact joint frontier (seed factors through x mod 2^256 and ofBE h mod q as full state equalities, 32-byte state components, candidate below 2^256 with key fixed, census q-1 vs 2^256-q+1, MAX_NONCES = 16), formalized in Lean over the pinned EthLib definitions, is the contribution."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rfc6979-nonce-seed-aliasing-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-rfc6979-nonce-seed-aliasing-exact-frontier.json --lean. The source also compiles standalone with Lean 4.36 against the pinned EthLib (imports listed in the artifact), sorry and native_decide count 0, axioms propext, Classical.choice and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7C9B4d03Dc58E671E00C0A0ed448b6148078f6A8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact RFC 6979 nonce-seed frontier over pinned EthLib definitions in Lean: int2octets keeps exactly x mod 2^256, seed aliasing under x + 2^256 and under hash residue mod q, 32-byte state components, candidate window and exact accepted/rejected census. No credited dependency is reused. Prepared with AI assistance."
+  },
+  "limitations": "Aliasing is stated for the seed state and candidate window only: no claim that aliased keys or hashes produce equal signatures (signing also reads the key and hash outside the generator), no HMAC pseudorandomness or nonce secrecy claim, and no claim about the 16-candidate failure probability. The census counts candidate values, not their distribution."
+}
