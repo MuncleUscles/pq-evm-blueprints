@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-7251 pending deposits multi-epoch frontier: exiting queue frozen below cap, rotates by cap at/above it, never drains (EthLib@7e6e4b91)",
+  "claim": "Exact multi-epoch frontier for EthLib processPendingDeposits (EIP-7251) at pinned EthLib@7e6e4b91, closing the limitation merged #1316 states verbatim: multi-epoch queue evolution after the rotation is outside its statement. PendingDrain.result: take a queue lead of deposits to validators that exit and are not yet withdrawable, none waiting for finality, and iterate the epoch pass k times. Jointly: validators and balances are unchanged at every k; the queue length is exactly lead.length at every k, so the exiting queue never drains; after any positive number of epochs depositBalanceToConsume is exactly 0, the churn carry is wiped every epoch; and the queue itself has an exact dichotomy at MAX_PENDING_DEPOSITS_PER_EPOCH (16 on mainnet): below the cap it is frozen, equal to lead at every k, while at or above the cap it is exactly lead.rotate (k * cap). Sharpness: at or above the cap the queue returns to lead at k = lead.length / gcd(lead.length, cap), and for a nodup lead any return to lead forces lead.length to divide k * cap, so that period is the first positive return and a cap-sized lead below twice the cap genuinely moves after one epoch. Python model verified first (71,092 checks, FAILS 0).",
+  "novelty": "Search rechecked live 2026-12-14 in pq-evm-blueprints: 'pending deposits drain', 'processPendingDeposits multi epoch', 'pendingDeposits ceil', 'deposit queue drain epochs' and 'pending deposits finality delay epochs' return no records. Nearest merged #1316 proves one epoch pass for an exiting-target prefix ahead of a churn-needing deposit (carry flips at exactly the cap) and states multi-epoch evolution after the rotation is outside its statement; #593 is a balance frame, #1249 a churn countdown, #1257 one legacy deposit. Differentiator: exact iterated dynamics over k epochs with frozen-versus-rotating dichotomy at the cap, never-drain length invariant, repeated churn-carry wipe, exact return period n/gcd(n,cap) and nodup sharpness, not a parameter-epoch rerun of the one-pass result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1316",
+      "relationship": "Merged #1316 proves the exact one-epoch cap frontier for an exiting-target prefix ahead of a churn-needing deposit and states verbatim that multi-epoch queue evolution after the rotation is outside its statement; this submission closes that multi-epoch part for an all-exiting queue."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochPending.lean",
+      "relationship": "Pinned EthLib passPendingDeposits and processPendingDeposits definitions: a deposit to an exiting, not yet withdrawn validator is postponed, the pass stops at MAX_PENDING_DEPOSITS_PER_EPOCH, and the queue keeps unread deposits then postponed ones."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochPending.lean",
+      "relationship": "Pinned upstream EpochPending proofs give the pass decomposition and queue/carry accounting for one epoch; neither evaluates the iterated rotation, its period, or the frozen regime below the cap."
+    }
+  ],
+  "research_direction": "Multi-epoch EIP-7251 pending-deposit queue dynamics: frozen/rotating frontier, never-drain invariant and exact return period",
+  "provenance": {
+    "mode": "integration",
+    "discovery_basis": "HUNT91 GO-2: stated-limitation harvest from merged #1316 (multi-epoch queue evolution after the rotation outside its statement), filtered by the #904 merit lesson: build only with a named mechanism, here exact iterated rotation with extremal period and nodup sharpness, never a parameter-epoch rerun. Python queue model verified the frozen/rotating dichotomy, never-drain length, period n/gcd(n,cap) and first-return sharpness exhaustively for n<40, cap<25, k<30 (71,092 checks, FAILS 0), then proved against pinned EthLib processPendingDeposits by induction on epochs.",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1316",
+        "title": "pq-evm-blueprints PR #1316 pending deposits cap frontier",
+        "authors": [
+          "xallendx"
+        ],
+        "relationship": "Merged #1316 credits the one-epoch cap frontier and states the limitation this submission closes: multi-epoch queue evolution after the rotation is outside its statement.",
+        "priority_evidence": "PR #1316 merged 2026-12-13T21:04:29Z; limitation read verbatim from its submission record in HUNT91; novelty searches above return no multi-epoch drain/rotation record."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochPending.lean",
+        "title": "EthLib EpochPending transition at 7e6e4b91",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned definitions of passPendingDeposits, depositWaits, depositTargetStatus and processPendingDeposits against which the iterated theorem is proved.",
+        "priority_evidence": "Pinned EthLib@7e6e4b91 read directly 2026-12-14 in the local checkout."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pending-deposits-multi-epoch-rotation-frontier.json",
+    "reproduce": "Run pnp check research/submissions/pending-deposits-multi-epoch-rotation-frontier.json --lean against pinned EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): exact multi-epoch pending-deposit rotation frontier with frozen/rotating dichotomy, never-drain invariant, repeated churn-carry wipe, return period and nodup sharpness, closing the stated limitation of merged #1316."
+  },
+  "limitations": "Scope is an all-exiting, not yet withdrawable queue with no deposit waiting for finality, iterated through processPendingDeposits alone; other epoch processing between passes, deposits to withdrawn or creditable validators, the finality/bridge wait itself, and a churn-needing deposit behind the lead are outside the statement. The 16 figure is the mainnet value of the preset cap the theorem quantifies over."
+}
