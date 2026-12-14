@@ -1,0 +1,64 @@
+{
+  "attribution": {
+    "contributions": "Formalized the Byzantium difficulty floor-after-bomb absorption over EthLib's pinned blockDifficulty. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves byzantium_difficulty_floor_bomb_absorption in Lean 4.36.0 (import EthLib.Execution.Blocks.Difficulty; no credited dependencies) over EthLib at the pinned fork. For a Byzantium block at height 4,500,000 whose parent difficulty is exactly the minimum 131,072, the bomb term is 8,192 and the adjustment step is 64, and EthLib's blockDifficulty - the function header validation uses through expectedDifficulty - has the exact closed form 139328 - 64*min(elapsed/9, 100) in the elapsed seconds since the parent when the parent has no ommers, and 139392 - 64*min(elapsed/9, 101) when it does. EthLib applies the minimum floor after adding the bomb, following Yellow Paper section 4.3.4, while its own source notes that EIP-100 floors at min(parentDifficulty, MINIMUM_DIFFICULTY) before the bomb, which at this witness gives at least the floor-plus-bomb value 139,264 for every elapsed time. The two readings agree exactly at 139,264 for elapsed 9 to 17 seconds, and first diverge at 18 seconds, where EthLib requires only 139,200, exactly 64 below floor-plus-bomb. From 18 seconds on the shortfall is exactly 64*(min(elapsed/9,100)-1), growing by one 64 step per 9 seconds until the time factor saturates at -99 at 900 seconds, where EthLib requires 132,928, exactly 6,336 below floor-plus-bomb, and no longer delay lowers it further. With parent ommers the threshold shifts by exactly one 9-second step: at least 139,264 through 26 seconds, below it from 27 seconds, and 139,200 at 27 seconds. So a header mined to the EIP-100 difficulty fails EthLib's difficulty equality check on the slow-parent side of an 18-second threshold, and the easier header EthLib accepts there would fail the EIP-100 reading; of the 8,192 bomb term at this height, up to 6,336 is absorbed by the negative time adjustment instead of raising the difficulty above the floor.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/byzantium-difficulty-floor-bomb-absorption.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/byzantium-difficulty-floor-bomb-absorption.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib blockDifficulty at the Byzantium fork, height 4,500,000 and parent difficulty exactly MINIMUM_DIFFICULTY, for every elapsed time and both parent-ommer values; other heights only move where the bomb term reaches 8,192, and parent difficulties far above the minimum make the floor irrelevant on both readings, so the divergence is a low-difficulty bomb-period phenomenon and is not claimed for historical mainnet headers. It compares EthLib against the EIP-100 floor-before-bomb reading as EthLib's own source states it; it does not adjudicate between the Yellow Paper and EIP-100 as specifications.",
+  "novelty": "EthLib's own difficulty proof file proves only one-sided bounds (minimum_le_blockDifficulty, bomb_eq_zero, factor bounds, antitonicity) and never evaluates the function at the floor, and the open difficulty-thresholds work characterizes bomb zero/doubling, factor saturation and minimum binding as a pure threshold law with no defect conjunct. This result is the priced divergence between the pinned rule and the EIP-100 reading EthLib itself cites: exact closed forms in elapsed time, agreement at 139,264 on 9-17 seconds, first absorption of exactly 64 at 18 seconds, exact shortfall growth, saturation at 132,928 (6,336 below floor-plus-bomb) from 900 seconds, and the ommer threshold shifted to 27 seconds. No credited or open work in this track states the floor-after-bomb absorption or its amounts.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Execution/Blocks/Difficulty.lean",
+      "relationship": "The pinned blockDifficulty definition; its source notes EIP-100 floors before the bomb while it follows Yellow Paper section 4.3.4, which is the divergence priced here."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-100",
+      "relationship": "EIP-100 difficulty adjustment with the ommer-aware time factor; the floor-before-bomb reading compared against."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched pull requests (open, closed and merged) by operation names blockDifficulty, timeFactor, bombDelay and validateHeader and by title concepts difficulty bomb, minimum difficulty, difficulty floor and EIP-100: the only neighbour is open #972 difficulty thresholds (bomb zero/doubling, timeFactor saturation, minimum binding iff), read at statement level from its body, which states a pure threshold characterization with no defect conjunct and does not state the EIP-100 floor-before-bomb divergence; #1706 powTarget and #1007 checkHeader precedence are different objects; no prior merit rejection of this result. EthLib Difficulty and Validate definitions were read at statement level; the source comment recording the EIP-100 divergence is the mechanism formalized. Neighbouring candidates (EIP-7825/8037 gas cap, MODEXP, P256VERIFY, calldata floor, custody and queue mechanisms) were killed at the gate as already occupied or exact-classification floods.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition file read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Execution/Blocks/Difficulty.lean",
+        "relationship": "The pinned blockDifficulty, timeFactor and bomb definitions whose floor-after-bomb order is priced.",
+        "title": "EthLib block difficulty (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition file read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Execution/Blocks/Validate.lean",
+        "relationship": "expectedDifficulty and headerChecks, the header-validation entry that requires equality with blockDifficulty.",
+        "title": "EthLib header validation (pinned fork)"
+      },
+      {
+        "authors": [
+          "Vitalik Buterin"
+        ],
+        "priority_evidence": "EIP-100 as cited by the pinned EthLib source.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-100",
+        "relationship": "The ommer-aware difficulty adjustment and floor-before-bomb reading compared against.",
+        "title": "EIP-100: Change difficulty adjustment to target mean block time including uncles"
+      }
+    ]
+  },
+  "research_direction": "execution-layer header validation: pre-Paris difficulty rule, EIP-100 time factor and difficulty bomb interaction",
+  "schema_version": 3,
+  "title": "Byzantium difficulty: floor after bomb absorbs 64 at 18s and 6,336 at 900s below EIP-100 floor+bomb (formal)"
+}
