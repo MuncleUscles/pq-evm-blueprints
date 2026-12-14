@@ -1,0 +1,64 @@
+{
+  "attribution": {
+    "contributions": "Formalized the Keymanager cross-endpoint active-key inconsistency over EthLib's pinned keymanager model. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves keymanager_remote_key_not_active_export in Lean 4.36.0 (import EthLib.Consensus.KeymanagerApi.RemoteKeys; no credited dependencies) over EthLib at the pinned fork. For a validator key the client signs with through a remote signer and does not hold locally, the client treats the key as known: isKnown is true, isActive is false, and importing it again as a remote key is a duplicate with the state unchanged. Yet the local delete call deleteKeys (DELETE /eth/v1/keystores) reads active as locally held only: it leaves the state exactly unchanged, remote key included, and reports not_active exactly when the EIP-3076 record names the key, exporting precisely that key's entries (every recorded entry of the key is in the exported data), and not_found with no export otherwise. This holds even when the remote key is read-only, which the remote delete call deleteRemoteKeys refuses with an error and keeps. Mirror image: a locally held key is also a duplicate on remote import, yet remote delete reports it not_found and keeps it. So the not_active response plus its exported slashing-protection data invite importing the key into another client while this client never stopped signing with it through the remote signer, creating two active signers for one validator key, which is slashable; the two delete endpoints and the import endpoint do not agree on whether such a key is active.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/keymanager-remote-not-active-export.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/keymanager-remote-not-active-export.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib Keymanager state model (KeyState with local and remote keys and an EIP-3076 record) at the deleteKeys, deleteRemoteKeys and importRemoteKey entries, for a single requested key; the multi-key batch follows key by key from the same definitions but is not separately formalized. It does not model storage, crash safety or the HTTP layer, which the pinned model also leaves to each client, and it takes the remote signer definition as given, as the model does.",
+  "novelty": "EthLib's Keymanager proof files prove length, protection-preservation and remote-key preservation laws for the delete and import calls, but never state what status a remote-signing key gets from the local delete call, nor compare the active/known notions of the local delete, remote delete and remote import endpoints. This result gives that cross-endpoint dichotomy exactly: known and duplicate on import, not_active with exported EIP-3076 data and unchanged signing state on local delete (even read-only), not_found without export when the record does not name it, and the locally held mirror image. No credited or open work in this track treats Keymanager delete semantics for remote keys.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/Proofs/KeymanagerApi/DeleteKeys.lean",
+      "relationship": "EthLib's own deleteKeys laws (status length, protection and remoteKeys preservation); the not_active status and export for a remote-signing key are not stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/keymanager-APIs/blob/2d8a02843cbf91f7ebc6274bf68a89b908019130/flows/README.md#delete",
+      "relationship": "The Keymanager delete flow: deleted, not_active with slashing protection data returned, not_found, and error statuses."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched pull requests (open, closed and merged) by operation names deleteKeys, deleteRemoteKeys, importRemoteKey and isKnown and by title concepts not active, slashing protection export and keymanager delete: no relevant hits; broader keymanager hits cover type reading, import precedence, key listing and builder config, none stating cross-endpoint active semantics. EthLib Keymanager definitions and proof files were read at statement level; isActive reads active as locally held while isKnown (used by remote import duplicate detection) counts remote keys, which is the inconsistency formalized. Neighbouring candidates (relay servable registration key, builder preferences signature scope, discv4 enr-seq extension, PTC majority, keystore and gossip exact frontiers) were killed at the gate as documented caller obligations, same-family as a relay in stock, or already occupied.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition and proof files read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/KeymanagerApi/DeleteKeys.lean",
+        "relationship": "The pinned local delete call whose not_active status and data export are characterized.",
+        "title": "EthLib Keymanager delete keys (pinned fork)"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition and proof files read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Consensus/KeymanagerApi/RemoteKeys.lean",
+        "relationship": "The pinned remote import and delete calls contrasted with the local delete call.",
+        "title": "EthLib Keymanager remote keys (pinned fork)"
+      },
+      {
+        "authors": [
+          "ethereum keymanager-APIs contributors"
+        ],
+        "priority_evidence": "Keymanager API commit cited in the pinned EthLib source.",
+        "reference": "https://github.com/ethereum/keymanager-APIs/blob/2d8a02843cbf91f7ebc6274bf68a89b908019130/flows/README.md#delete",
+        "relationship": "The delete flow and status meanings the pinned model implements.",
+        "title": "Keymanager API delete flow"
+      }
+    ]
+  },
+  "research_direction": "validator client key management: Keymanager local/remote active-key semantics and slashing-protection export",
+  "schema_version": 3,
+  "title": "Keymanager remote-signing key reported not_active with slashing data exported while client keeps signing (formal)"
+}
