@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-1153 transient-storage taxonomy: TLOAD/TSTORE success iff, flat 100 gas, underflow-gas-static precedence, isolation, 0 hypotheses",
+  "claim": "For every fork, gas meter and EthLib frame, with no extra hypotheses: TLOAD and TSTORE have an instruction exactly from Dencun and no other opcode ever does. TLOAD on an empty stack is stack underflow; otherwise its outcome is exactly the flat 100-gas charge, and on success the key is replaced by the transient word of the current account at that key, the program counter advances by one and nothing else changes, so a static frame does not block TLOAD. TSTORE with fewer than two stack words is stack underflow before any gas or static check; otherwise the flat 100-gas charge is paid first, so a gas failure beats the static check, a paid static frame fails with writeInStaticContext, and a paid non-static frame writes the value at the key of the current account, pops both words, advances the program counter by one and changes nothing else, with no cold-access surcharge, refund or memory expansion. TLOAD succeeds iff the stack is nonempty and the charge succeeds; TSTORE succeeds iff at least two words are present, the frame is not static and the charge succeeds. A successful TSTORE changes the transient word at exactly its own account and key, where a later read sees the written value, and leaves every other account and key unchanged.",
+  "novelty": "EthLib at the pin defines tloadStep/tstoreStep and proves partial facts (a TLOAD normal form on a cons stack, readback at the written key, TSTORE never succeeding in a static frame, dispatch existing exactly from Dencun, memory kept), but no single exact outcome taxonomy: the empty/short-stack underflow cases, the gas-before-static first-failure precedence, the flat 100-gas charge with no cold surcharge or memory expansion as an exact frame equation, the success iffs for both opcodes, TLOAD being unblocked in static frames, and account-key isolation for every other cell are not stated together upstream. Open-PR search on 2026-12-14 (transient: 6 hits; tload OR tstore: 6 hits) found no instruction-level TLOAD/TSTORE classification; the closest work is frame-boundary and frame-mode analysis and the persistent-storage analogue, disclosed in prior_art.",
+  "prior_art": [
+    {
+      "reference": "EIP-1153 Transient storage opcodes, Specification: TLOAD 0x5c, TSTORE 0x5d, warm-access cost 100, TSTORE disallowed in static context, storage cleared at transaction end",
+      "relationship": "Normative source for the two opcodes, the flat price and the static-write ban; the theorem is the exact EthLib outcome taxonomy of those rules at every fork."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 EthLib/Execution/Evm/Instructions/TransientStorage.lean and Proofs/Evm/Instructions/TransientStorage.lean (tloadStep_cons, tstoreStep_getTransientStorage, tstoreStep_ne_ok_of_isStatic, isSome_transientStorageStep)",
+      "relationship": "Upstream partial facts this result completes: it adds the underflow cases, exact frame equations for both steps, gas-before-static precedence, both success iffs, static TLOAD, and isolation of every other account and key."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1194: Hegota frame boundaries, when TSTORE survives, reverts or disappears",
+      "relationship": "Complementary, not overlapping: that PR studies transient writes across EIP-8141 frame boundaries and rollback; this result classifies the two instructions themselves at every fork and meter, including TLOAD."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1169: Hegota frame identity, address reads and exact TSTORE rejection by mode",
+      "relationship": "Complementary: frame-mode rejection in the Hegota frame system, versus the fork-wide instruction taxonomy, precedence order and isolation proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #933: SLOAD/SSTORE persistent-storage operational normal form with static, underflow, sentry and halt precedence",
+      "relationship": "The persistent-storage analogue; transient storage differs in the flat 100 price with no cold access, sentry or refund, the Dencun dispatch gate, and per-transaction account-key isolation, which is what is proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1026: EIP-8141 pure table exact, SLOAD and Hegota frame opcodes impure",
+      "relationship": "Dispatch purity classification only; it does not give the TLOAD/TSTORE outcome, gas, precedence or isolation taxonomy."
+    }
+  ],
+  "research_direction": "EIP-1153 transient storage instruction boundary in EthLib: exact TLOAD/TSTORE outcomes, precedence and isolation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1153",
+        "title": "EIP-1153: Transient storage opcodes",
+        "relationship": "Defines TLOAD/TSTORE, the 100-gas warm-access price, the static-context ban on TSTORE and transaction-scoped clearing.",
+        "priority_evidence": "Specification section: TLOAD pops a key and pushes the transient value, TSTORE pops key and value, both cost the warm-access price, and TSTORE in a static context is an exceptional halt.",
+        "authors": [
+          "EIP-1153 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Opcode-family scan of pq-evm-blueprints open PR titles (local cache of 1000, 2026-12-14) showed exact classifications for most instruction families but none for TLOAD/TSTORE; GitHub search API confirmed 6 transient hits and 6 tload/tstore hits with no instruction-level classification, and the merged research tree has no such slug (contents API 404). EthLib pin proofs for TransientStorage are partial, leaving the exact taxonomy open."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip1153-transient-storage-exact-taxonomy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip1153-transient-storage-exact-taxonomy.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xDb77a532c41D155bD011cFb56ea8Aeee11994D1A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact EIP-1153 taxonomy over EthLib tloadStep/tstoreStep/transientStorageStep for every fork, gas meter and frame: Dencun dispatch dichotomy, underflow cases, exact flat-100-gas frame equations, underflow-before-gas-before-static precedence, both success iffs, static-frame TLOAD, and account-key isolation with readback. Verified locally with Lean 4.36.0 against EthLib@7e6e4b91; axioms propext, Classical.choice and Quot.sound only."
+  },
+  "limitations": "Instruction-level result only: it does not formalize clearing of transient storage at transaction end, rollback across calls or EIP-8141 frames, or reentrancy-guard patterns built on TLOAD/TSTORE. Gas success is stated through the abstract GasMeter.charge of the frame meter, so the concrete out-of-gas threshold of a specific meter (plain counter or state-gas reservoir) is that meter's own law; the price charged is exactly 100 in all cases."
+}
