@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib light-client store advance transition",
+  "claim": "For EthLib at the pinned revision, LightClientStoreAdvanceExact.result classifies the advancing light-client store transition in EthLib/Consensus/LightClient/Sync.lean (frontier: applyLightClientUpdate/processLightClientUpdate/processLightClientStoreForceUpdate are the top-level CL light-client entries that move the finalized header and sync committees a client trusts; not a helper). From Altair, when an update's finalized slot is newer than the store's: if the next committee is unknown and the finalized period equals the store period and the finalized slot is newer than the optimistic slot, apply installs the update's next committee and moves both finalized and optimistic headers to the update's finalized header, other fields unchanged; if the next committee is known, the finalized period is the store period plus one, and the finalized slot is at most the optimistic slot, apply rotates next committee to current, installs the update's as next, shifts currentMaxActiveParticipants to previous and resets current to 0, and moves only the finalized header. A forced update with a kept best update and no timeout overflow returns the store unchanged before the timeout; after it, a best update whose finalized slot is at most the store's is applied with its attested header as finalized header and then dropped (bestValidUpdate none), and a newer best update's apply error propagates unchanged. Processing propagates a validation error unchanged; after successful validation with no kept best update and attested slot at most the optimistic slot, a non-supermajority update (participants*3 < SYNC_COMMITTEE_SIZE*2) is only kept as best update with currentMaxActiveParticipants raised to max(old, participants), while a supermajority update finalizing a newer header is applied to that kept/max-raised store and the best update is then dropped. Finality and optimistic updates process exactly as the full updates they stand for.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query LightClientStoreAdvanceExact applyLightClientUpdate processLightClientUpdate processLightClientStoreForceUpdate processLightClientFinalityUpdate processLightClientOptimisticUpdate slotsOutOfOrder unknownSignaturePeriod irrelevantUpdate unexpectedNextSyncCommittee conflictingNextSyncCommittee): the namespace had 0 hits across the six track research artifacts/submissions and local proofs. Adjacent hits only: apply/process/force appear in the local light-client-update proof, which classifies gindices, update kinds, participants, isBetterUpdate, fork/too-few gates and the NON-advancing apply branches (finalized slot not newer) plus force with no best update or timeout overflow; it does not state the advancing apply branches, committee rotation with a newer finalized header, forced application of a kept best update, or process applied/not-applied store equations here. The finality/optimistic process entries appear in the local gossip-lightclient proof only as hypotheses of gossip validation, not as the store transition. One pq-evm-blueprints record mentions applyLightClientUpdate adjacently. This proof therefore takes the uncovered store-advance sub-face, slug unchanged.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/LightClient/Sync.lean",
+      "relationship": "Defines applyLightClientUpdate, processLightClientStoreForceUpdate, processLightClientUpdate and the finality/optimistic process wrappers at the pinned revision; the present result is the exact classification of their advancing/forced/applied branches, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib light-client store advance: advancing apply with next-committee installation and period+1 committee rotation, forced best-update application after UPD...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib light-client sync/store definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the light-client store transition entries at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/lightclient-store-advance-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/lightclient-store-advance-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact light-client store-advance classification for EthLib, including advancing apply installing an unknown next committee with finalized+optimistic header movement, period+1 committee rotation with participant-maxima shift/reset and finalized-only movement, forced update before/after UPDATE_TIMEOUT with attested-as-finalized replacement and best-update dropping or error propagation, process validation-error propagation, non-supermajority keep-as-best with maxima raising, supermajority apply-and-drop, and finality/optimistic wrapper equations, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned store-advance definitions only at the stated branches; it does not state the deeper validateLightClientUpdate gates (slot order, signature period, relevance, unexpected/conflicting next committee, signature), the known-committee no-rotation advancing branch, optimistic-header promotion by safety threshold, best-update replacement when one is already kept, finalized-next-committee application without a newer finalized header, bootstrap initialization, or branch/signature internals. Process applied/forced outcomes are stated conditional on the stated applyLightClientUpdate result where indicated."
+}
