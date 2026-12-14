@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Keymanager voluntary-exit signing exact: local-key gate, no eligibility check, status precedence",
+  "claim": "Proves keymanager_voluntary_exit_signing_frontier_exact over EthLib@7e6e4b91, the exact frontier of signing a voluntary exit through the Keymanager API in EthLib.Consensus.KeymanagerApi.VoluntaryExit. Signing fails with unknownKey exactly when no local key has the public key, with notValidator exactly when a local key is held but the registry index lookup fails for any reason (no validator with the key, or a first position at or above 2^64), and with signing exactly when a local key and a registry index are found but the voluntary-exit domain, the signing root, or the BLS signature fails, in that order. It succeeds exactly when the first local key with the public key, the first registry index of the key, the domain at the exit epoch, the signing root and the signature all succeed, and the signed message then carries exactly the requested epoch, or the current epoch of the state when none is requested, with that index; no condition on the validator being active, not yet exiting, or long enough active, and no bound on the requested epoch, appears in the success condition, so an exit for a past or future epoch of an inactive or already exiting validator is signed whenever those five steps succeed. The result depends only on the local keys: changing the remote keys, the slashing-protection record, fee recipients, gas limits, graffiti or builder configurations changes nothing, a key held only through a remote signer is unknown, and of duplicate local keys with one public key the first is the one that signs. When every local key is keyed, a signed exit verifies under the registry validator's key on the signing root under the voluntary-exit domain. That domain is, from Deneb, fixed on the Capella fork version and the genesis validators root and so independent of the exit epoch, and before Deneb it is the domain of the fork at the exit epoch. The epoch query reads the first query pair starting with epoch= and no later pair: it returns no epoch exactly when there is no such pair, returns an epoch exactly when the text after epoch= in that first pair matches the unsigned 64-bit decimal pattern (0 alone, or a nonzero digit followed by at most 19 digits) with value below 2^64, and fails exactly when that first pair's text does not, so a malformed first epoch masks a well-formed second one and a well-formed first one masks a malformed second. The POST call answers 404 for a key not held locally before the chain view or the query is read, else 500 when the client has no chain view before the query is read, else 400 when the epoch query does not read, else 400 when no validator has the key, else 500 when signing fails, and else 200 with the signed exit under the data member, the JSON writer for a signed exit never failing.",
+  "novelty": "Closest credited work is the voluntary-exit processing and replay security of the consensus transition, which decides whether the chain accepts a signed exit (active validator, exit not yet initiated, epoch not in the future, shard committee period served); it does not classify when the validator client signs one. Closest in-flight and queued work is the Keymanager settings and delete/import exact laws, which classify per-key settings storage and key deletion and import, not the voluntary-exit endpoint, and closed unmerged PR #1230, which concerns truncation of the voluntary-exit query at a second question mark in the server handle, not the signing gate, the epoch query reader, or the status precedence inside the endpoint. Searches for signVoluntaryExit, ExitError unknownKey notValidator, keymanager voluntary exit signing and voluntary exit 404 keymanager return no open or merged PR on this law, postVoluntaryExit and queryEpoch return only #1230, and the research branch contains no keymanager record. The library proof modules already show that a keyed local key signs exits that verify, that the Deneb domain is the Capella one, that a signed exit's JSON writer is total, and the exact pattern a 64-bit decimal reads from; those lemmas are reused where they apply and disclosed. The exact new step is the whole signing frontier the library does not state: the three error classes as if and only ifs with their precedence, the five-step success condition with the epoch default and the absence of any eligibility or epoch bound, dependence on the local keys alone with remote-only keys unknown and the first duplicate signing, the first-pair epoch query law with its masking in both directions, and the 404, 500, 400, 400, 500, 200 status precedence of the POST call. Adjacency to the queued Keymanager settings and delete/import results and to voluntary-exit processing is disclosed; no settings, deletion, import, server routing, or chain acceptance law is claimed here.",
+  "prior_art": [
+    {
+      "reference": "Credited voluntary-exit processing and replay work",
+      "relationship": "Decides whether the chain accepts a signed exit. It does not classify when the Keymanager API signs one, its error classes, or its HTTP statuses."
+    },
+    {
+      "reference": "Queued Keymanager settings and delete/import exact laws",
+      "relationship": "Per-key settings storage and key deletion and import in the same API. They do not state the voluntary-exit signing gate, epoch query, or status precedence."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed unmerged PR #1230 (voluntary-exit query truncation at a second question mark)",
+      "relationship": "Server handle routing of the query string. Adjacency disclosed; it does not classify signVoluntaryExit, queryEpoch, or postVoluntaryExit statuses."
+    },
+    {
+      "reference": "EthLib.Consensus.KeymanagerApi.VoluntaryExit and its proof modules",
+      "relationship": "The pinned definitions classified here, with the keyed verification, Deneb domain, JSON writer totality and 64-bit decimal pattern lemmas reused and disclosed."
+    }
+  ],
+  "research_direction": "Exact Keymanager voluntary-exit signing gate, epoch query and HTTP status precedence frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib Lean formalization of Ethereum execution and consensus",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The proof is developed against the pinned EthLib definitions and proof lemmas for KeymanagerApi.VoluntaryExit.",
+        "priority_evidence": "Pinned at EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per Policy v7."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7044",
+        "title": "EIP-7044: Capella voluntary exit domain",
+        "authors": [
+          "Ethereum"
+        ],
+        "relationship": "Normative source for fixing the voluntary-exit domain on the Capella fork version from Deneb.",
+        "priority_evidence": "The pinned EthLib voluntaryExitDomain comment cites EIP-7044 for the Deneb domain."
+      },
+      {
+        "reference": "https://github.com/ethereum/keymanager-APIs",
+        "title": "Keymanager APIs",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the voluntary_exit endpoint, its epoch query parameter and its status codes.",
+        "priority_evidence": "The pinned EthLib VoluntaryExit module cites voluntary_exit.yaml of the keymanager-APIs repository."
+      }
+    ],
+    "discovery_basis": "Checked the research branch tree (1,139 paths; no keymanager record) and PRs by identifier and plain words: signVoluntaryExit 0 hits, ExitError unknownKey notValidator 0, keymanager voluntary exit signing 1 (closed unmerged #1230, query truncation in the server handle), postVoluntaryExit 1 and queryEpoch voluntary 1 (both #1230), voluntary exit 404 keymanager 1 unrelated. Screened out occupied this run: eth_getLogs filter #1921/#2240/#1563/#2258, deposit pubkey and registry keys #2106/#1434/#946, EIP-7708 transfer log #1913/#530, balance mutators #671, queueExcess and compounding switch #1350/#1394, PQ registration requests #983/#2736/#2735, preregistrations #726/#2537, participation flag rotation #1915, builder registration #2150, remote signing entry #1984, proposer preferences gossip #1310/#2152, account-view RPC #1944, block access list #2360/#1516, eth status #2212/#2310. The proof was written independently against the pinned EthLib checkout, reusing its disclosed verification, domain, JSON totality and decimal pattern lemmas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keymanager-voluntary-exit-signing-frontier-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-keymanager-voluntary-exit-signing-frontier-exact.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Wrote the complete Lean proof: the three signing error classes and the five-step success condition as if and only ifs, dependence on the local keys alone with remote-only keys unknown and the first duplicate signing, the Deneb and pre-Deneb domain forms, the first-pair epoch query law, and the POST status precedence ending in the total JSON writer."
+  },
+  "limitations": "About the signing endpoint only: it does not show that the chain accepts the signed exit, and the absence of eligibility checks is stated as the pinned rule, with acceptance left to voluntary-exit processing. It says nothing about server routing of the path or query string before the endpoint, about settings, deletion or import of keys, or about slashing protection recording of the signature, which the endpoint does not update. Verification of a signed exit is stated under the library keyed hypothesis that each local key's public key is that of its secret key; an unkeyed duplicate local key signs with its own secret key regardless."
+}
