@@ -1,0 +1,68 @@
+{
+  "attribution": {
+    "contributions": "Formalized the MODEXP iteration-count divergence between EthLib's pinned EIP-198 head reading and the literal EIP-7883/EIP-2565 pseudocode low-bits reading. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources and the EIP texts.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves modexp_iteration_count_head_vs_literal_low_bits in Lean 4.36.0 (import EthLib.Execution.Evm.Precompiles.Modexp.Gas; no credited dependencies) over EthLib at the pinned fork. EthLib's iterations entry follows EIP-198: for an exponent longer than 32 bytes it charges the per-byte rate (16 from Fusaka, 8 before) for every extra byte plus the index of the highest set bit of the first 32 bytes, the exponent head. The pseudocode printed in EIP-7883 and EIP-2565, read literally, instead adds the bit length of the low 256 bits of the whole exponent minus one. The theorem proves the two counts agree at every fork for exponent lengths of at most 32 bytes, and diverge in both directions past 32 bytes: for every k>=1, an exponent 2^(248+8k) in 32+k bytes is charged 248+16k iterations by EthLib at Fusaka against 16k-1 by the literal reading, a gap of exactly 249 (264 against 15 at 33 bytes, exponent 2^256), and the same family at Berlin is 248+8k against 8k-1; while an exponent 2^248 in 32+k bytes for 1<=k<=31 is charged 248+8k by EthLib against 248+16k literally, a gap of 8k the other way (256 against 264 at 33 bytes). Priced at the flat complexity 16, the 33-byte exponent 2^256 costs exactly 4224 gas at Fusaka under EthLib's count against the 500 minimum under the literal count of 15, the 33-byte exponent 2^248 costs exactly 4096 against a literal 4224, and at Berlin with longer operand exactly 32 bytes the 33-byte exponent 2^256 costs exactly 1365 gas against the 200 floor under the literal count of 7. A companion theorem proves the zero exponent isolates the minus-one term: past 32 bytes EthLib charges the full per-byte rate and the literal reading exactly one iteration less, at both rates. A client implementing the printed pseudocode literally therefore charges different MODEXP gas than the EIP-198 head reading for every exponent longer than 32 bytes, in either direction.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/modexp-iteration-count-head-vs-literal-low-bits.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/modexp-iteration-count-head-vs-literal-low-bits.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib iterations and gasCost entries and the literal pseudocode count defined in the artifact from the EIP-7883/EIP-2565 text; it does not claim which reading deployed clients implement, nor that the EIP pseudocode rather than EIP-198 is authoritative. The head argument of iterations is taken as the integer of the first 32 exponent bytes, as EthLib's entry documents; the witness families state the head and the exponent value that gives it. Gas pricing clauses are at complexity 16 (operand lengths at most 32 bytes at Fusaka, longer operand exactly 32 bytes at Berlin) so the iteration factor is isolated; larger operands scale the same iteration gap by their complexity. Exponent lengths past the EIP-7823 cap of 1024 bytes are included in the quantified families because gasCost itself is uncapped, but the priced witnesses are at 33 bytes, inside every cap.",
+  "novelty": "No credited or open work in this track compares EthLib's MODEXP iteration count with the literal EIP-7883/EIP-2565 pseudocode count: operation-name and title-concept searches for MODEXP iterations, exponent head, EIP-7883 and gasCost return a merged dispatch price/run taxonomy, which states EthLib's own price equation but no literal-pseudocode comparison, and an open monotonicity/fiber package, which states no divergence. The consequence is priced in iterations and gas: agreement for every exponent of at most 32 bytes, then a 249-iteration overcharge family (264 against 15, Fusaka gas 4224 against the 500 floor at complexity 16) and an 8k-iteration undercharge family (256 against 264 at 33 bytes, gas 4096 against 4224), with the zero exponent isolating the one-iteration minus-one term.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Execution/Evm/Precompiles/Modexp/Gas.lean",
+      "relationship": "The pinned iterations, complexity and gasCost entries characterised here, including its record that it follows EIP-198 where the pseudocode reads differently."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7883",
+      "relationship": "The Fusaka MODEXP repricing whose printed calculate_iteration_count pseudocode takes the low 256 bits of the exponent."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-198",
+      "relationship": "The original MODEXP specification defining the adjusted exponent length from the first 32 bytes of the exponent."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched pull requests by operation names iterations, gasCost and exponent head and by title concepts MODEXP gas and EIP-7883. Nearest neighbours read at claim level: merged #1144 MODEXP dispatch price/run taxonomy (EthLib price equation, Fusaka cap divergence, no literal-pseudocode comparison) and open #3410 MODEXP monotonicity/fiber/plateau (no divergence). Reading the pinned Gas source showed iterations takes the exponent head and follows EIP-198, with a comment recording that the EIP-7883 pseudocode read literally takes the low 256 bits and subtracts one; the agreement region at 32 bytes and the two priced divergence families follow from that difference.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition file read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Execution/Evm/Precompiles/Modexp/Gas.lean",
+        "relationship": "The pinned iterations, complexity and gasCost entries characterised here.",
+        "title": "EthLib MODEXP gas (pinned fork)"
+      },
+      {
+        "authors": [
+          "Ethereum EIP editors"
+        ],
+        "priority_evidence": "EIP-7883 specification text, calculate_iteration_count pseudocode.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-7883",
+        "relationship": "The literal pseudocode count compared against EthLib's head reading.",
+        "title": "EIP-7883: ModExp Gas Cost Increase"
+      },
+      {
+        "authors": [
+          "Ethereum EIP editors"
+        ],
+        "priority_evidence": "EIP-198 specification text, adjusted exponent length definition.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-198",
+        "relationship": "The head reading EthLib's entry follows.",
+        "title": "EIP-198: Big integer modular exponentiation"
+      }
+    ]
+  },
+  "research_direction": "MODEXP gas: exponent-head iteration count versus literal EIP-7883 pseudocode low-bits count divergence",
+  "schema_version": 3,
+  "title": "MODEXP iterations: head vs literal low-256 pseudocode agree to 32B, then 264 vs 15 and 256 vs 264 (formal)"
+}
