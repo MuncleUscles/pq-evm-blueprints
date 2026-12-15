@@ -1,0 +1,9 @@
+{
+  "dependencies": [],
+  "imports": [
+    "EthLib.Consensus.Accessors"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus\n\n/-- Zero committee-size divisor defect in the pinned committee-count\n    computation (`EthLib.Consensus.committeeCountOf`, EthLib@7e6e4b91,\n    `EthLib/Consensus/Accessors.lean`), reached from the public\n    accessor `getCommitteeCountPerSlot`.\n\n    Before PQ the count is `max 1 (min MAX_COMMITTEES_PER_SLOT q)`\n    with `q = active / SLOTS_PER_EPOCH / TARGET_COMMITTEE_SIZE`\n    computed by raw `UInt64` division, although `Preset` places no\n    constraint on either divisor (plain `UInt64` fields; mainnet\n    sets 32 slots per epoch and a target committee size of 128).\n    The normative committee-count definition divides the active\n    validator count by the same two quantities, which is undefined\n    (raises) when either is 0.\n\n    At a zero divisor the pinned code silently collapses `q` to 0\n    and returns one committee per slot. The clauses pin this down\n    on the mainnet preset, pre-PQ fork, 262144 active validators:\n\n    1. TARGET_COMMITTEE_SIZE zeroed: the count is 1, where the\n       normative division raises.\n    2. SLOTS_PER_EPOCH zeroed: the count is 1, where the normative\n       division raises.\n    3. Contrast: unmodified mainnet returns 64 committees. -/\ntheorem result :\n    (∀ config : Config,\n      committeeCountOf config { mainnet with TARGET_COMMITTEE_SIZE := 0 }\n        .altair 0 262144 = 1)\n    ∧ (∀ config : Config,\n      committeeCountOf config { mainnet with SLOTS_PER_EPOCH := 0 }\n        .altair 0 262144 = 1)\n    ∧ (∀ config : Config,\n      committeeCountOf config mainnet .altair 0 262144 = 64) := by\n  refine ⟨fun config => by decide, fun config => by decide,\n    fun config => by decide⟩\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "version": 2
+}
