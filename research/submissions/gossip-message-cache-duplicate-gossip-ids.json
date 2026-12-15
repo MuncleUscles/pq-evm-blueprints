@@ -1,0 +1,55 @@
+{
+  "attribution": {
+    "contributions": "Formalized the gossipsub MessageCache duplicate gossip-ID multiplicity and expiry thresholds over EthLib's pinned Cache model. Assistance: AI agent (Muse) wrote the Lean proof and submission text under the contributor's direction; all statements were checked against the pinned EthLib sources.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "Proves gossip_message_cache_put_duplicates_gossip_ids in Lean 4.36.0 (import EthLib.Networking.Gossip.Cache; no credited dependencies) over EthLib at the pinned fork. For an arbitrary cache with a given current window, one more put of a message puts one more copy of its ID at the head of the gossip answer for its topic, and the rest of the answer is exactly the topic-matching entries of the previous current window that the message map still holds, together with every earlier entry for the same ID and topic, including stale entries whose message the map no longer held before the put, because the put re-inserts the ID into the map and the gossip filter then passes them again. Concretely, one put into an empty cache advertises the ID once, a second put of the same message advertises it twice, and a third put advertises it three times, while lookup returns the single stored message. Another topic advertises nothing and a query reading zero windows advertises nothing. A companion theorem proves the duplicates persist through two heartbeat shifts at history length 6 with gossip reading three windows, are no longer advertised after the third shift, yet lookup still succeeds after three and five shifts and fails after the sixth, and a shift at history length zero drops the message at once. An IHAVE built from this answer therefore carries the ID once per put, so its size grows with the number of puts rather than the number of distinct cached messages, and the length of the answer is not a count of distinct messages.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/gossip-message-cache-duplicate-gossip-ids.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/gossip-message-cache-duplicate-gossip-ids.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Covers the pinned EthLib MessageCache put, gossipIds, get and shift entries, with no hypotheses beyond the current-window shape in the general clause and the topic inequality in the contrast clause. It does not claim the gossipsub specification forbids duplicate IHAVE IDs, nor that the router in this model puts the same message twice, nor that the seen cache fails to suppress a second put before it reaches the message cache. The result is that the message-cache entry itself never deduplicates: multiplicity in the gossip answer counts puts and stale window entries, advertisement ends at the gossip window count of shifts, and retention ends at the history length, so a consumer needing distinct IDs or a distinct-message count must deduplicate the answer itself.",
+  "novelty": "No credited or open work in this track states the multiplicity of an ID in the MessageCache gossip answer: operation-name searches for MessageCache and gossipIds return an open cache classification, which states membership and well-formedness but not duplicate counts or stale-entry resurrection, and an open IHAVE emission classification, which explicitly does not classify which IDs the cache returns. Title-concept searches for message cache and seen cache return router classifications that do not state this multiplicity. The consequence is priced in copies: two puts advertise one cached message twice and three puts three times, stale entries for the same ID return to the answer on a re-put, and advertisement and retention end at different sharp thresholds, three and six shifts at the consensus parameters.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Networking/Gossip/Cache.lean",
+      "relationship": "The pinned MessageCache put, gossipIds, get and shift entries characterised here."
+    },
+    {
+      "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.0.md#message-cache",
+      "relationship": "The gossipsub message-cache section cited by the pinned Cache definition."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Searched pull requests by operation names MessageCache, SeenCache and gossipIds and by title concepts message cache and seen cache. Nearest neighbours read at claim level: open #1802 gossip cache classification (membership, well-formedness, lifetime membership; no duplicate multiplicity or stale-entry resurrection) and open #2974 IHAVE emission classification (explicitly does not classify which IDs the cache returns). Reading the pinned Cache source showed put prepends a window entry without removing earlier entries for the ID, gossipIds filters and maps window entries without deduplication, and the filter passes an entry exactly when the map holds its ID, so a re-put resurrects stale entries; the one/two/three-put counts and the three-versus-six shift thresholds follow directly.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Track-pinned EthLib at 7e6e4b91; definition file read for this submission.",
+        "reference": "https://github.com/ethereum/EthLib/tree/pq/EthLib/Networking/Gossip/Cache.lean",
+        "relationship": "The pinned MessageCache put, gossipIds, get and shift entries characterised here.",
+        "title": "EthLib gossip caches (pinned fork)"
+      },
+      {
+        "authors": [
+          "libp2p contributors"
+        ],
+        "priority_evidence": "Gossipsub v1.0 specification at the commit cited by the pinned Cache definition.",
+        "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.0.md#message-cache",
+        "relationship": "The message-cache rules the pinned entry implements.",
+        "title": "Gossipsub v1.0 message cache"
+      }
+    ]
+  },
+  "research_direction": "Gossipsub message cache: duplicate gossip IDs, stale-entry resurrection and advertisement versus retention thresholds",
+  "schema_version": 3,
+  "title": "Gossip MessageCache: repeated put duplicates IHAVE IDs, stale entries resurrect, expiry at 3 vs 6 shifts (formal)"
+}
