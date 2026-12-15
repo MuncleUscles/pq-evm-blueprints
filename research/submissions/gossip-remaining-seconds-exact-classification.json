@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib gossip PRUNE remaining seconds (remainingSeconds)",
+  "claim": "For EthLib at the pinned revision, GossipRemainingSecondsExact.result classifies standalone remainingSeconds (EthLib/Networking/Gossip/Router.lean), the whole seconds a gossipsub PRUNE carries for a backoff still to run: receiveGraft, answering a GRAFT inside its PRUNE backoff, sends pruneOf topic (remainingSeconds now (ends+backoffMs)), and a receiver reads a PRUNE backoff of zero as no backoff (the caller's default), so the value must neither understate the wait nor wrap to zero. It is exactly UInt64.ofNat of min ((ends-now+999)/1000) (2^64-1), and its toNat is that minimum: the ceiling of the remaining milliseconds over 1000, saturated at the largest UInt64. It is zero iff ends<=now, nonzero iff now<ends, and one iff the wait is positive and at most 1000ms; below the cap, it equals k iff either k=0 with the end reached or 0<k with (k-1)*1000<ends-now<=k*1000, while it equals the cap iff (2^64-2)*1000<ends-now, and it never exceeds the cap. Unsaturated, it equals the ceiling count, covers the wait (ends-now<=1000*value) and overshoots by less than a second (1000*value<ends-now+1000); saturated, it is exactly the cap, never a wrapped small or zero value. It is monotone in the end, antitone in now, invariant under a common time shift, and extending the end by 1000ms from a not-yet-reached end raises the count by exactly one, still capped; the boundary values at now, now+1, now+1000 and now+1001 are 0, 1, 1 and 2. The PRUNE it feeds is exactly the single prune entry for the topic carrying this backoff, with no graft or ihave entries. It does not classify receiveGraft's branch choice or backoff extension, or receivePrune's reading of the carried seconds.",
+  "novelty": "Anti-duplicate search on 2026-12-15 (novelty_index.py update, index 5316 records; query remainingSeconds gossip-remaining-seconds-exact-classification GossipRemainingSecondsExact pruneOf) across the six track research artifacts and submissions and local proofs found 0 hits for the slug and namespace and no external remainingSeconds hits. Adjacent records disclosed: remainingSeconds has 2 local hits, gossip-receive-graft-exact-classification (uses the term inside the in-backoff PRUNE of the whole receiveGraft step) and gossip-router-exact-classification (only the point values at now and now+1000); pruneOf also appears in gossip-heartbeat-exact-classification and gossip-leave-exact-classification as a control constructor. None gives the saturated-ceiling formula, value intervals, saturation threshold, coverage/overshoot bounds, monotonicity, shift invariance or 1000ms step claimed here.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Networking/Gossip/Router.lean",
+      "relationship": "Defines remainingSeconds and pruneOf at the pinned revision (used by receiveGraft's in-backoff PRUNE in the same file); the present result is the exact standalone classification of that PRUNE backoff-seconds value, proved from the definition."
+    }
+  ],
+  "research_direction": "EthLib gossipsub PRUNE backoff: remaining-seconds wire value, ceiling and UInt64 saturation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Networking/Gossip",
+        "title": "EthLib gossipsub router definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the gossipsub router, including the PRUNE backoff remaining-seconds value, at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-remaining-seconds-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/gossip-remaining-seconds-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the standalone exact classification of remainingSeconds: the saturated-ceiling formula and its toNat form, the zero/nonzero/one criteria, the exact millisecond interval for every value below the UInt64 cap, the exact saturation threshold and cap bound, unsaturated coverage and sub-second overshoot bounds, monotonicity in the end, antitonicity in now, common-shift invariance, the exact effect of a further 1000ms of end, the four boundary values, and the exact PRUNE control shape it feeds.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes only the pinned remainingSeconds definition and the pruneOf shape it feeds; it does not prove receiveGraft's in-backoff branch or backoff extension, receivePrune's conversion of carried seconds back to a duration, score penalties, or RPC encoding of the PRUNE."
+}
