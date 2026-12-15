@@ -1,0 +1,64 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark"
+    },
+    "contributions": "Produced by an AI coding agent run by the contributor of record. The agent chose the statement, proved the displacement-plus-untouched-pairs potential bound and the per-pair schedule construction, machine-checked the bundle locally against a stub of the pinned EthLib declarations, and recorded the anti-duplicate search. The root statement uses the pinned EthLib declarations directly (see claim); no EthLib name is restated locally.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x7E8D3b55B4e30C8802E484087e9990BEC76cD4a2"
+  },
+  "claim": "Theorem EthLibSwapPairFrontier.result (imports [EthLib.Execution.Evm.Gas.Prices, EthLib.Execution.Evm.Machine.Stack, EthLib.Execution.Evm.Op], dependencies [], core Lean 4.36.0), anchored directly on the pinned EthLib declarations at ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c: the root statement multiplies the swap count by EthLib.Execution.Evm.GasCosts.OPCODE_SWAP (Gas/Prices.lean, OPCODE_SWAP = VERY_LOW = 3), bounds the frame by EthLib.Execution.Evm.STACK_LIMIT = 1024 (Machine/Stack.lean, top-first stack), and states EthLib.Execution.Evm.Op.toByte (EthLib.Execution.Evm.Op.swap n) = (0x90 + n.val).toUInt8 for n : Fin 16 (Op.lean; SWAP(n+1) exchanges the top word at position 0 with depth n.val+1, 1<=n.val+1<=16). The remaining definitions are plain functions on arrangements (upd/swapTop/applySwaps/EqBelow/pairTarget/disp/untouched/potential/schedule), no custom wrapper structs. Target pairTarget exchanges every adjacent pair below the top, (1 2)(3 4)...(2m-1 2m), top fixed. (1) Sharp potential bound: for every injective arrangement f, potential m f = disp (2m+1) f pairTarget + untouched m f (displaced sub-top positions plus pairs still holding both of their own words) drops by at most the length of any SWAP-only schedule, because displacement and untouched-count cannot both drop on one swap: displacement dropping at depth k means the top word is exactly the word belonging at k, while an untouched pair containing k still holds that word itself, contradicting injectivity. (2) Exact frontier: for 1<=m<=8, potential m id = 3m, no SWAP-only schedule whatsoever attains the pairwise exchange in fewer than 3m swaps (gas at least OPCODE_SWAP * 3m; displacement alone would give only the non-sharp 2m), and the explicit schedule SWAP(2j-1), SWAP(2j), SWAP(2j-1) per pair, using only depths 1..16 and exactly 3m swaps, attains it with OPCODE_SWAP * (schedule m).length = 9m exactly, and 2m+1 <= STACK_LIMIT. At the full SWAP16 reach (m=8, top 17 words) pairwise exchange costs exactly 24 swaps and exactly 72 gas, versus one EIP-8024 EXCHANGE per pair where that opcode exists.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/evm-swap-pair-exchange-frontier-exact.json",
+    "kind": "formal",
+    "reproduce": "pnp check research/submissions/evm-swap-pair-exchange-frontier-exact.json --lean (Policy v7, six checkers). Locally the artifact source (no import lines; imports supplied by artifact.json) was checked with lean --trust=0 (Lean 4.36.0) prepended by a stub declaring the three pinned EthLib names with identical full names and values (GasCosts.VERY_LOW = 3, GasCosts.OPCODE_SWAP = VERY_LOW, STACK_LIMIT = 1024, Op.swap (n : Fin 16) with Op.toByte (Op.swap n) = (0x90 + n.val).toUInt8): exit 0; #print axioms EthLibSwapPairFrontier.result gives exactly [propext, Classical.choice, Quot.sound]. Estimated rendered statement about 2.0 KB (root type about 1.1 KB plus the nine referenced local definitions about 0.9 KB), source about 21.2 KB. Basic tactics (simp/simp_all/omega/decide) are 112 of 326 counted tactic tokens, about 34%, below one half."
+  },
+  "kind": "lemma",
+  "limitations": "(1) The root statement uses the pinned EthLib declarations GasCosts.OPCODE_SWAP, STACK_LIMIT and Op.swap/Op.toByte directly via artifact imports; the schedule/arrangement layer (upd/swapTop/applySwaps/EqBelow/pairTarget/disp/untouched/potential/schedule) is bundle-defined plain functions, no custom wrapper structs, and is not itself EthLib machine semantics (no stack-underflow, gas-meter or frame execution is formalized; gas is the pinned swap opcode price times the swap count). Local verification used a stub of the three pinned declarations, not a full EthLib build; the pinned checker/preflight is the authority. (2) SWAP-only schedules with distinct word labels (injective arrangements): DUP/POP/PUSH/memory-assisted exchanges and EIP-8024 EXCHANGE/SWAPN can beat the bound and are not classified. (3) Adjacent pairs (1 2)...(2m-1 2m) with top fixed, 1<=m<=8 (classic SWAP1..SWAP16 reach); arbitrary pairings and arbitrary permutations (the full classical star-transposition distance formula) are not formalized here. (4) Star-transposition distance is classical combinatorics; the contribution claimed is the exact formal frontier, with the displacement-plus-untouched potential proof, priced in the pinned EthLib OPCODE_SWAP/STACK_LIMIT/Op.swap model, not priority for the underlying combinatorial fact.",
+  "novelty": "No credited bundle or open/merged PR states a minimum SWAP-only schedule length or gas for exchanging the adjacent word pairs below the stack top, or a potential sharper than displacement for SWAP schedules. The displacement bound alone is not sharp here (2m versus the true 3m); the untouched-pair term is the new ingredient, and its one-swap analysis uses injectivity of the arrangement in an essential way. Nearest work classifies reachability, single steps, or heights, not exchange distance: open #2467 proves the cyclic-rotation frontier (a single cycle through the top, where displacement is already sharp at n-1); this bundle is the involution counterpart, where displacement is provably non-sharp and each sub-top pair costs a third swap. Open #2408 proves the EIP-8024 SWAPN/EXCHANGE reach frontier (EXCHANGE exchanges a sub-top pair in one opcode where Glamsterdam provides it; the classic SWAP-only price of the same exchange is exactly 3 swaps / 9 gas per pair, which is the frontier a pre-Glamsterdam PQ verifier frame pays). Open #2353 is the SWAP orbit frontier, open #1485 and merged #725 are single-step classification/normal forms, open #2446/#2432 are stack-height/stack-effect frontiers. None bounds how many swaps pairwise exchange needs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Op.lean",
+      "relationship": "Pinned definitions used directly in the root statement via artifact imports: Op.swap (n : Fin 16) exchanges the top of the stack with the item at depth n+1, Op.toByte (Op.swap n) = (0x90+n).toUInt8 (SWAP1..SWAP16); GasCosts.OPCODE_SWAP = GasCosts.VERY_LOW = 3 (Gas/Prices.lean at the same commit) prices each swap in the frontier; STACK_LIMIT = 1024 with a top-first stack (Machine/Stack.lean) bounds the frame. No schedule-length bound is stated there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2467",
+      "relationship": "Open. EVM SWAP-only stack-rotation frontier exact: displacement bound, cyclic rotations need exactly n-1 swaps. A single cycle through the top, where displacement is sharp. This bundle is the disjoint-involution counterpart: pairwise sub-top exchange, where displacement (2m) is not sharp and the exact frontier is 3m via the additional untouched-pair potential. Different target family, different potential, different exact value."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2408",
+      "relationship": "Open. EIP-8024 stack reach frontier: SWAPN/EXCHANGE decoder images, combined reach top 236, EXCHANGE alone depths 1..29. Reachability of a different (Glamsterdam) opcode family; it does not price the same pairwise exchange in classic SWAP1..SWAP16, which is exactly 3 swaps per pair here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2353",
+      "relationship": "Open. Exact SWAP1..SWAP16 orbit frontier: top 17 positions form one orbit, depth >=17 frozen. Reachability only; no lower bound on schedule length for any target, in particular not for pairwise exchange."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1485",
+      "relationship": "Open. Joint PUSH/POP/DUP/SWAP operational classification at every fork: dispatch, exact gas (SWAP 3), failure precedence. Single-step semantics; no multi-swap schedule bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/725",
+      "relationship": "Merged. PUSH0..32/POP/DUP1..16/SWAP1..16/EXP/KECCAK256 normal forms, PUSH-POP round-trip and SWAP involution. One-step normal forms; the involution is the length-2 padding fact for a single swap, not the distance of the pairwise-exchange involution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2446",
+      "relationship": "Open. EVM stack-height exact frontier: prefix-sum iff for the 1024 limit. Heights only; word positions and exchange cost are not classified."
+    },
+    {
+      "reference": "research/submissions/eip8024-stackn-opcodes-normal-form.json (credited, research branch)",
+      "relationship": "Credited EIP-8024 DUPN/SWAPN/EXCHANGE normal forms and involution. Glamsterdam StackN family, not classic SWAP-only pairwise-exchange distance."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Reserve candidate for the pq-evm-blueprints track, prepared 2026-12-14 after the first claim (SWAP rotation frontier, PR #2467) was submitted; anchored 2026-12-15 on the pinned EthLib declarations directly (imports EthLib.Execution.Evm.Gas.Prices / .Machine.Stack / .Op at 7e6e4b91, root statement using GasCosts.OPCODE_SWAP, STACK_LIMIT, Op.swap/Op.toByte) after a sibling track claim was rejected for a root statement using no upstream declaration. Anti-duplicate gates: research branch tree has no swap/stack/transposition/exchange-distance slug (563 credited submissions / 523 artifacts on 2026-12-14); keyword searches over all PRs (pairwise exchange, untouched pairs, star transposition: 0 competitors) and a 2026-12-15 recheck found this slug only on its own reserve PR #2530 (open, research base), with research submissions/artifacts paths absent (404). Nearest neighbours are distinguished in prior_art.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "EVM bytecode refinement (EthLib.Execution.Evm): exact SWAP-only stack-scheduling frontier for pairwise word exchange below the top of a PQ verifier frame, priced by pinned GasCosts.OPCODE_SWAP.",
+  "schema_version": 3,
+  "title": "EVM SWAP-only pairwise sub-top exchange frontier exact: displacement-plus-untouched potential, m pairs need exactly 3m swaps, 9m gas (formal)"
+}
