@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ preregistration admission counts stale records, against EIP-8205: an expired record blocks its key and a stale-full list blocks every request (formal)",
+  "claim": "Theorem `PqPreregistrationAdmission.pq_preregistration_admission` (dependencies [], no definition in the statement) over ethereum/EthLib@7e6e4b91 (pq), for every preset and fork from PQ: (1) if the validator preregistration list holds a record for the request's key whose expiry epoch the epoch of the latest bid has reached (expired by EthLib's own rule), processValidatorPreregistrationRequest returns the state unchanged; (2) if the list holds PREREGISTRATIONS_LIMIT records, every one of them expired, every request returns the state unchanged; (3) with fewer records, a new key, no validator and no pending deposit for the key and no epoch overflow, the request adds exactly one record (so (1) and (2) are the only refusals that stale records cause); (4) the mainnet limit is 2^19 = 524,288. EIP-8205 at 26eb924 (the version EthLib cites) refuses a request only when an active preregistration of the key exists, replaces an expired record in place, and counts only active records against the limit ('Only active records count, so the timing of the garbage-collection sweep does not affect admission'). In EthLib admission therefore depends on the sweep timing: between expiry and the next epoch's sweep a holder cannot re-establish its binding, and a list filled with expired records refuses all new preregistrations.",
+  "novelty": "#613 (merged) normalises EthLib's batch admission in EthLib's own terms (first winner per key, truncation to the remaining capacity) without comparing it with the EIP; #2788 (open) is about deposits meeting a stale record, not about admission; #2537 classifies the sweep. No record shows that EthLib's admission is sweep-dependent against EIP-8205's explicit active-only rule. This result proves both refusals for all states, with the positive admission law that separates them from the other guards.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/26eb9245919439fad389fc6802a34f9589aa1929/EIPS/eip-8205.md#process-preregistration-request",
+      "relationship": "process_preregistration_request refuses only an active record of the key, counts active records (is_active_preregistration) against PREREGISTRATIONS_LIMIT and replaces an expired record in place; the theorem shows EthLib does neither."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Preregistrations.lean",
+      "relationship": "processValidatorPreregistrationRequest and processPreregistrationExpiry, used unchanged; ValidatorPreregistration.expiryEpoch is documented as the first epoch at which the record no longer holds."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#613, #2788, #2537",
+      "relationship": "Batch admission normal form in EthLib terms, the deposit-side effect of stale records, and the sweep classification; none compares admission with EIP-8205."
+    }
+  ],
+  "research_direction": "IV-G: PQ consensus (EthLib#5566), EIP-8205/8530 preregistrations: admission against the EIP's active-only capacity rule.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared processValidatorPreregistrationRequest in EthLib@7e6e4b91 line by line with process_preregistration_request of EIP-8205 at the commit EthLib cites (26eb924)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-preregistration-admission-stale-records.json",
+    "reproduce": "pnp check research/submissions/pq-preregistration-admission-stale-records.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its import (EthLib.Consensus.Proofs.Transition.Operations), inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the mismatch, chose the statement, proved it and machine-checked it with the six checkers. Definitions come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) EIP-8205's admission rule is quoted, not formalised: EthLib has no definition of it. (2) Part (2) needs a list of 2^19 records, reachable only with sustained requests above the EL target rate (EIP-8205's fee grows exponentially there); part (1) needs only one record past its expiry epoch before the next sweep. (3) Builder preregistrations follow the same code and are not restated. (4) The stale-record hypothesis of part (2) is not needed for the no-op; it is stated to name the case in which EIP-8205 would admit."
+}
