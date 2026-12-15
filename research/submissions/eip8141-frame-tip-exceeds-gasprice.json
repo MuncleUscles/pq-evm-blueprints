@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141): GASPRICE never over-reports a frame tip, yet at zero budget slack it reads the base fee while the coinbase is still tipped (formal)",
+  "claim": "Theorem `FrameTipGasPrice.frame_tip_vs_gasPrice` (dependencies [], no definition in its statement; imports EthLib.Execution.Transactions.FrameFees @7e6e4b91). EthLib's frameFees gives a frame transaction one escrow maxCost = R + P, with R = maxGas*baseFee + blobGas*blobBaseFee (requiredMaxFee) and the capped tip P = min(t*maxGas, maxFee - R), and reports the price GASPRICE = baseFee + P / maxGas. frameDisbursement then pays the coinbase min(t*gasUsed, maxCost - burned). For every frame transaction whose fee budget passes (frameFees = ok) and every gasUsed <= maxGas: (1) exact tip: the coinbase receives exactly min(t*gasUsed, (maxGas - gasUsed)*baseFee + P), so the gas the transaction reserved but did not use funds the tip; (2) GASPRICE never over-reports: (GASPRICE - baseFee)*gasUsed <= tip; (3) zero slack (maxFee = requiredMaxFee): GASPRICE is exactly baseFee, the tip is exactly min(t*gasUsed, (maxGas - gasUsed)*baseFee), and it is positive whenever t > 0, baseFee > 0 and 0 < gasUsed < maxGas. So a contract that reads GASPRICE (for example a relayer or paymaster that reimburses gasUsed*GASPRICE) under-counts what the payer spent per unit of gas: at zero slack it sees no tip at all while the coinbase receives up to t per gas from the unused reservation. Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, axioms propext and Quot.sound, no sorry, rendered statement 4345 B.",
+  "novelty": "EIP-8141's fee budget defines GASPRICE as baseFee + tip/maxGas and the tip as capped by what the escrow holds after the burn; it states neither how the two compare nor that unused reserved gas funds the tip. Open and closed fee records (#2352 binding regimes of frameFees/frameDisbursement, #1150 escrow threshold, #1142/#1185 balances after settlement, #3451 conservation) characterize each function on its own; none relates the reported GASPRICE to the tip actually paid, and none gives the zero-slack divergence. Searched all 3,442 pq-evm-blueprints PR titles for GASPRICE, tip, escrow, fee, disbursement on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md#fee-budget",
+      "relationship": "The fee budget and GASPRICE rule that EthLib's frameFees and frameDisbursement implement."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameFees.lean",
+      "relationship": "requiredMaxFee, frameFees and frameDisbursement, imported unchanged."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2352",
+      "relationship": "Binding regimes of frameFees and frameDisbursement separately; this result compares GASPRICE with the paid tip."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: what EIP-8141 frame code observes about fees versus what the payer and coinbase actually settle",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 Fee budget at f1bcca1b and EthLib@7e6e4b91 FrameFees; derived the tip formula and compared it with GASPRICE; title search of all pq-evm-blueprints PRs on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-frame-tip-exceeds-gasprice.json",
+    "reproduce": "pnp check research/submissions/eip8141-frame-tip-exceeds-gasprice.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash 5a5e639233fd50618436400009cec2e1f619149a237637d79ac11291ef6fd591, bundle 690ab3a804384d7f4058690f847f70c949e6b9319dade83f990c76ca8d98d642."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof. Specification: EIP-8141 authors and EthLib contributors."
+  },
+  "limitations": "(1) The theorem is over frameFees and frameDisbursement, the functions processFrameTransaction calls with settlement.gasUsed; it does not run the frames. (2) gasUsed <= maxGas is a hypothesis; processFrameTransaction's settlement keeps gasUsed within the reserved gas, which is not reproved here. (3) It compares amounts; whether a given contract reimburses by GASPRICE is a property of that contract."
+}
