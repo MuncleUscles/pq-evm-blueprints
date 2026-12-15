@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ERC-7739 TypedDataSign trailer frontier: unique parse, uint16 cap, 66-byte ambiguity threshold",
+  "claim": "For the ERC-7739 TypedDataSign signature originalSignature || appDomainSeparator(32) || contents(32) || contentsDescription || uint16(contentsDescription.length): total length is |original|+66+|description| and the trailer recovers the description length exactly when it is below 65536. The encoding is injective: equal encodings have equal original signature, domain separator, contents and description. A byte string is parseable in this form iff its length is at least 66 and its last two bytes form a big-endian value at most length-66; in particular a 65-byte plain signature is never parseable, while longer plain signatures are parseable exactly under that trailer bound. The seven-word nested TypedDataSign struct encoding determines typehash, contents, name hash, version hash, chainId, verifyingContract and salt uniquely. The final conjunct anchors the two-byte big-endian trailer reading to the pinned EthLib Base.ByteOrder.ofBE.horner definition.",
+  "novelty": "First exact classification of the ERC-7739 defensive-rehashing signature format in this track. The sharp points are the 66-byte ambiguity threshold separating 65-byte plain ECDSA signatures, which can never be misparsed as TypedDataSign, from longer hybrid PQ signatures, which can exactly when the trailing uint16 value fits the length budget, and the uint16 description cap with exact mod-65536 truncation. Together with unique trailer parsing and unique account-domain components in the nested struct, this gives the exact frontier on which workflow deduction must rely on hash reconstruction rather than length, which neither hybrid ERC-1271 replay results nor EIP-712 digest separation address.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7739",
+      "relationship": "Defines the TypedDataSign and PersonalSign workflows, the appended domain separator, contents, contentsDescription and uint16 length trailer, and workflow deduction by hash reconstruction. The new result classifies unique parsing, the description cap and the plain-signature ambiguity frontier, none of which the ERC states."
+    },
+    {
+      "reference": "research/submissions/w3d-hybrid-1271-replay.json",
+      "relationship": "Credited hybrid account ERC-1271 replay and cutover behavior. Distinct object: account acceptance and replay across cutover, not the ERC-7739 nested typed-data signature trailer format or its ambiguity threshold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2425",
+      "relationship": "Open EIP-712 authorization digest preimage separation for permit-style authorizations. The new result is at the ERC-1271 signature-format level for smart accounts, classifying the appended trailer and nested account-domain binding rather than application digest separation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2449",
+      "relationship": "Open ERC-6492 counterfactual wrapper magic-suffix ambiguity. Distinct mechanism: a fixed 32-byte magic suffix for undeployed accounts, versus the ERC-7739 two-byte length trailer, contents description cap and PersonalSign workflow ambiguity for deployed hybrid accounts."
+    }
+  ],
+  "research_direction": "Hybrid PQ smart-account signature validation: exact ERC-7739 defensive-rehashing format frontier for ERC-1271 verification.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7739",
+        "title": "ERC-7739: Readable Typed Signatures for Smart Accounts",
+        "authors": [
+          "vectorized",
+          "Sihoon Lee",
+          "Francisco Giordano",
+          "Hadrien Croubois"
+        ],
+        "relationship": "Normative reference for the TypedDataSign signature trailer and nested struct fields.",
+        "priority_evidence": "Public draft ERC defines originalSignature concatenated with app domain separator, contents, contentsDescription and uint16 length, plus PersonalSign workflow deduction."
+      }
+    ],
+    "discovery_basis": "Searched research slugs, credited artifacts and open plus closed PRs and code for 7739, TypedDataSign, PersonalSign and defensive rehashing; no matching family was found. Closest work is hybrid ERC-1271 replay, open EIP-712 digest separation and open ERC-6492 magic-suffix wrapper ambiguity, each distinguished in prior_art. The initially planned ERC-6492 reserve was abandoned because open PR 2449 already occupies it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/erc7739-typeddatasign-trailer-frontier.json",
+    "reproduce": "Compile the artifact source (imports [EthLib.Base.ByteOrder]) with Lean 4.36.0 at --trust=0 and audit TypedDataSign7739.result axioms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6d5eb96f15452fA0Ca0cd86A807be63e1cb4fF52",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the ERC-7739 TypedDataSign trailer encoding, unique parsing, uint16 description frontier, plain-signature ambiguity threshold and nested account-domain binding in core Lean."
+  },
+  "limitations": "Models byte strings as lists of natural numbers and nested struct fields as abstract words; keccak256 collision resistance, contentsName safety checks, signature recovery and account storage are outside the theorem, so cross-account separation is stated as distinct encodings and preimages rather than distinct hashes. EthLib is pinned at 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; the artifact imports EthLib.Base.ByteOrder and anchors the trailer reading to its ofBE.horner definition."
+}
