@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact sweep frontier of an EthLib PQ preregistration: stored at slot s, dropped from bid slot s+2^18-(s mod 32), up to 31 slots before EIP-8205 (formal)",
+  "claim": "Theorem `PqPreregistrationSweepWindow.pq_preregistration_sweep_window` (dependencies [], no definition in the statement) over ethereum/EthLib@7e6e4b91 (pq), for every preset and fork from PQ: (1) every record that processValidatorPreregistrationRequest adds to a state at slot s carries the request's key and expiryEpoch = floor(s / SLOTS_PER_EPOCH) + PREREGISTRATION_EXPIRY_EPOCHS (all other records were there before); (2) processPreregistrationExpiry keeps a record exactly when floor(b / SLOTS_PER_EPOCH) < expiryEpoch, b the slot of the latest execution payload bid; (3) once no record of a key is left after the sweep, usePreregistration lets every deposit request for that key through unchanged, so its withdrawal credentials are no longer bound; (4) on mainnet (32 slots per epoch, 2^13 expiry epochs) a record stored at slot s survives a sweep at bid slot b exactly when b + (s mod 32) < s + 2^18, and for every s with s mod 32 > 0 there is a bid slot b in [s + 2^18 - (s mod 32), s + 2^18) at which it is swept. EIP-8205 (26eb924, the version EthLib cites) stores expiry_slot = s + 2^18 and keeps the binding active while the parent bid slot is below it, so EthLib's sweep can release the binding (s mod 32) slots early, up to 31.",
+  "novelty": "Open #2788 shows the other side of the same lifecycle (a stale record still binds deposits until the sweep) and explicitly leaves the epoch-based expiry out as an adaptation; merged #729 relates sweep and consumption order; #613 normalises batch admission; #2537 classifies the sweep in EthLib's own terms. None compares the sweep frontier with EIP-8205's slot deadline. This result gives the exact frontier of the sweep for a record stored at slot s (bid slot s + 2^18 - (s mod 32) on mainnet), shows it is attained, and connects it to the deposit gate: after such a sweep a deposit for the key with other credentials is no longer refused, while EIP-8205 would still refuse it, which is the front-running EIP-8205 exists to prevent. The window opens when the last bids before an epoch boundary land in the first (s mod 32) slots of the expiry epoch, e.g. after missed slots.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/26eb9245919439fad389fc6802a34f9589aa1929/EIPS/eip-8205.md#process-preregistration-request",
+      "relationship": "Stores expiry_slot = state.slot + PREREGISTRATION_EXPIRY_SLOTS (2^18) and defines is_active_preregistration as parent_slot < expiry_slot; the theorem's mainnet part compares EthLib's epoch rule with this slot rule."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Preregistrations.lean",
+      "relationship": "The definitions the theorem is about: processValidatorPreregistrationRequest, processPreregistrationExpiry and usePreregistration, used unchanged."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2788",
+      "relationship": "Open defect on the opposite side: a record past expiry still binds deposits until the sweep. It states that the epoch-based expiry is not claimed there; this result quantifies it."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#729, #613, #2537",
+      "relationship": "Sweep/consumption order, batch admission normal form and sweep classification in EthLib's own terms; none compares with EIP-8205's slot deadline."
+    }
+  ],
+  "research_direction": "IV-G: PQ consensus (EthLib#5566), EIP-8205/8530 preregistrations: exact expiry frontier of the deposit binding against the EIP.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the PQ preregistration code of EthLib@7e6e4b91 line by line with the consensus section of EIP-8205 at the commit EthLib cites (26eb924): expiry unit, activity test, admission and sweep. Read open/merged PRs on preregistrations (#2788, #729, #613, #2537, #1033) to separate what is covered."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-preregistration-sweep-window-exact.json",
+    "reproduce": "pnp check research/submissions/pq-preregistration-sweep-window-exact.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its import (EthLib.Consensus.Proofs.Transition.Operations), inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the mismatch, chose the statement, proved it and machine-checked it with the six checkers. Definitions come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The EIP-8205 side is stated as arithmetic on slots (b < s + 2^18), since EthLib has no definition of the EIP's slot rule. (2) Part (3) is the deposit gate usePreregistration; the rest of processDepositRequest (pending-deposit queue) is not restated. (3) The early release needs the latest bid at the sweep to sit in the first (s mod 32) slots of the expiry epoch; the theorem does not construct a run of blocks reaching it. (4) Builder preregistrations follow the same code and are not restated."
+}
