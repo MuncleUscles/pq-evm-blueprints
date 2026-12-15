@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141 mempool): within MAX_VERIFY_GAS a publicly propagated frame transaction carries at most 7 leanSPHINCS, 14 P-256 or 32 secp256k1 claims (formal)",
+  "claim": "Theorem `MempoolProofCapacity.mempool_proof_capacity` (dependencies [], no definition in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame and .FrameSteps @7e6e4b91). EIP-8141's public mempool bounds the gas a node spends simulating the validation prefix, its proof frames included, by MAX_VERIFY_GAS = 100,000. For every frame transaction that EthLib's processFrameTransaction processes (any fork, block, verifiers, fees, precompile map and state) and whose frames start with a run `pre` of proof frames at protocol verifiers (no atomic batch flag): (1) each frame of `pre` has an execution limit of at least 100 + the price of its verifier (warm access + 3,000 for 0x81a1, 6,900 for 0x81a2, 13,200 for 0x81a3), and EthLib charges a proof frame exactly its limit; (2) if the limits of `pre` sum to at most 100,000, then a run of leanSPHINCS claims has at most 7 frames, of P-256 claims at most 14, of secp256k1 claims at most 32; (3) the bounds are tight: 7 x 13,300, 14 x 7,000 and 32 x 3,100 are all at most 100,000 (and one more exceeds it). So a k-of-n post-quantum multisig authorized by native leanSPHINCS claims can use the public mempool only for k <= 7, far below the 33 claims that the EIP-7976 calldata floor allows in a valid transaction (#531). Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, no sorry, rendered statement 8706 B.",
+  "novelty": "EIP-8141 states MAX_VERIFY_GAS and that proof frames count against it, and EthLib fixes each protocol verifier's price and charges proof frames their whole limit; neither states how many claims of each scheme fit, nor proves that a processed transaction's proof limits cover the prices. Nearest: our #531 (credited) bounds leanSPHINCS claims per valid transaction by the calldata floor (33), a consensus bound; #595/#621 (ours, credited) and #1048/#1238 (DaveDave, merged) are other mempool properties; #417 (open) is the single-frame price threshold. Searched all 3,442 pq-evm-blueprints PR titles for MAX_VERIFY_GAS, 100,000, mempool and proof frame on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#mempool",
+      "relationship": "MAX_VERIFY_GAS = 100,000 and the rule that proof frames count against it (public mempool constants)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/ProtocolVerifiers.lean",
+      "relationship": "Protocol verifier prices 3,000 / 6,900 / 13,200 and proveWithProtocolVerifier, imported unchanged; upstream executeFrame_of_proof and proveClaim_of_isProtocolVerifier reused."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#531 (ours, credited)",
+      "relationship": "Calldata-floor bound of 33 leanSPHINCS claims per valid transaction; this result is the mempool bound."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: how many post-quantum signatures EIP-8141 transactions can carry, by consensus and by mempool policy",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 at 75fa26cc (Mempool constants, Proof frames) and EthLib@7e6e4b91 ProtocolVerifiers and FrameProcess; PR title search on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-mempool-pq-proof-capacity.json",
+    "reproduce": "pnp check research/submissions/eip8141-mempool-pq-proof-capacity.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash 813a01279de9beffba195c8f4bc5122f9feb84b156460eb82007e6717b94b0d0, bundle c3ee319ad18999994037bd14eb8a15fd243e7192674d971b29dd94b07ece1d62."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof (proof-frame limit lemma, loop induction, counting). Specification: EIP-8141 authors and EthLib contributors."
+  },
+  "limitations": "(1) MAX_VERIFY_GAS is a mempool policy constant of the EIP, not part of EthLib; its structural rule 6 (prefix execution limits, proof frames included, sum to at most 100,000) enters as the hypothesis on the proof limits; the rest of the prefix only lowers the counts. (2) Homogeneous runs are stated; for mixed runs item (1) gives sum of (100 + price) <= sum of limits. (3) Contract verifiers (non-protocol) are not covered; their cost depends on their code."
+}
