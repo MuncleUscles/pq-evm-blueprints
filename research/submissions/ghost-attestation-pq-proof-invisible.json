@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8530 ghost attestation: PQ block accepts a committee-less attestation the proof cannot see",
+  "claim": "For pinned EthLib@7e6e4b91 at a PQ fork, a ghost attestation whose committee bits name no committee and whose aggregation bits are empty is accepted by the block transition processAttestation and returns the state exactly unchanged, whenever its data is otherwise valid (target epoch recent and the epoch of its slot, index below 2, inclusion delay met, earned flags, total active balance, proposer and builder-payment position readable). The committee check checkAttestationCommittees walks no committee, so it never asks any committee for an attester and zero aggregation bits match the total size zero; the pre-PQ signature branch is skipped, no attester earns a participation flag, the proposer reward is zero and the builder payment weight does not move. Its getAttestationStatements are empty. Sixteen copies of the ghost fold through processAttestation in block order and still return the state exactly unchanged, and a block body holding those sixteen ghosts has size 16 and contributes no statement at all to the EIP-8530 block STARK proof: the same proof verifies with or without them. The same shape is rejected on both other paths: before PQ its indexed form has no indices and isValidIndexedAttestation returns false, and gossip validateAggregateAndProof rejects it because its committee bits do not name exactly one committee. A mainnet PQ block has exactly 16 attestation places (MAX_ATTESTATIONS_PQ): the count check checkCount accepts 16 and rejects a seventeenth attestation with the exact tooManyOperations 17 16 error, so a proposer can fill every place with ghosts carrying no signature and no proof statement, crowding out real attestations whose participation flags and rewards are then lost for that epoch.",
+  "novelty": "The new content is the boundary every neighbouring result excludes: an attestation naming no committee at all. Searched pq-evm-blueprints on 2026-12-15 for processAttestation, ghost attestation, getAttestationStatements, checkAttestationCommittees, empty committeeBits and attestationStatementsOf: no submission states ghost acceptance. The nearest merged work is the per-committee STARK statements versus indexed form theorem, which explicitly assumes indices != [] and so excludes the ghost; the PQ attestation replay idempotence theorem, which repeats an already accepted attestation and does not classify committee-less acceptance, empty statements or the gossip and pre-PQ rejections; and the open Altair attestation stage classification, which expressly does not classify the internals of the committee check. The strongest objection is that a ghost is harmless because a proposer can always waste its own slots; the answer is that gossip and the pre-PQ transition reject exactly this witness, and the sixteen-place crowding-out is proved in the theorem itself, not asserted: sixteen ghost copies fold through processAttestation returning the state unchanged, their block statements are empty, and checkCount accepts 16 while rejecting 17 with the exact error, so proof-invisible ghosts crowd out third-party attestations and their flags and rewards, which is not only the proposer's own slot. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "Pinned processAttestation/processAttestationAltair, checkAttestationCommittees, getBlockStatements and processStark: from PQ no signature branch runs and the block proof covers getAttestationStatements."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Block.lean",
+      "relationship": "Pinned isValidIndexedAttestation and attestationStatementsOf: empty indices return false; statements are one per named committee."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Attestation.lean",
+      "relationship": "Pinned validateAggregateAndProof: from Electra the committee bits must name exactly one committee, else reject."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#attestation-proofs",
+      "relationship": "Normative anchor: EIP-8530 attestation proofs show the signatures of an attestation's attesters in the block proof."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7549#consensus-layer",
+      "relationship": "Normative anchor: EIP-7549 committee bits name the committees an attestation covers."
+    }
+  ],
+  "research_direction": "EIP-8530 x 7549: committeeBits naming no committee passes PQ block transition, empty STARK statements",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+        "title": "EIP-8530 ghost attestation: PQ block accepts a committee-less attestation the proof cannot see",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned processAttestation/processAttestationAltair, checkAttestationCommittees, getBlockStatements and processStark: from PQ no signature branch runs and the block proof covers getAttestationStatements.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "The new content is the boundary every neighbouring result excludes: an attestation naming no committee at all. Searched pq-evm-blueprints on 2026-12-15 for processAttestation, ghost attestation, getAttestationStatements, checkAttestationCommittees, empty committeeBits and attestationStatementsOf: no submission states ghost acceptance. The nearest merged work is the per-committee STARK statements versus indexed form theorem, which explicitly assumes indices != [] and so excludes the ghost; the PQ attestation replay idempotence theorem, which repeats an already accepted attestation and does not classify committee-less acceptance, empty statements or the gossip and pre-PQ rejections; and the open Altair attestation stage classification, which expressly does not classify the internals of the committee check. The strongest objection is that a ghost is harmless because a proposer can always waste its own slots; the answer is that gossip and the pre-PQ transition reject exactly this witness, and the sixteen-place crowding-out is proved in the theorem itself, not asserted: sixteen ghost copies fold through processAttestation returning the state unchanged, their block statements are empty, and checkCount accepts 16 while rejecting 17 with the exact error, so proof-invisible ghosts crowd out third-party attestations and their flags and rewards, which is not only the proposer's own slot. No code copied from unmerged PRs; AI-assisted formalization disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ghost-attestation-pq-proof-invisible.json",
+    "reproduce": "Run pnp check research/submissions/ghost-attestation-pq-proof-invisible.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the EIP-8530 ghost attestation boundary at pinned EthLib@7e6e4b91: PQ processAttestation accepts a committee-less, empty-bits attestation returning the state unchanged, its attestation statements are empty, sixteen copies fold through processAttestation with the state unchanged and empty block statements at the exact mainnet count-check frontier (16 accepted, 17 rejected), and the pre-PQ indexed check and gossip reject the same shape. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib transition, statements and gossip entry points for a ghost whose data is otherwise valid and whose state reads (earned flags, total balance, proposer, payment position, shuffle, domain and signing root) succeed, as a copied valid attestation's data would; the sixteen places are filled with copies of the same ghost, and constructing a full reachable beacon state and block, and whether clients or proposers would exploit crowding-out, are outside the statement. The claim is the acceptance, exact state identity, empty statements, the proved sixteen-copy crowding-out with the exact count-check frontier, and the two rejections of the committee-less shape itself."
+}
