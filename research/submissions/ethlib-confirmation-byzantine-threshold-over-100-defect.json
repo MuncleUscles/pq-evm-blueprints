@@ -1,0 +1,67 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: checked-subtraction/underflow inventory of EthLib at the Policy v7 pin and upstream master, anti-duplication search across the pnp tracks, witness selection, Lean formalization over the pinned declarations and this record.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "At the Policy v7 pin ethereum/EthLib@7e6e4b91, the fast-confirmation honest-support computation computeHonestFfgSupportForCurrentTarget (EthLib/Consensus/ForkChoice/FastConfirmation.lean) computes the honest share of the slots to come as subChecked 100 config.CONFIRMATION_BYZANTINE_THRESHOLD and fails with an underflow error when the config field exceeds 100, so willNoConflictingCheckpointBeJustified and willCurrentTargetBeJustified fail with it. Config constrains the field in no way: a plain UInt64, 25 on mainnet. The normative fast-confirmation definition computes the remaining honest weight as remaining_ffg_weight // 100 * (100 - CONFIRMATION_BYZANTINE_THRESHOLD) in signed arithmetic and adds it to the saturating minimum honest support; at the value 101, remaining weight 100 and minimum honest support 1000, the normative total is 999 and the justification checks proceed, where the pinned computation fails outright. The normative text is ethereum/consensus-specs specs/phase0/fast-confirmation.md: the config table (lines 71-73) lists Value and Max. Value Uint64(25), and compute_honest_ffg_support_for_current_target (lines 694-725) is the total formula above, saturating_sub minimum plus the signed remaining term, defined at 101. Contribution.result proves over the pinned declarations that with the mainnet config and only the threshold raised to 101, the exact honest-share expression is the underflow error, while unmodified mainnet gives honest share 75. The same checked subtraction is still present unchanged on upstream master at filing time, so this is not a difference already fixed upstream, and no upstream report was filed before this track record.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-confirmation-byzantine-threshold-over-100-defect.json",
+    "kind": "formal",
+    "reproduce": "Lean: pnp check research/submissions/ethlib-confirmation-byzantine-threshold-over-100-defect.json and hosted preflight (Policy v7 EthLib@7e6e4b91); artifact imports EthLib.Consensus.ForkChoice.FastConfirmation in the bundle imports array, no sorry, no native_decide. Witness: mainnet config with only CONFIRMATION_BYZANTINE_THRESHOLD raised to 101, honest-share expression is the underflow error, while the normative honest-support total on remaining weight 100 and minimum honest support 1000 is 999. Revision 2026-12-15 wave 25: by decide replaced by rfl (no Decidable instance for Except equality, same proof-check failure class as #1593); compiled exit 0, axioms [propext], EthLib pin 7e6e4b91 on smol."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem proves the exact honest-share expression of computeHonestFfgSupportForCurrentTarget underflows at CONFIRMATION_BYZANTINE_THRESHOLD = 101 over the pinned declarations; the normative side (the honest-support total succeeds at the value 101) is stated from the fast-confirmation definition, not formalized in Lean, and full store-level failure is not formalized. The normative config table lists a maximum value of 25 for this field and no deployed config exceeds 100 (mainnet uses 25), so no live-network impact is claimed and a judge may treat values above the documented maximum as out of scope; the defect is that a config value the type admits, with no constraint in Config, makes the confirmation check fail where the normative definition succeeds: EthLib's own fast-confirmation proofs carry 2 * CONFIRMATION_BYZANTINE_THRESHOLD.toNat <= 100 as an explicit hypothesis (15 sites across 6 proof files at the pin), so the bound is a known assumption upstream, yet neither Config nor the runtime entry point enforces or saturates it, leaving the boundary unguarded instead of rejected or total. The direction is a liveness failure, not a silently wrong confirmation.",
+  "novelty": "Search-first 2026-12-15, refreshed wave 27: org:MuncleUscles CONFIRMATION_BYZANTINE_THRESHOLD returns total 3, all open exact-classification records (#2977, #2952, #1996) that do not state an underflow defect; computeHonestFfgSupport returns total 0; repo:ethereum/EthLib CONFIRMATION_BYZANTINE_THRESHOLD underflow returns total 0, so no upstream report states it; the single FastConfirmation defect hit is pq-evm-blueprints PR #1022 on getAncestorRoots, a different function and behaviour. The sibling degenerate defects filed as pq-evm-blueprints PRs #3044, #3060, #3062, #3064, #3066, #3067, #3071 and #3082 concern other fields and functions and do not state this one. The new step is the over-100 threshold mismatch in the fast-confirmation entry point on a minimal input, proved over the pinned declarations with the mainnet contrast isolating the checked subtraction as the cause.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/ForkChoice/FastConfirmation.lean (computeHonestFfgSupportForCurrentTarget)",
+      "relationship": "Pinned source of the defect: honest share computed by checked subtraction of the threshold from 100, underflow error above 100."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 EthLib/Consensus/Config.lean (Config, mainnet)",
+      "relationship": "Config leaves CONFIRMATION_BYZANTINE_THRESHOLD unconstrained (plain UInt64, mainnet 25)."
+    },
+    {
+      "reference": "ethereum/consensus-specs specs/phase0/fast-confirmation.md lines 71-73 and 694-725 (compute_honest_ffg_support_for_current_target)",
+      "relationship": "Normative definition: config table Value/Max. Value Uint64(25); honest-support total is saturating_sub minimum plus signed remaining term, defined above 100."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #1022: EthLib getAncestorRoots off-chain terminal",
+      "relationship": "Same module, different function and behaviour; does not state this one."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Checked-subtraction/underflow inventory 2026-12-15 of EthLib at the pin and on master, following the sibling degenerate defects: every subChecked site in non-proof code was dispositioned; this config-field checked subtraction survived unfixed and unclaimed. Mismatch reproduced by transcription and formalized over the pinned declarations.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum contributors"
+        ],
+        "priority_evidence": "Pin 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c and upstream master both read 2026-12-15; the checked subtraction is unchanged on master.",
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/FastConfirmation.lean",
+        "relationship": "Pinned upstream source; the honest-share computation underflows above 100.",
+        "title": "EthLib fast-confirmation honest support"
+      },
+      {
+        "authors": [
+          "ethereum contributors"
+        ],
+        "priority_evidence": "Read live 2026-12-15 wave 27 via GitHub API (status 200): config table lines 71-73, formula lines 694-725; EthLib master 03956647e468 still has the same subChecked 100 at FastConfirmation.lean:456.",
+        "reference": "https://github.com/ethereum/consensus-specs/blob/master/specs/phase0/fast-confirmation.md",
+        "relationship": "Normative fast-confirmation definition the pinned computation diverges from above 100.",
+        "title": "Consensus specs fast confirmation rule"
+      }
+    ]
+  },
+  "research_direction": "EthLib consensus conformance: degenerate config parameters at the fast-confirmation entry point",
+  "schema_version": 3,
+  "title": "EthLib CONFIRMATION_BYZANTINE_THRESHOLD over 100 defect: fast-confirmation honest support fails on underflow where normative computation succeeds"
+}
