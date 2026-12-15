@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8250 x EIP-8141): with nonce keys a sponsored never-used address acts without its account ever being created, so no 183,600 creation charge (formal)",
+  "claim": "Theorem `KeyedSponsoredFresh.keyed_sponsored_fresh_ok` (dependencies [], no definition in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame and .FrameSteps @7e6e4b91). Take a sender with no code (for example an address with no account) and a different codeless sponsor, and the frame transaction [PROOF (sender's claim), PROOF (sponsor's claim) at SECP256K1_VERIFIER, VERIFY at the sender with execution scope only, VERIFY at the sponsor with payment scope only], with at least one EIP-8250 nonce key, at a fork from Hegota. (1) If both claims hold, both HASCLAIMs are present, both VERIFY frames carry no data with execution limits >= 100 and >= 3,000, the sponsor's state limit covers the nonce state gas, the sponsor's balance covers the escrow and the nonce manager account exists, then EthLib's frame loop runs all four frames with the sponsor as payer and leaves the sender's account entry exactly as it was: an address with no account still has none. (2) That state gas is exactly STORAGE_SET_STATE_GAS (97,920) per first-use key, not the 183,600 that a keyless sponsored fresh sender costs (#1121, credited). (3) Every legacy transaction from the sender whose maximum gas fee plus value exceeds its balance fails checkSender, so such an address has no legacy transaction with any fee. Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, no sorry, rendered statement 15632 B.",
+  "novelty": "EIP-8250 writes keyed nonces to nonce-manager slots and charges first uses; EIP-8141 charges account creation when a keyless sender does not exist. Neither states that a keyed, sponsored transaction never creates its sender's account, or the resulting state-gas difference; no record proves it. Nearest: our #1121 (credited, keyless 183,600 case) and #1910 (open, the 97,920 charge's refill routing). PR title search on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/247fb3ff622b0f7b652bdfcb8d58d20170b51e89/EIPS/eip-8250.md#nonce-consumption",
+      "relationship": "Keyed consumption writes nonce-manager slots and charges 97,920 per first use instead of creating the sender."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1121 (ours, credited)",
+      "relationship": "The keyless case: a sponsor must reserve 183,600 state gas for a fresh sender."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: state and fee footprint of EIP-8141/8250 transactions for EOAs that hold no ether",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "EIP-8250 at 247fb3ff, EIP-8141 at 75fa26cc (default code, EOA support) and EthLib@7e6e4b91 FrameApproval, KeyedNonces, Tracker; PR title search on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8250-keyed-sponsored-fresh-eoa-uncreated.json",
+    "reproduce": "pnp check research/submissions/eip8250-keyed-sponsored-fresh-eoa-uncreated.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash 50cac35d759c1846652d7a18c829732b21acd6519d0eaec6b03d4179f27259e6, bundle f752cd3a36177efd034f8b305c658a8ed7455956446cf25d94c036258d3cdf94."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI coding agent (Claude) run by the PR author, the contributor of record: chose the statement, wrote and checked the proof (forward frame-loop, keyed payment approval, slot-write lemmas). Specification: EIP authors, EthLib contributors."
+  },
+  "limitations": "(1) The frame loop of the four-frame prefix; inclusion (checkNonceSet) and settlement are not restated. (2) Flags, no atomic batch flag and the two claims are hypotheses that validation and signing would give. (3) Sibling of our eip8141-zero-balance-eoa-sponsored (keyless); this record is the keyed, account-free case."
+}
