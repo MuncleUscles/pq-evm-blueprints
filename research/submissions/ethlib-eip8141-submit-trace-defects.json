@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8141 RPC submission, tracing, and EIP-4444 BLOCKHASH guard bypass defects (EthLib@7e6e4b91)",
+  "claim": "Unified characterization and executable Hegota witnesses for EIP-8141 frame-transaction RPC defects in pinned ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (Rpc.Submit, Trace, CallTracer, TraceView, Methods, Blocks.Transition). Theorem RpcSubmitTraceDefects.rpc_submit_and_trace_frame_defects (0 self-defs, axioms [propext, Classical.choice, Quot.sound]) proves: (1) Universal eth_sendRawTransaction rejection: every type-0x06 byte string (plain or blob-sidecar) is rejected by sendRawTransaction and ChainView.call \"eth_sendRawTransaction\"; on every Hegota+ view with nextExcessBlobGas < 2^64, decoded plain .frame tx fails with invalidSender (1001) on matching chainId and transactionRejected (-32003) otherwise, because Submit.lean routes decoded frames through checkInclusion (recoverSender) instead of checkFrameInclusion; (2) Universal debug_trace* failure: traceTransaction and callTraceTransaction always fail with .invalidTransaction on .frame, and traceBlockRecord collapses to ChainView.runFailed (-32603) on any block containing a frame transaction once checkHashes succeeds; (3) Universal EIP-4444 observer bypass: applyTransactionsWith drops its BodyObserver on .frame, so applyTransactionsWith obs = applyTransactions on all-frame prefixes and ChainView.checkHashes returns .ok (); (4) Zero-hypothesis Hegota witness: a valid, round-trip-encoded 2-frame tx (APPROVE(3) then BLOCKHASH(5)) executes with two .success receipts on pruned block 11 (hashKnown env.blockHashes 11 5 = false), passes applyBodyTransactionWith hashGuardedBody and checkHashes ... 1 = .ok (), while an identical-bytecode legacy tx (BodyOverrides.senders) aborts with .error (.aborted (.unknownBlockHash 5)); (5) Top-level ChainView.call mixed-block contrast: on block 11 holding [.legacy regBhTx, .legacy regAfterTx] (vCtrl) vs [.frame ftx, .legacy regAfterTx] (vFrame), vCtrl rejects hAfter with unknownHashError 5 (code 4444) across all tracers and vCtrl.call \"debug_traceTransaction\", while vFrame bypasses EIP-4444 and returns .ok on hAfter for both opcode and call tracers, yet fails with ChainView.runFailed (-32603) on hFrame, debug_traceBlockByNumber, and debug_traceBlockByHash.",
+  "novelty": "Audited merged and open PRs on MuncleUscles/pq-evm-blueprints on 2026-12-14: merged #1224 covers Network.Pool; merged #1344 covers read/query RPCs (TransactionInfo/Block/Receipt/Filter/Fees); unclaimed open #1337 and #1572 cover only isolated sendRawTransaction dead-end or generic dispatch tables without EIP-4444 observer bypass or executable Hegota witnesses. No merged or claimed PR combines the undocumented eth_sendRawTransaction defect with the applyBodyTransactionWith/checkHashes EIP-4444 BLOCKHASH guard bypass, a zero-hypothesis executable 2-frame witness, and a top-level ChainView.call mixed-block contrast.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Submit.lean",
+      "relationship": "ChainView.sendRawTransaction decodes/KZG-validates type-0x06 frames but calls checkInclusion (recoverSender)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/TraceView.lean",
+      "relationship": "Defines checkHashes (EIP-4444 guard via hashGuardedBody), traceBlockRecord, and traceTransactionByHash."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Transition.lean",
+      "relationship": "applyBodyTransactionWith dispatches .frame to applyFrameTransaction and discards its BodyObserver."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Rpc/Trace.lean",
+      "relationship": "Line 261 notes direct tracing of a single frame tx is unsupported; does not cover Submit or checkHashes bypass."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+      "relationship": "Normative EIP-8141 specification for type-0x06 frame transactions."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1224 (merged), PR #1344 (merged), PR #1337 (open), PR #1572 (open)",
+      "relationship": "Adjacent Pool (#1224) and read RPC (#1344) defects; unclaimed #1337/#1572 lack EIP-4444 bypass and mixed-block witnesses."
+    }
+  ],
+  "research_direction": "IV-H Hegota EIP-8141 frame-transaction defects over EthLib@pq: JSON-RPC submission rejection, debug_trace failure, and EIP-4444 BLOCKHASH guard bypass.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Submit.lean",
+        "title": "EthLib Execution.Rpc.Submit at pinned commit 7e6e4b91",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned source containing the checkInclusion/recoverSender defect in ChainView.sendRawTransaction.",
+        "priority_evidence": "Present at pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/TraceView.lean",
+        "title": "EthLib Execution.Rpc.TraceView at pinned commit 7e6e4b91",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned source containing checkHashes, traceTransactionByHash, and traceBlockRecord.",
+        "priority_evidence": "Present at pinned commit 7e6e4b91 on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Vitalik Buterin",
+          "Yoav Weiss",
+          "Alex Forshtat",
+          "Matt Garnett"
+        ],
+        "relationship": "Normative EIP-8141 specification adopted by Hegota in EthLib@7e6e4b91.",
+        "priority_evidence": "EIP-8141 draft implemented in EthLib@7e6e4b91."
+      }
+    ],
+    "discovery_basis": "Audited EthLib Execution/Rpc Submit, Trace, CallTracer, TraceView, Methods and Blocks/Transition at 7e6e4b91 on 2026-12-14; found total rejection of type-0x06 frames in sendRawTransaction and EIP-4444 hashGuardedBody observer bypass in checkHashes/debug_traceTransaction."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8141-submit-trace-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip8141-submit-trace-defects.json and hosted preflight on Policy v7; theorem RpcSubmitTraceDefects.rpc_submit_and_trace_frame_defects verified locally with Lean 4.36.0 --trust=0 -DwarningAsError=true (18s, 0 self-defs, axioms [propext, Classical.choice, Quot.sound]), leanchecker, leanchecker-paranoid, lean4lean (16,258 decls), and nanoda_bin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the EIP-8141 eth_sendRawTransaction rejection and EIP-4444 BLOCKHASH guard bypass defects in pinned ethereum/EthLib@7e6e4b91 and authored and verified `RpcSubmitTraceDefects.rpc_submit_and_trace_frame_defects` with zero self-defs and full ethlibLint compliance."
+  },
+  "limitations": "EthLib Proofs/Rpc/Trace.lean:261 notes direct single-frame tracing is not yet wired. Undocumented defects proved here are (a) eth_sendRawTransaction rejecting all plain and blob-sidecar type-0x06 frames via checkInclusion despite decoding/KZG validation, (b) applyBodyTransactionWith dropping hashGuardedBody on .frame so pruned BLOCKHASH reads bypass EIP-4444 code 4444 in checkHashes and succeed when tracing later txs in mixed blocks, and (c) debug_traceBlockBy* collapsing to -32603 (runFailed). Part 5 quantifies over valid signed legacy txs rather than hardcoding secp256k1 signatures, while Part 4 gives a zero-hypothesis witness via BodyOverrides.senders."
+}
