@@ -1,0 +1,67 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: fresh-upstream defect sweep, anti-duplication search across the pnp tracks including artifact-level checks of PR #973 and PR #2046, line-cited reading of the pinned EpochUpdates/Preset/Uint64 sources and upstream master, witness selection, Lean formalization over the pinned declarations and this record.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "At the Policy v7 pin ethereum/EthLib@7e6e4b91, EthLib.Consensus.updatedEffectiveBalance (EthLib/Consensus/Transition/EpochUpdates.lean), reached from the public epoch-transition entry point processEffectiveBalanceUpdates via updateEffectiveBalance, computes the hysteresis step as EFFECTIVE_BALANCE_INCREMENT / HYSTERESIS_QUOTIENT with raw UInt64 division and no zero check, although the pinned base library provides divChecked which errors divisionByZero on a zero divisor, and Preset (EthLib/Consensus/Preset.lean) constrains HYSTERESIS_QUOTIENT not at all: it is a plain UInt64 field, 4 on mainnet. The normative phase-0 epoch processing defines the hysteresis increment by integer division by the same quotient, which raises for every validator at quotient 0 before any band test. Contribution.result proves over the pinned declarations that with the mainnet preset and only HYSTERESIS_QUOTIENT zeroed, largest effective balance 32 ETH: (1) the minimal valid witness balance = effective balance = 32 ETH updates successfully to 32 ETH where the normative division raises; (2) the band collapses to zero width, so a 31.9 ETH balance drops the effective balance to 31 ETH; (3) the same 31.9 ETH balance under unmodified mainnet (quotient 4) stays at 32 ETH. Raw division by zero silently yielding step 0 is the whole defect. The same code is still present unchanged on upstream master at filing time, so this is not a difference already fixed upstream, and no upstream report was filed before this track record.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-hysteresis-quotient-zero-defect.json",
+    "kind": "formal",
+    "reproduce": "Lean: pnp check research/submissions/ethlib-hysteresis-quotient-zero-defect.json and hosted preflight (6-checker Lean 4.36.0, Policy v7 EthLib@7e6e4b91); artifact imports EthLib.Consensus.Transition.EpochUpdates in the bundle imports array, no sorry, no native_decide. Witness: mainnet preset with HYSTERESIS_QUOTIENT := 0, largest = balance = effective balance = 32000000000 Gwei updates to Except.ok 32000000000, while the normative hysteresis increment divides EFFECTIVE_BALANCE_INCREMENT by 0 and raises."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem proves the pinned code succeeds with a zero-width band at HYSTERESIS_QUOTIENT = 0; the normative side (integer division by the quotient raises) is stated from the phase-0 epoch-processing definition, not formalized in Lean. No deployed preset uses quotient 0 (mainnet and minimal both use 4), so no live-network impact is claimed; the defect is that a preset value the type admits makes the epoch transition succeed where the normative definition is undefined, silently changing effective balances. Upstream may fix it either by rejecting quotient 0 in Preset or by using divChecked; either way the current pinned behaviour mismatches.",
+  "novelty": "Search-first 2026-12-15: org:MuncleUscles search for HYSTERESIS defect returns total 0; updatedEffectiveBalance returns exactly 1, pq-evm-blueprints PR #973 (closed, credited), whose artifact source contains neither HYSTERESIS_QUOTIENT nor updatedEffectiveBalance (its leavesBand envelope and reset clauses do not state the quotient-0 behaviour). The nearest open reservation, PR #2046 exact effective-balance hysteresis deadband census, evaluates the census at HYSTERESIS_QUOTIENT = 4 only and never states quotient 0. Upstream EthLib searches for hysteresis quotient return only old proof/docs records, no fix or issue for this division; the sibling degenerate-preset fixes merged upstream on 2026-12-14 (Eth1 vote period 0, history span 0) left this function byte-identical on master. The new step is the quotient-0 mismatch at the epoch-transition entry point on a minimal valid input, proved directly over the pinned updatedEffectiveBalance, with the zero-width-band drop and the mainnet contrast isolating raw division by zero as the cause.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Transition/EpochUpdates.lean (updatedEffectiveBalance, leavesBand, updateEffectiveBalance)",
+      "relationship": "Pinned source of the defect: hysteresis step by raw UInt64 division with no zero check, called from the epoch-transition effective-balance update."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 EthLib/Consensus/Preset.lean (Preset structure, mainnet) and EthLib/Base/Uint64.lean (divChecked)",
+      "relationship": "Preset leaves HYSTERESIS_QUOTIENT unconstrained (plain UInt64, mainnet 4), while the base library already provides divChecked erroring divisionByZero, which this function does not use."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #973 (closed, credited): epoch-transition resets exact failure envelope and replay laws",
+      "relationship": "Closest credited record on this module; its artifact never mentions HYSTERESIS_QUOTIENT or updatedEffectiveBalance, so the quotient-0 defect is outside its statement."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #2046 (open): exact effective-balance hysteresis deadband census",
+      "relationship": "Nearest open reservation; its census is stated at HYSTERESIS_QUOTIENT = 4, the mainnet value, and does not cover the degenerate quotient 0."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Fresh-upstream sweep 2026-12-15 following the degenerate-preset fix series merged upstream on 2026-12-14: sibling functions with the same preset-degenerate shape were checked at the pin and on master; updatedEffectiveBalance survived as unfixed and unclaimed. Mismatch reproduced by transcription (quotient 0, balance = effective = 32 ETH: pinned code succeeds, normative division raises) and then formalized directly over the pinned declarations.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum contributors"
+        ],
+        "priority_evidence": "Pin 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c and upstream master both read via GitHub API 2026-12-15; updatedEffectiveBalance byte-identical in the relevant part, still raw division with no zero check.",
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochUpdates.lean",
+        "relationship": "Pinned upstream source of the defect.",
+        "title": "EthLib epoch-transition effective-balance update"
+      },
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Anti-duplication searches run 2026-12-15: org:MuncleUscles HYSTERESIS defect total 0, updatedEffectiveBalance total 1 (PR #973, artifact checked for the quotient), PR #2046 artifact checked (quotient 4 census only).",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/973",
+        "relationship": "Closest credited record, shown not to subsume this defect.",
+        "title": "Epoch-transition resets exact failure envelope"
+      }
+    ]
+  },
+  "research_direction": "EthLib consensus conformance: degenerate preset parameters at the epoch-transition entry point",
+  "schema_version": 3,
+  "title": "EthLib HYSTERESIS_QUOTIENT=0 defect: epoch effective-balance update succeeds where normative division raises"
+}
