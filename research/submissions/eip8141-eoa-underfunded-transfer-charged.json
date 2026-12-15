@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141): an EOA's frame-transaction transfer it cannot fund is still processed and charged, where a legacy transaction is rejected (formal)",
+  "claim": "Theorem `FrameUnderfundedTransfer.underfunded_transfer_charged` (dependencies [], no definition in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame, .FrameSteps and .FrameValidity @7e6e4b91). Take an account with no code (an EOA) sending x != 0 wei to a third party (not itself, the coinbase or a precompile) by the frame transaction [PROOF frame at SECP256K1_VERIFIER, VERIFY frame at the sender running the default code with both approval scopes, SENDER frame to the recipient with value x], no nonce keys, at a fork from Hegota, with balance B below its escrow plus the value (B < maxCost + x). Whenever validateFrameTransaction passes and EthLib's processFrameTransaction processes it (any block, fees, verifiers, precompile map and state): (1) the sender is the payer: the escrow is collected; (2) the receipts are exactly [success (L, 0), success (100, nonceStateGas), failure (min(X, 3000), 0)]: the SENDER frame (execution limit X) fails after the cold access to the recipient (3,000 gas from Glamsterdam, EIP-8038); (3) the settled gas is exactly max(intrinsic + L + 100 + min(X, 3000), calldataFloor) + nonceStateGas, which the sender pays; (4) the recipient ends with exactly the account it had: no wei moved; (5) in the same state, every legacy transaction from the same sender with the same value and a maximum gas fee at least the escrow fails EthLib's checkSender (EIP-1559/Yellow Paper up-front balance rule), so it is never included. So EIP-8141 moves the transfer's balance check from inclusion to execution: a block may include an EOA's transfer that cannot succeed, and the EOA pays at least the calldata floor for it, which a legacy transaction never allows. Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, no sorry, rendered statement 11405 B.",
+  "novelty": "EIP-8141 checks only the escrow when the payer approves and lets a SENDER frame fail when its caller cannot pay its value; it states no consequence for value transfers, and EIP-1559's validity rule (balance >= gas * max fee + value) is not mentioned. No record compares the two or gives the charge of a failed transfer; nearest is #1245 (closed), legacy buyGas only. Searched all 3,442 pq-evm-blueprints PR titles for insufficient, underfunded, value transfer, SENDER frame and checkSender on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md#behavior",
+      "relationship": "Frame execution with value from the sender and settlement, as EthLib implements them; PROOF frames and the claim-based default code are those of 75fa26cc."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "checkSender: the legacy up-front balance check (max gas fee plus value), imported unchanged."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1245",
+      "relationship": "Legacy buyGas balance classification; here the legacy rule is the contrast to the frame transaction."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: what EIP-8141 changes for EOAs relative to legacy transactions, proved over EthLib's frame loop",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "EIP-8141 at f1bcca1b and EthLib@7e6e4b91 FrameProcess and Inclusion: the frame inclusion check has no value term; PR title search on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-eoa-underfunded-transfer-charged.json",
+    "reproduce": "pnp check research/submissions/eip8141-eoa-underfunded-transfer-charged.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash b48096e72694c19ac6e3df929953d749dac275daa534aa8ca31e3af51108b5ec, bundle 1c32d86eaa87f90ee2e007bda8a00b9e1d8f51c1d5b41f4f3e1559731b90c078."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof (frame-step, default-code approval, underfunded SENDER frame, account tracking and settlement lemmas). Specification: EIP-8141 authors and EthLib contributors."
+  },
+  "limitations": "(1) One transaction shape (proof, default VERIFY, one SENDER transfer to a cold third party, no nonce keys); flags with both approval scopes and no atomic batch flag are hypotheses that validation would also give. (2) The result assumes processFrameTransaction succeeds; it does not construct a signature (ECDSA recovery is not evaluated in the kernel). (3) The legacy side is EthLib's checkSender, the step of checkInclusion that applies the balance rule; the other inclusion checks are not restated."
+}
