@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8250 x EIP-8141 mempool): a keyed EOA frame transaction fits MAX_VERIFY_STATE_GAS only with at most 5 first-use nonce keys of the 16 allowed (formal)",
+  "claim": "Theorem `KeyedEoaMempool.keyed_eoa_mempool_keys` (dependencies [], no definition in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame and .FrameSteps @7e6e4b91). Take any frame transaction of an account with no code (an EOA) that opens with the self-relay prefix [PROOF frame at SECP256K1_VERIFIER, VERIFY frame at the sender running the default code with both approval scopes], followed by any frames, with any nonce keys, at a fork from Hegota. Whenever EthLib's processFrameTransaction processes it (any block, fees, verifiers, precompile map and state): (1) the VERIFY frame's state-gas limit covers the EIP-8250 nonce state gas nonceStateGas of the starting state; (2) with nonce keys, that is STORAGE_SET_STATE_GAS (97,920) times the number of selected keys still unused (countFirstUses); (3) so if that VERIFY frame budgets at most MAX_VERIFY_STATE_GAS = 500,000 state gas, as EIP-8141's public mempool requires of the validation prefix, at most 5 of its keys can be first uses; (4) the bound is tight: 5 x 97,920 = 489,600 <= 500,000 < 6 x 97,920, while validity allows MAX_NONCE_KEYS = 16 keys. So an EOA that opens 6 to 16 fresh nonce channels in one transaction (EIP-8250's parallelism) can do so only outside the public mempool, or across several transactions. Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, no sorry, rendered statement 6495 B.",
+  "novelty": "EIP-8250 prices each first use of a key at 97,920 state gas, charged to the approving frame, and allows 16 keys; EIP-8141's mempool caps the prefix's state budget at 500,000. Neither states the resulting 5-key limit, and no record relates them. Nearest: #1910 (open) on the 97,920 charge's owner and refill routing; #913 (merged) on validateNonceKeys; our #1121 (credited) on the 183,600 account-creation charge of a default-code sponsor; our #595/#621 (credited) on other mempool properties. Searched all 3,442 pq-evm-blueprints PR titles for keyed, nonce key, 8250, MAX_VERIFY and mempool on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/247fb3ff622b0f7b652bdfcb8d58d20170b51e89/EIPS/eip-8250.md#nonce-consumption",
+      "relationship": "The state gas of each first-use key, charged to the approving frame, as EthLib's nonceStateGas implements it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#mempool",
+      "relationship": "MAX_VERIFY_STATE_GAS = 500,000 for the validation prefix (public mempool constants); PROOF frames and claim-based default code of this version, as EthLib implements them."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1910",
+      "relationship": "The 97,920 keyed-nonce charge and its refill routing; this result bounds the number of such charges under the mempool budget."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: which EIP-8141/8250 transactions the public mempool can carry, from EthLib's frame loop",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8250 at 247fb3ff (Nonce consumption), EIP-8141 at 75fa26cc (Mempool constants) and EthLib@7e6e4b91 FrameApproval and KeyedNonces; PR title search on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8250-keyed-eoa-mempool-key-capacity.json",
+    "reproduce": "pnp check research/submissions/eip8250-keyed-eoa-mempool-key-capacity.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash 740bc09635fda2809ba72c6857371b4a9cbbc56f280a1e4aeb8c50aa6f8d5ac7, bundle b78f8b28e0fb0874c25ada6745601031d240d2975e48178a8a1cd8def82c6edf."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof (frame-step, default-code approval and nonce-state-gas lemmas). Specification: EIP-8141 and EIP-8250 authors and EthLib contributors."
+  },
+  "limitations": "(1) MAX_VERIFY_STATE_GAS is a mempool policy constant of the EIP, not part of EthLib; its structural rule 6 (prefix state limits sum to at most 500,000) enters as the hypothesis on the VERIFY frame's state limit. (2) The self-relay prefix of a default-code EOA; a smart account's own VERIFY code pays the same charge through the same attemptApproval, but its code is not run here. (3) Flags with both approval scopes and no atomic batch flag are hypotheses that validation would also give."
+}
