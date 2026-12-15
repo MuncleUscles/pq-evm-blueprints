@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Fork-choice proposer boost excludes slashed-active balance the spec counts",
+  "claim": "For pinned EthLib@7e6e4b91, the fork-choice proposer boost is computed from a total that diverges from the specification. EthLib calculateCommitteeFraction sums only unslashed active validators (unslashedActiveBalances), while the consensus fork-choice specification defines calculate_committee_fraction from get_total_active_balance of the justified state, and is_active_validator tests only activation and exit epochs, never the slashed flag. The theorem proves, for any justified state containing one active-but-slashed validator, that computeProposerScore equals the committee fraction of the unslashed total, the normative fraction equals the fraction of the active total, and the active total exceeds the unslashed total by at least that validator's whole effective balance, so the EthLib boost never exceeds the normative boost. At mainnet parameters (32 slots per epoch, 40 percent) an unslashed total of 140 ETH gives an EthLib boost of exactly 1.75 ETH, while the same state plus one ordinary slashed-active validator of 32 ETH has an active total of 172 ETH and a normative boost of exactly 2.15 ETH. A rival head carrying exactly 2 ETH more attestation weight than the timely boosted block therefore wins under EthLib Store.getWeight and loses under the specification. One slashed validator moves the boost by 0.4 ETH at any total, so the same integer-margin flip occurs at mainnet scale whenever the unslashed total has the corresponding residue modulo 80 ETH; slashed validators remain active until their exit epoch, so the input is reachable.",
+  "novelty": "The new content is the slashed-active wedge between the two totals inside the proposer boost: a counting proof that the active total exceeds the unslashed total by at least one slashed validator's full balance, composed with the exact evaluation of both fractions and a doubling witness. Searched pq-evm-blueprints on 2026-12-15 for proposer boost slashed, calculateCommitteeFraction, unslashedActiveBalances and computeProposerScore slashed: no PR states the slashed exclusion; the nearest open work #2440 and #1075 take the unslashed total T as given and classify the arithmetic frontier and the boost/threshold ratio, and #2438 classifies EIP-7732 boost consent, none compares the total against get_total_active_balance. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/fork-choice.md",
+      "relationship": "Normative calculate_committee_fraction from get_total_active_balance(justified_state) and compute_proposer_score at PROPOSER_SCORE_BOOST percent; is_active_validator in the beacon-chain spec tests activation/exit only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2440",
+      "relationship": "Nearest open work: exact arithmetic frontier of the boost as a function of a given total T. It does not ask which validators enter T, so the slashed-active exclusion is outside its statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1075",
+      "relationship": "Open work comparing boost and weak-head threshold over the unslashed total. Same limitation: the total is taken as given, not compared with the normative active total."
+    }
+  ],
+  "research_direction": "Fork-choice proposer boost: unslashed total vs normative active total",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/fork-choice.md",
+        "title": "Phase0 fork choice: calculate_committee_fraction and compute_proposer_score",
+        "authors": [
+          "ethereum/consensus-specs"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Head.lean",
+        "title": "EthLib fork-choice head, committee fraction and proposer score",
+        "authors": [
+          "ethereum/EthLib"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/proposer-boost-slashed-active-mismatch.json",
+    "reproduce": "Run pnp check research/submissions/proposer-boost-slashed-active-mismatch.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the proposer-boost slashed-active mismatch at pinned EthLib@7e6e4b91: unslashed versus active total gap by counting, exact evaluation of both committee fractions, and the 1.75 ETH versus 2.15 ETH integer-margin witness.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the boost value inside Store.getWeight for a justified state whose totals read successfully, with registry below 2^64 and no checked-arithmetic overflow at the stated percent; a full two-head Store construction exhibiting the flipped getHead choice is described by the witness arithmetic, not formalized as a Store term."
+}
