@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8530/8483): at the PQ fork epoch the dependent root does not fix the attesters, so fork choice can credit a vote no block proof covers (formal)",
+  "claim": "Theorem `PqForkEpochShuffling.pq_fork_epoch_dependent_root_does_not_fix_attesters` (dependencies [], five EthLib imports, no definitions in its statement) over ethereum/EthLib@7e6e4b91 (pq). From PQ the fork choice takes an attestation of a block (validateBlockShuffling) when the block and the target share the ancestor at computeShufflingDependentSlot of the target epoch, since 'both have one dependent root for the shuffling of the target epoch'. The block's STARK proves the keys of the attesters the block state names (processStark); onAttestation credits getAttestingIndices of the target state. At the fork epoch E the dependent root does not fix those attesters. Let pre1, pre2 be Heze states at E (the input of upgradeToPq; E = getCurrentEpoch pre1) with one slot and one attester seed for E, as two chains sharing the dependent block have (the seed reads the mix of epoch E - MIN_SEED_LOOKAHEAD - 1), and v active at E in both, with a PQ registration (getValidatorPqRegistrations) in pre2 only. With upgradeToPq giving post1, post2: (1) v is inactive at E in post1, active in post2; (2) not ActiveKept E pre1 post1, although EthLib's steps keep activity up to current + MAX_SEED_LOOKAHEAD (activityFixedEpoch); (3) post1, post2 have one attester seed for E; (4) an attestation of E whose post2 attesters contain v has post1 attesters without v; (5) witness, under valid committee counts and 64-bit bounds: v's single attestation in its committee of E aggregates (constructAggregateOfSingleAttestations) to an attestation whose post2 attesters are exactly {v} and whose post1 attesters differ; its block statement (registry within limit) is one statement with keys [xmssPubkey of v]; and a PQ store holding post1 as the target state that takes it from a block (onAttestation ... (.block root) = ok after) saw one dependent root for block and target and records the vote for a nonempty list of validators none of which is v; (6) the dependent slot of E is before every slot of epoch E - 1, where EIP-8483 registration requests land (no cut-off in processValidatorPqRegistrationRequest). So one registration in epoch E - 1 after the dependent slot makes two chains with one dependent root disagree on the committees of E: a block on one chain proves its own committee's signatures while the fork choice credits the vote to the other chain's committee. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EthLib's fork choice relies on the dependent root to equate the shuffling of the block and the target (validateBlockShuffling, comment in ForkChoice/Handlers.lean), and its proofs give only that the two dependent roots agree (onAttestation_blockShuffling); EthLib's committee theory (Proofs/Transition/Committees.lean: ActiveKept, activityFixedEpoch, CommitteesKept) says every step keeps activity up to the current epoch plus MAX_SEED_LOOKAHEAD, but upgradeToPq_isActiveAt shows the PQ upgrade drops unregistered validators at the current epoch itself. Nothing connects the two, at the pin or at pq HEAD 3dbcc225 (08:33 +0100), where validateBlockShuffling is unchanged and the store reads target states across the upgrade (blockStateAtEpoch via forkedStateAt). Upstream block-STARK soundness (DirectSafety/StarkSite, Run.xmssSignedIn_of_vote) is about the state transition, not the fork choice. EthLib fixed analogous fork-epoch dependent-root cases for Fulu proposer duties (EthLib#4603) and Gloas PTC duties (EthLib#3560); none covers the PQ attester shuffling. BP PR search (all PRs to #600, 08:08Z) for shuffl, dependent, fork choice, latest, LMD: none; #557 (ours) is about the last Heze payload's registrations being dropped, #534 (ours) about statement shapes, #548 (ours) about BLS-free checks, #494 about lookahead proposers; none about the fork-choice credit at the fork epoch.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean#L404",
+      "relationship": "validateBlockShuffling, computeShufflingDependentSlot (L220) and onAttestation (L503), used unchanged: the check shown not to fix the attesters at the fork epoch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/UpgradePq.lean#L54",
+      "relationship": "computeValidators: an unregistered validator exits at the fork epoch (exitEpoch := min exitEpoch epoch, L87); the step behind clauses (1)-(2)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/PqRegistrations.lean#L40",
+      "relationship": "processValidatorPqRegistrationRequest at Heze: no epoch cut-off, so a registration can land after the dependent slot (clause 6)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Committees.lean#L61",
+      "relationship": "ActiveKept and activityFixedEpoch, the lookahead invariant that the upgrade to PQ breaks (clause 2); upgradeToPq_isActiveAt (Proofs/Transition/UpgradePq.lean L341) used for activity after the upgrade."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/ForkChoice/Handlers.lean#L544",
+      "relationship": "onAttestation_steps and onAttestation_blockShuffling (L601) used for the store clause; exists_mem_getBeaconCommittee and nodup_of_getBeaconCommittee (Proofs/Accessors.lean) and getAttestationStatements_constructAggregateOfSingleAttestations (Proofs/HonestAggregateSignatures.lean) used for the witness."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/3dbcc22580f4ff5b6f9bd5cecf0cabe152bbfd90/EthLib/Consensus/ForkChoice/Handlers.lean#L439",
+      "relationship": "pq HEAD: same validateBlockShuffling; blockStateAtEpoch (L504) reads the target state across the upgrade, which makes the scenario reachable in the store."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#attestation-proofs",
+      "relationship": "EIP-8530 attestation proofs (STARK over the attesters' leanXMSS keys) and key migration at the fork."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/557",
+      "relationship": "Ours: the first PQ block drops the last Heze payload's registrations; a different boundary effect (state transition), not the fork-choice credit."
+    }
+  ],
+  "research_direction": "IV-G / EthLib#5566: fork-choice soundness of PQ block attestations across the upgrade (dependent root vs. shuffling at the fork epoch).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 ForkChoice/Handlers.lean (validateBlockShuffling, onAttestation), Transition/UpgradePq.lean, Transition/PqRegistrations.lean and Proofs/Transition/Committees.lean against EIP-8530/8483; checked pq HEAD 3dbcc225; searched all pq-evm-blueprints PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-fork-epoch-dependent-root-attesters.json",
+    "reproduce": "pnp check research/submissions/pq-fork-epoch-dependent-root-attesters.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 -DwarningAsError=true on the artifact source with its five imports (EthLib.Consensus.Proofs.Transition.UpgradePq, EthLib.Consensus.Proofs.ForkChoice.Handlers, EthLib.Consensus.Proofs.Transition.Totality.FlagsActive, EthLib.Consensus.Proofs.HonestAggregation, EthLib.Consensus.Proofs.HonestAggregateSignatures) inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the gap, chose the statement and machine-checked it. Consensus definitions and the upstream lemmas used come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) At the pin the fork-choice Store has one fork, so a .pq store cannot reach a Heze target block; the store clause takes the target checkpoint state post1 as a hypothesis. pq HEAD 3dbcc225 computes that state across the upgrade (forkedStateAt then processSlots), which is the reachable form; its store is not in the pinned scope. (2) pre1 and pre2 are taken at the input of upgradeToPq with one slot and one seed for E; that two chains sharing the dependent block reach such states with v registered on one only (a registration request in a Heze block of epoch E - 1 on one chain) is argued from clause (6), the Heze request rule and EthLib's epoch step, not proved through processEpoch. (3) The theorem shows the credited attesters differ from the block state's and exclude v; it does not compute concrete shuffles, so it does not name which validator is credited; with distinct keys that validator's key is not among the block statement's keys. The store clause assumes the store accepts the aggregate; that needs the committee of the same slot and index in post1 to have the same size (checkAttestationCommittees), which holds for most committees when the active counts differ by one but is not proved here. (4) The witness clause needs valid committee counts, a positive MAX_COMMITTEES_PER_SLOT_PQ, at most 2^40 active validators and 64-bit bounds, as EthLib's committee lemmas do. (5) The theorem is about EthLib's executable model at 7e6e4b91 and its EIP-8530/8483 readings, not about a client; whether the EIP itself fixes registrations before the lookahead is outside it. A fix could take the last slot before E as the dependent slot of the fork epoch (the upgrade reads the state there), or stop counting registrations that land after the dependent slot of E."
+}
