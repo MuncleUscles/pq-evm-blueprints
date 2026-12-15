@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8205): along every chain from genesis, the key of a preregistration only becomes a validator with its credentials and VRF root, until it expires",
+  "claim": "Theorem `PreregBinding.preregistration_binds_along_chains` (self_defs = 0, dependencies [], ethlibLint clean, axioms propext, Classical.choice, Quot.sound) over ethereum/EthLib@7e6e4b91 (pq), for any preset, config and signature checks. Let g be a genesis state built from deposits (Genesis config checks g) and mid a state of a run from it (Run config checks g mid: slots with their epochs and the fork upgrades due, and signed blocks with any execution engine) with .pq <= mid.fork. Three parts. (1) Free keys. For each record of mid.state.validatorPreregistrations, no validator of mid.state has the key requestPubkey record.pubkey, and no pending deposit names it (computeDepositPubkey deposit.pubkey.bytes is not record.pubkey). The keys of the records are distinct (Nodup). (2) Binding. Take a record of mid whose first credentials byte is not BLS_WITHDRAWAL_PREFIX, and any run from mid to last such that computeEpochAtSlot preset (latest bid of last.state).slot < record.expiryEpoch. That is the test by which processPreregistrationExpiry keeps a record. Then every validator of last.state with pubkey = requestPubkey record.pubkey has xmssPubkey = record.pubkey; its withdrawalCredentials are those of the record, or those with the first byte set to COMPOUNDING_WITHDRAWAL_PREFIX (a switch to compounding); and its vrfRoot is record.vrfRoot, or computeLegacyVrfRoot key for a legacy 48-byte key with computeLegacyXmssPubkey key = record.pubkey. So from the block that stores a record until EthLib's own rule expires it, no deposit, top-up, consolidation, exit, slashing, epoch, later preregistration or order of the deposit queue gives the key a validator with other credentials. From PQ a deposit carries no signature, and this is the protection that EIP-8205 is for. (3) Timing. From Gloas the latest bid of mid.state is at the slot of its latest block header, and that header is at mid.state.slot or before. So the expiry never reads an epoch after the current one, and part (2) holds in particular while the epoch of the slot is before the expiry epoch of the record.",
+  "novelty": "The credited records on EIP-8205 are about one step, and name what is left. pr-343 (admission and use of one record): 'Proves single-request validator preregistration admission and deposit-time preregistration consumption ... Does not cover `processPreregistrationExpiry`'. pr-729 (gate against sweep, one deposit): 'This is the preregistration gate and expiry sweep, not the full deposit queue transition'. pr-613 (a batch of requests): 'does not cover ... later deposit consumption, expiry pruning, or full block validity'. pr-555 says that from PQ 'ownership of a PQ key rests on ... EIP-8205 preregistrations'. This record is the fact they leave open: what a stored record gives its key along a chain, through the deposit queue and the expiry. EthLib@7e6e4b91 has frame lemmas on the records (Proofs/Transition/Preregistrations.lean and its neighbours) and no invariant that links the records, the queue of pending deposits and the registry. The proof carries one through every step of a run. Each validator key is the request form of its leanXMSS key. No validator has, and no pending deposit names, the key of a record. Record keys are distinct. A followed record is stored; or used up, with the deposit that used it first in the queue among those that name its key, and no validator with the key; or made, with every validator of its key good. The walk covers its own induction on passPendingDeposits that keeps the postponed deposits in the invariant (EthLib's PassPendingDepositsFacts says which deposits a pass postpones only before PQ), the expiry stage under a monotone bound on the slot of the latest bid, each request of a parent payload, each block operation, each epoch stage and the upgrade to PQ. Two facts met on the way shape the statement: credentials with the BLS prefix bind nothing, and a legacy deposit that matches a record of its derived key gets the legacy VRF root, not the record's. No record on this track states a property of preregistrations along a chain.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/343",
+      "relationship": "Credited record pr-343-fa9f1a8daa47-a9f8fae7fd5f: one processValidatorPreregistrationRequest stores a record only for a free key, and one usePreregistration enforces the credentials and the 32-byte VRF root and removes the record. Its limitations say it is single-request and does not cover the expiry. This record carries those two facts along every chain, through the queue and the expiry. Not imported, and its theorem is not restated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/729",
+      "relationship": "Credited record pr-729-ed93a7a6be78-ed025df64fc1: for one deposit with a unique matching record, running the expiry sweep before the gate differs from the other order exactly for a stale record that rejects. Its limitations say it is 'not the full deposit queue transition'. This record is about that transition over whole runs. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/613",
+      "relationship": "Credited record pr-613-24db50d43210-15f621076866: the return value of processParentPreregistrations for any batch, the first eligible request per key. It 'does not cover ... later deposit consumption, expiry pruning'. Here the batch is one step of the walk, taken request by request. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/555",
+      "relationship": "Credited record pr-555-c58c4806d6ac-29712e5ae426: from PQ each registry key comes from a deposit that the chain took in, a derived legacy key or a Heze registration. It says where a key comes from and notes that ownership of a PQ key rests on preregistrations. This record says what a preregistration then fixes of the validator: its credentials and VRF root. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/379",
+      "relationship": "Credited record pr-379-9cc15c6edaca-26fdb87e11ea: EthLib's preregistration request carries and checks no signature, so a first request for a derived legacy key voids the legacy deposit. This record is the other side of the same rule: whoever stores the record first is protected along the chain. It does not repair the missing signature."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2788",
+      "relationship": "Undecided pull request: EthLib's deposit gate enforces a record without reading its expiry, so a record past its expiry epoch still voids deposits until the next sweep; it calls that a defect against EIP-8205. Undecided #3455 (the sweep can drop a record up to 31 slots before the slot deadline of the EIP) and #3457 (admission counts stale records) compare other single steps with the EIP. Part (2) here uses the test of EthLib's sweep, the epoch of the latest bid, and claims nothing after it. Undecided #726, #2537, #3070 and #3250 are normal forms of single steps."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Preregistrations.lean",
+      "relationship": "Upstream: the proofs on validator preregistrations at the pin are frame lemmas, here for the request, the expiry and usePreregistration, and in neighbouring files for a batch of requests, the epoch stage and a deposit request. Each says that a step changes only the records. None links the records to the registry or to the pending deposits. The proof uses EthLib's case lemmas and carriers unchanged (BlockOperationLaws, BlockInputLaws.walk, processEpoch_trace, processUpgrades_induction, applyPendingDeposit_cases, processPendingDeposits_pass, reachable_keysOfFork, latestExecutionPayloadBid_slot_processBlock)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/26eb9245919439fad389fc6802a34f9589aa1929/EIPS/eip-8205.md#consensus-layer",
+      "relationship": "Normative source, at the pin EthLib cites: a preregistration binds withdrawal credentials and a VRF root to a key before a deposit, and a deposit for a bound key that does not match is discarded. The EIP states the rule for one request; that the binding survives the deposit queue is its purpose and is what this record proves for EthLib."
+    }
+  ],
+  "research_direction": "IV-G: PQ consensus (EthLib#5566), EIP-8205 deposit preregistrations: what a stored record fixes of its validator along a chain.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/343",
+        "title": "IV-G (EthLib#5566): EIP-8205 PQ deposit preregistration anti-front-running, credential/VRF-root binding, and single-use consumption",
+        "authors": [
+          "wallet 0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510"
+        ],
+        "relationship": "The record whose two single-step facts this one carries along chains: a record is stored only for a free key, and a deposit that uses it must match its credentials and VRF root. Its limitations name the scope left open (single request, no expiry). Nothing of its bundle is imported or restated.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-343-fa9f1a8daa47-a9f8fae7fd5f (475 points) in the evidence index."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/729",
+        "title": "EIP-8205: exact timing condition for validator deposit binding across preregistration expiry",
+        "authors": [
+          "wallet 0xc69d1e6f333f83f57fca04b23ebe992781d7ce39"
+        ],
+        "relationship": "The record whose limitations name the open step: 'not the full deposit queue transition'. This record proves the binding through that transition and through the expiry of every epoch of a run. Nothing of its bundle is imported or restated.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-729-ed93a7a6be78-ed025df64fc1 (150 points) in the evidence index."
+      }
+    ],
+    "discovery_basis": "Read the limitations of the credited records of this track worth 325 points or more for open facts that a record names, and took the one that pr-343, pr-729 and pr-613 share. Then read in EthLib@7e6e4b91 every writer of validatorPreregistrations, of pendingDeposits and of the registry. Search limits: the evidence index of pq-evm-blueprints at 21:15 UTC on 2026-12-15 (612 credited records) and the submission records at the heads of its pull requests up to #3490 (3,358 records), searched for preregistr, 8205, usePreregistration and PreregistrationExpiry; and every file of EthLib@7e6e4b91 that mentions preregistrations (65, of which 47 are proof files). 73 records mention the terms. The nearest are pr-343, pr-729, pr-613, pr-379, pr-555, pr-1270 (builder deposits) and the undecided #726, #2537, #2788, #3070, #3250, #3455 and #3457. Each is about one request, one deposit, one batch or one sweep; none states a property along a chain. Nothing outside these two repositories was searched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8205-preregistration-binds-validator-along-chains.json",
+    "reproduce": "pnp check research/submissions/eip8205-preregistration-binds-validator-along-chains.json --lean on the pinned Policy v7 verifier. Selected theorem: PreregBinding.preregistration_binds_along_chains; no dependencies. The source is 1,576 lines, none generated, with 8 imports under EthLib.Consensus.Proofs.Transition. A run of scripts/verify_full_lean.py in the official image (protocol 01535ba8, image open-math-full-lean-v7@sha256:ba418ed1, policy dc6cc954) on 2026-12-15 passes all six checkers in 4 min 28 s; the rendered statement is 10,423 bytes and the bundle 84,893 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the statement; the invariant on the registry, the records and the queue of pending deposits; its proof through the requests of a parent payload, the block operations, the pass over the pending deposits, the epoch stages with the expiry, the slots, the upgrades and the runs; the two facts on the slot of the latest bid. Definitions, case lemmas and carriers come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) Part (2) excludes records whose credentials start with the BLS prefix. From Heze a deposit to a new key with such credentials changes nothing (EIP-8365), so the deposit that uses such a record makes no validator and the key is free again. That is read from the code, not proved here. (2) The VRF root has a second case. A legacy deposit, whose 48-byte BLS key derives the leanXMSS key of the record, that matches the record gives its validator computeLegacyVrfRoot of that key, a public hash, not the root of the record. (3) Part (2) ends when the epoch of the slot of the latest bid reaches the expiry epoch. The sweep then drops a stored record, and the key is free again unless a validator has it; nothing is claimed from then on. EthLib's deposit gate does not read the expiry (undecided #2788 calls that a defect), and its sweep counts epochs where the EIP counts slots (undecided #3455); the result is about EthLib's rule as pinned. (4) EthLib's preregistration request carries no signature (credited pr-379). So the result protects whoever stored the record first, not the holder of the secret of the key. (5) Validators only; builder preregistrations are not covered. (6) Part (2) says what a validator with the key looks like. It does not say that a deposit succeeds, that a validator appears or what its balance is; a second matching deposit is a top-up. (7) Hypotheses: a run from a genesis state built from deposits (EthLib's Genesis and Run). The form of the keys at PQ comes from EthLib's reachable_keysOfFork. (8) Many steps of the walk are one line that calls an EthLib case lemma. The new work is the invariant, the pass over the pending deposits, the expiry and the two facts of part (3). (9) The result is about EthLib's model at the pinned commit, not about the text of the EIPs."
+}
