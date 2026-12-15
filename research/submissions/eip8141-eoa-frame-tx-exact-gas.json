@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8141/7976): a codeless EOA's self-paid frame transaction settles at exactly max(intrinsic + L + 100, 21,206 + 64n) gas, at least 21,334 (formal)",
+  "claim": "Theorem `EoaFrameTxGas.eoa_frame_tx_settles` (dependencies [], no definition in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame, .FrameSteps, .FrameValidity, .Validity and EthLib.Serialization.Proofs.Rlp.Bound @7e6e4b91). The cheapest way for an account with no code (an EOA) to act under EIP-8141 is the transaction [PROOF frame at SECP256K1_VERIFIER 0x81a1, VERIFY frame at the sender running the default code with both approval scopes], no nonce keys. For every such transaction at a fork from Hegota that passes validateFrameTransaction and that EthLib's processFrameTransaction processes (any block, fees, verifiers, precompile map and state in which the sender has no code and is no precompile or protocol verifier): (1) the payer is the sender; (2) the receipts are exactly [success with the proof frame's whole execution limit L and 0 state gas, success with exactly 100 execution gas and nonceStateGas state gas] (0, or 183,600 for a sender that is not alive): the default code costs only the warm access of the sender, whatever the VERIFY frame's limits; (3) L >= 3,100 (warm access 100 + SECP256K1_VERIFIER_GAS 3,000) and the proof frame's data is exactly 129 bytes (64-byte claim + 65-byte signature); (4) with d the priced nonce bytes (nonceCalldata), |d| >= 2, the EIP-7976 calldata floor is exactly 21,206 + 64|d| (>= 21,334), and the intrinsic execution gas plus 3,200 is strictly below it; (5) the settled gas is exactly max(intrinsic + L + 100, 21,206 + 64|d|) + nonceStateGas. So with the least proof budget the floor always binds: an alive EOA's verification-only frame transaction (sequence below 128) costs exactly 21,334 gas, above the 21,000 of a legacy transfer, and any proof budget up to the floor gap is free. Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, no sorry, rendered statement 10165 B.",
+  "novelty": "No record gives the end-to-end gas of any concrete frame transaction. EIP-8141 lists the prices (intrinsic 12,000, 475 per frame, the proof frame charged its whole limit, the default code) and EIP-7976 the floor, but neither states what an EOA's simplest transaction settles at, nor that the floor, not the signature check, decides it. Nearest records: #417 (open) shows a protocol-verifier proof frame below warm access + verifier price makes the transaction invalid (our item (3) lower bound only); #3198 (open) bounds floor minus intrinsic per priced byte; our #1121 (credited) is the state gas a default-code sponsor must reserve for a fresh sender. Searched all 3,442 pq-evm-blueprints PR titles for cheapest, minimum gas, default code, EOA, 21,000 and floor on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#gas-accounting",
+      "relationship": "The EIP-8141 version with PROOF frames whose gas accounting and default code EthLib implements (FrameGas, FrameValidity cite it); settlement as at f1bcca1b."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "executeFrame, proveClaim, defaultVerifyCode, runFrames, settleFrameGas, processFrameTransaction, imported unchanged; upstream lemmas validateFrameTransaction_ok, executeFrame_of_proof, proveClaim_of_isProtocolVerifier reused."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#417",
+      "relationship": "Proof frame below warm access plus verifier price invalidates; here the lower bound L >= 3,100 is one item of the exact settlement."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1121 (ours, credited)",
+      "relationship": "Sponsor-side state gas for a fresh sender; this result is the self-paid EOA transaction's whole settlement."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: exact end-to-end gas of concrete EIP-8141 transaction shapes over EthLib's frame loop",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EIP-8141 at 75fa26cc (Gas Accounting, Default code, Proof frames) and f1bcca1b (settlement) and EthLib@7e6e4b91 FrameProcess, FrameGas, FrameValidity; computed the floor of the minimal EOA shape; title search of all pq-evm-blueprints PRs on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-eoa-frame-tx-exact-gas.json",
+    "reproduce": "pnp check research/submissions/eip8141-eoa-frame-tx-exact-gas.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash b56050b641566a334d6c5d9f45e14720cf9a2b544e749b5e53a721274d61a046, bundle fc4df7e778297c553eebdf00124743455a1713d03cc96755fd73da04a6d858eb."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof (frame-step, default-code approval and settlement lemmas). Specification: EIP-8141 authors and EthLib contributors."
+  },
+  "limitations": "(1) One transaction shape: the two frames above, no nonce keys, no value. Flags with both approval scopes, no atomic batch flag and zero values are hypotheses that validation would also give. (2) The result assumes processFrameTransaction succeeds; it does not construct a signature (ECDSA recovery is not evaluated in the kernel). (3) |d| = 2 exactly for sequences below 128; the theorem states |d| >= 2 and the formula in |d|."
+}
