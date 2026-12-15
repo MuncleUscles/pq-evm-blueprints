@@ -1,9 +1,0 @@
-{
-  "version": 2,
-  "imports": [
-    "EthLib.Consensus.DataAvailability.Column"
-  ],
-  "source": "\n-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nnamespace ColumnChunks\n\nopen EthLib.Consensus EthLib.Consensus.DataAvailability EthLib.Cryptography.Kzg\n\nprivate theorem zipIdx_shift {α : Type} (xs : List α) (start delta : Nat) :\n    xs.zipIdx (start + delta) = (xs.zipIdx start).map (fun (x, i) ↦ (x, i + delta)) := by\n  induction xs generalizing start with\n  | nil => rfl\n  | cons x xs ih =>\n    simp only [List.zipIdx_cons, List.map_cons]\n    rw [Nat.add_right_comm start delta 1, ih]\n\n/-- Independently constructed row chunks can be concatenated by shifting only the\nsecond chunk's column indices. The prefix must have one proof per cell. -/\ntheorem matrixRow_append (row : RowIndex) (left right : Array Cell)\n    (leftProofs rightProofs : Array KZGProof) (aligned : left.size = leftProofs.size) :\n    matrixRow row (left ++ right) (leftProofs ++ rightProofs) =\n      matrixRow row left leftProofs ++\n        (matrixRow row right rightProofs).map fun entry ↦\n          { entry with columnIndex := entry.columnIndex + left.size.toUInt64 } := by\n  have len : left.toList.length = leftProofs.toList.length := by\n    simpa only [Array.length_toList] using aligned\n  have shift := zipIdx_shift (right.toList.zip rightProofs.toList) 0 left.size\n  rw [Nat.zero_add] at shift\n  dsimp only [matrixRow]\n  simp only [Array.toList_append, List.zip_append len, List.zipIdx_append,\n    List.map_append, List.length_zip, len.symm, Nat.min_self, Array.length_toList,\n    Nat.zero_add, shift, List.map_map, Function.comp_def]\n  congr 1\n  apply List.map_congr_left\n  rintro ⟨⟨cell, proof⟩, column⟩ _\n  simp only [Nat.toUInt64, UInt64.ofNat_add]\n\nend ColumnChunks\n",
-  "theorem": "ColumnChunks.matrixRow_append",
-  "dependencies": []
-}
