@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8530): no chain step rewrites a validator's VRF root; from PQ each accepted RANDAO reveal opens the root that its proposer held before",
+  "claim": "Theorem `FixedKeys.validator_keys_fixed_along_chains` (self_defs = 0, dependencies [], ethlibLint clean, axioms propext, Classical.choice, Quot.sound) over ethereum/EthLib@7e6e4b91 (pq), for any preset, config and signature checks. A run (EthLib's Run config checks first last) is a sequence of slots, with their epochs and the fork upgrades due, and signed blocks with any execution engine. It does not cross into PQ when PqUncrossed first.fork last.fork holds: it ends before PQ or starts at PQ. Five parts. (1) Keys kept. On such a run, a validator at a position of first.state is at the same position of last.state with the same pubkey, the same xmssPubkey and the same vrfRoot. (2) Forks agree. Two such runs from one state give each validator of that state the same three fields: no fork of the chain holds another leanXMSS key or another reveal commitment for it. (3) Accepted reveals. Let .pq <= first.fork, and let r be the vrfRoot of the validator at index.toNat of first.state. If getBeaconProposerIndex last.state = .ok index and processRandao config checks last.state body = .ok after, then isValidVrfProof r last.state.slot (body.vrfReveal late) = true. The reveal that a block of any later state gets accepted opens the leaf of its slot under the root of the first state, not under a root written later. (4) Honest reveals. If also r = computeVrfRoot vrfSeed, then for the proposer record that getValidator reads at last.state, a slot below 2 ^ VRF_TREE_DEPTH and body.vrfReveal late = computeVrfProof vrfSeed last.state.slot: randaoRevealValid config checks last.state body proposer = .ok true. So the premise `committed` of EthLib's honest reveal theorems, a fact about the registry at each proposal, follows from the same fact at one earlier PQ state. (5) After the upgrade. If upgradeToPq config pre = .ok post and a run leads from ⟨.pq, post⟩ to last, then a validator at a position of the Heze state pre is at that position of last.state. If validatorPqData pre has pqData at the position, its pubkey is requestPubkey ⟨pqKey pqData⟩, its xmssPubkey is ⟨pqKey pqData⟩ and its vrfRoot is pqVrfRoot pqData. If it has none, they are requestPubkey (computeLegacyXmssPubkey key), computeLegacyXmssPubkey key and computeLegacyVrfRoot key, for key the bytes of its BLS key. The upgrade to PQ is the one step that writes these fields, and what it writes stays.",
+  "novelty": "Credited pr-490 proves that two reveals accepted at one state carry one secret, up to named Keccak-256 collisions, and says in its limitations: 'One state and one proposer: nothing about how the VRF root is registered or bound to the validator, about two different proposers or slots'. This record gives the binding of the root to the validator across states and slots. EthLib@7e6e4b91 has no statement that a validator keeps its VRF root from PQ, the forks at which the RANDAO check reads it. It proves that the public keys before a step are a prefix of those after it (Frame.pubkeysPrefix, validatorKeys_prefix_and_distinct_of_chainSteps) and that each state of a run from genesis has the key layout of its fork (KeysOfFork: before PQ the leanXMSS key and the VRF root are zero; from PQ, pubkey = requestPubkey xmssPubkey). These fix all three fields before PQ, and PqInSharedPrefix.xmssPubkey_eq fixes the leanXMSS key from PQ. Nothing fixes the VRF root from PQ. EthLib's generic carrier for epoch steps cannot: its write law passes Validator.SameKeys fork, the public key and the layout, though its comment says that the write keeps 'the leanXMSS key and the VRF root'. The honest reveal theorems (randaoRevealValid_computeVrfProof, processRandao_ne_invalidRandaoReveal_of_vrf) take `committed : proposer.vrfRoot = computeVrfRoot vrfSeed` at the state of each proposal. The proof carries a new relation, the same pubkey, xmssPubkey and vrfRoot at each position, through every write of the registry (the start of an exit, a slashing, a switch to compounding, a consolidation, the registry updates, the effective balances, a new validator, the queueing at the upgrade to Electra), with no assumption on the state. EthLib's BlockOperationLaws, BlockInputLaws.walk, processEpoch_trace and processUpgrades_induction_within then cover every block, epoch, slot and upgrade off the step into PQ. No record on this track states that the keys or the VRF root of a validator are kept along a chain.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/490",
+      "relationship": "Credited record pr-490-e4ef275eba5b-be75478b7aa9: at one state and for one proposer, two accepted reveals carry one secret or name a Keccak-256 collision. Its limitations name the open fact that this record proves: how the VRF root is bound to the validator across slots. With part (3) here, its binding applies under one fixed root at every later state. Not imported, and its theorem is not restated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/539",
+      "relationship": "Credited record pr-539-436fcb268cc8-a41ced48527c: from PQ a validator on BLS credentials keeps them along every chain. It carries a relation on withdrawal credentials through the steps of PQ; this record carries a relation on three other fields, at every fork. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/555",
+      "relationship": "Credited record pr-555-c58c4806d6ac-29712e5ae426: from PQ each key of the registry comes from a deposit, a derived legacy key or a Heze registration. It says where a key comes from, as a member of the list of keys; this record says that the key and the VRF root at a position never change after. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2267",
+      "relationship": "Undecided pull request: the exact slots at which an honest reveal verifies under the root of its seed, for one root and one slot. It says nothing on which root a state holds for a validator. Part (4) here uses only EthLib's own isValidVrfProof_computeVrfProof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/RegistryLifecycle.lean",
+      "relationship": "Upstream: Run.registryLifecycle, that a run which does not cross into PQ keeps assigned activation and exit epochs. The walk over the mutators, the block operations, the epoch stages and the upgrades in this record follows that file, with another relation on records; its case lemmas (initiateValidatorExit_ok, slashValidator_ok, the *_cases and *_steps lemmas) are used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Invariants.lean",
+      "relationship": "Upstream: Frame.pubkeysPrefix, KeysOfFork and the laws EpochBaseLaws, whose write law passes Validator.SameKeys. Before PQ the layout says that the leanXMSS key and the VRF root are zero. From PQ that relation holds the public key and its layout, not the VRF root, so the generic carrier of epoch steps does not prove this record's relation. Proofs/DirectSafety/Indices.lean (PqInSharedPrefix.xmssPubkey_eq) derives from them that a run from genesis keeps the leanXMSS key at each position from PQ."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/UpgradePq.lean",
+      "relationship": "Upstream, used unchanged: PqMigrated and upgradeToPq_validator give the record of each validator after the upgrade to PQ, which part (5) carries along the run. Proofs/Transition/Block.lean gives processRandao_eq and randaoRevealValid_of_pq_le for part (3), and Proofs/HonestVrf.lean gives isValidVrfProof_computeVrfProof for part (4)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#randao-reveals",
+      "relationship": "Normative source, at the pin EthLib cites, of the RANDAO reveal from PQ: the proposer opens the leaf of its slot under the VRF root of its validator record, and the secret feeds the mix. A commitment that a later step could replace would not bind the secret."
+    }
+  ],
+  "research_direction": "IV-G: PQ consensus (EthLib#5566), EIP-8530 RANDAO reveals: the VRF root and the leanXMSS key of a validator along a chain.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/490",
+        "title": "From PQ, the EIP-8530 RANDAO reveal binds the proposer: two accepted reveals carry one secret, or name a Keccak-256 collision (EthLib@7e6e4b91)",
+        "authors": [
+          "wallet 0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4"
+        ],
+        "relationship": "The record whose limitations name the open fact: its binding is for one state and one proposer, with nothing on how the VRF root is bound to the validator across slots. This record proves that the root at a position is the same at every state of a run from PQ. Nothing of its bundle is imported or restated.",
+        "priority_evidence": "Merged into research before this record; accepted record id pr-490-e4ef275eba5b-be75478b7aa9 (150 points) in the evidence index."
+      }
+    ],
+    "discovery_basis": "Read the limitations of the credited records of this track for open facts that a record names, and took that of pr-490. Then read in EthLib@7e6e4b91 every writer of the validators field (putValidator, setValidator and setValidatorAt callers, addValidatorToRegistry, the upgrades): only a new validator and the upgrade to PQ set xmssPubkey or vrfRoot. Found that from PQ Validator.SameKeys does not hold the VRF root, so followed the walk of RegistryLifecycle.lean with a new relation. Search limits: the evidence index of pq-evm-blueprints at 2026-12-15 13:50 UTC (595 credited records) and the 3,308 submission records at the heads of its pull requests up to #3438, searched for vrfRoot, VRF root, SameKeys, KeysOfFork, key rotation, and xmssPubkey or VRF root with fixed, kept, unchanged or immutable; and EthLib@7e6e4b91 under Consensus/Proofs for vrfRoot. The nearest are pr-490, pr-539, pr-555 and the undecided #2267, #1097 (records changed by one slashing) and #3419 (the honest secret tree). None states that a key or a VRF root is kept along a chain. Nothing outside these two repositories was searched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/validator-keys-and-vrf-root-fixed-along-chains.json",
+    "reproduce": "pnp check research/submissions/validator-keys-and-vrf-root-fixed-along-chains.json --lean on the pinned Policy v7 verifier. Selected theorem: FixedKeys.validator_keys_fixed_along_chains; no dependencies. The source is 871 lines, none generated, with 5 imports under EthLib.Consensus.Proofs. A run of scripts/verify_full_lean.py in the official image (protocol 01535ba8, image open-math-full-lean-v7@sha256:ba418ed1, policy dc6cc954) on 2026-12-15 passes all six checkers in 5 min 56 s; the rendered statement is 23,405 bytes and the bundle 46,848 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the statement; the relation on validator records and its proof through each write of the registry; the two-run, accepted-reveal, honest-reveal and after-upgrade parts. The order of the walk follows EthLib's RegistryLifecycle.lean. Definitions, case lemmas and carriers come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) Parts (1) and (2) are for runs that do not cross into PQ. The upgrade to PQ writes the three fields; part (5) says what it writes, for the validators of the Heze state. (2) A validator that joins from PQ on is covered from the first state that holds it. Where its VRF root comes from, the signature field of its deposit or a preregistration, is not stated here. (3) Parts (3) and (4) say which root the check reads. They do not say that two accepted reveals carry one secret (that is pr-490, not imported), and say nothing about a withheld reveal or about the secrecy of a seed. (4) For a validator with no registration the root is computeLegacyVrfRoot of its BLS key, a public hash. That no one can open it is neither proved nor claimed. (5) For the states of a run from genesis EthLib already fixes part of this: before PQ the leanXMSS key and the VRF root are zero (KeysOfFork) and the public keys are a prefix, and from PQ the leanXMSS key is fixed (PqInSharedPrefix.xmssPubkey_eq). There parts (1) and (2) add only the vrfRoot clause from PQ; for other states they add all three clauses. (6) The walk over the transition has the order of EthLib's own for assigned epochs, with another relation; many of its steps are one line that calls the same EthLib case lemma. (7) Part (4) ends at the validity check of the reveal, randaoRevealValid, for a slot below 2^31. The rest of the RANDAO step, which reads and writes the mix, can still fail. (8) The result is about EthLib's model at the pinned commit, not about the text of the EIPs."
+}
