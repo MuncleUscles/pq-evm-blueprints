@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8298 SETCODEFROM does not protect the EIP-8250 nonce manager: adopted code inherits keyed-nonce storage",
+  "claim": "For pinned EthLib@7e6e4b91, EIP-8298 SETCODEFROM protects the code of block system contracts but not of the EIP-8250 nonce manager, whose storage holds every keyed nonce. A DEFAULT frame targeting the nonce manager is dispatched by the frame loop as a non-static call from the entry point 0xaa to that account. In such a frame, when the manager's own code runs and pops a valid source (nonempty code, no 0xef delegation prefix, not created in the transaction), SETCODEFROM succeeds, pushes 1, and records the source code hash as pending for the nonce manager. The frame-end write then installs exactly that hash as the manager's code hash, clears the pending entry, and preserves every keyed-nonce storage slot: the adopted code inherits the whole keyed-nonce state. The same non-static frame at the beacon roots system contract instead halts before its pop with codeChangeInSystemContract, and a static frame halts before its pop at any target. A custody or migration plan that treats every protocol-named account as code-change protected is wrong on exactly the account whose storage holds every keyed nonce.",
+  "novelty": "The new content is the entry-point-to-adoption frontier for one named protocol account: frame-loop dispatch of a DEFAULT frame to the nonce manager, successful SETCODEFROM recording, the frame-end write installing the source hash, and exact preservation of every keyed-nonce slot, paired with the beacon-roots halt in the same frame shape. Searched pq-evm-blueprints on 2026-12-15 for SETCODEFROM, isSystemContract, setcodefromStep and NONCE_MANAGER: the nearest merged work #971 characterizes the six-address system-contract set and its disjointness from protocol verifiers without any adoption; open #932 states the generic system-contract exclusion and pre-pop halts; open #1162 states generic delegated-account adoption and storage safety without naming the nonce manager, the frame entry point, or keyed-nonce slots. None states that the nonce manager itself is adoptable through a DEFAULT frame while beacon roots is not, nor that adopted code inherits its keyed-nonce storage. The strongest objection is that the nonce manager is an ordinary contract whose code the protocol does not install, so migration by its own code is by design; the delta is the operational asymmetry that the one protocol-named account holding all keyed-nonce state lacks the code-change protection every block system contract has, which custody and migration plans must not assume away. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "Pinned SETCODEFROM step: static and system-contract halts before the pop, own-code check, valid-source recording of the pending hash."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "Pinned frame loop: DEFAULT frames are non-static calls from entry point 0xaa to the resolved target; VERIFY and ASSERT frames are static."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/FrameTransactions/Types.lean",
+      "relationship": "Pinned NONCE_MANAGER address: its storage holds the keyed nonces and its code is an ordinary contract the protocol does not install."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md#setcodefrom",
+      "relationship": "Normative anchor: SETCODEFROM records a source code hash for the current account, written at the end of the top-level frame."
+    }
+  ],
+  "research_direction": "EIP-8298 system-contract halt excludes the EIP-8250 nonce manager; DEFAULT-frame adoption installs code over its keyed-nonce storage",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/SetCodeFrom.lean",
+        "title": "EIP-8298 SETCODEFROM does not protect the EIP-8250 nonce manager: adopted code inherits keyed-nonce storage",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned SETCODEFROM step: static and system-contract halts before the pop, own-code check, valid-source recording of the pending hash.",
+        "priority_evidence": "Pinned commit 7e6e4b91 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "The new content is the entry-point-to-adoption frontier for one named protocol account: frame-loop dispatch of a DEFAULT frame to the nonce manager, successful SETCODEFROM recording, the frame-end write installing the source hash, and exact preservation of every keyed-nonce slot, paired with the beacon-roots halt in the same frame shape. Searched pq-evm-blueprints on 2026-12-15 for SETCODEFROM, isSystemContract, setcodefromStep and NONCE_MANAGER: the nearest merged work #971 characterizes the six-address system-contract set and its disjointness from protocol verifiers without any adoption; open #932 states the generic system-contract exclusion and pre-pop halts; open #1162 states generic delegated-account adoption and storage safety without naming the nonce manager, the frame entry point, or keyed-nonce slots. None states that the nonce manager itself is adoptable through a DEFAULT frame while beacon roots is not, nor that adopted code inherits its keyed-nonce storage. The strongest objection is that the nonce manager is an ordinary contract whose code the protocol does not install, so migration by its own code is by design; the delta is the operational asymmetry that the one protocol-named account holding all keyed-nonce state lacks the code-change protection every block system contract has, which custody and migration plans must not assume away. No code copied from unmerged PRs; AI-assisted formalization disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/setcodefrom-protection-gap.json",
+    "reproduce": "Run pnp check research/submissions/setcodefrom-protection-gap.json --lean against pinned EthLib@7e6e4b91, or comment Open-Mathematics-Check on the PR for hosted six-checker preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the EIP-8298 x EIP-8250 nonce-manager protection gap at pinned EthLib@7e6e4b91: DEFAULT-frame dispatch from entry point 0xaa, successful SETCODEFROM adoption recording, frame-end write installing the source hash with every keyed-nonce slot preserved, paired with the beacon-roots system-contract halt and the static halt. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Scope is the pinned EthLib frame dispatch, SETCODEFROM step and pending-code write at Hegota, under the stated own-code and valid-source hypotheses: whether the deployed nonce-manager code in fact contains a reachable SETCODEFROM path, who deployed it, and governance of that account are outside the statement. The nonce manager is an ordinary contract by design; the claim is the unstated protection asymmetry and storage inheritance, not a protocol-installation defect."
+}
