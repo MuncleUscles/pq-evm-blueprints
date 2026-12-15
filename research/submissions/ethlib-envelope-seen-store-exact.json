@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib envelope seen store exact: EIP-7732 first envelope wins in validation, recording duplicates the key and shadows the kept gas limit",
+  "claim": "Theorem EnvelopeSeenStoreExact.result over pinned EthLib@7e6e4b91, for every preset, fork, gossip Seen store and signed execution payload envelopes, about EthLib Seen.recordExecutionPayloadEnvelope, the bookkeeping a node keeps after a valid EIP-7732 builder envelope, and validateExecutionPayloadEnvelope. (1) Envelope-key classification for every key, exact both ways: a key is in executionPayloadEnvelopes after recording if and only if it is the recorded key (beaconBlockRoot, builderIndex) or was there before, and its count rises by exactly one for the recorded key and is unchanged for every other key; duplicates accumulate, recording is not idempotent at the level of the list. (2) Kept-gas classification for every payload hash and limit, exact both ways: executionPayloadGasLimits.lookup hash = some g after recording if and only if hash is the recorded payload block hash and g is its gas limit, or hash differs and the lookup already returned some g before. The recorded envelope wins for its own hash whatever was kept before; the kept limit is the last recorded one, not the largest, so a later envelope replaces it even with a smaller limit. (3) Recording reads exactly four fields, no more and no less: two signed envelopes record identically if and only if they agree on beacon block root, builder index, payload block hash and payload gas limit; the signature, execution requests and parent root are discarded and each of the four fields is load-bearing. (4) Replay is not stopped by recording: a second envelope of the same builder for the same block makes the key count rise by exactly two over both recordings, for every key, and its gas limit shadows the first for the shared payload hash. (5) Order independence away from a shared hash: recording two envelopes with different payload hashes in either order keeps the same gas limit for every hash; shadowing is exactly the same-hash case. (6) The first-valid gate is in validation: after recording, validateExecutionPayloadEnvelope ignores every later envelope of the same builder for the same block with the exact repeated-key reason, whatever its payload or signature and whatever the store holds.",
+  "novelty": "Checked live 2026-12-15 against all 3,395 pq-evm-blueprints PRs in the full open and merged scan, the credited bricks ledger (2,567 bricks, generated 2026-12-14T23:58:49Z, nine open milestones), the 52-entry changelog and the research tree (1,190 paths), with symbol searches returning recordExecutionPayloadEnvelope, executionPayloadGasLimits and executionPayloadGasLimitFor only in our own earlier cap-closed #2256, whose statement this rebuild replaces; the envelope seen-store frontier is otherwise unstaked and the slug is absent from research. Adjacent work read and distinguished: open #2377 envelope and bid checks, open #2081 classifies the validateExecutionPayloadEnvelope gate order including the repeated-key ignore but does not state the recording store, its counts, or the kept gas limit lookup, open #1983 classifies honest-builder envelope construction and signing, merged #720 is admission of an honest payload reveal in the fork choice store, open #1319 states bid count and best-value bookkeeping for recordExecutionPayloadBid, a different store; none mentions the record function, the gas-limit fields or Seen. Figure searches for 2,220,000, 2220000 and 2 220 000 return nothing. Upstream EthLib Proofs.Gossip.Payload proves the one-way fact that after recording, a same-builder same-block envelope is ignored; no priority for that direction is claimed, and the contribution here is the complete store classification in one statement over the store itself: exact membership and count laws for every key, kept-gas lookup exact both ways with last-write shadowing, four-field dependence exact both ways, replay duplication, order independence away from a shared hash, and the exact validation ignore after recording.",
+  "limitations": "Store layer only: it characterises Seen.recordExecutionPayloadEnvelope and the repeated-key gate of validateExecutionPayloadEnvelope as defined in pinned EthLib. It does not prove that an envelope signature verifies, that its payload matches the bid of its block, that gossip accepts a first envelope, or that the kept gas limit is the right bound for a later bid. Recording itself performs no validation, which is exactly the replay and shadowing frontier stated; a caller must validate before recording for the first-valid reading to hold.",
+  "prior_art": [
+    {
+      "reference": "EIP-7732 Enshrined Proposer-Builder Separation (execution payload envelope gossip)",
+      "relationship": "Normative source of the builder envelope, its gossip topic and the first-valid-envelope rule the Seen store implements."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2081",
+      "relationship": "Adjacent open gate-order classification of envelope validation; no recording store, count or kept gas limit laws."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1983",
+      "relationship": "Adjacent open honest-builder envelope construction and signing classification; no Seen store statement."
+    }
+  ],
+  "research_direction": "EthLib EIP-7732 envelope seen store: exact recording, kept gas limit shadowing and first-valid gate",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2081",
+        "title": "Exact classification of EthLib Gloas payload gossip validation gate order",
+        "authors": [
+          "stephanbananine122-code"
+        ],
+        "relationship": "Adjacent open validation gate-order work read and distinguished; no statement or proof reused.",
+        "priority_evidence": "Open pull request on this track."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1983",
+        "title": "Exact classification of the EthLib builder execution-payload envelope entry",
+        "authors": [
+          "stephanbananine122-code"
+        ],
+        "relationship": "Adjacent open envelope construction work read and distinguished; no Seen store frontier.",
+        "priority_evidence": "Open pull request on this track."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/720",
+        "title": "Exact admission of an honest PQ payload reveal after one fresh block import",
+        "authors": [
+          "using-system"
+        ],
+        "relationship": "Adjacent merged payload reveal admission work read and distinguished.",
+        "priority_evidence": "Merged pull request on this track."
+      }
+    ],
+    "discovery_basis": "We audited the credited bricks ledger, changelog, research tree and all open and merged PRs on the track, censused EthLib consensus and execution modules by name and symbol hits beyond the modules earlier lanes killed or found crowded, found recordExecutionPayloadEnvelope, executionPayloadGasLimitFor and executionPayloadGasLimits at zero hits, read the pinned EthLib Gossip.Payload and Gossip.Seen sources and the upstream proof file, verified the abstract store model by randomised exact checks (2,220,000 checks over prepend, membership, counts, kept gas limit lookup, replay duplication and shadowing, zero mismatches), and formalised the complete classification directly. No credited declarations are imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-envelope-seen-store-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-envelope-seen-store-exact.json --lean. The selected theorem is EnvelopeSeenStoreExact.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof prepared with AI assistance under the contributor's direction: exact EthLib EIP-7732 envelope seen store frontier."
+  }
+}
