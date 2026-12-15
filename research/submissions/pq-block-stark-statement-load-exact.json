@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact PQ block STARK load: one statement per committee bit of its attestations, at most 256 on mainnet, attained iff 16 all-committee attestations (formal)",
+  "claim": "Theorem `PqBlockProofLoad.pq_block_proof_load` (dependencies [], no definition in the statement) over ethereum/EthLib@7e6e4b91 (pq). For every preset, config, checks and state, from PQ, if a block's operations pass (processOperationsGloas = ok), then there are the state after its attestations and statements such that: (1) getBlockStatements on that state is ok with exactly those statements and checks.xmss.verifyAggregates accepted them with the block's proof bytes (the one STARK check of processStark); (2) the number of statements is exactly the sum over the block's attestations of the number of set committee bits (getCommitteeIndices); (3) it is at most MAX_ATTESTATIONS_PQ * MAX_COMMITTEES_PER_SLOT_PQ; (4) when MAX_COMMITTEES_PER_SLOT_PQ > 0 it equals that bound if and only if the block carries exactly MAX_ATTESTATIONS_PQ attestations and each sets every committee bit; (5) every statement signs computeSigningRoot of the data of one of the block's attestations under the attester domain of its target epoch, so a call carries at most MAX_ATTESTATIONS_PQ distinct messages; (6) on mainnet the bound is 16 * 16 = 256.",
+  "novelty": "EthLib proves where the keys of a PQ block proof come from (Proofs/Transition/StarkStatements: each attester's key is in a statement of its attestation, and those statements are among the block's) and DirectSafety/StarkSite collects the accepted calls, but nothing states how many statements the one verifyAggregates call of a block receives. This result gives the exact count, its sharp mainnet bound 256 and the exact condition under which a block reaches it, quantifying EIP-8530's Prover Capacity section: the block proof that a proposer must produce by merging aggregate proofs covers at most 256 per-committee statements and 16 distinct signed messages. With the pre-PQ 64 committee bits the same block shape would need up to 1,024 statements, so EIP-8530's cut to 16 committees quarters the merge load. PR search (pq-evm-blueprints, all states, 2026-12-15): #1287 (rejected) bounds proof bytes, #3024 (closed) classifies processStark's error stages, #1753 (open) traces claim provenance, #1456 (closed) honest completeness; none counts the statements or bounds them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/StarkStatements.lean",
+      "relationship": "Membership facts about the statements (exists_statement_of_attester, getAttestationStatements_subset_getBlockStatements). This result adds their exact number, the sharp bound and the message provenance of every statement of the block; the proofs follow the same simp pattern."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Operations.lean",
+      "relationship": "processOperationsGloas_steps and OperationsGloasRun (attestationsBounded, starkOk) give the attestation count check and the proof check that the theorem starts from."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#prover-capacity",
+      "relationship": "States that a block's proof merges the proofs of the aggregates it includes and that merging is the expensive step; the theorem gives the exact number of statements that proof covers."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1287, #3024, #1753, #1456",
+      "relationship": "Other results on the PQ block proof: proof size cap, error-stage classification, claim provenance, honest completeness. None counts or bounds the statements of the call."
+    }
+  ],
+  "research_direction": "IV-G: PQ consensus (EthLib#5566), EIP-8530 attestation proofs: exact prover load of the one STARK check per block.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read processStark, getBlockStatements, attestationStatementsOf and committeesAttesterGroupsOf in EthLib@7e6e4b91 against the Prover Capacity section of EIP-8530, and checked which counts the upstream StarkStatements and StarkSite proofs state. gh search of pq-evm-blueprints PR titles (STARK, statement, prover capacity, processStark, getBlockStatements)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-block-stark-statement-load-exact.json",
+    "reproduce": "pnp check research/submissions/pq-block-stark-statement-load-exact.json --lean (Policy v7, six checkers). Standalone: lake env lean --trust=0 on the artifact source with its imports (EthLib.Consensus.Proofs.Transition.Operations, .StarkStatements), inside ethereum/EthLib@7e6e4b91."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement, proved the count, the bound, its exact attainment condition and the message provenance, and machine-checked them with the six checkers. Definitions come unchanged from ethereum/EthLib@7e6e4b91 (CC0-1.0)."
+  },
+  "limitations": "(1) The count is of statements (one per named committee), not of keys: the keys of a statement are the attesters of its committee, whose number depends on the registry. (2) Attainment is stated as an iff over accepted blocks; the theorem does not construct a state with an accepted 256-statement block. (3) It bounds the input of the STARK check, not the prover's time or the proof's bytes (MAX_STARK_PROOF_SIZE bounds those). (4) Statements of different attestations may repeat a committee; the count includes repeats, as the call receives them."
+}
