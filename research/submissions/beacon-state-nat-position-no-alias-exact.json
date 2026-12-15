@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Beacon-state plain-integer positions never alias: overflow at 2^64 masks the wrapped validator index exactly",
+  "claim": "For the plain-integer position entries into a beacon state (getBalanceAt, getValidatorAt, setValidatorAt in pinned EthLib consensus mutators), against the UInt64 validator-index entries (getBalance, getValidator, setValidator), one committed bundle proves: (a) acceptance iff: each reader succeeds exactly at a present position with that entry as value, and setValidatorAt succeeds exactly at a present validator position with the single-entry replacement as successor; (b) first-error taxonomy: on a missing position the error is the arithmetic overflow exactly when position >= 2^64, and indexOutOfRange of the converted index exactly in the window length <= position < 2^64, for both readers and the writer; (c) masking and no aliasing: below 2^64 the plain-integer entries agree exactly with the UInt64 entries at UInt64.ofNat position, while at or above 2^64 (with registry length at most 2^64) overflow masks the wrapped index completely, so even when position % 2^64 names a live validator and the UInt64 entry at the truncated index succeeds, getValidatorAt and setValidatorAt fail with overflow and write nothing; (d) write frame: a successful write keeps balances and registry length, reads back the written validator, and leaves every other position unchanged.",
+  "novelty": "Balance-mutator composition is merged (pr-671, increase/decrease roundtrips and saturation), circular-buffer accessor aliasing is open (pr-2051, guarded root window versus unguarded epoch buffer), beacon-committee slot/index aliasing is open (pr-1980), and the aggregation-committee accessor law is merged (pr-1312). None treats the plain-integer position entries getBalanceAt/getValidatorAt/setValidatorAt or their boundary against the UInt64 validator-index entries: title searches over all 3242 track PRs for getBalanceAt, getValidatorAt, setValidatorAt, plain integer position, and index out of range return no matching PR. The new step is the exact overflow versus indexOutOfRange window split at 2^64 with the no-aliasing masking law for the wrapped index, in one committed theorem.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints merged PR #671 (EthLib balance mutator composition law: roundtrips, saturation loss, commutativity)",
+      "relationship": "Increase/decrease balance composition over the UInt64 index entries; does not classify the plain-integer position entries or the 2^64 error split."
+    },
+    {
+      "reference": "pq-evm-blueprints open PR #2051 (beacon-state circular-buffer aliasing frontier over pinned EthLib accessors)",
+      "relationship": "Aliasing of circular root/epoch buffers under modulo indexing; different entries and different aliasing mechanism, no plain-integer position overflow taxonomy."
+    },
+    {
+      "reference": "pq-evm-blueprints open PR #1980 (exact EthLib beacon committee: first-error order and slot/index aliasing of getBeaconCommittee)",
+      "relationship": "Committee lookup aliasing across slot and committee index; not the balances/validators position entries."
+    },
+    {
+      "reference": "pq-evm-blueprints merged PR #1312 (exact EthLib aggregation committee accessor: window position law and first-error taxonomy)",
+      "relationship": "Aggregation-committee window accessor; different state component and error cases."
+    },
+    {
+      "reference": "pq-evm-blueprints open PR #1749 (processProposerSlashing complete normal form with exact slashValidator successor)",
+      "relationship": "Uses getValidator/setValidator inside the slashing transition; does not state the plain-integer entry classification or no-aliasing law."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Mutators.lean (getBalanceAt, getValidatorAt, setValidatorAt, getBalance, getValidator, setValidator)",
+      "relationship": "Entry-point correspondence: definitions restated self-containedly from the pinned source, including the missing-position checked conversion; no EthLib lemma imported."
+    }
+  ],
+  "research_direction": "EthLib consensus mutators: plain-integer beacon-state position entries and the 2^64 no-aliasing boundary",
+  "provenance": {
+    "discovery_basis": "Censused all 3242 pq-evm-blueprints PR titles locally (1831 open, 666 merged) and searched titles for getBalanceAt, getValidatorAt, setValidatorAt, plain integer position, nat position, index out of range, mutator, accessor, aliasing, getValidator, setValidator (zero hits for the three plain-integer entries). Ran GitHub body searches for neighbouring surfaces (keyed nonces, payload votes, pending deposits, justification, frame context, transfer log, validator lifecycle predicates) and inspected nearest neighbours #671, #2051, #1980, #1312, #1749 at title level, plus #1538/#709 pending-deposit queue limits and #2352 frame fees at body level to rule out adjacent classifications. Residual risk: body-level overlap in PRs not using these keywords; GitHub search rate limit stopped further body queries for the three entry names before drafting, so re-run those three body searches before submission.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/beacon-state-nat-position-no-alias-exact.json",
+    "reproduce": "Run the pinned pnp check research/submissions/beacon-state-nat-position-no-alias-exact.json --lean (Lean 4.36.0). Selected theorem BeaconStateNatPosition.beacon_state_nat_position_no_alias_exact. Source also compiles standalone with Lean core only (no imports); local check was standalone core Lean 4.36.0 compile only (no pnp check run at draft stage, static-only) (about 1.9s wall, axioms propext and Quot.sound), hosted Lean runs after claim submission."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x349a406b43fC8A71e4BB23212806478e45226Ec0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the plain-integer versus UInt64 index-domain boundary in the pinned EthLib mutators, derived the overflow/indexOutOfRange window split and the no-aliasing masking law, and formalized the full bundle in Lean core; ran the prior-art collision search. AI-assisted formalization; statement and proof machine-checked."
+  },
+  "limitations": "Self-contained core model: balances and validators are lists and the two error cases (indexOutOfRange, arithmetic overflow) restate the entry shapes of getBalanceAt/getValidatorAt/setValidatorAt against getBalance/getValidator/setValidator at the pinned EthLib revision; no EthLib module is imported and no theorem about the full BeaconState record, SSZ length bounds, or callers is proved. The no-aliasing clause assumes registry length at most 2^64, which the real SSZ-bounded registry satisfies with a wide margin but which is a hypothesis here. The overflow constructor name in EthLib is abstracted as a single overflow case."
+}
