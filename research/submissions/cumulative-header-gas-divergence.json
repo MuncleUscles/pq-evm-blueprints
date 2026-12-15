@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Cumulative receipts vs header gas: Glamsterdam divergence sandwich, tight factor two, pre-Glamsterdam equality",
+  "claim": "Proves CD.result directly over pinned ethereum/EthLib@7e6e4b91. From Glamsterdam the header gas is max(execution, state) by EIP-8037 while receipts accumulate post-refund sender gas and EIP-7778 keeps refunds out of the header counts, so the two numbers diverge. Six components. (1) Whole body: for any applyTransactions run, cumulativeGasUsed is at most twice BlockGas.gasUsed of the body gas counts. (2) Every receipt cumulative is at most twice the header gas. (3) Before Glamsterdam the two numbers coincide exactly: cumulativeGasUsed equals the header gas. (4) From Glamsterdam the header can be strictly below the payer gas at the settlement layer: settleFrameGas with limit 100, floor 21, unused 0, refund 20 (the cap) and state 50 pays 80 while the header counts max(50, 50) = 50. (5) The factor two is tight: two settlements with refund 0 and state half of used give cumulative exactly twice the header. (6) Per regular transaction at Glamsterdam, the execution header count exceeds the post-refund sender gas by at most the refund amount, for every sender, transaction, gas left, refund counter and state gas.",
+  "novelty": "Pinned EthLib Proofs/Blocks/BodyGas already proves each receipt cumulative is at most execution plus state gas, and pre-Glamsterdam execution equals cumulative with state zero; those are prior work and are not claimed as new. What has no upstream statement is the divergence package relating the receipts total to the header number itself: the factor-two sandwich against BlockGas.gasUsed for the whole body and every receipt, the exact pre-Glamsterdam equality with the header, the Glamsterdam witness that payer gas strictly exceeds the header count, tightness of the factor two, and the per-transaction bound that the refund-blind execution count exceeds post-refund sender gas by at most the refund. Repository searches on 2026-12-15 found zero pull requests or issues for cumulativeGasUsed header, 7778 refund block gas, transactionBlockGas, or cumulative receipts gasUsed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Settlement.lean",
+      "relationship": "Defines gasUsed, gasRefund, BlockGas.gasUsed as max(execution, state) and transactionBlockGas splitting execution/state from Glamsterdam. Definitions are prior work; the divergence sandwich, witnesses and refund bound are original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/BodyGas.lean",
+      "relationship": "Proves receipt cumulative at most execution plus state and pre-Glamsterdam execution equals cumulative. Prior work, explicitly not claimed; the header-relative factor two, equality, divergence/tightness witnesses and refund bound are proved here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Blocks/Transition.lean",
+      "relationship": "Defines BodyOutput, cumulativeGasUsed accumulation and applyTransactions. Prior work; the whole-body header sandwich over its runs is original."
+    }
+  ],
+  "research_direction": "Glamsterdam gas accounting over EthLib: cumulative receipts versus header gas divergence under EIP-7778 and EIP-8037.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Settlement.lean",
+        "title": "EthLib Settlement: gasUsed, BlockGas, transactionBlockGas",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned sender gas, refund, header gas and per-transaction block gas definitions.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (pinned by the current Blueprints policy)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/BodyGas.lean",
+        "title": "EthLib Proofs Blocks BodyGas",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned body gas invariant lemmas the whole-body sandwich builds on.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (pinned by the current Blueprints policy)."
+      }
+    ],
+    "discovery_basis": "Gap in pinned EthLib: BodyGas bounds receipt cumulative by execution plus state and proves pre-Glamsterdam execution equals cumulative, but no statement relates cumulative receipts gas to the header number BlockGas.gasUsed, exhibits Glamsterdam payer gas above the header count, or bounds the refund-blind execution count against post-refund sender gas. Repository searches 2026-12-15: zero hits for cumulativeGasUsed header, 7778 refund block gas, transactionBlockGas, cumulative receipts gasUsed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/cumulative-header-gas-divergence.json",
+    "reproduce": "Run pnp check research/submissions/cumulative-header-gas-divergence.json --lean under the current Blueprints policy dc6cc95455727b481bfeec9c98fd4eda9dd5b797de2e347e6db824aea6cc6e04, Lean 4.36.0. Select CD.result. Artifact SHA-256 e0321678df5e0e0cacff65835e50845a515071c0a43915c6cfe355f225d7f472."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the cumulative-versus-header gas divergence package over pinned EthLib: whole-body and per-receipt factor-two sandwich against BlockGas.gasUsed, exact pre-Glamsterdam equality, Glamsterdam settlement witness with payer gas above the header count, tightness of factor two, and the per-transaction refund bound on the execution header count."
+  },
+  "limitations": "This characterizes intended EIP-7778/EIP-8037 accounting, not a defect: from Glamsterdam receipts cumulative and header gas are different quantities by design. The divergence and tightness witnesses are at the pinned settleFrameGas settlement layer with concrete parameters, not full block runs; the whole-body sandwich and pre-Glamsterdam equality are over real applyTransactions runs. The upstream execution-plus-state receipt bound and pre-Glamsterdam execution equality are credited as prior art."
+}
