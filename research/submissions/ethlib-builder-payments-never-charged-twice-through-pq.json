@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib builder payments are never charged twice from the Gloas upgrade through PQ: every fork from Gloas, PQ included, and the Gloas, Heze and PQ upgrades",
+  "claim": "Over pinned EthLib@7e6e4b91, for every preset with 0 < SLOTS_PER_EPOCH and 2 * SLOTS_PER_EPOCH <= EFFECTIVE_BALANCE_INCREMENT (positive payment quorum), with the account owed b of builder b (its queued builder withdrawals, plus its pending payments except the entry of the latest block, plus the latest bid's value if that bid is b's) and the invariant Inv (the latest bid is the latest block's; the latest block's pending entry has weight 0 and is empty or that bid's value to that bid's builder; the current epoch's positions after the latest block are empty), Gpq.result proves five parts. (1) At every fork with glamsterdam <= fork, PQ included, every successful processSlots keeps Inv and never raises an account. (2) At every such fork every successful processBlock, on any block, keeps Inv and raises b's account by at most the value of the block's own bid when that bid is b's. (3) upgradeToGloas yields a state with Inv and every account 0. (4) upgradeToHeze keeps Inv and every account. (5) upgradeToPq keeps Inv and never raises an account; it pushes the quorum-reaching payments of builders without a PQ registration to the withdrawal queue and clears their other payments, and the proof shows neither step can pay a bid twice (the latest block's entry has weight 0, below the positive quorum, so it is never pushed). Together: along any chain from the Gloas upgrade through Heze and PQ, adversarial proposers, attesters and builders included, the total ever queued for a builder is at most the sum of its own bids.",
+  "novelty": "Closest related work: pq-evm-blueprints #1326 (ethlib-gloas-builder-payments-never-charged-twice, merged), which proves parts (1) and (2) only for glamsterdam <= fork < pq and assumes Inv of the starting state. This record removes both limits: it covers the PQ fork itself (where processBlock has no sync aggregate step and runs PQ-only requests), proves that the Gloas upgrade establishes Inv with zero accounts, and proves that the Heze and PQ upgrades keep it; the PQ upgrade is the only step outside processSlots and processBlock that writes the builder withdrawal queue (computeBuilderPendingWithdrawals) and the pending payments (computeBuilderPendingPayments). Other close work bounds balances, not double charging: EthLib's BuilderDebtCovered and the record pq-builder-debt-at-upgrade show each builder's balance covers its debt across upgradeToPq, which still allows the same bid to be queued twice while the balance covers both; pq-builder-book-lossless-settlement characterizes when Heze builder books migrate losslessly and stay solvent; ethlib5566-last-heze-bid-unpaid shows the last Heze bid of an unregistered builder can go unpaid at the fork, the opposite direction (paid less, not more). No record bounds the total ever queued for a builder by its own bids across PQ blocks or the upgrades. Live search 2026-12-15 of research/submissions for builderPendingPayments, computeBuilderPendingWithdrawals, upgradeToPq and owed.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints #1326 (merged): EthLib Gloas builder payments are never charged twice",
+      "relationship": "Same account and invariant, for Gloas to Heze from an assumed invariant. This record extends it to PQ and to the three upgrades."
+    },
+    {
+      "reference": "EIP-7732 (ePBS), builder pending payments and parent payload settlement",
+      "relationship": "Defines the three payment routes whose exclusivity is proved."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 Transition/UpgradePq.lean (computeBuilderPendingPayments, computeBuilderPendingWithdrawals)",
+      "relationship": "The PQ upgrade step proved here not to raise any account."
+    },
+    {
+      "reference": "pq-evm-blueprints record pq-builder-debt-at-upgrade: builder debt and reserve covered across the upgrade to PQ",
+      "relationship": "Balance coverage; does not exclude queuing one bid twice while the balance covers it."
+    },
+    {
+      "reference": "pq-evm-blueprints record pq-builder-book-lossless-settlement",
+      "relationship": "Lossless migration and solvency of builder books through PQ; not an account bound per bid."
+    },
+    {
+      "reference": "pq-evm-blueprints record ethlib5566-last-heze-bid-unpaid",
+      "relationship": "The last Heze bid of an unregistered builder can go unpaid at the fork; consistent with the bound here (paid less, never more)."
+    }
+  ],
+  "research_direction": "EthLib EIP-7732 builder-payment safety across processSlots, processBlock and the Gloas, Heze and PQ upgrades",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Extended the #1326 proof: checked that its piece lemmas need no fork < pq hypothesis, split processBlock at PQ (no sync aggregate), and traced upgradeToGloas, upgradeToHeze and upgradeToPq for the fields the account and invariant read."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-builder-payments-never-charged-twice-through-pq.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem Gpq.result over pinned EthLib@7e6e4b91; no sorry, no native_decide; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "contributions": "AI-assisted: statement and proof developed by AI agents run for this contributor, checked in Lean against the pinned EthLib.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The preset must have a positive payment quorum (2 * SLOTS_PER_EPOCH <= EFFECTIVE_BALANCE_INCREMENT, true for minimal and mainnet). The upgrades are stated separately from processSlots, as EthLib runs them; the chain corollary composes them. Parts (1) and (2) reuse the #1326 proof for the forks it covered."
+}
