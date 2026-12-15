@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Validator exit finality exact: signed exit taxonomy, PQ exit silent-drop and duplicate-pubkey shadowing defects",
+  "claim": "Proves VENF.result over pinned ethereum/EthLib@7e6e4b91, statement 31,910/32,768 B. (1) Signed voluntary exit processVoluntaryExit: success iff the validator lookup succeeds, the validator is active at the current epoch, its exit epoch is still FAR_FUTURE_EPOCH, message epoch not in future, activation+SHARD_COMMITTEE_PERIOD fits and is at most current epoch, pending balance zero, domain and signing root compute, signature verifies, initiateValidatorExit succeeds; the error side is an eight-stage first-error taxonomy in precedence order (lookup accessor error; not active; exit already initiated; message epoch in the future; shard-period overflow or exit too soon; pending-withdrawal accessor error or nonzero pending balance; domain or signing-root failure; invalid signature carrying the signing root; initiate accessor error), each stage carrying all earlier guards. (2) EIP-7044 domain pinning: from Dencun the voluntary exit domain at any epoch equals the domain computed with CAPELLA_FORK_VERSION and the genesis validators root, so the signed epoch does not enter the domain. (3) canRequest exact: false iff active, not yet exited, and activation plus shard period fits above the current epoch; true iff active, not yet exited, and that sum fits at or below the current epoch. (4) PQ exit request processVoluntaryExitRequest: an exhaustive case law over the pubkey lookup — unknown pubkey returns the state unchanged; position at or above 2^64 errors with arith overflow; canRequest false or a nonzero pending balance returns the state unchanged with no error (the silent-drop defect: the request is consumed, no exit is initiated, and no error is reported); canRequest or pending-balance errors propagate; canRequest true with zero pending balance initiates the exit at that position. (5) initiateValidatorExit exact: success iff the lookup succeeds and either the exit epoch is not FAR_FUTURE_EPOCH (state unchanged) or the churn queue and withdrawability delay compute and the validator record is rewritten with the queued exit epoch and withdrawable epoch after PQ registration removal. (6) Duplicate-pubkey shadowing: the PQ door looks validators up by pubkey and takes the first match, so when an earlier registry entry carries the request pubkey, the request target is at or before that entry and a later entry sharing the pubkey can never be targeted. (7) Pending-withdrawal regimes: before Electra the pending balance to withdraw is zero for every index, and from Electra it is exactly the queued pending-partial-withdrawal sum. (8) Epoch-0 no-expiry: a voluntary exit signed for epoch 0 succeeds under exactly the same remaining guards, with domain, signing root and signature check taken at epoch 0. (9) initiateValidatorExit framing: a fresh exit leaves balances unchanged, leaves every other validator record unchanged, and writes the exiting record with the queued exit epoch and the withdrawable epoch after the checked delay.",
+  "novelty": "Pinned EthLib has no success/error iff for either exit door as a single package. Distinct from merged #1157 (canRequest exact at mainnet only; here canRequest is one component beside both doors, domain pinning, pending regimes, epoch-0 and framing), open #1608 (replayed PQ exit request silent no-op; replay/idempotency is not claimed here - the exhaustive first-application case law, overflow and error propagation are), open #2720/#2852 (parent-payload voluntary-exits fold; the parent fold is not claimed here), merged #640 (signed-exit replay only), merged #354 (EIP-8530 security spec/requestPubkey injectivity, no transition case law), and #674 (builder exit sibling). The duplicate-pubkey shadowing component - a later registry entry sharing the request pubkey can never be the PQ-door target because lookup takes the first match - has no direct prior PR found in searches on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "Defines processVoluntaryExit, pendingBalanceToWithdraw and voluntaryExitDomain: the signed exit door, the pending-withdrawal gate and the EIP-7044 domain. The definitions are prior work; the success iff, eight-stage first-error taxonomy and domain pinning proved here are not stated upstream."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Requests.lean",
+      "relationship": "Defines canRequest and processVoluntaryExitRequest: the PQ exit request door. The definitions are prior work; the canRequest iff, the exhaustive transition case law and the silent-drop defect proved here are original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Mutators.lean",
+      "relationship": "Defines getValidator, setValidator, exitQueue and initiateValidatorExit. The definitions are prior work; the initiate success iff with queue and withdrawability-delay conditions is proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/640",
+      "relationship": "Open PR on replayed signed voluntary exits. Replay behaviour only; not claimed here and not a substitute for the full taxonomy."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/354",
+      "relationship": "Merged EIP-8530 exit-request security specification and requestPubkey injectivity. Does not characterize the processVoluntaryExitRequest transition or its silent-drop cases."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1157",
+      "relationship": "Merged canRequest exact at mainnet. One component overlaps in isolation; this submission adds both exit doors, domain pinning, pending regimes, epoch-0, framing and shadowing in one statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1608",
+      "relationship": "Open PR: replayed PQ voluntary exit request is an exact silent no-op. Replay is not claimed here; the exhaustive case law for a single application is."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2720",
+      "relationship": "Open PR on replaying a parent payload voluntary exit requests (processParentVoluntaryExits). The parent fold is not claimed here."
+    }
+  ],
+  "research_direction": "CL validator exit finality over EthLib: exact signed and PQ exit doors, silent-drop and shadowing.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean",
+        "title": "EthLib Transition Operations: processVoluntaryExit",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned signed voluntary exit definition whose exact behaviour the theorem characterizes.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (pinned by Blueprints Policy v7)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Requests.lean",
+        "title": "EthLib Transition Requests: canRequest, processVoluntaryExitRequest",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned PQ exit request definitions whose case law and silent-drop defect the theorem proves.",
+        "priority_evidence": "EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (pinned by Blueprints Policy v7)."
+      }
+    ],
+    "discovery_basis": "Gap in pinned EthLib Proofs: no combined success/error iff for processVoluntaryExit and processVoluntaryExitRequest. Searches 2026-12-12 to 2026-12-15: duplicate-pubkey shadowing zero direct hits; adjacent #1157 canRequest merged, #1608 PQ replay open, #2720/#2852 parent fold open, #640 signed replay merged, #354 security spec merged - all distinguished, none claimed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/exit-finality-exact.json",
+    "reproduce": "Run pnp check research/submissions/exit-finality-exact.json --lean under Blueprints Policy v7 dc6cc95455727b481bfeec9c98fd4eda9dd5b797de2e347e6db824aea6cc6e04, protocol b74fe5c1454dfd63050b40d5a04358626f3e1f57, Lean 4.36.0, EthLib 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c. Select VENF.result. Artifact SHA-256 fa754fcbf95a7680c2f812da601fccbfa6feec7869d7503ea4fbbf6383586239."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exactness package for both validator exit doors over pinned EthLib: signed voluntary exit success iff and eight-stage first-error taxonomy; EIP-7044 Capella domain pinning; canRequest iff; exhaustive PQ exit request case law including silent-drop cases; initiateValidatorExit success iff and framing; duplicate-pubkey shadowing; pending-withdrawal regimes; epoch-0 no-expiry."
+  },
+  "limitations": "Silent-drop cases are statements about the pinned transition: a request failing canRequest or with nonzero pending balance is consumed with state unchanged and no error; whether higher layers surface this is outside the pinned definitions. Domain pinning is from Dencun. Replay (#640, #1608), parent-payload fold (#2720, #2852), canRequest in isolation (#1157), the EIP-8530 security specification (#354) and builder exit (#674) are not claimed; signature verification remains abstract via SignatureChecks."
+}
