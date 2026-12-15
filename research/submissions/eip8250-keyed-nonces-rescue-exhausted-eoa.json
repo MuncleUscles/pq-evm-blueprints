@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-8250 x EIP-2681): keyed frame transactions keep an EOA usable at any account nonce, even 2^64 - 1 where every legacy transaction is invalid (formal)",
+  "claim": "Theorem `KeyedEoaRescue.keyed_eoa_rescue` (dependencies [], no definition in its statement; imports EthLib.Execution.Proofs.Transactions.ProofFrame and .FrameSteps @7e6e4b91). Take an account with no code (an EOA) and the EIP-8141 Example 1 validation prefix [PROOF frame at SECP256K1_VERIFIER, VERIFY frame at the sender with both approval scopes, running the default code], with at least one EIP-8250 nonce key, at a fork from Hegota. (1) If the claim holds (limit >= 3,100 and the verifier accepts), the transaction carries the sender's claim on the canonical hash, the VERIFY frame has no data, an execution limit >= 100 and a state limit covering the keyed nonce state gas (97,920 per first-use key), the balance covers the escrow and the nonce manager account exists, then EthLib's frame loop runs both frames and sets the sender as payer, whatever the sender's account nonce, and leaves that account nonce unchanged. (2) If the account nonce is at least 2^64 - 1, no legacy transaction from that account passes both checkSender and validateTransaction (EIP-2681): its nonce must equal the account nonce and be below 2^64 - 1. So once an EOA's account nonce is exhausted it can still act, through keyed frame transactions only. Checked with the official verify_open (pnp.fun 01535ba8, policy dc6cc954, image 7aed459c): pass on all six checkers, production_verified, no sorry, rendered statement 10690 B.",
+  "novelty": "EIP-8250 moves keyed transactions off the account nonce and EIP-2681 caps that nonce; neither states that keyed frame transactions are the remaining way an exhausted EOA can act, and no record proves it over EthLib. Nearest: #2533 (closed) on EIP-2681 exhaustion across legacy entry points, without keyed nonces; #1314 (merged) and our #597 (credited) on replay protection; #913/#1352 on key validation and admission. PR title search on 2026-12-15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/247fb3ff622b0f7b652bdfcb8d58d20170b51e89/EIPS/eip-8250.md#nonce-consumption",
+      "relationship": "Keyed nonce consumption, which writes nonce-manager slots instead of the account nonce."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2681",
+      "relationship": "The 2^64 - 1 account-nonce cap that EthLib's validateTransaction and checkSender enforce for legacy transactions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#example-1-simple-transaction",
+      "relationship": "The EOA validation prefix with PROOF frames and default code, as EthLib implements them."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: what EIP-8141/8250 frame transactions let EOAs do that legacy transactions cannot",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "EIP-8250 at 247fb3ff, EIP-2681, EIP-8141 at 75fa26cc and EthLib@7e6e4b91 FrameApproval, KeyedNonces, Inclusion and Validity; PR title search on 2026-12-15."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8250-keyed-nonces-rescue-exhausted-eoa.json",
+    "reproduce": "pnp check research/submissions/eip8250-keyed-nonces-rescue-exhausted-eoa.json --lean. Locally: verify_open (pnp.fun 01535ba8, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash f3dbc2986c9f3ea51cfb95b0536787a03869e30b39c4a4ef96dba37c043df275, bundle 0e580fc42bf7de9c5d8edfc69bc19cf007b52bfa322cfd2abe51009411f4d0f4."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI coding agent (Claude) run by the PR author, the contributor of record: chose the statement, wrote and checked the proof (forward frame-loop, keyed approval and EIP-2681 lemmas). Specification: EIP authors, EthLib contributors."
+  },
+  "limitations": "(1) The frame loop of the two-frame prefix; inclusion (checkNonceSet for the key sequences) and settlement are not restated. (2) Flags with both scopes and no atomic batch flag are hypotheses that validation would also give. (3) No signature is constructed: the claim condition is the verifier's verdict. (4) The legacy side uses checkSender with the nonce check on, as inclusion runs it."
+}
