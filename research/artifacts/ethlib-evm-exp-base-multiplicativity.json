@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Evm.Instructions.Arithmetic"
+  ],
+  "source": "/-! # EthLib EVM EXP base multiplicativity: batching exponentiation\n\nUpstream: `ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c`,\n`EthLib/Execution/Evm/Instructions/Arithmetic.lean` (`exp`, imported\ndirectly) and `EthLib/Base/U256.lean` (`U256`). The EXP power map is a\nhomomorphism in the base: exponentiating a product of two bases equals\nthe product of the two exponentiations, at every exponent, with no\nhypothesis on the bases or the exponent. The wrap of the base product\nmodulo 2^256 and the wrap of each power are both absorbed, so a batch\nverifier can split one EXP over a combined base into per-factor EXPs\n(or merge them) without changing the word. Prior art in this track\nclassifies the power map of a single base (odd-base period, even-base\nnilpotency); this is the two-base multiplicativity law.\n-/\n\nopen EthLib.Base EthLib.Execution.Evm\n\nnamespace ExpBaseMultiplicativity\n\ntheorem result (x y e : U256) :\n    exp (x * y) e = exp x e * exp y e := by\n  apply BitVec.eq_of_toNat_eq\n  simp only [exp, BitVec.toNat_ofNat, BitVec.toNat_mul]\n  rw [Nat.powMod_def, Nat.powMod_def, Nat.powMod_def]\n  have h1 : ((x.toNat * y.toNat) % 2 ^ 256) ^ e.toNat % 2 ^ 256\n      = (x.toNat ^ e.toNat % 2 ^ 256) * (y.toNat ^ e.toNat % 2 ^ 256)\n        % 2 ^ 256 := by\n    rw [← Nat.pow_mod, Nat.mul_pow, Nat.mul_mod]\n  simp only [Nat.mod_mod]\n  exact h1\n\nend ExpBaseMultiplicativity\n",
+  "theorem": "ExpBaseMultiplicativity.result",
+  "dependencies": []
+}
