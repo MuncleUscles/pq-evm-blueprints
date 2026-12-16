@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib FrameTransactions: exact validateFrames first-failure frontier and EIP-8250 cross-tx shared-key sequencing",
+  "claim": "Over pinned EthLib@7e6e4b91 (EthLib.Execution.Transactions.FrameValidity and EthLib.Execution.FrameTransactions.KeyedNonces), we prove a unified four-part theorem with zero custom statement definitions: (1) an exact bidirectional iff for validateFrames tx tx.frames 0 0 false false = .ok () characterizing every cumulative frame-gas prefix sum staying below 2^64 and every frame passing validateFrame under the exact threaded seenAssert and seenExpiry prefix-OR flags; (2) an exact bidirectional first-failure iff for validateFrames tx tx.frames 0 0 false false = .error e identifying the first failing frame index i and proving that totalGasOverflow at index i takes strict precedence over validateFrame at index i and masks all later frames; (3) validateNonceKeys tx.nonceKeys = .ok () implies tx.nonceKeys.length <= MAX_NONCE_KEYS and tx.nonceKeys.Nodup; and (4) for keyed transactions (tx.nonceKeys != []), an exact bidirectional success iff for checkNonceSet (all keys at the expected sequence, exact recordNonceReads state) together with an exact EIP-8250 cross-transaction shared-key sequencing and permanent-burn frontier proving that after consumeNonceSet fork state tx = .ok state', every same-sender keyed transaction tx2 sharing any key k in tx.nonceKeys fails checkNonceSet unless tx.nonceSeq.toNat + 1 < MAX_NONCE_SEQ and tx2.nonceSeq.toNat = tx.nonceSeq.toNat + 1 (so both MAX_NONCE_SEQ and MAX_NONCE_SEQ - 1 permanently burn k).",
+  "novelty": "Upstream EthLib proofs (EthLib.Execution.Proofs.Transactions.FrameValidity and EthLib.Execution.Proofs.FrameTransactions.KeyedNonces) prove only one-way validateFrames_total and same-transaction replay failure (checkNonceSet_consumeNonceSet_keyed). The core new contributions here are (a) the exact bidirectional success and first-failure iff for the stateful validateFrames recursion with exact threaded seenAssert/seenExpiry prefix-OR flags (via validateFrame_ok_flags) and totalGasOverflow precedence, and (b) the exact cross-transaction shared-key sequencing and permanent-burn law composing consumeNonceSet with checkNonceSet across distinct same-sender transactions (showing that not only MAX_NONCE_SEQ but also MAX_NONCE_SEQ - 1 permanently burns every shared key). Part (3) (validateNonceKeys -> Nodup) is included as a corollary-level addition alongside open PR #3498's ordering failure analysis, and part (4a) lifts the per-key checkSequence semantics of open PR #1352 over the full key loop.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 (EthLib.Execution.Proofs.Transactions.FrameValidity, Proofs.FrameTransactions.KeyedNonces)",
+      "relationship": "Provides one-way validateFrames_total and same-tx checkNonceSet_consumeNonceSet_keyed; this work establishes full bidirectional validateFrames success/first-failure iff with exact threaded flags and exact cross-tx shared-key sequencing/permanent-burn exclusion."
+    },
+    {
+      "reference": "EIP-8141 and EIP-8250 normative specifications",
+      "relationship": "Defines frame validation rules, ASSERT/expiry flag threading, and multi-key nonce sets formalized directly against pinned EthLib."
+    }
+  ],
+  "research_direction": "EIP-8141/8250 validateFrames first-failure semantics and cross-tx shared-key sequencing in EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Direct inspection of pinned EthLib@7e6e4b91 FrameValidity.lean and KeyedNonces.lean followed by complete Lean 4.36.0 formalization.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib@7e6e4b91 (pq branch): FrameValidity and KeyedNonces",
+        "relationship": "Pinned Lean implementation of EIP-8141 and EIP-8250 whose exact validateFrames first-failure and cross-transaction keyed-nonce sequencing semantics are characterized.",
+        "priority_evidence": "Pinned track library commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c.",
+        "authors": [
+          "Ethereum Foundation / EthLib contributors"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-frame-tx-gas-nonce-frontier.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-frame-tx-gas-nonce-frontier.json --lean against pinned Policy v7 (Lean 4.36.0, EthLib@7e6e4b91)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2c6Cc0c3880Fd0b69ABC0BeED3D25b69709B1866",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed and proved the exact bidirectional validateFrames success/first-failure frontier (with exact threaded seenAssert/seenExpiry flags), validateNonceKeys Nodup, keyed checkNonceSet success iff (all keys at expected sequence, exact recordNonceReads state), and exact cross-transaction shared-key sequencing and permanent-burn exclusion over pinned EthLib@7e6e4b91.",
+    "agent": {
+      "harness": "openclaw",
+      "model": "venice/gemini-4-neon"
+    }
+  },
+  "limitations": "The theorem characterizes pinned EthLib@7e6e4b91 validateFrames, validateNonceKeys, checkNonceSet, and consumeNonceSet directly. Specifically: validateFrames is characterized at its canonical entry arguments 0 0 false false without wrapping validateFrameTransaction; individual rules inside validateFrame are treated as a black box except for their exact output-flag law (validateFrame_ok_flags); part (3) is a one-way implication rather than an iff; part (4b) covers keyed transactions sharing an explicit key k for the same sender without assuming tx itself passed checkNonceSet (legacy empty-key account-nonce replay is already proved upstream in checkNonceSet_consumeNonceSet_legacy); and post-inclusion EVM frame execution, APPROVE settlement, and block gas capacity checks are outside the scope of this theorem."
+}
