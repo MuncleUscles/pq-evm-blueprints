@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ERC-7579 execution mode exact frontier: unique mode word, supported trichotomy, 52/20-byte calldata dichotomy",
+  "claim": "For the ERC-7579 modular account execute(mode, executionCalldata) interface: every 32-byte mode word decomposes uniquely as callType(1) || execType(1) || unused(4) || modeSelector(4) || modePayload(22), and the callType/execType pair falls in an exact first-failure trichotomy: supported (callType in {0x00 single, 0x01 batch, 0xfe staticcall, 0xff delegatecall} and execType in {0x00 revert, 0x01 try}), or unsupported callType, or supported callType with unsupported execType. Single-call executionCalldata target(20) || value(32) || callData is parseable iff its length is at least 52, with unique target, value bytes and callData; delegatecall executionCalldata target(20) || callData is parseable iff its length is at least 20. The cross-type ambiguity is exact: a byte string of length at least 52 parses both ways with the same target and delegatecall callData equal to value bytes concatenated with single callData, lengths 20 to 51 are delegatecall-only, and below 20 neither parses. The 32-byte value word is read in the statement through the pinned EthLib Base.ByteOrder.ofBE reader: its value is below 2^256 and equal readings force equal value bytes, so the transferred amount determines the value field uniquely.",
+  "novelty": "First exact classification of the ERC-7579 execution mode word and packed single/delegatecall executionCalldata in this track. The sharp points are the first-failure trichotomy separating unsupported callType from unsupported execType, which is the exact gate supportsExecutionMode must implement, and the 52/20 length dichotomy: mode confusion between single and delegatecall is impossible below 52 bytes, while at 52 bytes and above the same executionCalldata is ambiguous across modes with delegatecall data forced to be the value word followed by the single callData, so the mode word is the only separator and a validator module that signs executionCalldata without binding the mode signs both a value transfer and a delegatecall. Neither ERC-7821 batch modes, ERC-5792 wallet batch status, ERC-4337 packed user operations nor ERC-7739 typed-data trailers classify this mode/calldata pair.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/ERCs/blob/3f5f41b4ca4eb630eaf558960716e1604bff3de1/ERCS/erc-7579.md#specification",
+      "relationship": "Defines the execution mode word layout (callType 0x00/0x01/0xfe/0xff, execType 0x00/0x01, unused 4 bytes, modeSelector 4 bytes, modePayload 22 bytes), supportsExecutionMode, and packed single (target, value, callData) and delegatecall (target, callData) executionCalldata. The new result proves unique decomposition, the supported first-failure trichotomy, the 52/20 parseability dichotomy and the exact cross-mode ambiguity, none of which the ERC states."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2869",
+      "relationship": "Closed unmerged ERC-7821 minimal batch executor frontier with three supported modes. Distinct standard and object: ERC-7821 batch executor mode aliases, not the ERC-7579 modular account mode word, selector/payload fields, or single versus delegatecall calldata ambiguity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2948",
+      "relationship": "Closed unmerged ERC-5792 atomic batch frontier for wallet capabilities and status codes. Distinct layer: wallet RPC batch status, not account-level ERC-7579 execute mode and executionCalldata parsing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2426",
+      "relationship": "Open ERC-4337 PackedUserOperation packing and paymaster fields. Distinct object: EntryPoint user operation packing, not the ERC-7579 execution mode word that a validator module authorizes inside the account."
+    },
+    {
+      "reference": "research/submissions/erc7739-typeddatasign-trailer-frontier.json",
+      "relationship": "Reserve ERC-7739 TypedDataSign trailer frontier for smart account signature validation. Distinct surface: signature format ambiguity at 66 bytes, not execution mode/calldata ambiguity at 52 bytes."
+    }
+  ],
+  "research_direction": "Modular PQ smart-account execution: exact ERC-7579 mode word and executionCalldata frontier for validator/executor modules.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/ERCs/blob/3f5f41b4ca4eb630eaf558960716e1604bff3de1/ERCS/erc-7579.md#specification",
+        "title": "ERC-7579: Minimal Modular Smart Accounts",
+        "authors": [
+          "zeroknots",
+          "Konrad Kopp",
+          "Taek Lee",
+          "Fil Makarov",
+          "Elim Poon",
+          "Lyu Min"
+        ],
+        "relationship": "Normative reference for the execution mode word, callType/execType values, supportsExecutionMode and packed single/delegatecall executionCalldata.",
+        "priority_evidence": "Public draft ERC defines the 1/1/4/4/22 mode layout and packed execution data encodings."
+      }
+    ],
+    "discovery_basis": "Refreshed 2026-12-16: research tree 1272 paths, no 7579 slug or credited artifact; GitHub search in pq-evm-blueprints for 7579 returns only adjacent ERC-7821/5792/7710/7715 and Gloas items, supportsExecutionMode 0, E7579 0, slug absent from research ledger. Closest work is closed unmerged ERC-7821 batch modes, closed unmerged ERC-5792 wallet batch, open ERC-4337 packed user operations and the ERC-7739 reserve, each distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/erc7579-execution-mode-calldata-frontier.json",
+    "reproduce": "Compile the artifact source (imports [EthLib.Base.ByteOrder]) with Lean 4.36.0 at --trust=0 and audit E7579.result axioms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6d5eb96f15452fA0Ca0cd86A807be63e1cb4fF52",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the ERC-7579 execution mode word decomposition, supported first-failure trichotomy, single/delegatecall executionCalldata parseability dichotomy, cross-mode ambiguity and EthLib ofBE value-word injectivity in core Lean over the pinned EthLib reader."
+  },
+  "limitations": "Models byte strings as lists of UInt8 and classifies the mode word plus packed single and delegatecall executionCalldata; batch executionCalldata abi.encode(Execution[]) parsing, module installation, hook and validator authorization logic, and account storage are outside the theorem. EthLib is pinned at 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; the artifact imports EthLib.Base.ByteOrder and reads the value word through its ofBE definition in the root statement."
+}
