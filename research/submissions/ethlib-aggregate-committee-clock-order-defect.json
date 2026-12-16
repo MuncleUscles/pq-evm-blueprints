@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib validateAggregateInCommittee committee-clock order defect: an aggregate the spec rejects is ignored, exact ignore law",
+  "research_direction": "Side-by-side reading of the aggregate gossip rule against validateAggregateInCommittee, generalizing the #2174 ignore-law method.",
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "Discovered the check-order mismatch by side-by-side reading of the phase0/Electra/Fulu/Gloas aggregate gossip rule and validateAggregateInCommittee; proved the general ignore law and the committee witness in Lean; reported the defect upstream as ethereum/EthLib issue #6374 before filing this record.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x705108e983BD4b598FF734a6CECb61500BC0E448"
+  },
+  "claim": "For EthLib at the pinned revision, a SignedAggregateAndProof that was never seen, whose aggregator was never seen, and whose voted block is known and validated is IGNORED by validateAggregateInCommittee at the clock check (future slot) before the committee-index, target-epoch, signature, and vote-outcome checks are ever reached, while the gossip validation rule REJECTS it at the committee check because the committee index is at or above the committee count per slot of the head state at the target epoch. Concretely, in two parts. First, the general law: for every preset, every Deneb-or-later fork, every config, signature checks, seen set, fork-choice store, payload statuses, signed aggregate, committee index, current time, and data root, if the data root hashes correctly, the seen bits do not cover the aggregate's bits, the aggregator has no seen aggregate for the target epoch, the voted block and its state are in the store, and the slot is in the future, then validateAggregateInCommittee returns .ok (.ignore \"aggregate slot is from a future slot\"), independent of the committee index, the target epoch, the signatures, and the vote outcome. The store is universally quantified, so no fork-choice state is constructed: the proof never reaches the committee, signature, or vote steps. Second, the committee witness: the same law with the extra hypotheses that the head state is known and the committee index is at or above the committee count per slot of that state at the target epoch. With such an index, the specification's validate_beacon_aggregate_and_proof_gossip passes the voted-block checks and fails exactly at the committee check, so the gossip rule rejects this aggregate while validateAggregateInCommittee still ignores it at the clock check. REJECT penalizes the sender; IGNORE does not, so the peer is not downscored for sending a spec-invalid aggregate.",
+  "novelty": "No existing credited or open record proves a spec mismatch for the aggregate gossip entry validateAggregateInCommittee. A GitHub search for validateAggregateInCommittee in this repository returns only PR #2105 (open, an exact classification of the entry validateAggregateAndProof: data-index gating and committee-bits delegation; it states accept holds iff the delegated committee validation accepts, and proves no spec divergence and no check-order flip) and PR #470 (closed, the PQ-fork accept/ignore characterization gossip-aggregate-pq-accept-ignored, which characterizes the function's own outcomes at PQ forks without comparing against the gossip rule). The research branch has no submission about the aggregate committee-vs-clock order. The closest sibling is the single-attestation clock-order defect (PR #2174, different gossip topic, different validator, different spec section, different witness: a future slot with an out-of-range committee index in the head state vs a future slot with committee index UINT64_MAX); fixing the single-attestation order would not fix the aggregate validator, and the aggregate flip is established against the phase0/Electra/Fulu/Gloas aggregate gossip rule, whose committee check precedes the clock checks in every fork. The general law is a new statement about the aggregate gossip entry, and the spec comparison (REJECT vs IGNORE on the same input) is new: it was reported upstream as ethereum/EthLib issue #6374 before this record was filed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/6374",
+      "relationship": "Upstream report of this defect, filed first under the report-first rule; its witness is the future-slot aggregate with an out-of-range committee index that the specification rejects and validateAggregateInCommittee ignores."
+    },
+    {
+      "reference": "EthLib/Consensus/Gossip/Attestation.lean, validateAggregateInCommittee (EthLib@7e6e4b91)",
+      "relationship": "Defines the seen-bits, seen-aggregator, voted-block, clock, target-epoch, committee-index, bits, participants, signature, and vote-outcome checks in that order; its clock check returns IGNORE before the committee-index check is reached."
+    },
+    {
+      "reference": "Phase0/Electra/Fulu/Gloas p2p-interface.md, validate_beacon_aggregate_and_proof_gossip",
+      "relationship": "The specification gossip rule: the committee-index check ([REJECT] committee index out of range, read from the head state) comes before the clock checks ([IGNORE] future slot, [IGNORE] epoch not current or previous) in every fork."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2174",
+      "relationship": "Sibling defect in the same file: the SingleAttestation clock-order flip. Different gossip topic, validator, spec section, and witness; the fix for that order would not touch validateAggregateInCommittee."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2105",
+      "relationship": "Open exact classification of the entry validateAggregateAndProof (data-index gating, committee-bits delegation). It proves no spec divergence and no check-order flip inside validateAggregateInCommittee."
+    }
+  ],
+  "limitations": "The proof establishes the EthLib side of the mismatch (the ignore law and the committee witness) and the specification side is a cited order comparison, not a formalized specification: validate_beacon_aggregate_and_proof_gossip is not a Lean definition in this repository, so the REJECT side is stated in the claim and the upstream issue, not proved. The defect is a gossip-validation strictness deviation (IGNORE vs REJECT, i.e. peer scoring), not a safety or finality issue, and it only fires for aggregates that are invalid anyway; no live-network impact is claimed. One merit risk is stated openly: the check-order flip shares its mechanism with the single-attestation clock-order defect (PR #2174), and a strict reviewer could read the aggregate version as a second slice of the same finding. The counter-argument is that it is a different gossip topic (beacon_aggregate_and_proof vs beacon_attestation subnets), a different validator with its own witness and its own spec section, and the single-attestation fix would leave the aggregate validator untouched. A second merit risk: the committee check in the spec reads the head state while EthLib reads the voted-block state, so the two checks can disagree even without the order flip; the witness pins the head-state count, which is exactly the spec's reading. The theorem is stated on validateAggregateInCommittee, not the entry validateAggregateAndProof, whose data-index and committee-bits gates the witness satisfies; those gates are REJECTs that pass under the witness assumptions.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-aggregate-committee-clock-order-defect.json",
+    "kind": "formal",
+    "reproduce": "Run `pnp check research/submissions/ethlib-aggregate-committee-clock-order-defect.json` (syntax, schema, and policy checks). The Lean source proves the general ignore law by unfolding validateAggregateInCommittee, votedBlockOutcome, and voteTimeOutcome and rewriting with the root, seen-bits, aggregator, voted-block, and future-slot steps; the committee witness is the same law with two extra hypotheses. No concrete fork-choice store is constructed."
+  },
+  "provenance": {
+    "discovery_basis": "Side-by-side reading of the phase0/Electra/Fulu/Gloas aggregate gossip rule against validateAggregateInCommittee, generalizing the ignore-law method of the ethlib-single-attestation-clock-order-defect record (PR #2174). The general law was first proved in a standalone Lean 4.36.0 mock mirroring the real definitions' control flow, then transferred to the real names. Two leads were falsified in the same session by primary sources: the pending-partial-withdrawal IGNORE in validateVoluntaryExit (the Electra gossip rule explicitly marks it [IGNORE], so EthLib matches the spec) and the data-column sidecar validators (check order matches the Fulu/Gloas rules exactly).",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "bifk595732754"
+        ],
+        "priority_evidence": "Issue filed 2026-12-15 before this record; no pq-evm-blueprints record mentions the aggregate committee-vs-clock order.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6374",
+        "relationship": "Upstream report of this defect, filed first under the report-first rule, with the concrete witness and honest scope limits.",
+        "title": "Consensus.Gossip.Attestation: validateAggregateInCommittee ignores an aggregate the spec rejects"
+      }
+    ]
+  }
+}
