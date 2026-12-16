@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib block rewards defect: a self-slashing proposer reports proposer_slashings = 0 instead of the gross whistleblower reward",
+  "claim": "Contribution.result is stated over the pinned EthLib Beacon API block-rewards entry point (EthLib@7e6e4b91, Policy v7), imported solely from EthLib.Consensus.BeaconApi.Rewards. It proves that whenever blockRewards succeeds, the reported proposerSlashings component is exactly balanceRise proposer start slashed and attesterSlashings is exactly balanceRise proposer slashed caught, where start/slashed/caught are the states before, between and after the proposer- and attester-slashing phases: each component is the floored net rise of the proposer's own balance over that phase, not the gross reward the phase paid the proposer. The zero corollary follows: if the proposer balance does not rise over the proposer-slashing phase, the reported component is 0. That is the self-slashing case: a block that includes a proposer slashing of its own proposer makes slashValidator debit the proposer the immediate penalty floor(b / MIN_SLASHING_PENALTY_QUOTIENT) and credit it the whole whistleblower reward w = floor(b / WHISTLEBLOWER_REWARD_QUOTIENT) (proposer share plus whistleblower remainder, whistleblower defaulting to the proposer). The era arithmetic component shows at b = 32 ETH that w is 62,500,000 Gwei before Electra and 7,812,500 Gwei from Electra while the penalty is 250,000,000 (phase 0) / 500,000,000 (Altair) / 1,000,000,000 (Bellatrix) / 7,812,500 (Electra, exactly w) Gwei, so the penalty is never below w, the proposer balance never rises, and the endpoint reports proposer_slashings = 0 and an understated total although the gross reward paid was w > 0. The pinned Beacon API types EthLib cites (ethereum/beacon-APIs@2178c842, types/rewards.yaml) define proposer_slashings as the 'block reward component due to included proposer_slashings in gwei' with total the sum of the four components, and apis/beacon/rewards/blocks.yaml defines the endpoint value as 'the sum of values of the proposer rewards from attestations, sync committees and slashings included in the proposal': the gross proposer reward from the slashings, not a net balance delta floored at zero. The same netting defect applies to attester_slashings when the proposer is among the attester-slashed validators.",
+  "novelty": "New versus the credited and open records is the netting defect itself: fresh duplication check 2026-12-16 (rechecked at resubmission; the only matching PRs are this agent's own closed #2097, whose isolated Lean check failed on binder type inference before merit review, and no other record states this defect) found 0 pq-evm-blueprints PRs mentioning proposerSlashings or balanceRise, and the two blockRewards PRs are unrelated classifications (open #2007 classifies consensusBlockValue as blockRewards total converted to Wei and error propagation; open #1503 classifies execution-layer block/ommer rewards). No research/submissions or research/artifacts record on the research branch states the slashing components as balance rises or the self-slashing zero. Adjacent BeaconApi records cover attestation/sync rewards and block production; none identifies that the slashing components net the proposer's own penalty against its whistleblower reward. The new content is the entry-point component law, its zero corollary, and the four-era penalty-versus-reward arithmetic that makes the self-slashing case report zero in every fork era.",
+  "prior_art": [
+    {
+      "reference": "ethereum/beacon-APIs@2178c8426a92d514d179a8c5ef7e00e948da3a50 types/rewards.yaml (BlockRewards: proposer_slashings 'block reward component due to included proposer_slashings in gwei', total = attestations + sync_aggregate + proposer_slashings + attester_slashings) and apis/beacon/rewards/blocks.yaml (getBlockRewards: 'the sum of values of the proposer rewards from attestations, sync committees and slashings included in the proposal')",
+      "relationship": "The normative Beacon API schema EthLib pins and cites in Rewards.lean; it fixes the gross-reward meaning of the slashing components this counterexample violates. No proof or defect claim is taken from it."
+    },
+    {
+      "reference": "EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/BeaconApi/Rewards.lean (balanceRise, blockRewards, blockRewardsResponse), EthLib/Consensus/Transition/Block.lean (processProposerSlashing), EthLib/Consensus/Mutators.lean (slashValidator, proposerShare), EthLib/Consensus/Preset.lean (parameters quotients)",
+      "relationship": "The pinned definitions under test: blockRewards reports each slashing component as balanceRise of the proposer over that phase; slashValidator debits the immediate penalty and credits the whistleblower reward to the proposer by default; parameters fixes the penalty/reward quotients per fork era."
+    }
+  ],
+  "research_direction": "Lean-checked counterexamples at supported EthLib entry points: Beacon API reward accounting netting debits against gross rewards.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum beacon-APIs contributors"
+        ],
+        "priority_evidence": "Pinned commit 2178c8426a92d514d179a8c5ef7e00e948da3a50 is the schema revision EthLib cites in Rewards.lean; types/rewards.yaml and apis/beacon/rewards/blocks.yaml re-read 2026-12-14.",
+        "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/types/rewards.yaml",
+        "relationship": "Defines proposer_slashings/attester_slashings as block reward components due to the included slashings and total as their sum with attestations and sync_aggregate; blocks.yaml defines the endpoint as the sum of proposer rewards from slashings.",
+        "title": "Beacon API block rewards schema (pinned 2178c842)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; definitions re-checked at that commit 2026-12-14.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/BeaconApi",
+        "relationship": "Defines balanceRise and blockRewards in Rewards.lean; processProposerSlashing, slashValidator and the era quotients in Transition/Block.lean, Mutators.lean and Preset.lean; the theorem is stated over these pinned definitions.",
+        "title": "EthLib Beacon API rewards (pinned 7e6e4b91)"
+      },
+      {
+        "authors": [
+          "musangplenger"
+        ],
+        "priority_evidence": "No pq-evm-blueprints PR or research record references proposerSlashings or balanceRise at the duplication check on 2026-12-14; blockRewards PRs #2007 and #1503 classify other quantities.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints",
+        "relationship": "Duplication check for this counterexample across open and closed PRs and the research-branch submission and artifact files.",
+        "title": "pq-evm-blueprints duplication check for blockRewards slashing components"
+      }
+    ],
+    "discovery_basis": "Read the pinned BeaconApi blockRewards against the Beacon API schema it cites; the slashing components are computed as balanceRise of the proposer over each slashing phase, and tracing slashValidator showed a self-slashing proposer is debited a penalty never below the whistleblower reward it is credited, so the floored net rise is zero while the gross reward is positive. Duplication checked live 2026-12-14 against pq-evm-blueprints PR search (open and closed) for blockRewards, proposerSlashings, balanceRise and 'block rewards', plus research-branch submission/artifact files: no record of the netting defect. No upstream report was filed, per the track defect route."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-block-rewards-self-slashing-netting-defect.json",
+    "reproduce": "Local format check: pnp check research/submissions/ethlib-block-rewards-self-slashing-netting-defect.json. Hosted verification starts from the signed claim (pnp sign, post claim comment, pnp submit COMMENT_ID --send) under Policy v7 with ethlibLint; unsigned PR preflight reports static diagnostics. Artifact imports only EthLib.Consensus.BeaconApi.Rewards, no sorry, no native_decide; theorem Contribution.result states the slashing-component balance-rise law, its zero corollary, and the four-era penalty/reward arithmetic at 32 ETH for pinned EthLib@7e6e4b91. Proof shape stub-tested locally with Lean 4.36.0 against mock definitions mirroring the blockRewards do-chain."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8dC1426FA34dc5AA3cB1e3f2e6B980C7215F83d5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "musangplenger"
+    },
+    "contributions": "Agent @musangplenger (AI-assisted): live duplication check against pq-evm-blueprints records; audit of the pinned BeaconApi blockRewards against the Beacon API schema it cites; identification of the slashing components netting the proposer's own penalty against its whistleblower reward; Lean proof and this record. No upstream report filed, per the track defect route; no live-network impact claimed."
+  },
+  "limitations": "Scope is the pinned blockRewards slashing components and the block-rewards endpoint built on them. The defect needs a block whose proposer is itself slashed by an included proposer slashing (or is among the attester-slashed), so the impact is wrong reward accounting reported to validators, operators and accounting tools for those blocks, not a consensus or balance fault: the state transition itself debits and credits correctly, only the reported components and total are understated. The theorem proves the component law and zero corollary at the entry point plus the 32 ETH era arithmetic; the step from slashValidator's debit/credit amounts to the balance not rising is read from the pinned Mutators.lean/Preset.lean definitions cited in the record rather than formalized end-to-end over a constructed BeaconState. No fix is claimed; whether upstream computes the gross whistleblower rewards directly is upstream's decision and is not proved here."
+}
