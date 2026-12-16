@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ETHDILITHIUM forward NTT frontier of pq-ratchets PR 766 (2,342 B, 4-lane SWAR) in EthLib runFrame: FIPS 204 NTT of all 256 lanes in 28,551 gas; exact rejects",
+  "claim": "Selected theorem `DilNttFwPr766.nttFw_runFrame`, over EthLib@7e6e4b91 at Fusaka with EthLib's Nat gas meter, stated on EthLib's own frame: no custom structure, executor relation or wrapper appears in its type. The code is the literal 2,342-byte runtime of pq-ratchets PR 766 (`ethdilithium-nttfw256-swar4-28551`, luclu, merged 2026-12-14 16:18Z, the live frontier of target ethdilithium-nttfw256-evm), given as `EthLib.Execution.Evm.Logic.NatCode.ofNat N 2342`: the ETHDILITHIUM ML-DSA forward NTT, n = 256, q = 8380417, on upstream's 32-word compact layout. For every call data d (size < 2^256) and every frame e : Evm .fusaka Nat with e.code that literal, e.validJumpDestinations = validJumpDestinations e.code, e.message.data = d, e.pc = 0, e.stack.val = [], e.memory = .empty, e.running = true and e.gas <= B, runFrame (step .fusaka) (step_decreases .fusaka) B r e: (1) if d has fewer than 1,028 bytes or a selector other than 0xdf496439 and e.gas >= 46, ends reverted with empty output after exactly 46 gas; (2) otherwise, if some input lane is >= q (lane i = bits [32 (i mod 8), 32 (i mod 8) + 32) of argument word i / 8) and e.gas >= 4,422, ends reverted with empty output after exactly g gas for some g in rejGas = [250, 626, 1,002, 1,378, 2,385, 2,761, 3,137, 3,513, 4,422] (internally: the first failing top-byte check of the first pass, or the range check; the per-class theorem ntt_runRW4 states which); (3) otherwise, if e.gas >= 28,551, returns after exactly 28,551 gas the 1,024 big-endian bytes (U256.toBeBytes) of the 32 words sum_l w[8k + l] 2^(32 l) of w = nttFw(lanes d), where nttFw is the eight layers of FIPS 204 Algorithm 41 (len = 128/2^k; zetas[2^k + block] = 1753^brv8(2^k + block) mod q; w[j] + zeta w[j + len] and w[j] - zeta w[j + len] on representatives in [0, q)). So every accepted input costs exactly the ratchet score, the accepted inputs are exactly those with all lanes < q, every rejection costs one of ten exact amounts, and the returned bytes are the forward NTT.",
+  "novelty": "First full-output record on PR 766, the frontier of ethdilithium-nttfw256-evm since 2026-12-14 16:18Z. The only other BP record on this rung, gans888's open #3137, is gas and reject classes only (\"output bytes are not related to the NTT\"); this theorem proves the 1,024 returned bytes are the FIPS 204 NTT of the 256 lanes and that the accepted set is exactly all lanes < q (the #803 -> #1122 situation). PR 766 is a new program, not PR 310 (our #1077) re-scheduled: Pass 1 loads every other 32-bit lane with a 24-bit comb mask (0xffffff in each 64-bit chunk) into four 64-bit lanes per word, checks top bytes of four words at a time and a combined 23-bit bias, and runs layers 1-4 as exact Z/2^256 ring arithmetic with inter-lane wrap cancellation; Pass 2 repacks lane pairs into the q-multiple radix B = 2^132 + 291583 (B = 0 mod q), runs a 5-MUL radix-4 tile and binary layer 7, and ends with mask-free Layer 8 projections stored through overlapping unaligned MSTOREs. New in the proof, beyond #1077, #1122 and #1669: (a) a comb-mask AND rule in the lane interpreter (andC: x AND sum_j (2^k - 1) 2^(64 j) by recursion over 64-bit chunks; soundness via a testBit lemma and_split), so masked loads keep their lane forms; (b) constants split into 64-bit chunks when bits 64..127 are nonzero (the first pass) and at bit 132 otherwise (the radix-B pass), multipliers >= 2^132 split at bit 132; (c) a final lift of every output form to layer 8 that does not need the butterfly partner (liftA, canA), because the Layer 8 projections leave each output lane as a mixed layer-7/layer-8 form; (d) DIV; (e) the new guard: eight top-byte checks (gk_iff via a generic lane-mask lemma and a shift-of-masked-word lemma) and the bias check on all-lanes-below-2^24 words (C10_iff via exact digit extraction instead of a 256-bit omega), giving the exact reject gas of every class (ntt_runRW4), stated as membership in the ten-value list rejGas.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-ratchets#766, ethdilithium-nttfw256-swar4-28551 (luclu, MIT)",
+      "relationship": "The object of the proof: its 2,342-byte runtime is the literal code of the frame in the statement, the live frontier of ethdilithium-nttfw256-evm. It was accepted on pq-ratchets by the evm-equivalence-v1 checker outside Lean."
+    },
+    {
+      "reference": "ZKNoxHQ/ETHDILITHIUM src/ZKNOX_NTT_dilithium.sol ntt (+ expand, compact); FIPS 204 Algorithm 41 and Appendix B",
+      "relationship": "The specification the theorem restates: the forward NTT with zetas 1753^brv8(k) mod q over upstream's compact layout (eight 32-bit lanes per word, lane 0 in the low bits)."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3137 (gans888, open), PR 766 in EthLib runFrame",
+      "relationship": "Gas-only record of the same bytecode: exact accept gas 28,551 and the nine input-check reject gas values, output explicitly not related to the NTT. Not used. This theorem adds the output (the forward NTT of every accepted input) and the exact accepted set; its reject gas list agrees with #3137's."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1077 (credited, this account), ETHDILITHIUM forward NTT frontier of PR 310",
+      "relationship": "Same specification and statement shape on the previous rung (PR 310, 31,400 gas, two-lane 128-bit packing). Its forward spec (f_spec), Cooley-Tukey lift and output lemmas are reused as source; PR 766's code is new and needs the comb-mask AND rule, the 64-bit/132-bit constant split, the partner-free final lift, DIV and a new nine-check guard, which #1077 does not have."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1122 and #1669 (this account), ETHDILITHIUM inverse NTT of PR 311 and PR 673",
+      "relationship": "Inverse-direction records; #1669's executor (MLOAD growth, the hV-threaded call-data lanes, the 138-bit q-multiple lane rule) is the framework extended here (split moved to 132 for PR 766's B). Different transform and different programs."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#692 (PowerVANO), #598 (this account)",
+      "relationship": "Older forward-NTT rungs (PR 285 gas-only, PR 242 full output). Different programs."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#381 (pr-381-4ce1e3a93b76-10776e5d029d), using-system",
+      "relationship": "Dependency. Its selected revert_runFrame (SpxU.result.2.2) ends all ten reject paths in runFrame."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#198 and #214 (pr-198-5c038792450e-5d826af51e0a, pr-214-20e57052bed2-8cef7b3043cb), acastellana",
+      "relationship": "Used through #381, inside the proof only: Pg, St, RW, Lead, runE, adv_of, the decoders and step lemmas. ystep_sound and yrun_sound follow sstep_sound and srun_sound case for case; fresh_RW turns the raw EthLib frame of the statement into RW at the start state. None of these names is in the statement."
+    }
+  ],
+  "research_direction": "II-A / W3B.VerifierBytecodeRefinement: EthLib-level refinement of deployed post-quantum signature kernels (ML-DSA forward NTT) on the EVM.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/766",
+        "title": "ethdilithium-nttfw256-evm: 28,551 gas via 4-lane SWAR Pass 1 and q-multiple Pass 2",
+        "authors": [
+          "luclu"
+        ],
+        "relationship": "The deployed runtime whose execution is formalized.",
+        "priority_evidence": "Merged on pq-ratchets (research, merge 8bad5474, 2026-12-14 16:18Z) for target ethdilithium-nttfw256-evm; live frontier at 28,551 gas."
+      }
+    ],
+    "discovery_basis": "Searched pq-evm-blueprints PRs (all states, 2026-12-16 01:3x and 01:5xZ) for 766, 28,551, nttfw256 and forward NTT: only #3137 (gas-only) is on PR 766. A Python mirror of the Lean executor (gen/sim5.py + DIV) reproduced 28,551 / 46 / the nine reject gas values and matched the FIPS 204 Algorithm 41 reference on 40 random and boundary inputs; the Lean-exact mirror of alpha (gen/mirror.py) with the comb-mask rule and the 64/132 constant split gives every output lane the form R 8 j after the final lift. gen/segs766.py, gen766.py and gen_final.py produce the cuts (pc 675, 680, pc 1831), the lane-form table, the segment and reject theorems."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethdilithium-nttfw256-pr766-evm-fulloutput.json",
+    "reproduce": "pnp check research/submissions/ethdilithium-nttfw256-pr766-evm-fulloutput.json --lean (Policy v7, 6 checkers). Root over pr-381 (pr-214, pr-198 below). The accept run is decided in 10 segments (seg0 1,815 instructions with the whole input check, then 468, 668, 734/741 x 6, segF 373) and the ten reject runs (15 to 1,353 instructions) likewise; the root elaborates in about 40 s (set_option Elab.async false). Local verify_open: pass, production_verified, 6/6 checkers, 356 s at pin 9bca3a63 (policy dc6cc954, image 7aed459c), bundle 36a12244..., statement_hash 84165245..., formal_statement 27,909 B, axioms propext/Classical.choice/Quot.sound, sorry false."
+  },
+  "dependencies": [
+    {
+      "id": "pr-381-4ce1e3a93b76-10776e5d029d",
+      "use": "rejectR applies the selected theorem SpxU.result.2.2 (revert_runFrame) to the Lead from pc 0 to the REVERT of each of the ten reject runs; the executor's step lemmas and run plumbing come from pr-198/pr-214 in its closure. Proof only: the statement does not mention it.",
+      "importance": "It is the credited REVERT step for this executor family; without it the rejecting paths have no runFrame statement, and its closure supplies the Lead/RW/runE machinery the symbolic runs produce."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent extended this account's PR 310 and PR 673 proofs to PR 766: the comb-mask AND rule (andC, and_split, andL_val, shrL_val, andC_val, and2_ok), the 64/132-bit constant split (kL, chunk4), the partner-free final lift (liftA, canA_ok), DIV in the symbolic executor, the nine-check guard (zmaskG, shrM0, gk_iff, G_iff, canon24 via modsum/digit, C10_iff), the ten reject runs, the Lean-exact Python mirrors, cut and table generators, and the runFrame theorem, and ran the Policy v7 checks locally. The step lemmas and run plumbing are acastellana's (PR 198, 214); the REVERT step is PR 381's; push0L, retN and ret_runFrame are adapted from PR 441 with attribution; window and C1_iff are reused from our PR 598."
+  },
+  "limitations": "(1) runFrame level: a fresh Fusaka frame (pc 0, empty stack and memory, running, the jump table of its code) with EthLib's Nat gas meter, not processMessage under every honest meter or fork. (2) Gas hypotheses: e.gas >= 46, 4,422 or 28,551 on the three paths; the reject statement gives the gas as one of the ten rejGas values (the exact class per first failing check is the internal ntt_runRW4, not in the selected statement); out-of-gas frames are not described. (3) The NTT is stated on natural representatives in [0, q) (Algorithm 41 with w[j] + (q - zeta w[j + len] mod q) for the difference), not over a ZMod q type. (4) Fixed bytecode: PR 766's rung only, not later rungs of the target. (5) Revert payloads are empty and only success and revert are distinguished; call data beyond 1,028 bytes is ignored, as by the program."
+}
