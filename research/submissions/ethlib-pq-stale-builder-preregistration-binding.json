@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ builder-deposit defect: processBuilderDepositRequest enforces an expired builder preregistration (EthLib@7e6e4b91)",
+  "claim": "Over pinned EthLib@7e6e4b91 at fork PQ, processBuilderDepositRequest (the handler that processParentRequests runs for each builder deposit request of the parent payload) discards a builder-prefix deposit whose withdrawal credentials differ from the first stored builder preregistration of its key, without reading the record's expiry: useBuilderPreregistration never mentions expiryEpoch. A record whose expiryEpoch is at or below the epoch of the latest payload bid is expired by EthLib's own rule (processPreregistrationExpiry drops it; the field doc says expiryEpoch is 'the first epoch at which the record no longer holds'), but it stays stored until the next epoch sweep, and during that window it still voids builder deposits. Closed instance (minimal preset, checked in Lean): a PQ state at slot 18 whose latest bid is at slot 17 (epoch 2), holding one builder preregistration for key K with expiryEpoch 2 and builder-prefix credentials C, and no builder; a builder deposit for K (16 zero bytes ++ K) with builder-prefix credentials C' != C. EthLib returns the state unchanged (the deposit is dropped and no builder is registered), while the same handler on the state with the expired record removed registers exactly one builder with C' execution address and the deposited balance. The PQ draft that adds the builder registry beside the validator one states: 'Validators and builders preregister separately... While the binding is active, a deposit of the same kind for the key is discarded unless it matches the binding.' EIP-8205, which EthLib cites as the source of its PQ preregistrations, states the same active-only rule: 'Only an active binding is enforced; an expired record is ignored', with the sweep 'garbage collection only'. The builder code contradicts both.",
+  "novelty": "Complete PR title scans of pq-evm-blueprints (2,949 PRs) and verified-ethereum (2,530 PRs) plus research-branch slug scans on 2026-12-14 found no claim of the builder analog. Open #2788 claims the validator analog (processDepositRequest / usePreregistration) and lists re-registration refusal and limit counting as consequences that are not separate claims; its body and comments never mention the builder registry, builder deposits, or useBuilderPreregistration. This is a distinct entry point (processBuilderDepositRequest, EIP-8282 builder deposits), a distinct record type and registry (BuilderPreregistration, no VRF root, builder-prefix credential gate first), and a distinct outcome (a builder registration/top-up is voided, not a pending validator deposit): neither #2788's statement nor its proof implies this one, and the fix is a separate activity check in useBuilderPreregistration. Credited #1270/#343/#613 and open #2864/#726 are positive normal forms of builder deposits and preregistration admission/consumption; none makes a specification claim or treats expiry at builder-deposit time. Objective clause (5) defect: Lean-checked counterexample at a supported entry point with cited clauses.",
+  "prior_art": [
+    {
+      "reference": "ethereum/consensus-specs PQ draft at 67c1688e9059e6a84d8217990b3fc06bb4a766a7, specs/_features/pq/beacon-chain.md",
+      "relationship": "Normative prose for the builder extension: 'Validators and builders preregister separately, each with a request type of its own... While the binding is active, a deposit of the same kind for the key is discarded unless it matches the binding.' Disclosure: its process_builder_deposit_request code has the same omission as EthLib (no activity check), so the fix belongs in both."
+    },
+    {
+      "reference": "EIP-8205 at 26eb9245919439fad389fc6802a34f9589aa1929, Consensus layer, process_deposit_request and is_active_preregistration",
+      "relationship": "Active-only principle EthLib cites for its PQ preregistrations: '# Only an active binding is enforced; an expired record is ignored', guarded by is_active_preregistration; process_preregistration_expiry is 'garbage collection only'. Honest scope note: EIP-8205 itself scopes preregistration to validator deposits; the builder registry is the PQ draft's extension, governed by the same active-binding prose above."
+    },
+    {
+      "reference": "pq-evm-blueprints #2788 (open)",
+      "relationship": "Validator analog: processDepositRequest enforces an expired validator preregistration. Distinct entry point, record type, registry and outcome here; #2788 does not mention the builder registry and its listed non-separate consequences are validator re-registration refusal and limit counting, not builder deposits."
+    },
+    {
+      "reference": "pq-evm-blueprints #1270, #343, #613 (credited); #2864, #726 (open)",
+      "relationship": "Positive normal forms of builder-deposit and preregistration admission/consumption/expiry transitions. None identifies the missing activity check at builder-deposit time as a disagreement with the specification or gives this counterexample."
+    }
+  ],
+  "research_direction": "EthLib/spec conformance of the PQ fork (EIP-8530 with EIP-8205 preregistrations): defect at a supported consensus entry point, objective clause (5).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared EthLib@7e6e4b91 PQ builder-preregistration code (useBuilderPreregistration, processBuilderDepositRequest, processBuilderPreregistrationRequest, processPreregistrationExpiry) line by line with EIP-8205 at 26eb924 and the consensus-specs PQ draft at 67c1688e. Complete PR title scans (all states) of pq-evm-blueprints and verified-ethereum plus research slug scans, 2026-12-14; read #2788 body/comments and the closest normal-form PRs. Checked upstream EthLib pq branch (56d1fe31, 820 commits ahead of the pin): useBuilderPreregistration is unchanged, so not fixed upstream. Built the closed minimal instance and compiled it locally against the pinned EthLib with Lean 4.36.0 (lake env lean, 7.5 s, axioms propext, Classical.choice, Quot.sound, no sorry)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-stale-builder-preregistration-binding.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-pq-stale-builder-preregistration-binding.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfc4d9326c3bcc69985c438cce3c14656fcf7114a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the mismatch by comparing EthLib's builder preregistration code with the PQ draft and EIP-8205, built the closed minimal instance and wrote the Lean proof, with automated tooling assistance."
+  },
+  "limitations": "The closed instance is a constructed PQ state on the minimal preset, not one reached by replaying blocks; reachability is argued from the transition order: the epoch sweep keeps a record whose expiryEpoch is the new epoch (it is evaluated against the last bid of the previous epoch), and once a block of that epoch records its bid, the record is expired by EthLib's own rule but still stored until the next sweep. The window is at most one epoch per record. The theorem proves EthLib's behaviour and that the expired record is the one the sweep removes; the specified outcome is represented by running the same EthLib handler with the expired record removed, which is what 'while the binding is active' / 'an expired record is ignored' prescribes for a key with no other record. EIP-8205 alone scopes preregistration to validators; the builder binding comes from the PQ draft extension, whose code shares the omission. The PQ fork is a draft; nothing deployed is affected. Local verification is native lake env lean against the pinned EthLib, not the hosted six-checker run."
+}
