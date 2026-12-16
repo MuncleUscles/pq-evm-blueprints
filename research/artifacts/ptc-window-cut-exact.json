@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.PayloadTimeliness"
+  ],
+  "source": "open EthLib.Consensus\n\ntheorem result {preset : Preset} {fork post : EthLib.Base.Fork}\n    (window : PayloadTimelinessCommitteeWindow preset fork) :\n    (cutPtcWindow post window =\n        .error (.count (ptcSize preset post).toNat (ptcSize preset fork).toNat) ↔\n      (ptcSize preset fork).toNat < (ptcSize preset post).toNat) ∧\n    ((∃ w, cutPtcWindow post window = .ok w) ↔\n      (ptcSize preset post).toNat ≤ (ptcSize preset fork).toNat) ∧\n    (∀ w, cutPtcWindow post window = .ok w →\n      w.elements.toList.map Vector.toList =\n        window.elements.toList.map\n          (fun c => c.toList.take (ptcSize preset post).toNat)) := by\n  unfold cutPtcWindow\n  by_cases h : (ptcSize preset post).toNat ≤ (ptcSize preset fork).toNat\n  · rw [dite_eq_left h]\n    refine ⟨?_, ⟨fun _ => h, fun _ => ⟨_, rfl⟩⟩, ?_⟩\n    · constructor\n      · intro he; cases he\n      · intro hlt; omega\n    · intro w hw\n      injection hw with hw\n      subst hw\n      simp only [EthLib.Serialization.Ssz.RootedVector.ofVector]\n      rw [Vector.toList_map, List.map_map]\n      apply List.map_congr_left\n      intro c _\n      unfold cutPtc\n      dsimp only [Function.comp_apply]\n      rw [Vector.toList_cast, Vector.toList_take]\n  · rw [dite_eq_right h]\n    refine ⟨⟨fun _ => Nat.lt_of_not_le h, fun _ => rfl⟩, ?_, ?_⟩\n    · constructor\n      · rintro ⟨w, hw⟩; cases hw\n      · intro hle; exact absurd hle h\n    · intro w hw; cases hw\n",
+  "theorem": "result",
+  "dependencies": []
+}
