@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib beacon-block gossip reads proposer from head state while expected proposer reads parent state: honest proposer rejected",
+  "claim": "Spotlight bug-hunt generalization of ethereum/EthLib#6386. At pinned EthLib@7e6e4b91, pre-Gloas validateBeaconBlock (EthLib.Consensus.Gossip.Block, the supported beacon_block topic entry) looks up the block proposer in the head state's validator registry, while expectedProposer and the block transition read the parent state. Contribution.result proves: for an unseen, non-future, post-finalized block with known parent, parent state and head state, if expectedProposer config checks parentState slot = .ok proposerIndex but the head registry has no validator at that index, then validateBeaconBlock = .ok (.reject \"proposer index out of range\") while expectedProposer still returns that proposer. On a sibling head branch with a smaller registry (validator deposited or activated only on the parent branch), the honest proposer's block is gossip-rejected and its sender penalized, although the parent branch expects exactly that proposer. Honest disclosure: the p2p proposer-index clause itself also reads the head state; the defect is the internal inconsistency with the expected-proposer clause and block transition reading the parent state, isomorphic to #6386 where the gossip text read head state while fork choice read the voted block's state.",
+  "novelty": "Searched 2026-12-18: local novelty index (5925 entries) proposer head / sidecar proposer / beacon block gossip / validateBeaconBlock / headState all 0 hits; GitHub pq-evm-blueprints search \"proposer index out of range\" only proposer-slashing PRs, expectedProposer head 0 hits. ethereum/EthLib open PRs (14) contain no gossip-block head-state fix; merged #6386 fixed payload-attestation gossip only. No credited slug or open PR states the head-vs-parent proposer registry divergence witness for validateBeaconBlock.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6386",
+      "relationship": "Exemplar: payload-attestation gossip checked the voted block's state instead of head state. This artifact generalizes the same head-vs-parent divergence to beacon-block gossip proposer lookup, a different entry and registry."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2639",
+      "relationship": "Open pre-Gloas block gossip sub-gates census: enumerates gate outcomes. This artifact is not a census; it proves the head/parent registry divergence defect witness with expectedProposer agreement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1432",
+      "relationship": "Open Gloas payload-attestation gossip first-failure taxonomy, different topic and entry; no beacon-block proposer registry statement."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Gossip/Block.lean validateBeaconBlock",
+      "relationship": "Pinned definition under audit; upstream handler classification theorems give conditional gate reasons but no head/parent divergence existence witness."
+    }
+  ],
+  "research_direction": "EthLib exemplar bug-hunt spotlight: stateful consensus gossip head-vs-parent state divergence",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Changelog 2026-12-17 spotlight directed generalizing EthLib#6386 mismatch pattern to sibling gossip entries. Read pinned validateBeaconBlock, expectedProposer and block transition proposer lookup; found head-state registry read versus parent-state expectation; formalized minimal witness and verified locally."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-beacon-block-gossip-head-parent-proposer-defect.json",
+    "reproduce": "Assemble import Init plus EthLib.Consensus.Gossip.Block import plus artifact source; run Lean 4.36.0 lean --trust=0; check axioms are propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3E42F3e39e73766D716687257B9dED93774649b7",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the head-vs-parent proposer divergence, formalized and proved the witness theorem, ran novelty checks."
+  },
+  "limitations": "Pre-Gloas validateBeaconBlock only; Gloas and sidecar variants share the pattern but are not claimed here. The p2p proposer-index clause also reads head state, so this is an internal inconsistency defect, not a claim that the p2p text reads parent state."
+}
