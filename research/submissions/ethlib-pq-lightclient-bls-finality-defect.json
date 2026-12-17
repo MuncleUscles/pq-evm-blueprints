@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ light-client defect: BLS sync-committee update signed at PQ_FORK_EPOCH still validates and advances the finalized header, against EIP-8530",
+  "claim": "Over pinned EthLib@102cfcdc, the light-client sync entry points validateLightClientUpdate, applyLightClientUpdate and processLightClientUpdate (EthLib/Consensus/LightClient/Sync.lean) gate the fork only with LightClientError.requireFork (.altair <= fork); none tests fork < .pq or reads config.PQ_FORK_EPOCH. That upper gate exists elsewhere in the same pin: full-node production (LightClient/FullNode.lean) requires LightClientError.beforePq, and ReqResp/Messages.lean drops the four light-client protocols at PQ (removedAt? = some .pq, versions only for .altair <= fork < .pq) because EIP-8530 removes the sync committees. Contribution.result proves, for every preset, configuration and signature checks, at fork .pq with PQ_FORK_EPOCH <= epoch(signatureSlot): (1) if the concrete checks validateLightClientUpdate itself reads all pass -- participants >= MIN_SYNC_COMMITTEE_PARTICIPANTS, attested header valid, current >= signature > attested >= finalized slot order, signature-period condition for known/unknown next committee (including the period-overflow check), relevance, validateFinality ok, next-committee conditions, signing root computable and fastAggregateVerify = true on the BLS aggregate -- then validateLightClientUpdate = .ok (); (2) with in addition 3*participants >= 2*SYNC_COMMITTEE_SIZE and a finalized slot newer than the store's, processLightClientUpdate succeeds and the resulting store's finalizedHeader is the update's finalizedHeader with bestValidUpdate = none. A BLS sync-committee signature from an epoch at which no sync committee exists any more therefore still finalizes a header for a PQ light client.",
+  "novelty": "New versus credited and open records is the missing PQ upper gate on the sync entry points and its finality consequence. Duplication check 2026-12-18: no open pq-evm-blueprints PR mentions validateLightClientUpdate, and open light-client PRs cover other ground -- #1879 exact validation error precedence (gate order, not the PQ-epoch BLS finality defect), #2019 full-node bootstrap/update production (which has the beforePq gate), #3544/#3526 signer thresholds and safety threshold. Credited gossip-lightclient-validation-exact-classification classifies gossip forwarding, lightclient-sync-committee-branch-exact-classification the next-committee branch check, and ethlib-sync-committee-updates-collapse epoch processing; none states that validation/processing accept a PQ-epoch BLS update. The credited ethlib-pq-pre-fork-slashing-defect is the same defect class at the PQ boundary (missing fork-epoch gate against EIP-8530) for slashing, not light-client finality.",
+  "prior_art": [
+    {
+      "reference": "EIP-8530, Removed Features (sync committees removed at PQ)",
+      "relationship": "Normative source: from PQ there is no sync committee, so no BLS sync-committee signature can finalize a header."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited ethlib-pq-pre-fork-slashing-defect",
+      "relationship": "Same missing PQ fork-epoch gate defect class for proposer/attester slashing; does not cover light-client sync validation or finality."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1879, exact light client sync validation error precedence",
+      "relationship": "Classifies validateLightClientUpdate gate order and error codes; does not state the PQ-epoch acceptance/finality defect against EIP-8530."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited gossip-lightclient-validation-exact-classification and lightclient-sync-committee-branch-exact-classification",
+      "relationship": "Adjacent classifications of gossip forwarding and the next-committee branch check; neither states PQ validation acceptance or finalized-header advancement."
+    }
+  ],
+  "research_direction": "EthLib light-client sync at PQ: missing fork < .pq gate lets BLS sync-committee finality run after EIP-8530 removes sync committees",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib light-client sync validation and processing definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines requireFork, validateLightClientUpdate, applyLightClientUpdate and processLightClientUpdate at the pinned revision; the defect is in these definitions.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy; duplication check 2026-12-18 found no open PR mentioning validateLightClientUpdate and no credited record stating this defect."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ReqResp/Messages.lean",
+        "title": "EthLib ReqResp protocol list at PQ",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Drops the four light-client protocols at PQ because EIP-8530 removes the sync committees; with FullNode beforePq it shows the intended upper gate the sync entry points lack.",
+        "priority_evidence": "Same pinned revision; removedAt? = some .pq for the light-client protocols."
+      }
+    ],
+    "discovery_basis": "Audited the PQ fork boundary of the pinned EthLib light client against EIP-8530: full-node production and ReqResp refuse PQ, but the sync validation/processing entry points gate only .altair <= fork. Anti-duplicate search 2026-12-18 across open pq-evm-blueprints PRs and credited research submissions found no equivalent result."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-lightclient-bls-finality-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Local: compiled clean with -DwarningAsError=true against EthLib@102cfcdc module EthLib.Consensus.LightClient.Sync; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x40d5957EfB3bC183a9789a4A73002eF98acc3753",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: EthLib PQ-boundary defect audit, duplication check against credited/open records, proof derivation and local compile verification."
+  },
+  "limitations": "Scope is the pinned validateLightClientUpdate/processLightClientUpdate definitions at fork .pq. Hypotheses are exactly the check-level conditions those functions read (including a passing fastAggregateVerify); the bundle does not construct a concrete chain, committee keys or signature through the PQ upgrade, and does not claim an honest PQ node produces such an update -- full-node production and the ReqResp protocols already refuse PQ, which is the inconsistency the sync entry points miss."
+}
