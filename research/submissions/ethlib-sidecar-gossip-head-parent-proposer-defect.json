@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib sidecar gossip reads proposer from head state while expected proposer reads parent state: honest proposer rejected",
+  "claim": "Spotlight bug-hunt generalization of ethereum/EthLib#6386 to sidecar gossip. At pinned EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, the Fulu data-column sidecar entry validateDataColumnSidecar and the shared signed-header gate validateSidecarHeader (also used by the blob-sidecar and partial-column entries) look the header proposer up in the head state's validator registry, while the expected-proposer check in the same gate compares the index with expectedProposer of the parent state, the state the block builds on. Contribution.result proves: for an unseen, correctly shaped, correctly subnetted pre-Gloas data-column sidecar with known parent block and parent state, not from a future slot and after the finalized slot, if expectedProposer config checks parentState slot = .ok proposerIndex but the head registry has no validator at that index, then validateDataColumnSidecar = .ok (.reject \"proposer index out of range\") and expectedProposer still returns that proposer; the rejection happens in the shared header gate before any data-proof callback runs, so the same lookup governs the blob-sidecar and partial-column entries that share the gate. On a sibling head branch with a smaller registry (validator deposited or activated only on the parent branch), the honest proposer's sidecar is gossip-rejected and its sender penalized before the data proofs or expected-proposer check can run, although the parent branch expects exactly that proposer. This is the sidecar instance of the head-versus-parent divergence #6386 fixed for payload-attestation gossip, where gossip read the head state while fork choice read the voted block's state.",
+  "novelty": "Searched 2026-12-18: merged research submissions (661 listed) sidecar/gossip/proposer/head slugs are gate-order classifications, subnet routing, clock, seen-spec and DA taxonomy, none stating a head-versus-parent proposer registry divergence; GitHub pq-evm-blueprints search validateBlobSidecar proposer, blob sidecar proposer index out of range, sidecar expectedProposer, data column sidecar head state proposer returns only the gate-order classifications #2098/#2385 (which explicitly do not claim validateSidecarHeader internals) and dispatch #2920; ethereum/EthLib open PRs (12: #6594/#6593/#6592/#6591/#6590/#6589/#6588/#6559/#6435/#6412/#6411/#6410) contain no sidecar gossip head-state fix, and search sidecar headState proposer / validateSidecarHeader returns only merged proof #1574. The nearest sibling, open pq-evm-blueprints#3664, is the beacon-block topic validateBeaconBlock; this artifact is the distinct sidecar topics (data-column entry plus the shared blob/partial header gate) with a different entry, message type and data-proof precedence. No credited slug or open PR states this witness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6386",
+      "relationship": "Exemplar: payload-attestation gossip read the head state while fork choice read the voted block's state; fixed upstream after the pin for that topic only. This artifact generalizes the same head-versus-parent divergence to sidecar gossip."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3664",
+      "relationship": "Open sibling witness for the beacon-block topic validateBeaconBlock. Different entry and message: this artifact proves the data-column sidecar entry, whose shared header gate also serves blob and partial column sidecars, including rejection before any data-proof callback."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2098",
+      "relationship": "Merged exact gate-order classification of data-column sidecar validation; it stops at validateSidecarHeader as a black box and makes no claim about its head-state proposer lookup or the expected-proposer divergence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2385",
+      "relationship": "Merged exact classification of partial data-column sidecar stages; likewise treats validateSidecarHeader as a black box, with no head-versus-parent registry statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1432",
+      "relationship": "Open payload-attestation gossip first-failure taxonomy, a different topic whose head-state read was the #6386 exemplar; no sidecar statement."
+    }
+  ],
+  "research_direction": "EthLib consensus gossip validation: head-versus-parent state divergence in sidecar proposer lookup.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Sidecar.lean",
+        "title": "EthLib Consensus.Gossip.Sidecar validateSidecarHeader and validateDataColumnSidecar",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned module imported by the bundle; validateSidecarHeader reads store.headState for the proposer registry and expectedProposer of the parent state for the expected proposer, in that order.",
+        "priority_evidence": "2026-12-18 search: no credited slug or open PR states the sidecar head-versus-parent proposer witness; nearest are #3664 (block topic) and #2098/#2385 (gate order, header gate as black box)."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7594#p2p-interface",
+        "title": "EIP-7594 PeerDAS p2p interface",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative data-column sidecar gossip validation: the sidecar header proposer must be the expected proposer for the slot on the parent branch; a sidecar from that proposer must not be rejected for a registry the parent branch does not use.",
+        "priority_evidence": "Standard rule; no priority claim is made for it."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog EthLib exemplar bug-hunt spotlight: generalized #6386 across Consensus/Gossip headState reads (Attestation already branch-correct at the pin; Operations and SyncCommittee messages carry no parent root and read the head state by design; Payload attestation is the fixed exemplar; Block is open #3664; Sidecar header gate was the remaining parent-rooted entry). Dedup by declaration name and statement over merged research slugs and GitHub open/closed PR search, plus ethereum/EthLib open PR list."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-sidecar-gossip-head-parent-proposer-defect.json",
+    "reproduce": "Lean 4.36.0 lean --trust=0 exits 0 on the bundle source assembled after a local stub transcribing the pinned validateSidecarHeader/validateDataColumnSidecar control flow and declaration signatures (no pinned oleans locally; real-import compile is for the hosted verifier); axioms of Contribution.result are exactly propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source has no import lines, imports are in the bundle array; basic tactics rfl/decide/omega/grind/simp_all do not close the root statement on the stub."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3fa45781CFE7d74372F97aF0F5Ab70520609074B",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the sidecar head-versus-parent proposer divergence by sweeping pinned gossip headState reads against the #6386 exemplar, proved the data-column entry and shared header gate rejection witness, deduped against merged and open work, and verified locally with Lean 4.36.0, with AI assistance."
+  },
+  "limitations": "The witness is conditional: it assumes the parent-expected proposer is absent from the head registry and the earlier sidecar gates (unseen, shape, subnet, clock, finalized, known parent and parent state) pass, which is exactly the sibling-branch scenario; it does not construct a full beacon state or store, and signature validity is never reached because the registry lookup rejects first. Local validation used a faithful stub of the pinned control flow, not pinned oleans. Novelty search is keyword, title and declaration-name level over the research tree and PR history, so an unkeyworded equivalent statement cannot be excluded. The beacon-block sibling witness is open as pq-evm-blueprints#3664 and is disclosed in prior art."
+}
