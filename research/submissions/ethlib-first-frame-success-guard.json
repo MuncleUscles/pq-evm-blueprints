@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Hegota 15-byte first-frame success guard: stops iff frame 0 receipt status is success, no receipt halts",
+  "claim": "FrameStatusGuard.first_frame_success_guard is stated over the pinned EthLib Hegota EVM (EthLib@7e6e4b91, Policy v7): runFrame, step, frameparamStep, FrameTxEnv.frameParam and FrameGasMeter. For the literal 15-byte program 60055fb3600114600d575f5ffd5b00 running at pc 0 on an empty stack in a frame transaction, with a valid jump destination at byte 13 and at least 30 gas, it proves the exact trichotomy on the frame 0 receipt status word FrameTxEnv.frameParam view e.substate.frame 0 5 (parameter 0x05, whose word is FrameStatus.code, so 1 is exactly a successful first frame, 0 failure, 2 skipped): if that word is unavailable -- there is no frame 0, or the running frame has no earlier receipt for frame 0, as when it is frame 0 itself -- the guard halts exceptionally with error unavailable, no output and no gas left, keeping state and substate; if the word is 1 it stops without error in exactly 27 gas; if the word is any other value, in particular a failed or skipped first frame, it reverts in exactly 30 gas, keeping state and substate. No run ends without error unless the frame 0 status word is exactly 1.",
+  "novelty": "New versus credited and open records is the concrete bytecode refinement itself: a 15-byte guard that gates a later frame on the successful completion of frame 0 read through FRAMEPARAM parameter 0x05, with the exact success/revert/exceptional-halt trichotomy, state and substate preservation, and exact 27/30 gas. Credited neighbours classify the FRAMEPARAM value source and its liveness at the FrameTxEnv.frameParam level, and a closed record classified its live-gas parameters without reaching merit; none refines a concrete program that enforces a first-frame success precondition and fails closed when no receipt exists yet. Collision searches on 2026-12-18 for frameparamStep, FRAMEPARAM guard, frame status guard, previous frame success and receipt status bytecode found no PR, and FRAMEPARAM searches found only the introspection, live-gas and opcode-table records. The obstacle is the exact step-by-step refinement through runFrame, including the exceptional-halt step when frameParam is none and the equality condition word against the success code.",
+  "prior_art": [
+    {
+      "reference": "EthLib Execution.Evm.Instructions.FrameData and Execution.Evm.FrameContext at EthLib@7e6e4b91 (github.com/ethereum/EthLib)",
+      "relationship": "Defines frameparamStep, FrameTxEnv.frameParam (parameter 0x05 is the receipt status code, none without an earlier receipt) and FrameStatus.code (failure 0, success 1, skipped 2). This contribution imports the definitions and proves the concrete success guard refinement, not stated upstream."
+    },
+    {
+      "reference": "EIP-8141 frame transactions, frame introspection (FRAMEPARAM)",
+      "relationship": "The source specification fixes frame parameter reads and receipt status reporting; the pinned EthLib semantics fixes the exact status word, the 2-gas price and the unavailable halt that this guard enforces."
+    }
+  ],
+  "research_direction": "EthLib Hegota EIP-8141 frame introspection: concrete bytecode guard gating execution on frame 0 receipt success via FRAMEPARAM, fail-closed before any receipt exists",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints policy at the 2026-12-18 check; definitions read at statement level.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/FrameData.lean",
+        "relationship": "Pinned FRAMEPARAM and frameParam definitions imported; the first-frame success guard refinement is original to this contribution.",
+        "title": "EthLib frame data instructions (pinned 7e6e4b91)"
+      }
+    ],
+    "discovery_basis": "Read the pinned FrameData and FrameContext definitions: they define the FRAMEPARAM value source and receipt status code, leaving concrete guard-program refinements unstated. Checked duplication against pq-evm-blueprints PR search and the credited and open corpus on 2026-12-18 (frame status guard and previous frame success zero hits; FRAMEPARAM only introspection, live-gas and opcode-table records)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-first-frame-success-guard.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local: Lean 4.36.0 compile of the artifact source against EthLib@7e6e4b91 using the prebuilt EthLib cache via the compile throttle, plus pnp check on this submission. Artifact imports EthLib Execution EVM logic, FrameData and FrameGas modules, no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib FRAMEPARAM and frameParam definitions; theorem design, Lean proof, compilation and size measurement, and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art."
+  },
+  "limitations": "Scope is the literal 15-byte guard at EthLib@7e6e4b91 reading frame 0 parameter 0x05, with at least 30 gas and byte 13 a valid jump destination. It does not classify other frame indices or parameters, FRAMEPARAM gas parameters, or whether a wallet should gate on any particular earlier frame."
+}
