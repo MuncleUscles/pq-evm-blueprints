@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From PQ, EthLib's honest proposer gathers the votes of its epoch's slots gap to d before its block (d = 2), and no accepted block carries nearer votes",
+  "claim": "EthLib_PqGathersVotes.exists_honestBlock_gathersVotes_pq states the exact behaviour of EthLib's honest proposer at PQ, for any signature checks, over ethereum/EthLib at the commit the track pins (7e6e4b91), its statement uses only upstream's definitions. Let d = MIN_ATTESTATION_INCLUSION_DELAY_PQ (2 in the mainnet and minimal presets, Preset.lean L342), which processAttestationAltair reads from PQ (Participation.lean L228-230, Operations.lean L278-280). (b) Every vote of a block that processBlock accepts at a PQ state has slot + d at most the state's slot s: no accepted block carries a vote of slot s - 1. (a) At a PQ state with an honest proposer, the proposer has a block that meets upstream's HonestBlock, passes processBlock with a sized result and carries only honest votes; for each honest member of a committee of a slot of the current epoch with slot + d <= s <= slot + gap, it carries a vote of that member and leaves the member's timely target flag set. Signed with leanXMSS, the block is a step of an honest continuation (upstream's Step.Honest).\n\nThis is upstream's exists_honestBlock_gathersVotes (Proofs/LivenessBlock.lean L316-881) carried to PQ. Upstream states it from Altair until PQ, for the window from s - gap to s - 1, under MIN_ATTESTATION_INCLUSION_DELAY <= 1; by (b), from PQ no accepted block carries a vote of slot s - 1, so no block can gather that slot as upstream's window requires, and (a) states the corrected window.\n\nHypotheses. (1) Presets: valid committee counts, d > 0, MAX_COMMITTEES_PER_SLOT_PQ > 0, and upstream's preset conditions. (2) The state: its slot is after the latest block header, no upgrade is due, the proposer is not slashed, holds the VRF root of its seed, and the slot is below 2^31; and the fields of upstream's ProposalConditions that PQ reads (budget, participation and inactivity invariants, 64-bit room, payload votes of the window, committee sizes, gap <= MAX_ATTESTATIONS_PQ = 16). (3) Each honest validator's leanXMSS key accepts the prover's signatures at its leaf for the current epoch. (4) The aggregators prove completely and the merger merges soundly (upstream's ProveCompleteOn and MergeSoundOn), and their proofs fit MAX_STARK_PROOF_SIZE. (5) As in upstream's ProposalConditions.complete: any attestations and block proof that fit complete to an HonestBlock of the proposer with a sized body, whose withdrawals pass after its parent payload and header, and whose result is sized whenever processBlock accepts it.",
+  "novelty": "New:\n1. The corrected law at PQ, part (a): the honest proposer's block for any signature checks, with the window from gap to d slots before it. No credited record or open PR states upstream's theorem at PQ.\n2. honestSlotProofs_exists_ok: from PQ the aggregators' STARK proofs of a slot's honest aggregate exist when its committees have values and the proofs fit the size limit. Upstream's processBlock_honestBlock_honestSlotAggregate takes this as a hypothesis, and no EthLib lemma proves it.\n\nReused or repeated: processBlock_honestBlock_honestSlotAggregate_pq and the five lemmas under it are upstream's (HonestBlock.lean L1385-1650 and L713-980, HonestBlockInput.lean L475-510 and L624-885, HonestSlotAggregate.lean L1229-1361, HonestAttestationList.lean L502-624), which already cover PQ, copied with the BLS branches (dead from PQ) closed so the export fits the hosted cap (2.9 million nodes; upstream's lemma alone has 6.70). The eight lemmas under them from honestAttestation_spec to groups_of_honestSlotAggregates (HonestAttestations, HonestSlotAggregate and HonestBlock.lean) are copied with statements unchanged and the BLS signing step proved from the hash to the field alone: upstream's proof reaches Fp2.conjugate_conjugate, which one hosted kernel (nanoda) cannot check within 8 GB. Part (b) is the fact that #2840 (ours, open) proves; its lemma is copied here, not depended on, and serves as the witness for the corrected window. The slot aggregate is #356's and the leanXMSS signing step #335's (both dependencies), and the main proof follows upstream's Electra branch.\n\nFrom conditions on one state, (a) supplies the accepted honest block that the continuation premise of #2840 assumes.",
+  "limitations": "The conditions are on one state, as upstream's are; they are not derived along a run. The completion (5) is assumed, as upstream assumes it, for the execution layer, the withdrawals and the sizes; it states nothing about acceptance or votes. HonestBlock keeps upstream's model restrictions: a self-built payload, no parent execution requests (#471 covers that case), no slashings or exits, and the honest votes of a slot share one payload vote. The block carries one aggregate per slot, so gap is at most MAX_ATTESTATIONS_PQ = 16 and, with d = 2, the window holds at most 15 slots; only slots of the block's own epoch count, so the window is empty at the first two slots of an epoch. The proof-size bounds of (4) are assumed for every input. PQ states only; the upgrade step is not covered. Nothing is said about the security of leanXMSS or of the STARK proofs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/LivenessBlock.lean",
+      "relationship": "Upstream's exists_honestBlock_gathersVotes L316-881, from Altair until PQ with a window from the slot before the block: the theorem carried to PQ with the corrected window. Its Electra branch is adapted; its private committees_exists_ok and exists_window are used by name."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/HonestBlock.lean",
+      "relationship": "processBlock_honestBlock_honestSlotAggregate L1385-1650 (an honest block of slot aggregates passes processBlock) and the lemmas under it, here and in HonestBlockInput, HonestSlotAggregate and HonestAttestationList.lean: copied for PQ with their dead BLS branches closed and their BLS signing step proved again (see novelty). Its PQ hypotheses on the slot proofs and the merged proof are discharged here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Participation.lean",
+      "relationship": "minAttestationInclusionDelay L228-230: MIN_ATTESTATION_INCLUSION_DELAY_PQ from PQ (EIP-8530), the cause of the corrected window; processAttestationAltair checks it (Operations.lean L278-280)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/335",
+      "relationship": "Credited (zuoji-dev), a dependency: from PQ a processed block is applied with its proposer's leanXMSS signature."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/356",
+      "relationship": "Credited (using-system), a dependency: from PQ the honest aggregate of a slot is built when its committees have values and one has an honest member."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2840",
+      "relationship": "Ours, open: plausible liveness at PQ, which assumes the honest blocks that (a) supplies from conditions on a state, and proves the fact of (b), copied here. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/471",
+      "relationship": "Credited (using-system): from PQ an honest block passes processBlock, also with parent execution requests; it carries given attestations and does not construct the votes of a window."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "pr-335-91d3ef8d9f46-dd6885582433",
+      "use": "EthLib5566_HonestBlockSignedPq.applySignedBlock_of_processBlock_pq signs the accepted block of (a) with the proposer's leanXMSS key and applies it, giving the honest step.",
+      "importance": "It makes the honest block a step of a run with a leanXMSS signature and a state root that pass the checks."
+    },
+    {
+      "id": "pr-356-f918eb0e9a45-229397589ba7",
+      "use": "EthLib5566_HonestSlotAggregatePq.honestSlotAggregate_exists_ok_pq builds the honest aggregate of each slot of the window; its honestAttestation_exists_ok_pq gives the committee aggregates in honestSlotProofs_exists_ok.",
+      "importance": "Upstream's honestSlotAggregate_exists_ok stops before PQ; this supplies the attestations of the block."
+    }
+  ],
+  "research_direction": "EthLib's consensus layer at PQ: honest proposers and the liveness of the beacon chain with leanXMSS checks and the EIP-8530 inclusion delay",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/LivenessBlock.lean",
+        "title": "ethereum/EthLib LivenessBlock.lean at 7e6e4b91",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The theorem before PQ: its statement is corrected for PQ and its Electra branch adapted.",
+        "priority_evidence": "Committed upstream at 7e6e4b91; read 2026-12-16."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/335",
+        "title": "Credited: from PQ a processed block is applied with its proposer's leanXMSS signature",
+        "authors": [
+          "zuoji-dev"
+        ],
+        "relationship": "The signing step, used by dependency.",
+        "priority_evidence": "Merged on the research branch; bundle hash 55e68304c0a732db9552d50acf8daea28e202ed0f92f2ef1dee4442b71f19c9e."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/356",
+        "title": "Credited: from PQ the honest aggregate of a slot is built",
+        "authors": [
+          "using-system"
+        ],
+        "relationship": "The slot aggregate, used by dependency.",
+        "priority_evidence": "Merged on the research branch; bundle hash 93f549c4b8f08259d724966428a49bae4ed86b094af685bbfb714120647a39d4."
+      }
+    ],
+    "discovery_basis": "Upstream's honest-proposer theorem stops before PQ and gathers the votes of the slot just before the block; from PQ the inclusion delay is two slots, so no accepted block can carry those votes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-honest-proposer-gathers-votes-two-slot-window.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pq-honest-proposer-gathers-votes-two-slot-window.json --lean (Policy v7, EthLib@7e6e4b91). The axioms of EthLib_PqGathersVotes.exists_honestBlock_gathersVotes_pq are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The PQ statement with the corrected window, the existence of the honest slot proofs, the adaptation of upstream's proof, and the submission. The proof plan and the block steps are upstream's (EthLib contributors); the signing step is #335's (zuoji-dev) and the slot aggregate #356's (using-system).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
