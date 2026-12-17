@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Refine pinned LeanDA cell-batch verification with a one-slot-per-level pair cache",
+  "claim": "For the exact pinned LeanDa.verifyCellWith over any pure Keccak-state function, each call of a receiver with one ordered-pair cache entry per path level preserves the pinned Boolean result and its sound-cache invariant. It uses the original typed cells, paths, positions and count digest. The verifier may reject a wrong-length path before hashing it: it returns the same Boolean and leaves the cache unchanged, so an arbitrarily long path cannot grow the batch cache. The main theorem keeps the cache bound at 7+logMaxRows+1 entries on each call, including malformed paths. The accompanying Lean batch theorems lift both properties to lists of openings. At a level, the exact pair-miss budget equals the number of pair-key runs (with the first run free only if its key equals the warm slot). Nondecreasing positions never split an ancestor run. In a separate Keccak replay using the pinned tree shape, 512 ordered openings took 515 cached versus 6,656 uncached pair hashes; 8,192 additional comparisons (1,728 wrong-length cases plus other cases including altered siblings) preserved every verdict without exceeding 13 entries.",
+  "novelty": "This revises the initial abstract cache model on the same PR. The selected theorem now refines the actual pinned LeanDA top-level verifier directly, including wrong-length behavior and an explicit space invariant that holds across all inputs. Supporting Lean theorems extend the result to successive batch calls. The input witness is unchanged, unlike compact slice witnesses and padded-sibling elision; independent and scattered openings are supported. The optimization reuses exact ordered Keccak inputs, never substitutes an unverified ancestor label or changes an acceptance rule.",
+  "limitations": "Pure deterministic hash execution, not a theorem about effectful or cryptographic oracle traces. The theorem concerns LeanDa.verifyCellWith and its typed positions, not native Rust refinement, gas costs, bytecode, an EIP adoption claim, or a deployed protocol change. This preserves the pinned specification's Boolean behavior, not the native wrapper's additional maxRows check. The miss law is per level and keyed by exact inputs; distinct ancestors need not have distinct hash-input keys. Reported replay counts only pair hashes and excludes leaf hashing, memory traffic and sorting. 8,192 comparisons use synthetic Keccak paths; the old native replay remains separate historical evidence.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-level-slot-batch-cache.json",
+    "reproduce": "Run pnp check research/submissions/leanda-level-slot-batch-cache.json --lean against Policy v7. The root uses the pinned Statement.LeanDa verifier directly. To reproduce the new synthetic check, use a depth-12 binary Keccak tree over synthetic leaves, 512 real positions and repeated padding, append the little-endian digest of row count 4 to every path, and compare uncached/cached hash calls and verdicts, including wrong-length paths. Historical native reproduction: fetch https://raw.githubusercontent.com/mieayam9/pq-evm-blueprints/2db00ca2644fbcb0630358cfacc86e8bd38fc574/research/artifacts/leanda-level-slot-batch-cache.json (SHA-256 b1a718e24e8549f15432a0d0d257a472953e2a1b86db8153036e460921a055fa). Extract its source text between BEGIN RUST REPLAY and END RUST REPLAY into crates/lean_da/tests/cache_replay.rs under leanEthereum/leanVM at d3228718029c792de015f75f469624ba2ac8f080. Run cargo test --locked --release -p lean_da --test cache_replay -- --nocapture."
+  },
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "The actual Policy v7 pinned verifier and count mix; the new theorem compares every Boolean acceptance result with this declaration."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_da/src/commit.rs",
+      "relationship": "Pinned native implementation supplies cells, witnesses and baseline verdicts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/68",
+      "relationship": "Studies generic multiproof pruning; we preserve the witness and analyze exact receiver work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/105",
+      "relationship": "Counts proof siblings for a compressed contiguous slice. Our unchanged independent witnesses support scattered positions and count the receiver's ordered hashing work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/116",
+      "relationship": "Changes witness representation; the new algorithm leaves every witness unchanged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d6364cf02642951d4e7ab248f0216bff707b3175/research/submissions/leanda-evm-slice-opening-verifier.json",
+      "relationship": "EVM bytecode equivalence for one contiguous compact slice; this result preserves the receiver's individual witnesses and proves a bounded pair cache over independent openings."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "Pinned LeanDA verifier",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Current formal refinement target.",
+        "priority_evidence": "Pinned public LeanVM source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_da/src/commit.rs",
+        "title": "LeanDA native cell opening",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned native implementation supplies cells, witnesses and baseline verdicts.",
+        "priority_evidence": "Pinned public code or linked repository contribution."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/105",
+        "title": "Minimal exterior siblings of contiguous LeanDA slices",
+        "authors": [
+          "Hex-Capital"
+        ],
+        "relationship": "Counts proof siblings for a compressed contiguous slice. Our unchanged independent witnesses support scattered positions and count the receiver's ordered hashing work.",
+        "priority_evidence": "Pinned public code or linked repository contribution."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/116",
+        "title": "Padded sibling elision",
+        "authors": [
+          "mieayam9"
+        ],
+        "relationship": "Changes witness representation; the new algorithm leaves every witness unchanged.",
+        "priority_evidence": "Pinned public code or linked repository contribution."
+      }
+    ],
+    "discovery_basis": "Retains the old PR's exact ordered-pair cache idea; the revision derives the equality with the pinned climb, proves batch induction and a reject-before-cache size guard, and reruns a separate Keccak replay."
+  },
+  "research_direction": "DAS.RollupPointOpeningBridge: native receiver-side verification of independent count-bound LeanDA cells.",
+  "attribution": {
+    "wallet": "0x02f41adcbe38ec1268b44bbc2f84ade008cf0db7",
+    "contributions": "mieayam9 commissioned the contribution; Codex assisted with the original cache model, pinned-verifier refinement, formal verification, and independent replay.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "dependencies": []
+}
