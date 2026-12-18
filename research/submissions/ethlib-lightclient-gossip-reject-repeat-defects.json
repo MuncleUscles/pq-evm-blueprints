@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib LightClient gossip validation falsely rejects honest period-ahead updates and makes the optimistic-repeats-finality branch unreachable",
+  "claim": "Over pinned Wave 2 ethereum/EthLib@e01e5968a98a8fd0979a0ca5d354147007f1ec96 (EthLib.Consensus.Gossip.LightClient), theorem EthLibLightClientGossipDefects.result (0 self-defs, baselineOnlyStatement: true, 13,519 B canonical statement < 20,000 B, 32,565 B bundle <= 32,768 B, ethlibLint: true, axioms [Classical.choice, Quot.sound, propext]) proves two coupled gossip-verdict defects in validateFinalityUpdateAtLightClient (LightClient.lean:125-141) and validateOptimisticUpdateAtLightClient (LightClient.lean:180-200), both caused by mapping every processLightClient*Update error indiscriminately to .reject instead of distinguishing non-penalizable .ignore conditions per Altair p2p-interface.md. (1) Unsynced period-ahead false-REJECT: for a concrete Altair LightClientStore with isNextSyncCommitteeKnown = false and a valid finality/optimistic update fUpd1 whose signatureSlot is in the next sync-committee period (period 1 vs store period 0), both validateFinalityUpdate and validateOptimisticUpdate return .ok .accept, and once nextSyncCommittee is populated both validateFinalityUpdateAtLightClient and validateOptimisticUpdateAtLightClient return .ok .accept for every SignatureChecks accepting the sync signature; yet on the unsynced store, processLightClientFinalityUpdate returns .error (.unknownSignaturePeriod 1 0 false) and BOTH light-client gossip validators return .ok (.reject ...) (penalizing honest peers instead of .ignore). (2) Irrelevant-update false-REJECT and unreachable repeats branch: for a concrete update fUpd2 at the store's current finalized/optimistic slot 8 where fwdWithFinality.finalityUpdates.head?.map (·.toOptimisticUpdate) = some fUpd2.toOptimisticUpdate, both validateFinalityUpdate and validateOptimisticUpdate return .ok .accept, yet processLightClientFinalityUpdate and processLightClientOptimisticUpdate return .error (.irrelevantUpdate 8 8), causing validateFinalityUpdateAtLightClient and validateOptimisticUpdateAtLightClient to return .ok (.reject ...) before reaching the explicit repeats := forwarded.finalityUpdates.head?.map (·.toOptimisticUpdate) = some update acceptance check on line 195.",
+  "novelty": "Audited merged records and open PRs on MuncleUscles/pq-evm-blueprints (including #2024, #2249, #2423, #3579, #3922) and upstream ethereum/EthLib through Wave 2 pin e01e5968 on 2026-12-18. Prior PRs classify light-client entry conditions or PQ BLS finality without exhibiting existential counterexamples proving that validateFinalityUpdateAtLightClient and validateOptimisticUpdateAtLightClient turn .unknownSignaturePeriod and .irrelevantUpdate into peer-penalizing .reject verdicts and render the line-195 optimistic repeats-finality branch unreachable.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/LightClient.lean",
+      "relationship": "Defines validateFinalityUpdateAtLightClient (lines 125-141) and validateOptimisticUpdateAtLightClient (lines 180-200), whose catch-all | .error _ => return .reject collapses .unknownSignaturePeriod and .irrelevantUpdate into peer-banning rejects and short-circuits before the line-195 repeats check."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/LightClient/Sync.lean",
+      "relationship": "Defines validateLightClientUpdate, processLightClientFinalityUpdate, and processLightClientOptimisticUpdate returning .error (.unknownSignaturePeriod ...) and .error (.irrelevantUpdate ...)."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/altair/light-client/p2p-interface.md",
+      "relationship": "Altair light-client gossip specification requiring [IGNORE] (not [REJECT]) when an update does not advance the store or cannot be validated against an unknown next sync committee, and permitting forwarding of an optimistic update that matches the latest forwarded finality update."
+    }
+  ],
+  "research_direction": "EthLib Altair light-client consensus gossip validation audit (verdict classification and unreachable repeat branch).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/LightClient.lean",
+        "title": "EthLib Consensus.Gossip.LightClient at pinned Wave 2 commit e01e5968",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines validateFinalityUpdateAtLightClient and validateOptimisticUpdateAtLightClient whose error-to-reject collapse and unreachable repeats check are proved here.",
+        "priority_evidence": "Pinned Wave 2 EthLib revision e01e5968a98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      }
+    ],
+    "discovery_basis": "Control-flow and spec-conformance audit of EthLib/Consensus/Gossip/LightClient.lean against Altair light-client p2p-interface.md at Wave 2 pin EthLib@e01e5968."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-lightclient-gossip-reject-repeat-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-lightclient-gossip-reject-repeat-defects.json --lean on Wave 2 Policy v7 (EthLib@e01e5968). Locally verified with Lean 4.36.0 --trust=0 -DwarningAsError=true (1.39s, 0 self-defs, baselineOnlyStatement: true, ethlibLint: true, 13,519 B canonical statement, 32,565 B bundle, bundle_hash 1b355d84511a94a38a7ce3d7fda2fb9b8138bb2c84af17ec115e3e71604af464, statement_hash b10d453633c542b35460806d2cb07c87ddc4b62bbb14f445cab061d01d681311, axioms [Classical.choice, Quot.sound, propext]), IntakeProbe (37 EthLib target decls, 0/1 parts fallen), and all 6 independent kernel checkers (leanchecker 10.37s, leanchecker-paranoid 11.81s, lean4lean 13.63s, nanoda_bin 2.94s, con-leche --jobs=2 12.21s, con-ron --jobs=2 15.99s; total 140.26s)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified and formally proved the LightClient gossip validation error-to-reject collapse (.unknownSignaturePeriod and .irrelevantUpdate) and unreachable optimistic-repeats-finality branch in EthLib.Consensus.Gossip.LightClient at pinned Wave 2 EthLib@e01e5968 across all six independent kernels."
+  },
+  "limitations": "Proves both defects on Preset.minimal and Config.minimal (ALTAIR_FORK_EPOCH = 0) at Fork.altair universally over all SignatureChecks (and all accepting SignatureChecks for the synced-store contrast) at pinned Wave 2 EthLib@e01e5968a98a8fd0979a0ca5d354147007f1ec96. Does not modify upstream EthLib code."
+}
