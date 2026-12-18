@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7702 authorization signing preimage frontier: exact length 25 to 66, header threshold at chain 2^192, injectivity",
+  "claim": "For EthLib at the pinned revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, Contribution.result, importing EthLib.Execution.Transactions.Authorization at that revision, classifies the EIP-7702 authorization signing preimage of EthLib/Execution/Transactions/Authorization.lean and proves the bridge to EthLib itself: for every EthLib Authorization auth there are bytes with EthLib.Serialization.Rlp.encode (.list [Codec.toItem auth.chainId, Codec.toItem auth.address, Codec.toItem auth.nonce]) = .ok bytes, bytes.size + 1 equals the classified preimage length (25 to 66) and authorizationHash auth = .ok (keccak256 (typedBytes SET_CODE_TX_MAGIC bytes)); the length/header/injectivity frontier is stated over the transcribed byte list (SET_CODE_TX_MAGIC 0x05, authorizationHash over 0x05 followed by the RLP list [chain_id, address, nonce], chain_id a U256, address 20 bytes, nonce a UInt64) with the RLP scalar and length-prefix rules of EthLib/Serialization/Rlp/Codec.lean and Encode.lean (scalar 0 encodes as the single byte 128, 1 to 127 as themselves, larger scalars as 128 plus byte length followed by big-endian bytes; the address as 148 followed by its 20 bytes; a list payload below 56 bytes with header 192 plus length, otherwise header 248 followed by the length byte). Writing bl v for the big-endian byte length (bl v = k iff 256^(k-1) <= v < 256^k for k >= 1) and e v for the RLP scalar encoding length (e v = 1 iff v < 128, e c <= 33 for c < 2^256, e n <= 9 for n < 2^64), the preimage pre c a n for c < 2^256, a 20-byte address a and n < 2^64 has exact length 23 + e c + e n + (1 if 35 <= e c + e n else 0), hence between 25 and 66 bytes; length 25 holds iff c < 128 and n < 128, and length 66 holds iff 2^248 <= c and 2^56 <= n. The first byte is 5, separating the preimage from typed-transaction signing preimages with first byte 1, 2, 3 or 4 and from legacy RLP-list signing preimages with first byte at least 192; the second byte is 248 exactly in the two-byte-header regime 35 <= e c + e n and is 213 + e c + e n (between 215 and 247) otherwise, and the two-byte-header regime forces 2^192 <= c, so no wildcard or ordinary chain id reaches it. The preimage is injective in the triple: pre c a n = pre c' a' n' with c, c' < 2^256, n, n' < 2^64 and 20-byte addresses implies c = c', a = a' and n = n'.",
+  "novelty": "Three-gate anti-duplicate search on 2026-12-15, after the suggested EIP-3860 initcode frontier (open PR 1452 and PR 2419) and EIP-2929/2930 access-list break-even frontier (open PR 2389 and PR 2392) were found occupied: (1) credited research-branch slugs (564 slugs in the recursive tree) contain no authorization-preimage or signing-preimage result; the 7702 slugs are eip7702-authorization-nonce-frontier, eip7702-delegation-indicator-exact-code and ethlib-eip7702-delegation-exclusion-spec, none of which states the signing preimage length, header threshold or injectivity; (2) the bricks index for pq-evm-blueprints (291 indexed) has no 7702 or magic title and its two authorization titles concern approve locality and nonce-slot stores; (3) GitHub open plus closed PR search in MuncleUscles/pq-evm-blueprints returns 0 for authorizationHash, 0 for SET_CODE_TX_MAGIC and 0 for magic byte, and the authorization-preimage hits are the unrelated EIP-712 digest frontier PR 2425 and two SETCODEFROM/wallet results. The closest prior cards classify the authorization gate and scope (PR 1422), intrinsic and authorization pricing (PR 1488) and the authorization-list net cost (PR 2580); none states the exact 25-to-66 preimage length frontier, the second-byte header classification with its 2^192 chain threshold, or preimage injectivity in (chain_id, address, nonce). The root theorem imports EthLib.Execution.Transactions.Authorization and its final conjunct is over EthLib authorizationHash/SET_CODE_TX_MAGIC/Rlp.encode directly, not only over the transcription.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Transactions/Authorization.lean, EthLib/Serialization/Rlp/Codec.lean, EthLib/Serialization/Rlp/Encode.lean",
+      "relationship": "Defines SET_CODE_TX_MAGIC 0x05 and authorizationHash as the Keccak-256 hash of 0x05 followed by the RLP list [chain_id, address, nonce] with U256 chain_id, 20-byte address and UInt64 nonce, plus the scalar/address RLP items and length prefixes; the present result transcribes that preimage in core Lean (bytes as Nat lists) and proves its exact length, header and injectivity frontier, which the definitions alone do not state."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 1422, Exact EIP-7702 authorization gate classification for EthLib",
+      "relationship": "Classifies authorizationInScope, delegationCode, authorityAccepts and recoverAuthority bounds; it does not state the authorizationHash preimage length formula, the two-byte list-header threshold, or injectivity of the preimage in (chain_id, address, nonce), which are proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 1488, Exact intrinsic base and authorization pricing classification for EthLib, and PR 2580, Exact EIP-7702 authorization-list net-cost frontier",
+      "relationship": "Price authorizations in gas (intrinsic base, per-authorization charge, list net cost and refund threshold); neither classifies the signed preimage bytes, their length spectrum or their domain separation from typed and legacy transaction signing preimages."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 2425, EIP-712 authorization digest exact frontier",
+      "relationship": "Classifies EIP-712/EIP-2612/EIP-3009 permit-style digest preimages and validity boundaries; the present result is the distinct EIP-7702 set-code authorization preimage with magic byte 0x05 and RLP list encoding, with its own length and header frontier."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 1348, EthLib RLP lengthPrefix exact taxonomy, and PR 2412, Exact EthLib RLP scalar reader laws",
+      "relationship": "Classify the generic RLP length prefix and scalar reading; the present result applies the pinned encoding rules to the specific three-field authorization list and derives the joint frontier over the U256/20-byte/UInt64 field widths, including the exact header-regime threshold and triple injectivity."
+    },
+    {
+      "reference": "EIP-7702, Set EOA account code for one transaction (https://eips.ethereum.org/EIPS/eip-7702)",
+      "relationship": "Normative source of the authorization tuple, magic byte 0x05 and signing hash; it specifies the construction but does not state the 25-to-66 length spectrum, endpoint iff conditions, the 2^192 two-byte-header threshold, or preimage injectivity proved here."
+    }
+  ],
+  "research_direction": "EthLib EL EVM refinement: EIP-7702 set-code authorization signing preimage, exact length/header frontier and injectivity over the pinned EthLib encoding.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Authorization.lean",
+        "title": "EthLib EIP-7702 authorization definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines SET_CODE_TX_MAGIC and authorizationHash at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+        "title": "EIP-7702 Set EOA account code for one transaction",
+        "authors": [
+          "EIP-7702 authors"
+        ],
+        "relationship": "Normative authorization tuple and signing-hash construction transcribed through EthLib.",
+        "priority_evidence": "EIP-7702 is the normative specification cited by the EthLib module."
+      }
+    ],
+    "discovery_basis": "Three-gate search across credited slugs, bricks index and open plus closed PR titles/keywords: no equivalent result found; suggested 3860 and access-list candidates were occupied, so the family was switched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7702-authorization-signing-preimage-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip7702-authorization-signing-preimage-frontier.json --lean. Locally the source with imports [EthLib.Execution.Transactions.Authorization] compiles with lean --trust=0 (Lean 4.36.0, EthLib at the pinned revision) and depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4a0bb66e18685edd000d5116a39dcdd7af48d388",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the EIP-7702 authorization signing preimage frontier over the pinned EthLib encoding: big-endian byte-length bands, RLP scalar encoding length, exact 25-to-66 preimage length with endpoint iff conditions, second-byte list-header classification with the 2^192 chain threshold for the two-byte regime, and injectivity in (chain_id, address, nonce).",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This classifies only the signing preimage bytes of the pinned EthLib EIP-7702 authorizationHash with the frontier over a transcribed byte list (bytes as Nat lists, address as a 20-element list) and the final conjunct anchored directly on EthLib authorizationHash, SET_CODE_TX_MAGIC, typedBytes and Rlp.encode of the Codec items; it does not classify Keccak-256 collision resistance, signature recovery, authorization scope/gate checks, gas pricing, delegation-code execution, or fork activation. The transcription matches EthLib because Item.scalar is the big-endian byte string (empty for 0), encodeBytes writes a single low byte as itself and otherwise a 128-plus-length prefix, the address item is 148 followed by 20 bytes, and the three-item list payload of 23 to 63 bytes takes header 192 plus length below 56 and 248 followed by the length byte from 56 on."
+}
