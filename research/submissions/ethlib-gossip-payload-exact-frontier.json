@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossip payload exact frontier: decodePayload ok iff all bounds fit, overflow at 32+n+n/6, monotone, 0 hypotheses",
+  "claim": "Over pinned ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96, theorem GossipPayloadFrontier.result classifies EthLib.Networking.Gossip.decodePayload, the gate every gossip message payload passes before its SSZ bytes are read, with no hypotheses and no assumption that the payload cap is small. First the compressed bound itself: maxCompressedLen cap succeeds with value exactly 32 + cap + cap/6 when that sum is below 2^64, and is the overflow error otherwise, in which case decodePayload is the arith overflow error for every type bound and every data. Second, acceptance is exact: decodePayload cap typeBound data returns a payload iff the bound computation fits, the data is no longer than 32 + cap + cap/6, every declared Snappy preamble length is at most min typeBound cap, the data decompresses to that payload, and the payload is at most min typeBound cap. Third, competing faults are ordered: data longer than the compressed bound is compressedTooLong whatever its preamble declares or whether it decompresses, and a declared length above min typeBound cap is payloadTooLong before decompression is attempted, so an oversized payload is rejected unread even when the block is also malformed. Finally acceptance is monotone in each bound separately: raising the type bound, or raising the payload cap while its compressed bound still fits in 64 bits, never turns an accepted payload into a rejection. No bundle-defined name occurs in the statement.",
+  "novelty": "Search log 2026-12-18: the 711 credited research submission slugs contain no decodePayload or gossip-payload record. The live bricks index (3032 bricks, generated 2026-12-18T13:04:51Z) mentions decodePayload only three times, each as a hypothesis inside a credited gossip acceptance brick for aggregates, attester slashings and payload bids, never as the classified function; compressedTooLong occurs zero times. GitHub search of pq-evm-blueprints PRs returns seven records for decodePayload, none open on this function: the closest are the closed PR 1629 on gossip payload decode gates at an older pin and the closed PR 3737 on the separate req/resp decoder's first-error precedence, plus the credited PR 1635 on maxMessageSize. Neither closed record states the no-assumption arith overflow frontier of the compressed bound at exactly 32 + cap + cap/6 reaching 2^64, the acceptance iff with the declared-length condition, or monotonicity of acceptance in the payload cap and the type bound separately. That exact frontier is new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Gossip/Payload.lean",
+      "relationship": "Pinned upstream definition decodePayload imported directly; this result classifies its exact acceptance frontier, competing-fault order and bound monotonicity, which upstream does not state without a cap-size assumption."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/ReqResp/Encoding.lean",
+      "relationship": "Pinned upstream maxCompressedLen, the worst-case Snappy block size 32 + n + n/6 with checked 64-bit additions; this result gives its exact overflow frontier and feeds it into the gossip payload gate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1629",
+      "relationship": "Closed exact gossip payload decode gates and error precedence at an older pin; it does not state the arith overflow frontier without a cap assumption, the declared-length acceptance iff, or monotonicity in both bounds."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3737",
+      "relationship": "Closed req/resp decoder first-error precedence for the framed stream decoder, a different entry point; it does not classify the gossip decodePayload gate, its compressed bound overflow, or its bound monotonicity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1635",
+      "relationship": "Credited exact maxMessageSize bound for req/resp; it sizes the largest message but does not classify when the gossip payload decoder accepts, which fault wins, or how acceptance moves with the bounds."
+    }
+  ],
+  "research_direction": "EthLib gossip networking: exact acceptance frontier, fault order and bound monotonicity of the Snappy payload gate.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Gossip/Payload.lean",
+        "title": "EthLib Networking Gossip Payload",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Directly imported upstream decodePayload and PayloadError; the exact frontier, fault order, monotonicity and proof are original to this submission.",
+        "priority_evidence": "Pinned commit 102cfcdc on ethereum/EthLib pq branch."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/ReqResp/Encoding.lean",
+        "title": "EthLib Networking ReqResp Encoding",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Directly imported upstream maxCompressedLen; its exact 64-bit overflow frontier is proved here.",
+        "priority_evidence": "Pinned commit 102cfcdc on ethereum/EthLib pq branch."
+      }
+    ],
+    "discovery_basis": "Read EthLib@102cfcdc Networking/Gossip/Payload.lean. The gate checks the compressed size against 32 + cap + cap/6, then the declared preamble length against min typeBound cap, then decompresses; upstream characterizations assume the cap is at most the largest Snappy block, leaving the checked-addition overflow frontier and the behaviour at competing faults unstated. Unfolding the checked additions gives the exact overflow threshold, from which the acceptance iff, the compressed-before-declared-before-decompress order and monotonicity in each bound follow."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossip-payload-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gossip-payload-exact-frontier.json --lean on the pinned verifier; selected theorem GossipPayloadFrontier.result over EthLib.Networking.Gossip.Payload. Locally the same proof text compiles with lean --trust=0 (exit 0, axioms propext and Quot.sound only) against the pinned decodePayload and maxCompressedLen definitions transcribed verbatim in substance, with declaredLength and decompress only case-split on."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b46395482D22F5CDAF0E033D561BD9883F7eeef",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "muse"
+    },
+    "contributions": "Stated and proved the exact acceptance frontier of EthLib gossip decodePayload, with the compressed-bound overflow threshold, competing-fault order and monotonicity in both bounds over EthLib@102cfcdc, written by an AI agent (Muse Spark) acting for the wallet owner."
+  },
+  "limitations": "Stated for the standalone decodePayload gate over arbitrary payload cap, type bound and data. Which bound each gossip topic carries, SSZ deserialization of the accepted payload, and the internal correctness of Snappy decompression are outside the theorem."
+}
