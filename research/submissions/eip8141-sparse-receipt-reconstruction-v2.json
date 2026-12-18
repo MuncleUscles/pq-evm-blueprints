@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 lossless reconstruction of omitted receipts through set-delegate and account deletion",
+  "claim": "For every successful processFrameTransaction in the pinned EthLib model, remove every PROOF receipt and every skipped receipt. A left fold over the original frames reconstructs all final receipts, including both gas dimensions, statuses and logs. It prepends the reversed result to any accumulator and leaves any following input stream exactly intact. It needs neither an omission bitmap nor per-transaction length metadata for the compact stream.",
+  "novelty": "The decoder uses two control bits. A failed continuing batch suppresses entries through its closing frame, while a failed assertion suppresses the whole suffix. A live proof contributes a fixed success receipt determined by its execution limit. The proof follows the actual frame loop with histories at both rollback checkpoints and shows that later refills and unrolling preserve every datum omitted from the stream. This gives a constructive left inverse with a framing guarantee across transaction boundaries.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "Defines the executable transaction processor, receipt edits, proof charging and the control flow used by the decoder."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Transactions/FrameGasBound.lean",
+      "relationship": "The gas-cap proof tracks prior receipts and checkpoint prefixes through the loop. I adapt that induction to record exact reconstructible slots and to prove a streaming cut invariant."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/582",
+      "relationship": "Establishes receipt status restrictions, sources of skips and log discipline. Here a deterministic transducer reconstructs exact final receipt values from the compact stream."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/478",
+      "relationship": "Gives the resumption rule for a failed batch. The decoder covers a complete processed transaction with all intervening batches, refunds and early termination."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/477",
+      "relationship": "Describes a run consisting of proof frames. The reconstruction preserves omitted receipts across arbitrary later frame processing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1862",
+      "relationship": "Related open contribution on individual frame transitions and settlement. The result here concerns invertibility of receipt elision."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3235",
+      "relationship": "Revises our closed submission. The decoder and claim are retained. This proof eliminates generated splitters outside the bundle namespace and covers the set-delegate branch and final account deletion on the current EthLib pin."
+    }
+  ],
+  "research_direction": "IV-H EthLib execution, EIP-8141 proof-frame receipt elision and recovery across rollback",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Transactions/FrameProcess.lean",
+        "title": "Frame transaction processing",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "The formal claim is directly over the executable model and the concrete receipt type.",
+        "priority_evidence": "Pinned EthLib 102cfcdc, Transactions/FrameProcess.lean."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Transactions/FrameGasBound.lean",
+        "title": "Gas bounds for frame transaction receipts",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "Adapted the case analysis of executeFrame and the proof pattern for checkpoint updates and runFrames induction.",
+        "priority_evidence": "Pinned EthLib 102cfcdc, Proofs/Transactions/FrameGasBound.lean."
+      }
+    ],
+    "discovery_basis": "Checked the pinned frame processor, upstream proof modules and pq activity, ETHPQ credited results, the research branch and open Blueprints PRs for skip provenance, receipt compression, proof frames and rollback. The compact receipt decoder and its exact stream consumption theorem are the new step."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-sparse-receipt-reconstruction-v2.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-sparse-receipt-reconstruction-v2.json --lean with the pinned Policy v7 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6104e7Dd06E06D8405a2a14F907983154d0B7D80",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex designed and proved the streaming decoder, its history invariant and its end-to-end theorem. The case analysis uses the EthLib proof patterns credited above."
+  },
+  "limitations": "The consumer has the original frame sequence in order. The theorem covers the pinned processor returning an output. Malformed inputs to the decoder, transaction validity checking, network encoding, byte-size savings and fee reductions are outside its scope. It proposes no change to the consensus receipt format."
+}
