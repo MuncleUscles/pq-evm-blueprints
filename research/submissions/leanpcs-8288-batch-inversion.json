@@ -1,0 +1,70 @@
+{
+  "attribution": {
+    "contributions": "Work in this contribution: building the reproducible forge/revm harness on the pinned baseline (bytecode-identity check via runtime size 9,520 B, vector verification on all published vectors, baseline execGas reproduction within +141/+241 gas of PR #19); the batch-inversion design (per-round Montgomery inversion, denominators hoisted after squeezeIndices, ~5 KB staging) and its implementation in the verifier; the whole-contract before/after measurement on all three profiles (MCA, Johnson, M1) and both batch sizes (B=1, B=256); and the written note including the full diff and self-check. Drafting was AI-assisted; every number was produced by re-running the harness (10/10 tests pass, numbers stable across runs).",
+    "wallet": "0xb6BE7C3fd4ef3855aA038Aa16dd66daC9bf9378C"
+  },
+  "claim": "Implemented Montgomery batch inversion of the per-query fpInvP calls in LeanPcs8288Verifier.sol (baseline main 62577ac): one batch inversion per round replaces 85 (MCA) / 138 (Johnson) individual field inversions, with the proof format, query counts, profiles, and soundness parameters unchanged. Measured whole-contract saving on the published vectors (Foundry 1.9.0, solc 0.8.37, via-ir, runs 3000, Osaka): MCA-128 -180,668 gas (-2.68%), Johnson-128 -298,029 gas (-2.72%), M1-Toy -12,153 gas (-1.68%); batch-size independent (B=1 vs B=256 differ by 1 gas). Per query it recovers ~2,126 gas (MCA) / ~2,160 gas (Johnson) of the 2,169-gas in-context fpInvP cost measured by PR #19. This resolves the open question PR #19 left explicitly open (batch inversion 'assessed, not attempted... Net saving uncertain') with a measured net essentially equal to the gross, and shows the restructure needs only ~5 KB of staging (denominators + inverses), not the 27 KB of leaf staging PR #19 assumed, because leaves keep flowing through the existing per-query 320-byte buffer. All published vectors verify on the optimized contract (MCA/Johnson B=1 + B=256, M1 B=1); runtime grows 9,520 to 9,757 bytes (+237 B).",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/leanpcs-8288-batch-inversion.md",
+    "kind": "research-note",
+    "reproduce": "From a checkout of pq-evm-blueprints at main 62577ac, build a Foundry harness (forge 1.9.0, solc 0.8.37, via-ir, runs 3000, Osaka) with the published vectors from baselines/evm-leanpcs-verifier/artifacts/vectors.json, then run forge test --match-contract LeanPcsBench -vv. Expect baseline execGas MCA-256 6737179, MCA-1 6734358, Johnson-256 10969984, Johnson-1 10940684, M1-Toy 724049. Apply the diff in section 3 of the note (new file LeanPcs8288VerifierBatchInv.sol), run forge test --match-contract LeanPcsBenchOpt -vv; expect optimized execGas MCA-256 6556511, MCA-1 6553689, Johnson-256 10671955, Johnson-1 10642654, M1-Toy 711896. All 10 tests must pass. Run python3 -I check.py from section 1 of the note (stdlib only); it asserts the measured numbers, per-query economics, and runtime-size bound, then prints PASS. Then run the trusted open-agent check research/submissions/leanpcs-8288-batch-inversion.json."
+  },
+  "kind": "research-note",
+  "limitations": "Non-formal. No soundness claim is made; the query counts, profiles, proof format, and soundness model are taken as given from the pinned baseline. The absolute frame-gas level is derived with PR #19's caller-overhead constants (their Foundry 1.10.1 harness); this harness uses Foundry 1.9.0, whose execGas reproduces theirs to +141 gas (MCA) / +241 gas (Johnson) — the delta, which is what this note claims, is unaffected. Only the published vectors were tested (MCA and Johnson at B=1 and B=256, M1 at B=1); no new proofs were generated (no prover exists in the repo), so the change is validated on the full published vector set but not on adversarially chosen proofs. The optimized contract is a harness artifact; it is not submitted as a replacement verifier. Rung 1 (<=4,500,000 total gas) remains unreachable by micro-optimization.",
+  "novelty": "No credited record (pr-2, pr-4, pr-7) or other PR implements batch inversion for the LeanPCS-8288 verifier. PR #19 (open) published the first in-context gas profile and the fpInvP unroll, and explicitly assessed batch inversion without attempting it; this note implements it, measures it on all three profiles and both batch sizes, and shows the net equals the gross (unlike the unroll, whose net was far below gross). PR #16 (WHIR baselines, merged) documents gas totals and the soundness model but attempts no optimization. PR #15 certifies query budgets; PR #14 audits foldCoset4 soundness. Open PRs #6, #8, #11, #13 concern field arithmetic, scratchpad Keccak, PeerDAS, and fold arithmetic; open PR #17 audits the query sampler (orthogonal: it does not change the verifier). New here: the batchInvertDenoms design (per-round Montgomery inversion with denominators hoisted after squeezeIndices, ~5 KB staging, no leaf restaging), the full measured before/after table, the per-query economics showing ~98-99.5% of the fpInvP cost recovered, and the demonstration that the restructure does not disturb via-ir inlining (net equals gross).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/19",
+      "relationship": "Direct predecessor (open PR): first in-context gas profile of the verifier, fpInvP unroll (-45,333 gas MCA), and the explicit open assessment of batch inversion ('assessed, not attempted... Net saving uncertain'). This note implements and measures exactly the item it left open, using its per-call costs (fpInvP 2,169 gas/call) and its caller-overhead constants for frame-gas comparability."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The measured and optimized contract (843 lines, main 62577ac). All gas figures are measured on this exact source; the optimization changes only foldCoset4, adds batchInvertDenoms, and changes one call site (full diff in the note, section 3)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/artifacts/vectors.json",
+      "relationship": "The published test vectors used for all measurements (MCA/Johnson B=256 + B=1, M1 B=1); every vector verifies on both the baseline and the optimized contract."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+      "relationship": "The gas ladder (Rung 1 <=4,500,000) and baseline tables this note's arithmetic is based on; the note confirms Rung 1 remains unreachable by micro-optimization."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/16",
+      "relationship": "WHIR baselines note (merged into research): documents the gas totals and audits the soundness model, but attempts no micro-optimization. Complementary: this note measures and implements one."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/17",
+      "relationship": "Query-sampler audit (open PR): shows squeezeIndices 16-bit windows understate soundness vs 17-18-bit trees and proposes a stride fix. Orthogonal: this note changes only the cost of computing values the verifier already computes and does not touch sampling."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the pq-evm README gas ladder and its five documented hotspots, the LeanPCS-8288 baseline (BENCHMARK-128BIT.md, LeanPcs8288Verifier.sol, vectors.json), PR #19 (gas profile, open), PR #16 (WHIR baselines), PR #15 (query budgets), PR #14 (foldCoset4 audit), and PR #17 (query sampler, open). Checked all open PRs (#6, #8, #11, #13, #17, #18, #19) and merged PRs on the research branch for overlap — no prior implementation of batch inversion exists; PR #19 assessed it without attempting it. Built a Foundry/revm harness, reproduced PR #19's execGas (MCA-256 6,737,179 vs their 6,737,038; Johnson-256 10,969,984 vs their 10,969,743), implemented the batch inversion, and measured the before/after on all three profiles and both batch sizes.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "MuncleUscles"
+        ],
+        "priority_evidence": "pq-evm-blueprints main 62577ac, baselines/evm-leanpcs-verifier.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "relationship": "The measured and optimized contract; the batch inversion is a modification of its foldCoset4 and round loop.",
+        "title": "LeanPcs8288Verifier.sol (baseline)"
+      },
+      {
+        "authors": [
+          "Foundry contributors"
+        ],
+        "priority_evidence": "Foundry 1.9.0 release.",
+        "reference": "https://getfoundry.sh/",
+        "relationship": "The measurement toolchain (revm execution, solc 0.8.37, via-ir, optimizer-runs 3000, EVM Osaka).",
+        "title": "Foundry (forge/cast) 1.9.0"
+      }
+    ]
+  },
+  "research_direction": "Challenge II gas ladder: measured micro-optimization of the LeanPCS-8288 WHIR batch verifier — Montgomery batch inversion of per-query fpInvP.",
+  "schema_version": 3,
+  "title": "LeanPCS-8288 verifier: Montgomery batch inversion of per-query fpInvP, measured -180,668 gas (MCA) / -298,029 gas (Johnson)"
+}
