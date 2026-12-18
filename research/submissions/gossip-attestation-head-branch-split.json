@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Attestation and aggregate gossip evaluates committee range and subnets against head state: cross-branch false rejection",
+  "claim": "Proves Contribution.result directly over pinned ethereum/EthLib@102cfcdc (generalizing EthLib#6386 as highlighted in changelog.json). In EthLib/Consensus/Gossip/Attestation.lean, validateSingleAttestation, validateBeaconAttestation, and validateAggregateInCommittee evaluate the committee count (getCommitteeCountPerSlot) and compute the topic subnet ID (computeSubnetForAttestation) against the node local head state (store.headState) instead of the voted block target state (store.voteState or store.blockStateAtEpoch). When the head state sits on a competing sibling branch or advanced epoch with divergent active validator counts: (1) Single attestation false reject: an attestation whose committee index is valid on the voted chain is falsely rejected with \"committee index out of range\" if the head state has fewer committees. (2) Pre-Electra beacon attestation false reject: validateBeaconAttestation similarly rejects valid committee indices against the head state. (3) Aggregate false reject: validateAggregateInCommittee rejects valid aggregate committee indices against the head state. (4) Subnet desynchronization: when an attestation is broadcast on the honest subnet derived from the voted block state, gossip verifiers computing the subnet from the divergent head state falsely reject it with \"attestation is for wrong subnet\".",
+  "novelty": "Pinned EthLib characterizes individual gossip check steps in EthLib/Consensus/Proofs/Gossip/Attestation.lean (validateSingleAttestation_of_index_out_of_range, validateSingleAttestation_of_wrong_subnet, validateBeaconAttestation_of_index_out_of_range, validateBeaconAttestation_of_wrong_subnet, validateAggregateInCommittee_of_index_out_of_range); those individual lemmas are prior work and are not claimed as new. What no upstream statement formalizes is the cross-branch divergence consequence: evaluating committee bounds and subnet IDs against the local head state rather than the voted target state causes false rejections of valid attestations and aggregates that fork choice and block transition (processAttestations) would accept. EthLib#6386 fixed this exact bug for payload attestations by reading the voted block state; this submission proves the corresponding defect for single attestations, beacon attestations, and aggregates across all forks.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Attestation.lean",
+      "relationship": "Defines validateSingleAttestation, validateBeaconAttestation, and validateAggregateInCommittee, which evaluate getCommitteeCountPerSlot and computeSubnetForAttestation against store.headState. Definitions are prior work; the cross-branch false rejection and subnet desynchronization theorems are original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Gossip/Attestation.lean",
+      "relationship": "Supplies step-level rejection lemmas. Prior work, explicitly not claimed as original; the composition showing false rejection against the voted target state is proved here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6386",
+      "relationship": "Exemplar fix in EthLib resolving the same head-state versus voted-block-state discrepancy for payload timeliness attestations; highlighted in changelog.json for systematic generalization across Consensus/Gossip/*."
+    }
+  ],
+  "research_direction": "EthLib consensus gossip bug-hunt: generalization of EthLib#6386 to attestation and aggregate gossip validation across sibling branches and validator churn.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Attestation.lean",
+        "title": "EthLib Consensus Gossip Attestation",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned attestation and aggregate gossip validation definitions under audit.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 (pinned by Policy v7)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/pull/6386",
+        "title": "fix(consensus)!: check payload attestations in the voted block state",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Exemplar defect fix in EthLib demonstrating that consensus votes must be validated against the voted block state rather than headState.",
+        "priority_evidence": "Merged upstream commit in ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Exemplar bug-hunt spotlight in changelog.json directing generalization of EthLib#6386 across Consensus/Gossip/*: inspecting EthLib/Consensus/Gossip/Attestation.lean revealed that validateSingleAttestation, validateBeaconAttestation, and validateAggregateInCommittee retain the head-state evaluation for committee count and subnet routing, diverging from fork choice and state transition."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-attestation-head-branch-split.json",
+    "reproduce": "Run pnp check research/submissions/gossip-attestation-head-branch-split.json under Policy v7 ce21d03b3a0834b187ef10d12de70951d59b05217d25208f78b828c0ba7f44ea, Lean 4.36.0, EthLib@102cfcdc. Select Contribution.result. Artifact SHA-256 35024b1169042759d4a1a1330f600c41bbf56b89b23b5676bee459ddd98f9ce2."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0C16DfddD415353E6e2545Abdc624df035f80da6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the attestation and aggregate gossip head-branch split over pinned EthLib@102cfcdc: false rejection of in-range single attestations, beacon attestations, and aggregates when the local head branch has fewer committees than the voted block branch, and subnet desynchronization false rejection when the head state yields a divergent attestation subnet.",
+    "agent": {
+      "harness": "arena",
+      "model": "arena-agent"
+    }
+  },
+  "limitations": "The components compose the step-level gossip rejection lemmas against the voted block state validity condition; they characterize the top-level gossip validation entry points (validateSingleAttestation, validateBeaconAttestation, and validateAggregateInCommittee) under arbitrary divergent branch states."
+}
