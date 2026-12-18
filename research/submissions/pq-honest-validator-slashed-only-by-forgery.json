@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8530/3076): from PQ EthLib slashes only the guilty: on every chain a protected validator's slashing shows a leanXMSS forgery or root collision",
+  "claim": "Theorem `HonestSlashing.slashing_only_the_guilty` (dependencies [], no definition in its statement, imports EthLib.Consensus.Proofs.DirectSafety.{Evidence,Signatures}, .SlashingProtection, .Transition.ChainRoots, .DepositPubkey @7e6e4b91, pq). Take any run of EthLib's beacon chain (Run config checks) from a deposit genesis g (Genesis) to a state x at PQ or later, and any run `tail` on from x to a, for any SignatureChecks. Take a validator key: the leanXMSS key xkey, held in the registry as its request form requestPubkey xkey, with no validator of that key slashed at x. Its operator signs votes only through EthLib's EIP-3076 signer signAttestations voteRootOf and block headers only through signBlocks headerRootOf (any record to start from), and signs any list `others` of further EIP-8530 duty messages (object root, domain) whose domains are computeDomain of a type other than DOMAIN_BEACON_ATTESTER and DOMAIN_BEACON_PROPOSER; so the key signed exactly those roots. Then at a every validator with that key is unslashed, or one of these is exhibited: (F1) an accepted EIP-8530 proof check of the tail (xmssAggregateCalls: verifyAggregates = true) whose statement lists xkey for a message the operator never signed; (F2) an accepted leanXMSS header check of the tail (xmssVerifyCalls: verify = true) under xkey of a root never signed; (C1) an attestation data checked by the tail (attestationSignings) whose signing root is the root the signer recorded for a different vote; (C2) the same for a header checked by the tail (headerSignings); (C3) a checked vote whose signing root is a recorded header root, or a checked header whose root is a recorded vote root; (C4) a checked vote or header whose signing root equals that of an `others` message, with the two domains proved different (computeDomain_ne). F1/F2 are existential forgeries of leanXMSS under the validator's own key in a named call of the chain; C1-C4 are signing-root collisions of two named signings (different objects, or different domains). So no assumption on the checks is made: unforgeability of the honest key on the chain's own calls, the premise EthLib's accountable-safety theorems use, implies the validator is never slashed. Proof: Run.slashed_evidence (the run stays on the PQ side, so PqUncrossed holds) gives a proposer or attester slashing of a block of the tail naming the key; Run.headerCheck_of_proposerSlashing / Run.attestationChecks_of_attesterSlashing give two accepted checks of conflicting objects; HeaderCheck.signedIn / AttestationCheck.xmssSignedIn turn each into a leanXMSS signing by the validator at the checked state, whose key is xkey by KeysOfFork (reachable_keysOfFork) and requestPubkey_injective; then signingRoot_eq_of_signBlocks (one slot) and signingRoot_eq_of_signAttestations (slashable pair) force one recorded root for both, a collision; a checked signing whose root is that of an `others` message is C4, its domain differing by computeDomain_ne.",
+  "novelty": "EthLib proves the accountable side of PQ safety (SignedSafety: conflicting finality makes accountable keys sign conflicting objects) and that slashed flags come from slashing operations (Run.slashed_evidence), but states in SignedSafety that it 'does not show that a block of either run could include a slashing'; nothing upstream or in credited records connects EIP-3076 protection to the slashed flags of a chain. This is the other pillar of slashing: honest validators are never slashed. It lifts our credited #515 (EIP-3076 + one signer run sign one message per leaf, a per-signer property) to chain level: along any EthLib run from PQ, any slashing of such a validator is turned into a concrete leanXMSS forgery in a named check of the chain, or a named signing-root collision. Credited #476 shows the converse (a PQ double vote under two verifying leanXMSS proofs is slashed), #537 removes PqUncrossed from slashed_evidence and #2758 proves PQ Gasper accountable safety and #3225 signed accountable safety across upgradeToPq; none bounds who can be slashed. Upstream already has the per-operation signer collision (SlashingProtection `signingRoot_eq_of_processProposerSlashing`) and, inside SignedSafety, slashing evidence → two signings. New here: from the slashed flag of any PQ chain, through `Run.slashed_evidence`, to the operator's EIP-3076 records for both duties and other domains, with the call-set soundness unfolded into named forgeries (F1/F2) instead of assumed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/515",
+      "relationship": "Our credited per-signer result: EIP-3076 protection and one leanXMSS signer run sign one message per leaf. This record lifts that signer model to the slashed flags of every EthLib chain from PQ."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/537",
+      "relationship": "Credited: every slashed validator comes from evidence along any run, also across PQ. Here the upstream Run.slashed_evidence is used on a PQ-side tail and its evidence is pushed to forgeries or collisions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/476",
+      "relationship": "Credited converse: a PQ double vote under two verifying leanXMSS proofs is slashed. This record shows only such evidence (forged or truly signed) can slash."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2758",
+      "relationship": "Credited PQ Gasper accountable safety (conflicting finality makes 1/3 accountable). Complementary pillar: who can be slashed at all."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1419",
+      "relationship": "Credited exact checkBlock/checkAttestation law of EthLib's EIP-3076 gate; used here through EthLib's signer lemmas, lifted to chains."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/46976b2a9bf99f727fb87dc8c809e3a3cdc6b445/EIPS/eip-3076.md",
+      "relationship": "Slashing protection interchange and the conditions the signers enforce (no double/surround vote, one block per slot)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#attestation-proofs",
+      "relationship": "PQ attestations and attester slashings carry leanXMSS aggregate proofs; F1 is a forgery in one of those proof checks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3225",
+      "relationship": "Credited signed accountable safety across upgradeToPq: under sound BLS/leanXMSS/STARK call sets, accountable keys signed conflicting objects. This record is the other direction: an EIP-3076-protected key is slashed only if those same leanXMSS call sets accept a forgery under it, or two named signings collide."
+    }
+  ],
+  "research_direction": "IV-G / EthLib#5566: chain-level PQ consensus safety for honest validators (slashing only the guilty)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 Consensus.Proofs.DirectSafety (Evidence, Signatures, SignedSafety, StarkSite), SlashingProtection and Transition.ChainRoots; corpus/PR search 2026-12-16 for honest-validator slashing results (none)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-honest-validator-slashed-only-by-forgery.json",
+    "reproduce": "pnp check research/submissions/pq-honest-validator-slashed-only-by-forgery.json --lean. Locally: verify_open (pnp.fun 9bca3a63, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash 1304ace78e954a4db0cbbb0501de4328dd131662ebab9897d853fde5cc0f69c9, bundle 6251bfdbb3ae8236ecb848805dab096ecc86fa0f7ea8c3791ef84e4e44be1053."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof over EthLib's DirectSafety and SlashingProtection lemmas. Specification: EIP-3076 and EIP-8530 authors and EthLib contributors."
+  },
+  "limitations": "(1) From PQ only: the tail starts at a state at PQ or later; a validator slashed for pre-PQ BLS evidence included before PQ is not covered (the upgrade rewrites keys). (2) The operator model is EthLib's signAttestations/signBlocks with root functions; that each recorded root is the signing root of its object under the operator's domain is how EIP-3076 is used, and the theorem holds for any root functions (C1-C3 then read as 'a check reused a recorded root for another object'). (3) Votes and headers are the two duties under EIP-3076 protection; every other duty is covered only as signed messages under other domain types (others), which can slash only through a collision (C4). Interchange imports between signings (importAndSign*) are not covered. (4) F1/F2 are forgeries relative to the operator's records; that leanXMSS keeps them negligible needs one message per leaf, which #515 shows for the same signers when leaves come from one XmssSignerRun."
+}
