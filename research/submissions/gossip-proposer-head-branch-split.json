@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Gossip proposer key reads the head branch: false reject and false accept against the parent branch",
+  "claim": "Proves GH.result directly over pinned ethereum/EthLib@102cfcdc. The block and sidecar gossip topics read the proposer validator and its signing key from the state after the head, advanced to the block slot, while the expected proposer index is computed from the parent state advanced to the same slot. When the head sits on a sibling branch the two states disagree, in both directions. (1) Before Gloas: if every earlier check passes, the parent and its state are known, the parent branch expects exactly the block's proposer index, but the head-branch state has no validator at that index, validateBeaconBlock rejects with \"proposer index out of range\". (2) From Gloas: the same split rejects in validateGloasBeaconBlock, with the expected index read from the parent state advanced to the slot. (3) Sidecar headers: validateSidecarHeader rejects the same way while the parent branch expects exactly the header's proposer index. (4) False accept: before Gloas, gossip accepts a block whose signature verifies under the head-branch validator at the proposer index even when the parent-branch validator at that same index has a different public key and the signature does not verify under it; the index itself is the one the parent branch expects. So a valid block on a sibling branch is rejected for a proposer its own branch expects, and a block signed by the wrong branch's key at the expected index is forwarded.",
+  "novelty": "Pinned EthLib already characterizes each gossip chain of checks in order (validateBeaconBlock_eq_accept, validateGloasBeaconBlock_eq_accept, validateSidecarHeader_of_proposer_out_of_range and siblings); those are prior work and are not claimed as new. What no upstream statement says is the cross-branch consequence: composing the head-branch key read with the parent-branch expected-proposer read gives a false reject of the exact proposer the parent branch expects, at all three call sites, and a false accept under the head branch's key when the parent branch's key at the same index differs and does not verify. Repository searches on 2026-12-18 found zero pull requests or issues for gossip proposer head state, validateGloasBeaconBlock proposer, validateBeaconBlock headState, sidecar proposer head state, or proposer index out of range gossip. The payload-attestation instance of this pattern was fixed upstream; the block and sidecar instances remain at the pinned commit.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Block.lean",
+      "relationship": "Defines validateBeaconBlock and validateGloasBeaconBlock: proposer validator and key read from the head-branch state, expected proposer from the parent state. Definitions are prior work; the false-reject/false-accept consequences are original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Sidecar.lean",
+      "relationship": "Defines validateSidecarHeader with the same head-branch key read and parent-branch expected proposer. Prior work; the sidecar false-reject consequence is original."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Gossip/Block.lean",
+      "relationship": "Characterizes the block gossip check chains and accept conditions. Prior work, explicitly not claimed; the cross-branch split consequences composed from them are proved here."
+    }
+  ],
+  "research_direction": "EthLib gossip validation bug-hunt: proposer key source versus expected-proposer source across sibling branches.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Block.lean",
+        "title": "EthLib Consensus Gossip Block",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned block gossip definitions whose head/parent branch reads are composed.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 (pinned by the current Blueprints policy)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Sidecar.lean",
+        "title": "EthLib Consensus Gossip Sidecar",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned sidecar header gossip definition with the same branch split.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 (pinned by the current Blueprints policy)."
+      }
+    ],
+    "discovery_basis": "Gap in pinned EthLib: the gossip check chains are characterized one check at a time, but no statement composes the head-branch proposer-key read with the parent-branch expected-proposer read. The payload-attestation instance of this pattern was fixed upstream, which marks the remaining block/sidecar instances as the same defect family. Repository searches 2026-12-18: zero hits for gossip proposer head state, validateGloasBeaconBlock proposer, validateBeaconBlock headState, sidecar proposer head state, proposer index out of range gossip."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-proposer-head-branch-split.json",
+    "reproduce": "Run pnp check research/submissions/gossip-proposer-head-branch-split.json --lean under the current Blueprints policy ce21d03b3a0834b187ef10d12de70951d59b05217d25208f78b828c0ba7f44ea, Lean 4.36.0, EthLib@102cfcdc. Select GH.result. Artifact SHA-256 ee26459fe0eb91a55f1e864445c56bbea9bcdb135289836110838e314a3e2180."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the gossip proposer-key branch split over pinned EthLib: false reject of the exact proposer the parent branch expects at the pre-Gloas block, Gloas block and sidecar header topics when the head branch has no validator at that index, and false accept under the head-branch key when the parent-branch key at the same index differs and does not verify."
+  },
+  "limitations": "The components are conditional on the computed inputs of the gossip chains (clock, finalized slot, known parent and parent state, head read), in the same style as the upstream characterizations; they do not construct a full two-branch store with deposit histories, so reachability of the sibling-branch states is argued from the deposit-processing difference between branches, not exhibited as a concrete store. The head-branch key read is also the reading the source documents for the chain checks; the claim is the inconsistency with the parent-branch expected proposer and with block transition, which reads the proposer key from the parent state advanced to the slot."
+}
