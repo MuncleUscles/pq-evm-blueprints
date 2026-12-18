@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Engine.Node"
+  ],
+  "source": "-- Engine API forkchoice update at an execution node: the head is validated\n-- before the forkchoice state applies, and a head still accepted after\n-- validation answers syncing and applies nothing. Exact idle cases:\n-- zero fuel, a head not known as accepted, and undecodable parameters.\nset_option autoImplicit false\nopen EthLib.Engine EthLib.Base\nnamespace Contribution\ntheorem result : ∀ (node : Node) (fuel : Nat) (hash : Hash32)\n    (version : Nat) (params : Lean.Json),\n    Node.validateChain node 0 hash = node ∧\n    ((∀ b, node.blocks[hash]? = some b → b.validity.isAccepted = false) →\n      Node.validateChain node (fuel + 1) hash = node) ∧\n    (∀ e, forkchoiceUpdatedParams version params = .error e →\n      Node.validateHead node version params = node ∧\n      Node.headAccepted node version params = false) ∧\n    (Node.headAccepted (Node.validateHead node version params) version params = true →\n      Node.forkchoiceUpdatedStep node version params =\n        (.ok (⟨.syncing, none⟩, none), Node.validateHead node version params)) := by\n  intro node fuel hash version params\n  refine ⟨rfl, ?_, ?_, ?_⟩\n  · intro h\n    unfold Node.validateChain\n    split\n    · rename_i block pow v p hmatch\n      have hacc := h ⟨block, pow, .accepted v p⟩ hmatch\n      simp [Validity.isAccepted] at hacc\n    · rfl\n  · intro e he\n    unfold Node.validateHead Node.headAccepted\n    rw [he]\n    exact ⟨rfl, rfl⟩\n  · intro h\n    unfold Node.forkchoiceUpdatedStep\n    rw [ite_eq_left h]\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
