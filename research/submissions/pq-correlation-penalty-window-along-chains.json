@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8530): on any PQ chain the slashings vector keeps an epoch's whole slashed stake for its window, and the correlation penalty reads it (formal)",
+  "claim": "Theorem `PqCorrelationWindow.pq_correlation_window` (dependencies [], no own definition in its statement, EthLib@7e6e4b91 names only). For every preset, config and SignatureChecks, every state x at PQ, every EthLib run `attack` from x to m inside the epoch E of x, every run `later` from m to y whose epoch is below E + EPOCHS_PER_SLASHINGS_VECTOR (V), and every duplicate-free list `newly` of registry positions that are unslashed at x and slashed at m, with B = the sum of their effective balances at x: (1) entry E mod V of the slashings vector of y is at least that entry at x plus B; (2) slashedBalanceSum of y is at least B; (3) at the epoch transition right after y, the slashings sum that processSlashings reads (after processSlot and the justification, inactivity-update, rewards and registry stages) is at least B. So on any PQ chain, whatever the signature checks and whatever happens after the attack epoch (more blocks, slashings, exits, deposits, epoch transitions), every correlation stage inside the window counts the whole stake slashed in that epoch. With the credited per-step law of #1080 (the correlation penalty saturates iff 3S >= T from Bellatrix), a coordinated slashing within one epoch of at least a third of the total active balance T is charged as saturated at each correlation stage in the window. That per-step law is cited, not restated here. Proof. Within one epoch (Run.induction_of_same_epoch), entry E mod V plus the effective balances not slashed never falls along a block. Each slashValidator adds exactly the effective balance of its validator to the entry of its epoch and unsets at most that much free balance. Every other part of the block keeps the slashings vector, every earlier effective balance and every slashed flag: an EpochFrameLaws instance for the flag map, plus the operations-input and fold decompositions of processBlock. This is the converse direction of upstream's processBlock_slashedBalanceSum_add_le, which has only the upper bound. The effective balances are kept within the epoch (Run.effectiveKept_of_same_epoch), so the free balance lost is at least B. Retention: block steps lower no entry. A slot step, by processEpoch_trace with EpochStage.Edge.slashingsHistory and processSlashingsReset_eq, lowers only entry (e + 1) mod V when it crosses from epoch e. That index is E mod V only if V divides e + 1 - E, which the window excludes. Part (3) adds the four stages before processSlashings, which keep the vector, and reads the checked sum.",
+  "novelty": "Upstream EthLib bounds the slashed balances only from above: Totality/SlashedBlock.processBlock_slashedBalanceSum_add_le (the slashed balances plus the unslashed effective balances do not grow in a block). It has the epoch-stage frame SlashingsHistory, and SlashedExit for the withdrawal delay. It has no lower bound and no run-level retention of a slashings entry. Credited records treat the vector per step or without slashings: #1080 gives the per-step penalty amounts and the saturation threshold; #680 treats block-free advances only; #489 counts the voters one attester slashing slashes; #537 traces slashed flags to evidence. New here: (a) the block-level converse, that a block moves exactly the effective balance of each slashing into the vector; (b) its lift to any run inside one epoch; (c) the retention of that entry along any continuation for the whole window, epoch transitions included; (d) the link to the value processSlashings reads. Together these give the economic side of PQ accountable safety (#2758, #3225) at chain level. Stake slashed together in one epoch is priced together at every correlation stage of the window, on every PQ chain and for any SignatureChecks. Open #1269 (acastellana) follows one validator's own slashing over empty slots only. Its stated limit, blocks in between that slash others, is what this record covers, for all slashings of an epoch. #3522 and #3532 are per-step (corpus and open-PR search 2026-12-16).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1080",
+      "relationship": "Credited per-step slashing-penalty amounts: the correlation penalty saturates iff 3S >= T (from Bellatrix), per increment from Pectra. This record supplies, along any PQ chain, the S that each correlation stage of the window reads: at least the whole stake slashed in the attack epoch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/680",
+      "relationship": "Credited: across a block-free advance the epoch resets drop exactly the visited buckets. Here, with blocks and slashings in between, a run lowers only the reset entries. The attack entry survives the whole window and holds at least the stake slashed in its epoch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1269",
+      "relationship": "Open (acastellana): from PQ, over empty slots after one slashing at epoch s, the charge at epoch c counts that validator's own balance iff c < s + V. Here the run between is any EthLib run, blocks and other slashings included (the limit #1269 states), and the whole stake slashed in the epoch is counted. Lower bound, not its iff, and no charge-epoch analysis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/489",
+      "relationship": "Credited per-operation count: one PQ attester slashing slashes exactly its slashable common voters. Here every slashing of a whole epoch, proposer and attester, is accounted in the vector at its effective balance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/537",
+      "relationship": "Credited Run.slashed_evidence: every slashed flag comes from evidence along a run. Here the flags newly set along a PQ run are tied to the slashed balance the vector records."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2758",
+      "relationship": "Credited PQ Gasper accountable safety: a third of the stake is accountable for conflicting finality. This record gives the economic side at chain level: stake slashed together in an epoch is priced together by the correlation penalty for the whole window."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3225",
+      "relationship": "Credited signed accountable safety across upgradeToPq. As for #2758, this record adds that the slashing of the accountable keys is priced by the correlation penalty along any PQ chain, for any SignatureChecks."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/specs/electra/beacon-chain.md#modified-process_slashings",
+      "relationship": "The correlation penalty that reads the slashings vector, which EthLib implements and this record feeds at chain level."
+    }
+  ],
+  "research_direction": "IV-G / EthLib#5566: chain-level economics of PQ accountable safety (correlation penalty along runs)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 Mutators (slashValidator), Proofs/Transition/Totality/SlashedBlock (upper bound only), SlashingsHistory, EpochDecomposition, EffectiveKept (Run.induction_of_same_epoch), SlashedFlags; corpus and open-PR search 2026-12-16."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-correlation-penalty-window-along-chains.json",
+    "reproduce": "pnp check research/submissions/pq-correlation-penalty-window-along-chains.json --lean. Locally: verify_open (pnp.fun 9bca3a63, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash c9b55ea3ac69432adfc545d2a629d127b7613bb06ba247ea91a491cc66ca0e33, bundle 0dae3b66c5880f3fa1bfe8784c62c98a19b2ac476fd5ad9f284111637158d8ef."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof over EthLib's transition lemmas; the slashings-keeping lemmas for the non-slashing block parts are reproduced from EthLib's Totality/SlashedBlock (private there). Specification: consensus-specs and EIP-8530 authors and EthLib contributors."
+  },
+  "limitations": "(1) From PQ only: x is at PQ, and the run stays there. (2) The attack set is slashed within one epoch E. Slashings spread over several epochs are covered entry by entry, by separate applications, but the theorem does not sum them. (3) A lower bound on what the vector holds and what processSlashings reads. The penalty amount follows from #1080's per-step law and is not restated. That each offender is due at a given correlation stage (withdrawable epoch = slashing epoch + V, then charged at + V/2) is upstream's SlashedExit and is not composed here. (4) B uses effective balances at x, which equal those at the slashings within the epoch. Positions are registry indices; newly must be duplicate-free and slashed by m."
+}
