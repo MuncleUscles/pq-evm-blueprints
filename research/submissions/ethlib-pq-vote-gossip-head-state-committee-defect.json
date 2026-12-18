@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ vote gossip defect: single attestations and aggregates are rejected on the head state's committee count before the clock",
+  "claim": "Over pinned EthLib@102cfcdc, for every fork from PQ: validateSingleAttestation and validateAggregateAndProof (the beacon_attestation and beacon_aggregate_and_proof gossip entries, reached through validateGossipMessage) still read the committee count per slot of the target epoch in the head state, before the clock checks. Contribution.result proves, for any store whose head state computes, that (1) a single attestation that passes the seen, data-index and voted-block checks, with a committee index at or above the head state's count, gives .ok (.reject \"committee index out of range\") at every currentTimeMs and subnet; (2) one with an index below that count, whose subnet computed from the head state's count differs from the topic's subnet, gives .ok (.reject \"attestation is for wrong subnet\") at every time; (3) an aggregate naming one committee index at or above the head state's count, past its seen checks and with a known, validated voted block, gives .ok (.reject \"committee index out of range\") at every time. From PQ the networking rule of EIP-8530 no longer reads the head state for these topics: it runs the future-slot and current-or-previous-epoch IGNORE checks first, then takes the state of the voted block (advanced only past its seed lookahead) and checks the committee index and the subnet against that state's count. So EthLib rejects, and penalizes the sender of, a future-slot vote that the PQ rule ignores, and it rejects an honest vote whose committee and subnet are correct in the voted block's state whenever the head is on a branch whose active validator count for the target epoch gives fewer committees (getCommitteeCountPerSlot depends only on the state's active validators of the epoch). SOUNDNESS.md says these checks read the head state before the clock 'as consensus-specs does', which no longer holds from PQ.",
+  "novelty": "Searched 2026-12-18: pq-evm-blueprints PRs for validateSingleAttestation, validateAggregateInCommittee, 'committee index out of range', 'wrong subnet', 'head state' attestation (none states this PQ divergence; #2370 is a pre-PQ gate classification, #3566 and #3500 are the pre-PQ clock-order case that upstream already fixed). ethereum/EthLib: closed #6301 and #6374 and merged #6364 moved these checks to the head state before the clock to match the pre-PQ rule; the PQ rule reverses that order and changes the state, and no open issue or PR addresses it. The code is unchanged on live ethereum/EthLib pq (6c274d4a1, 2026-12-17).",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib#6364 (merged), #6301 and #6374 (closed)",
+      "relationship": "Pre-PQ fix: committee index and subnet checked in the head state before the clock, as the pre-PQ rule does. This result shows that the same code runs unchanged from PQ, where the rule is different."
+    },
+    {
+      "reference": "ethereum/EthLib#6386 (exemplar)",
+      "relationship": "Same class of defect, gossip reading the wrong state, on the payload attestation topic. This one is on the attestation and aggregate topics from PQ."
+    },
+    {
+      "reference": "ethereum/consensus-specs pq branch (ba67f6b06, the commit EthLib's tests pin, and 4aa9b2e5d of 2026-12-15) specs/_features/pq/p2p-interface.md, Modified beacon_attestation_{subnet_id} and Modified beacon_aggregate_and_proof",
+      "relationship": "The PQ rule: clock IGNOREs first, then 'state = store.block_states[block_root]' [Modified in PQ:EIP8530], advanced past MIN_SEED_LOOKAHEAD, then the committee index and subnet checks on that state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md",
+      "relationship": "EIP-8530, which the PQ networking changes implement."
+    }
+  ],
+  "research_direction": "EthLib spec mismatch at supported top-level gossip entries from PQ: head-state reads in vote gossip (sibling of EthLib#6386)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared validateSingleAttestation and validateAggregateInCommittee at EthLib@102cfcdc with the PQ networking rules of EIP-8530: EthLib adopted the PQ voted-block state (voteState) for the later checks but kept the head-state committee and subnet pre-checks from #6364 at every fork."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-vote-gossip-head-state-committee-defect.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem Contribution.result over pinned EthLib@102cfcdc, proved by unfolding the two entries with the stated hypotheses; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: found by comparing the pinned EthLib gossip code with the PQ networking rules, with duplicate and upstream checks and the Lean theorem."
+  },
+  "limitations": "The theorem takes the store's head state and the passed earlier checks as hypotheses; it does not build a concrete store with two branches. It states the EthLib outcome for every clock and subnet; the PQ rule's outcome is read from its text."
+}
