@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Engine.Proofs.Jwt"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n/-!\n# The exact Engine JWT build and acceptance frontier\n\nOver pinned `ethereum/EthLib@102cfcdc`.\n\nThe Engine API authenticates the consensus layer with a compact\nHS256 JSON Web Token, as RFC 7515 and RFC 7519 define it.\n\n`EthLib.Engine.Jwt.build` builds such a token for an issued-at time.\n\n`EthLib.Engine.Jwt.acceptsToken` accepts a token at a clock when it\nauthenticates and its issued-at time is within 60 seconds.\n\nThe theorem below gives the exact frontier of that lifecycle.\n\nA built token exists exactly when the secret has 32 bytes.\n\nThat token is accepted exactly when the clock is within\n60 seconds of the issued-at time, with both endpoints included.\n-/\n\nnamespace Contribution\n\nopen EthLib.Engine.Jwt\n\ntheorem result : ∀ (secret : ByteArray) (time clock : Nat),\n    (∃ token, build secret time = .ok token ∧\n      (acceptsToken secret token clock = true ↔\n        clock ≤ time + 60 ∧ time ≤ clock + 60)) ↔\n    secret.size = 32 := by\n  intro secret time clock\n  constructor\n  · rintro ⟨token, hb, -⟩\n    by_cases hs : secret.size = 32\n    · exact hs\n    · simp [build, hs] at hb\n  · intro hs\n    refine ⟨compact headerPart (claimsPart time)\n      (signature secret headerPart (claimsPart time)),\n      build_eq_ok hs time, ?_⟩\n    rw [acceptsToken, authenticate_build (build_eq_ok hs time)]\n    exact issuedAtWithinWindow_nat_iff time clock\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
