@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-1153 13-byte transient-token guard: stops iff transient slot 0 equals calldata word, else reverts",
+  "claim": "TransientGuard.transient_token_guard is stated over the pinned EthLib EVM (Policy v7, EthLib@102cfcdc; tloadStep and getTransientStorage are identical at EthLib@7e6e4b91): runFrame, step, tloadStep, State.getTransientStorage, loadWord and FrameGasMeter. For the literal 13-byte program 5f5c5f3514600b575f5ffd5b00 running at pc 0 on an empty stack, with a valid jump destination at byte 11 and at least 127 gas, it proves the exact dichotomy: it stops without error in exactly 124 gas if and only if transient slot 0 of the running account (getTransientStorage at currentTarget, key U256.toBeBytes 0) equals the first calldata word (zero-padded loadWord), and otherwise reverts in exactly 127 gas, keeping state and substate in both cases. No run ends without error unless the transient token equals the calldata word.",
+  "novelty": "New versus credited and open records is the concrete bytecode refinement itself: a 13-byte guard that binds execution to the word an earlier call in the same transaction placed in transient slot 0, read through TLOAD, with the exact stop/revert dichotomy, state and substate preservation, and exact 124/127 gas. Credited neighbours give TLOAD/TSTORE step normal forms, write-then-read round-trip and key isolation at the instruction level, and native held-lock preservation through recursive calls; open records classify the transient-storage taxonomy and frame-boundary survival. None refines a concrete program that enforces a transient-token equality check against calldata and fails closed on mismatch. Collision searches on 2026-12-18 for tloadStep, TLOAD guard, transient storage guard and transient-storage bytecode found only the instruction-level and taxonomy records, no guard program. The obstacle is the exact step-by-step refinement through runFrame, including the flat 100-gas TLOAD price inside the total, the equality condition word, and the jump/revert gas split.",
+  "prior_art": [
+    {
+      "reference": "EthLib Execution.Evm.Instructions.TransientStorage at EthLib@102cfcdc (github.com/ethereum/EthLib)",
+      "relationship": "Defines tloadStep (pop key, charge OPCODE_TLOAD=100, push getTransientStorage currentTarget (U256.toBeBytes key)). This contribution imports the definition and proves the concrete token guard refinement, not stated upstream."
+    },
+    {
+      "reference": "EIP-1153 transient storage (TLOAD/TSTORE)",
+      "relationship": "The source specification fixes transient storage lifetime and the warm-access price; the pinned EthLib semantics fixes the exact words and gas that this guard enforces."
+    }
+  ],
+  "research_direction": "EthLib EVM bytecode refinement: concrete EIP-1153 transient-token guard binding execution to transient slot 0 via TLOAD, fail-closed on calldata mismatch",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 per the pq-evm-blueprints open-policy at the 2026-12-18 check; TransientStorage.lean verified byte-identical between EthLib@7e6e4b91 and EthLib@102cfcdc, definitions read at statement level.",
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Evm/Instructions/TransientStorage.lean",
+        "relationship": "Pinned TLOAD definition imported; the transient-token guard refinement is original to this contribution.",
+        "title": "EthLib transient storage instructions (pinned 102cfcdc)"
+      }
+    ],
+    "discovery_basis": "Read the pinned TransientStorage definitions: they define the instruction semantics, leaving concrete guard-program refinements unstated. Checked duplication against pq-evm-blueprints PR search and the credited and open corpus on 2026-12-18 (TLOAD guard and transient storage guard zero hits; tloadStep only instruction normal forms and taxonomy records)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-transient-token-guard.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local: Lean 4.36.0 compile of the artifact source against the prebuilt EthLib cache via the compile throttle, plus claim-gate v2 full suite. Artifact imports EthLib Execution EVM logic, TransientStorage and FrameGas modules, no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib TLOAD definition; theorem design, Lean proof, compilation and size measurement, and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art."
+  },
+  "limitations": "Scope is the literal 13-byte guard reading transient slot 0 of the running account, with at least 127 gas and byte 11 a valid jump destination. It does not classify TSTORE, other transient keys or accounts, cross-call token issuance, or whether a wallet should bind to any particular transient word."
+}
