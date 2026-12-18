@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib Gloas ExecutionPayloadEnvelope gossip validation skips pre-Gloas parent payload gas limits and accepts over-cap transaction counts",
+  "claim": "Over pinned Wave 2 ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 (EthLib.Consensus.Gossip.Payload, EthLib.Consensus.Gossip.Bid, and EthLib.Consensus.ForkChoice.Store), theorem EthLibPayloadGasLimitDefects.result (0 self-defs, baselineOnlyStatement: true, 13,239 B canonical statement < 20,000 B, 29,249 B bundle <= 32,768 B, ethlibLint: true, axioms [Classical.choice, Quot.sound, propext]) proves a cross-module gas-limit and transaction-cap defect at the Fulu-to-Gloas fork boundary. In Store.getMaxPayloadGasLimit (Payload.lean:46-65), the parent-walk checks store.parentPayloadStatus current parent = .full, which inspects parent.bidBlockHash (Store.lean:663-673) and returns none for every pre-Gloas (Bellatrix through Fulu) beacon block. Consequently, Store.getMaxPayloadGasLimit skips the pre-Gloas parent's execution payload gas limit and falls back to the Gloas child block's own untrusted bid.gasLimit, directly contradicting sibling Seen.parentGasLimitFor (Bid.lean:185-191) on the exact same store and Fulu parent block. Concretely, on Preset.minimal and Config.mainnet (MIN_TRANSACTION_GAS = 4096), the witness constructs a Fulu parent block holding an execution payload with gasLimit = 5000 (maxGasLimitAfter 5000 = .ok 5003, divChecked 5003 4096 = .ok 1) and a Gloas child block with bid.gasLimit = 8192 and an envelope carrying 2 non-empty transactions (1 < 2). It proves Seen.parentGasLimitFor returns some 5000, Store.getMaxPayloadGasLimit returns .ok 8192 (the child's own bid gas limit), and universally for every SignatureChecks accepting the builder's envelope signature, validateExecutionPayloadEnvelope returns .ok .accept.",
+  "novelty": "Audited merged records and open PRs on MuncleUscles/pq-evm-blueprints and upstream ethereum/EthLib (including open/closed PRs and issues) through Wave 2 pin 102cfcdc on 2026-12-18. No open or merged PR on pq-evm-blueprints or ethereum/EthLib covers the Store.getMaxPayloadGasLimit / Store.parentPayloadStatus pre-Gloas parent payload gas-limit bypass and contradiction with Seen.parentGasLimitFor in EthLib/Consensus/Gossip/Payload.lean.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Payload.lean",
+      "relationship": "Defines Store.getMaxPayloadGasLimit (lines 46-65, skipping pre-Gloas parents because Store.parentPayloadStatus checks parent.bidBlockHash) and validateExecutionPayloadEnvelope (lines 131-134, computing the transaction count cap from Store.getMaxPayloadGasLimit)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Bid.lean",
+      "relationship": "Defines sibling Seen.parentGasLimitFor (lines 185-191), which properly recovers pre-Gloas parent execution payload gas limits via Store.heldPayloadGasLimitBack on the exact same store and Fulu parent block."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/Store.lean",
+      "relationship": "Defines Store.parentPayloadStatus (lines 663-673), whose comparison against parent.bidBlockHash yields none on pre-Gloas blocks."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+      "relationship": "ePBS (Gloas) specification for ExecutionPayloadEnvelope gossip validation and parent-derived gas-limit / transaction-count bounds."
+    }
+  ],
+  "research_direction": "EthLib Gloas ePBS consensus gossip cross-module consistency audit (Payload vs Bid parent gas-limit lookup).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Payload.lean",
+        "title": "EthLib Consensus.Gossip.Payload, Gossip.Bid, and ForkChoice.Store at pinned Wave 2 commit 102cfcdc",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines Store.getMaxPayloadGasLimit, validateExecutionPayloadEnvelope, and Seen.parentGasLimitFor whose fork-boundary contradiction and transaction-cap bypass are proved here.",
+        "priority_evidence": "Pinned Wave 2 EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      }
+    ],
+    "discovery_basis": "Cross-module comparison of parent gas-limit lookup between EthLib/Consensus/Gossip/Payload.lean and EthLib/Consensus/Gossip/Bid.lean at Wave 2 pin EthLib@102cfcdc."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gloas-payload-gossip-pre-gloas-gaslimit-defect.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gloas-payload-gossip-pre-gloas-gaslimit-defect.json --lean on Wave 2 Policy v7 (EthLib@102cfcdc). Locally verified with Lean 4.36.0 --trust=0 -DwarningAsError=true (1.52s, 0 self-defs, baselineOnlyStatement: true, ethlibLint: true, 13,239 B canonical statement, 29,249 B bundle, bundle_hash 76727262d73f629662a8ddc86aac0ead3a466613e71f81569c6eb841430910f9, statement_hash 59b8283d102e0628874d284d8820f259f99b9285e5bbbd71287b4ff6ca922677, axioms [Classical.choice, Quot.sound, propext]), IntakeProbe (51 EthLib target decls, 0/1 parts fallen), and all 6 independent kernel checkers (leanchecker 10.84s, leanchecker-paranoid 12.89s, lean4lean 14.76s, nanoda_bin 3.39s, con-leche --jobs=2 13.44s, con-ron --jobs=2 17.08s; total 149.73s)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified and formally proved the Fulu-to-Gloas parent payload gas-limit bypass in EthLib.Consensus.Gossip.Payload (Store.getMaxPayloadGasLimit and validateExecutionPayloadEnvelope) and its contradiction with sibling Seen.parentGasLimitFor in EthLib.Consensus.Gossip.Bid at pinned Wave 2 EthLib@102cfcdc."
+  },
+  "limitations": "Proves the fork-boundary gas-limit fallback and transaction-count cap bypass on Preset.minimal and Config.mainnet universally over all SignatureChecks accepting the builder signature at pinned Wave 2 EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96. Does not alter upstream EthLib code."
+}
