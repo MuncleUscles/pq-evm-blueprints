@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "MPT node codec exact fiber: decodeNode accepts exactly canonical node forms, three sharp rejection classes, empty extension unique roundtrip failure (formal)",
+  "claim": "Over EthLib@102cfcdc, decodeNode accepts an RLP item as a Merkle Patricia Trie node exactly when the item is the canonical unencoded form of the node it decodes to, with one sharp exception: an extension node with an empty key segment is refused. Every rejection is exactly one of three classes with first-failure precedence: a hex-prefix failure of the two-item path is reported before the second item's shape is judged; an empty extension path is refused next; all remaining malformed shapes (a bare byte string, a list of neither 2 nor 17 items, a leaf-flagged path with a list value, a 17-item list whose last item is a list) are invalidNode. Roundtrip is a dichotomy: decodeNode (unencoded (some node)) = ok node iff the node is not an empty-segment extension, and that unique failure returns emptyExtension. The statement has 0 hypotheses: leaf paths and values, extension children, and branch children are arbitrary, so the codec boundary is pinned for every item a proof or client can present.",
+  "novelty": "Upstream EthLib proves only the forward roundtrip (decodeNode_leaf, decodeNode_extension, decodeNode_branch: canonical nodes decode back) and the hex-prefix path iff. This result proves the converse canonicality fiber at node level: no non-canonical item is accepted, so an accepted proof node is byte-for-byte the unique node form Appendix D builds. It adds the complete rejection taxonomy with first-failure precedence (hex-prefix errors mask the leaf-with-list shape error; the empty-extension refusal precedes acceptance of any child), which no upstream lemma states, and isolates the empty-segment extension as the unique roundtrip failure with its exact error. The boundary matters for proof verification: walk consumes decodeNode output, so this pins exactly which items can ever enter a walk as nodes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Trie/Proof.lean",
+      "relationship": "Defines decodeNode, ProofError and the proof walk; decodeNode is the node acceptance boundary whose exact fiber is proved here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Trie/Proof.lean",
+      "relationship": "Proves the forward roundtrip decodeNode_leaf/extension/branch and decodeNode_seventeen; the converse canonicality, rejection taxonomy and precedence proved here are not stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Trie/HexPrefix.lean",
+      "relationship": "Proves the path-level hex-prefix iff compactToNibbleList_eq_ok_iff; this result lifts acceptance to whole node items and classifies node-level failures."
+    },
+    {
+      "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+      "relationship": "Normative source: Appendix C hex-prefix encoding and Appendix D trie composition c/n define the node forms (leaf, extension with nonempty segment, 17-item branch) that decodeNode must accept exactly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3290",
+      "relationship": "Own prior SSZ merkleize fiber on a different API (bounded SSZ roots); no overlap with MPT node decoding."
+    }
+  ],
+  "research_direction": "Pin the MPT node acceptance boundary in EthLib: which RLP items are trie nodes, which node each writes, and why the rest are refused.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+        "title": "Ethereum Yellow Paper, Appendices C and D (hex-prefix encoding, trie composition)",
+        "authors": [
+          "Gavin Wood"
+        ],
+        "relationship": "Defines the canonical node forms whose acceptance boundary is characterized.",
+        "priority_evidence": "The Yellow Paper predates this proof by a decade."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Trie/Proof.lean",
+        "title": "EthLib Trie.Proof (decodeNode)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned implementation of node decoding; its forward roundtrip lemmas leave the converse and rejection taxonomy open.",
+        "priority_evidence": "EthLib@102cfcdc is the pinned Policy v7 stack for this track."
+      }
+    ],
+    "discovery_basis": "Three-gate scan 2026-12-15: credited ledger 586 slugs with decodeNode/InternalNode zero hits in submissions and artifacts; bricks index 532 entries with decodeNode and InternalNode zero matches; GitHub open PR titles show only account-level state-trie decoding, no node codec fiber. Upstream Proofs/Trie/Proof.lean proves forward roundtrip only, leaving the converse canonicality and error taxonomy unclaimed."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/mpt-node-codec-exact-fiber.json",
+    "kind": "formal",
+    "reproduce": "Run Policy v7 verification for research/submissions/mpt-node-codec-exact-fiber.json. The selected theorem is MptNodeFiber.result over EthLib.Execution.Trie.Proof and EthLib.Execution.Proofs.Trie.HexPrefix at EthLib@102cfcdc."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3D662d74Ffe9A4179C86431CD369C30740d88c22",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact fiber of EthLib decodeNode: accepted items are exactly the canonical unencoded node forms except the empty-segment extension; classified all rejections into hexPrefix (first-failure precedence over second-item shape), emptyExtension, and invalidNode with exact shape conditions; proved the roundtrip dichotomy with emptyExtension as the unique failure. Lean 4.36.0 and --trust=0 pass with axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "limitations": "Node-item level only: the theorem characterizes decodeNode on RLP items, not RLP byte-level decoding, proof walk soundness, or root binding. Extension children and branch children are arbitrary items; whether a child is a valid reference (empty, 32-byte hash, or inline node) is decided by the walk, not the node codec. Leaf values may be empty at codec level; the trie-level empty-value refusal lives in root construction."
+}
