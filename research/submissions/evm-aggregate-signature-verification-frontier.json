@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact aggregate vs individual signature-verification frontier: BLS12-381 aggregate wins from 49 signers, 45/40/36 with calldata and floor pricing",
+  "claim": "Over pinned EthLib precompile prices (GAS_ECRECOVER, GAS_G1ADD, GAS_G2MAP, bls12PairingGas, WARM_ACCESS per precompile call, and the gasSchedule TX_DATA_PER_NON_ZERO and TX_DATA_TOKEN_FLOOR fields with four floor tokens per nonzero byte), verifying k>=1 signers on one message is classified exactly between individual ECDSA recovery (k recovery calls) and one BLS12-381 aggregate verification (k-1 G1 public-key additions, one hash-to-G2, one two-pair pairing check). On precompile execution alone the aggregate channel is cheaper exactly from k=49 signers and never ties; adding standard calldata pricing of the signature material (65 bytes per ECDSA signature, 48k+96 bytes of BLS public keys plus aggregate signature, all-nonzero) moves the frontier to k=45, the EIP-7623 Pectra floor component to k=40, and the EIP-7976 Glamsterdam floor component to k=36, with no tie in any regime. For every m>0, verifying m independent signer sets obeys the same execution and Pectra frontiers, so batching sets does not move the break-even signer count. A transaction base price common to both channels, memory expansion and public-key registration are excluded from both sides.",
+  "novelty": "First exact break-even classification between aggregate and individual signature verification on chain: the signer-count frontier at which one BLS12-381 aggregate verification (public-key aggregation, one hash-to-curve, two pairings) undercuts k individual ECDSA recoveries. The frontier is a sharp integer threshold that moves across four pricing regimes (execution alone, standard calldata, EIP-7623 floor, EIP-7976 floor) because the channels carry different signature material per signer, with proved impossibility of a tie in every regime and invariance under batching independent signer sets. Prior work prices the individual precompiles and BLS MSM/pairing batching separately; none composes public-key aggregation, hash-to-curve and pairing against per-signer recovery or gives these thresholds.",
+  "prior_art": [
+    {
+      "reference": "Open PR #2399 EIP-2537 BLS12-381 MSM batching frontier: subadditive gas, exact per-pair band and plateau, pairing saving; PR #2476 MSM plateau frontier",
+      "relationship": "Discount schedule inside one BLS MSM/pairing call as pair count grows; no comparison against per-signer ECDSA/P-256 verification, no public-key aggregation or hash-to-curve composition, no signer-count break-even or calldata-floor regimes."
+    },
+    {
+      "reference": "Credited/open precompile classifications: PR #1448 ECADD/ECMUL, PR #1390 pairing precompiles exact, PR #1405 P256VERIFY first-failure taxonomy, PR #1271 ECRECOVER+P256VERIFY dispatch price",
+      "relationship": "Single-precompile semantics and prices; none compares verification channels for k signers or derives an aggregate-versus-individual threshold."
+    },
+    {
+      "reference": "Open PR #2456 PQ attestation aggregation-round frontier; PR #1433 sync aggregate join frontier",
+      "relationship": "Consensus-layer aggregation rounds/committee join rules, not EVM precompile gas for verifying an aggregate signature against individual recoveries."
+    },
+    {
+      "reference": "Open PR #2375 blob-vs-calldata and PR #2825 log-vs-calldata publication frontiers",
+      "relationship": "Data-publication channels and calldata floor pricing; signature verification, pairing and recovery prices are absent. The floor-component convention is shared, the frontier family is different."
+    }
+  ],
+  "research_direction": "EVM signature-verification frontier / BLS aggregate versus individual ECDSA and P-256 over EthLib precompile prices",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-gate search on 2026-12-15: research-branch slug list (586 submissions, tree 1182 entries untruncated) has no aggregate-verification/multisig-frontier slug (aggregate hits are consensus gossip/PQ witness schedules, multisig hits are EIP-8141/8151 frame accounts, pairing 0 hits); live bricks index for pq-evm-blueprints (532 bricks) returns 0 matches for symbol bls12PairingGas, nearest aggregate/multisig/ecrecover bricks are consensus aggregation and EIP-8151 signer checks; GitHub PR search (open+closed) for aggregate verify/multisig gas/ecrecover-BLS/P256VERIFY-ecrecover frontier returns no aggregate-versus-individual verification frontier, nearest neighbours #2399, #2476, #1448, #1390, #2456 disclosed in prior_art. Prices taken from EthLib Execution.Evm.Gas.Prices and Execution.Evm.Precompiles at the pinned EthLib version."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-aggregate-signature-verification-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/evm-aggregate-signature-verification-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x305ac84fF39a24224019Fd31Be563EC96dE8D87f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the exact signer-count break-even thresholds in four pricing regimes, the no-tie classification and batching invariance, proved the classification in Lean over EthLib precompile price constants (imports EthLib.Execution.Evm.Gas.Prices and the Ecrecover/Bls12381 precompile modules, no sorry/native_decide/bv_decide, axioms exactly propext/Classical.choice/Quot.sound), verified locally with lake env lean --trust=0 under Lean 4.36.0."
+  },
+  "limitations": "The model compares precompile execution plus signature-material calldata components for verifying k signers on one message, counting every precompile call at the warm access price and signature material as all-nonzero bytes (65 per ECDSA signature, 48k+96 for BLS public keys plus aggregate signature). It excludes a transaction base price common to both channels, memory expansion, public-key registration or storage reads, message hashing common to both sides, and any execution gas large enough to absorb the calldata floor; under those exclusions the stated iffs are exact. The channels are different signature schemes with different security and key-management properties; the frontier is a gas classification, not a security equivalence."
+}
