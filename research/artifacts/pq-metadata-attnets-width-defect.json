@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.ReqResp.Messages",
+    "EthLib.Consensus.Gossip.Topics"
+  ],
+  "source": "-- Bug-hunt witness at the PQ fork-upgrade boundary, anchored to the\n-- pinned EthLib declarations MetaData, ReqRespProtocol.versions and\n-- Config.attestationSubnetCount. EIP-8530 fixes 16 attestation\n-- subnets from PQ, and the gossip layer follows it: the PQ subnet\n-- count is 16 and the PQ gossip topics carry 16 attestation\n-- subnets. The ReqResp metadata protocol also moves at PQ: version\n-- 4 is the PQ metadata, with the sync committee subnets removed.\n-- But the attnets field of MetaData is not fork-dependent: at every\n-- fork it is a bitvector of the pre-PQ count, 64 on mainnet. So a\n-- valid PQ metadata value advertises subscription to attestation\n-- subnet 63, which has no gossip topic at PQ, and serializes to\n-- 24 bytes with an 8-byte attnets field where 16 subnets take 2.\nnamespace Contribution\n\nopen EthLib.Base EthLib.Consensus\nopen EthLib.Serialization.Ssz\n\ntheorem result :\n    ∃ m : MetaData Config.mainnet .pq,\n      ReqRespProtocol.versions .pq .metadata = [1, 2, 3, 4] ∧\n      Config.attestationSubnetCount Config.mainnet .pq = 16 ∧\n      Config.mainnet.ATTESTATION_SUBNET_COUNT = 64 ∧\n      m.attnets.bits.size = 64 ∧\n      m.attnets.bits.toList[63]? = some true ∧\n      (SszType.serialize m).toOption.map ByteArray.size = some 24 ∧\n      (SszType.serialize m.attnets).toOption.map ByteArray.size = some 8 := by\n  refine ⟨⟨0, ⟨Vector.replicate _ true⟩, fun h => absurd h.2 (by decide),\n    fun _ => 0⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

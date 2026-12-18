@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PQ metadata attnets width defect: version 4 advertises 64 subnets, PQ gossip has 16",
+  "claim": "Concrete defect witness at the PQ fork-upgrade boundary of EthLib, anchored to the pinned declarations MetaData (EthLib/Consensus/ReqResp/Messages.lean), ReqRespProtocol.versions and Config.attestationSubnetCount (EthLib/Consensus/Gossip/Topics.lean). EIP-8530 fixes 16 attestation subnets from PQ: attestationSubnetCount mainnet pq = 16, so PQ gossip carries 16 attestation subnet topics and no subnet 16 or above exists. The metadata protocol moves at PQ too: versions pq metadata = [1,2,3,4], version 4 being the PQ metadata with sync committee subnets removed. But the attnets field of MetaData is fork-independent, a bitvector of the pre-PQ ATTESTATION_SUBNET_COUNT = 64 on mainnet at every fork. The witness is a valid MetaData mainnet pq value whose attnets has 64 bits with bit 63 set: it advertises subscription to attestation subnet 63, which has no PQ gossip topic. It serializes to 24 bytes with an 8-byte attnets field, where the 16 PQ subnets take 2 bytes. Cross-function mismatch: the metadata type was updated at PQ for syncnets but not for the attnets width that the same fork change shrinks.",
+  "novelty": "Prior work censuses gossip topics per fork (#1055), classifies ReqResp chunk fork typing (#1420) and the fork-digest export (#2787). None states that the PQ metadata type itself keeps the pre-PQ attnets width: a valid version-4 metadata value advertising attestation subnet 63 while PQ gossip has only 16 attestation subnets, with the exact serialized sizes. One root defect, stated as a concrete existential witness at valid top-level parameters.",
+  "prior_art": [
+    {
+      "reference": "Closed PR #1055 EthLib gossip topics exact: fork-by-fork census, length, PQ removals",
+      "relationship": "Censuses gossip topics including the PQ attestation subnet count; this result is the ReqResp metadata type not following that count, which #1055 does not state."
+    },
+    {
+      "reference": "Closed PR #1420 Exact ReqResp chunk fork classification",
+      "relationship": "Chunk fork typing of ReqResp responses; this result is the metadata container field width at PQ, not chunk typing."
+    },
+    {
+      "reference": "Open PR #2787 Exact fork-digest export classification for EthLib",
+      "relationship": "Fork-digest export mentioning attnets; this result is the PQ metadata attnets width versus the PQ gossip subnet count."
+    }
+  ],
+  "research_direction": "EthLib bug-hunting: fork-upgrade boundary mismatch between ReqResp metadata and gossip subnets",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Ethereum"
+        ],
+        "priority_evidence": "Public specification predates this contribution.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-8530",
+        "relationship": "EIP-8530 fixes 16 attestation subnets from PQ and removes the sync committees, the fork change both sides should follow.",
+        "title": "EIP-8530 PQ consensus changes"
+      }
+    ],
+    "discovery_basis": "Searched credited pq-evm-blueprints slugs (562), bricks index (779) and open PR titles (1000) on 2026-12-18 for attnets, attestationSubnetCount, metadataFork and pq-metadata: 0 hits in each local index. GitHub PR search: 'MetaData attnets' 0, 'attestationSubnetCount' 0, 'attnets' 1 (open #2787 fork-digest export), 'ATTESTATION_SUBNET_COUNT_PQ' 1 (closed #1055 gossip topics census), 'metadataFork' 1 (closed #1420 chunk fork classification). Generic 'MetaData' search returns 255 mostly unrelated hits and was not exhaustively title-scanned (incomplete); rescan before signing. Pinned source text at EthLib 102cfcdc read via GitHub API confirms attnets field, versions and subnet count as stated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-metadata-attnets-width-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/pq-metadata-attnets-width-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x53B336b06d06E402040885db344C0f053399F734",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and formalized the PQ metadata attnets width mismatch as a runnable Lean witness anchored to pinned EthLib MetaData, ReqRespProtocol.versions and Config.attestationSubnetCount; axioms propext/Classical.choice/Quot.sound only. Agent-assisted formalization."
+  },
+  "limitations": "The witness is at the mainnet configuration; other configurations with equal pre-PQ and PQ subnet counts would not exhibit the width gap. Whether the PQ metadata attnets width should shrink to 16 bits or stay 64 for compatibility is the upstream design question the witness exposes; the gossip side already treats 16 as the PQ count."
+}
