@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib Fork.pq gossip and Beacon API omit fork < .pq guard on BLS-to-execution credential changes (EIP-8530)",
+  "claim": "Over ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 (zero custom definitions in the statement), theorem `pq_blsToExecutionChange_gossip_api_accepted` establishes a formal counterexample to EIP-8530 fork enforcement in EthLib's Lean protocol model at `Fork.pq` (`config.consensusForkAtEpoch (getCurrentEpoch anchorState) = .pq`, with wall-clock `currentTimeMs = store.timeMs = 144000`). Under EIP-8530, `BeaconBlockBody` omits `blsToExecutionChanges` (`During .shapella .pq fork`) and `voluntaryExits` (`Until .pq fork`), making `body.credentialChanges = #[]` and `body.exits = #[]` for every `body : BeaconBlockBody Preset.minimal .pq`, and `Config.gossipTopics config .pq` removes both `GossipTopic.blsToExecutionChange` and `GossipTopic.voluntaryExit` (proved via `Config.removed_not_mem_gossipTopics_of_pq`). While EthLib's C-ABI wrappers (`Exports/GossipValidation.lean`, `Exports/BeaconApiPost.lean`, `Exports/BeaconApiPool.lean`) reject these messages at `.pq`, the underlying Lean protocol handlers (`GossipMessage.validate`, `validateBlsToExecutionChange`, `BeaconApi.submitPool`, `BeaconApi.receiveGossip`, and `BeaconApi.objectEventOf`) omit the `fork < .pq` check. Because `validateBlsToExecutionChange` verifies `signed.signature` against `signed.message.fromBlsPubkey` rather than `validator.pubkey`, the theorem constructs a concrete `Preset.minimal` `Invariant` `.pq` `anchorState` with 0x00 BLS withdrawal credentials matching `sha256(skToPk sk)[1..31]` for a concrete secret key `sk` (`1`), embeds `anchorState` in a `Linked` `Store` with `store.headState config .pq SignatureChecks.bls = .ok anchorState`, computes the `DOMAIN_BLS_TO_EXECUTION_CHANGE` signing root, and proves that for every `signed : SignedBLSToExecutionChange` with `signed.message = msg` passing `SignatureChecks.bls.verify msg.fromBlsPubkey (bytesOfVector signingRoot) signed.signature = true`, `validateGossipMessage`, `BeaconApi.submitPool`, `BeaconApi.receiveGossip`, and `BeaconApi.objectEventOf` all accept `signed` at `Fork.pq`, while `BeaconApi.objectEventOf` also maps `GossipMessage.voluntaryExit` to `some`. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Formalizes a genuine EIP-8530 fork-boundary omission in ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 that is not documented in `SOUNDNESS.md` and is silently masked at the FFI boundary (`Exports/`). Unlike `SignatureChecks.acceptAll`-only witnesses (`EthLib/Consensus/Transition/Basic.lean:444`), the theorem fixes `SignatureChecks.bls` and a real non-identity public key `skToPk 1` (for which valid BLS12-381 signatures exist by EthLib's `Signatures.verify_sign`) over an `Invariant` `.pq` state and `Linked` fork-choice store, proving simultaneous acceptance across gossip validation, Beacon API pool submission, and SSE object event emission at `Fork.pq`.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Message.lean#L37-L94",
+      "relationship": "Defines `GossipMessage.voluntaryExit`, `GossipMessage.blsToExecutionChange`, and `GossipMessage.validate` without rejecting `Fork.pq`; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Operations.lean#L219-L306",
+      "relationship": "Defines `validateVoluntaryExit` and `validateBlsToExecutionChange` without `fork < .pq` and verifies BLS signatures against `signed.message.fromBlsPubkey`; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/Submit.lean#L185-L238",
+      "relationship": "Defines `PoolRequest.voluntaryExit`, `PoolRequest.blsToExecutionChanges`, and `BeaconApi.submitPool` without rejecting `Fork.pq`; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/ObjectEvents.lean#L71-L209",
+      "relationship": "Defines `ObjectEvent` and `BeaconApi.objectEventOf` mapping both legacy BLS operations to `some` at `Fork.pq` (alongside `Proofs/Gossip/Pq.lean#L61-L69` removing both topics from `gossipTopics`); imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Exports/GossipValidation.lean#L181-L219",
+      "relationship": "C-ABI gossip wrapper (like `Exports/BeaconApiPost.lean` and `Exports/BeaconApiPool.lean`) rejects `.voluntaryExit` and `.blsToExecutionChange` at `.pq`, contrasting with the unguarded Lean model."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8530.md",
+      "relationship": "Normative EIP-8530 specification removing legacy BLS voluntary exits and BLS-to-execution credential changes at `Fork.pq`."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/548",
+      "relationship": "PR #548 (`pq-state-transition-fork-choice-gossip-bls-free`) proved BLS-independence only for the 9 PQ-retained gossip topics and noted in prose limitations that `validateBlsToExecutionChange` and Beacon API handlers were unproved; this submission provides the formal `Invariant`/`Linked`/`SignatureChecks.bls` acceptance counterexample across all four endpoints."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/539",
+      "relationship": "PR #539 (`pq-no-address-validator-never-withdraws`) proved 0x00 BLS withdrawal credentials remain locked across PQ transitions; complements this submission by showing why preserved 0x00 credentials continue to satisfy `validateBlsToExecutionChange` at `Fork.pq`."
+    }
+  ],
+  "research_direction": "EIP-8530 post-quantum consensus transition soundness over EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "ethereum/EthLib, pinned commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned formal consensus and cryptography library imported unchanged.",
+        "priority_evidence": "Pinned baseline EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 predates this counterexample."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8530.md",
+        "title": "EIP-8530: Post-Quantum Consensus Signatures",
+        "authors": [
+          "EIP-8530 authors"
+        ],
+        "relationship": "Normative specification defining the Fork.pq removal of BLS voluntary exits and BLS-to-execution changes.",
+        "priority_evidence": "Normative EIP-8530 predates this counterexample; only the machine-checked Lean proof over EthLib@102cfcdc is claimed."
+      }
+    ],
+    "discovery_basis": "Comparing `Exports/GossipValidation.lean`, `Exports/BeaconApiPost.lean`, and `Exports/BeaconApiPool.lean` against `Gossip/Message.lean`, `Gossip/Operations.lean`, `BeaconApi/Submit.lean`, and `BeaconApi/ObjectEvents.lean` (and checking `SOUNDNESS.md`) revealed that only the FFI wrappers check `fork < .pq`, while the underlying Lean protocol handlers omit it and accept `SignedBLSToExecutionChange` under `SignatureChecks.bls` on `Invariant` `.pq` states with 0x00 withdrawal credentials."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-bls-to-execution-change-gossip-api-accepted.json",
+    "reproduce": "Verify `research/submissions/ethlib-pq-bls-to-execution-change-gossip-api-accepted.json` and `research/artifacts/ethlib-pq-bls-to-execution-change-gossip-api-accepted.json` under the Policy v7 6-checker Lean 4.36.0 verifier (`pnp check ... --lean`); the selected theorem is `pq_blsToExecutionChange_gossip_api_accepted` with zero custom definitions in the statement and axioms `{propext, Classical.choice, Quot.sound}`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "contributions": "The contributor of record identified the omitted `fork < .pq` guard across EthLib's Lean gossip, Beacon API pool submission, and object-event handlers, verified it against `SOUNDNESS.md` and `Exports/`, constructed the concrete `Preset.minimal` `.pq` `Invariant`/`Linked` witness with `SignatureChecks.bls` over `skToPk 1`, and authored the Lean 4.36.0 formalization and submission record. Proof exploration, Lean formalization, and verification were carried out with AI assistance under contributor review and responsibility.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Witnesses `Preset.minimal` with a custom-epoch `Config.minimal` (`PQ_FORK_EPOCH := 3`) and one validator holding 0x00 BLS withdrawal credentials matching `sha256(skToPk 1)[1..31]`, constructed as an `Invariant` `.pq` state and `Store.Linked` store without evaluating full `BeaconState` SHA-256 SSZ roots in the Lean kernel. The theorem quantifies over any valid signature `signed.signature` satisfying `SignatureChecks.bls.verify msg.fromBlsPubkey (bytesOfVector signingRoot) signed.signature = true`; valid BLS12-381 signatures for `skToPk 1` exist by EthLib's `Signatures.verify_sign` (tested to pass Lean, `leanchecker`, `leanchecker-paranoid`, and `lean4lean`), whose direct transitive export (`249M`, including `PairingAte` at `229M` and `CofactorSubgroupLanding` at `201M`) exceeds `nanoda_bin`'s 8 GB container memory cap if imported directly. Under `SignatureChecks.bls`, `SignedVoluntaryExit` is excluded from `validateGossipMessage` on any `KeysAt .pq` state because `validator.pubkey = requestPubkey validator.xmssPubkey`, so `SignedVoluntaryExit` is witnessed on `BeaconApi.objectEventOf` while `SignedBLSToExecutionChange` is witnessed across all four protocol entrypoints."
+}
