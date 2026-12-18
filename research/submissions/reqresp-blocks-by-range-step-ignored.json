@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ReqResp blocks by range: step is ignored by serving and validity, empty range below earliest slot is refused",
+  "claim": "At the pinned EthLib revision, the consensus ReqResp entry serveBlocksByRange, which answers a BeaconBlocksByRange request, never reads the step field that the protocol fixes at 1: for every config, fork, history, start, count and step, serving a request with that step gives exactly the answer for step 1, so a peer request with step 0 or 2 is served the consecutive range instead of being refused or strided. The response check isValidBlocksByRangeResponse likewise accepts the consecutive blocks of slots 10 and 11 for a mainnet Deneb request of start 10, count 2, step 2. An empty range is also ordered by its start alone: count 0 starting at slot 9 against an earliest available slot of 10 is refused as resourceUnavailable, while the same empty range at slot 10 is served empty.",
+  "novelty": "A concrete defect package at a supported ReqResp serving entry, generalizing the empty-range and check-order bug family: the step field is proved unread by the serving entry for all inputs, not merely untested, and the validity check is exhibited accepting a consecutive answer to a step-2 request. The closed serving classification characterizes the answer by start, range and cap without stating step invariance or the empty-range refusal, and the by-root validity work concerns a different protocol.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1903",
+      "relationship": "Closed exact classification of ReqResp serving and backfill. It states resourceUnavailable exactly below the earliest slot and the served range and cap, but does not state that step is unread, exhibit a step-2 answer, or isolate the count-0 refusal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2737",
+      "relationship": "Closed exact classification of ReqResp request limits and the block-serving window. Limits and window are different fields from step; no step-invariance or empty-range order result is stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1334",
+      "relationship": "Closed by-root validity coverage result for copies of one requested item. That is the blocks-by-root protocol, not the step field or serving order of blocks by range."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/5918",
+      "relationship": "Closed upstream proof that served answers over a backfill are valid. It proves validity of served answers under its hypotheses and does not exhibit step being ignored or an empty range refused below the earliest slot."
+    }
+  ],
+  "research_direction": "EthLib bug-hunt: consensus ReqResp blocks-by-range serving and response validity.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Wave-2 bug-hunt over supported CL/EL/API entries at EthLib 102cfcdc: read Consensus/ReqResp Serving, Validity and Messages; the request structure states step must be 1 while serveBlocksByRange and containsSlot never read it, and the earliest-slot check precedes the count. Deduplication 2026-12-18: bricks.json zero hits for serveBlocksByRange, BlocksByRange and isValidBlocksByRangeResponse; blueprints PR search serveBlocksByRange one closed classification #1903, distinguished in prior_art with #2737 and #1334; upstream ethereum/EthLib search serveBlocksByRange closed #5404/#5918 and open meta #3636, no open step fix; research-branch slug contents API 404.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ReqResp/Serving.lean",
+        "title": "EthLib Consensus ReqResp Serving",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned serveBlocksByRange entry whose step field and earliest-slot order the counterexample exercises.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96"
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ReqResp/Messages.lean",
+        "title": "EthLib Consensus ReqResp Messages",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies BeaconBlocksByRangeRequest, whose step field the pinned module states must be 1.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96"
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ReqResp/Validity.lean",
+        "title": "EthLib Consensus ReqResp Validity",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies isValidBlocksByRangeResponse, exhibited accepting a consecutive answer to a step-2 request.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/reqresp-blocks-by-range-step-ignored.json",
+    "reproduce": "Run pnp check on the submission record with --lean under pq-evm-blueprints Policy v7, Lean 4.36.0; select Contribution.result. One import: EthLib.Consensus.ReqResp.Serving. Locally verified by lake build of that module and lean --trust=0 on the assembled file; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD5FF8152f3B7A878007EDe74F71862338C233698",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and proved that the blocks-by-range step field is unread by the serving entry for all inputs, that the validity check accepts a consecutive answer to a step-2 request, and that an empty range below the earliest available slot is refused, at the pinned EthLib revision, with deduplication against the closed serving work."
+  },
+  "limitations": "The result is about the pinned EthLib formalization of ReqResp serving and validity, not about any deployed client. It does not decide what error a node should return for a step other than 1, does not model transport, chunking or peer scoring, and the validity exhibit uses zero roots because the check reads slots and counts only."
+}
