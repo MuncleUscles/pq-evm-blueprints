@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib proposer-preferences gossip at PQ crossing reads signer key from head state, not dependent state",
+  "claim": "Spotlight bug-hunt generalization of ethereum/EthLib#6386 to proposer-preferences gossip at the PQ fork crossing. At pinned EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96, validateProposerPreferences fixes the proposer of the proposal slot from the lookahead of the dependent block's state, but when that state is from before PQ and the rule fork is from PQ, it checks the signature under the key held by the state after the head of the fork choice, which need not descend from the dependent block and whose PQ registrations may differ. Contribution.result proves: for unseen, Gloas-epoch, not-yet-started preferences with known dependent block and state at the rule fork, a valid dependent root, the validator equal to the lookahead proposer, and a signature that verifies under the dependent state's key, the gossip outcome is exactly rejectUnless of validity under the head state's key. So the honest proposer's preferences are rejected with sender penalty when the head registry holds a different key at that index, and preferences that fail under the dependent state's key are accepted when they verify under the head registry's key; the dependent key that fixed the proposer does not decide the outcome.",
+  "novelty": "Searched 2026-12-19: merged research submissions (723 listed) contain no proposer-preferences slug; GitHub pq-evm-blueprints search validateProposerPreferences returns only the gate-order classification #2152 (open, old pin) and first-failure taxonomy #1310, neither stating the PQ-crossing head-key consequence; search proposer preferences PQ head key returns builder-preferences and bid work, no such witness; ethereum/EthLib open PRs (15 listed 2026-12-19) contain no proposer-preferences gossip fix. The nearest siblings are open #3730 (block and sidecar proposer key read from the head branch, different topics and no PQ registration crossing) and our closed #3665 (sidecar head-versus-parent witness that failed isolated compilation on transcribed signatures and was terminally closed; this artifact is a different topic with signatures verified against the pinned source). No credited slug or open PR states this witness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6386",
+      "relationship": "Exemplar: payload-attestation gossip read the head state while fork choice read the voted block's state; fixed upstream for that topic. This artifact generalizes the head-versus-dependent divergence to proposer-preferences gossip at the PQ crossing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3730",
+      "relationship": "Open sibling witness: block and sidecar gossip read the proposer key from the head branch. Different topics and mechanism: here the proposer is fixed by the dependent state's lookahead and only the signer key switches to the head state when the dependent state crosses the PQ upgrade."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3665",
+      "relationship": "Our earlier sidecar head-versus-parent submission, terminally closed 2026-12-18 after isolated-verifier compilation failure from transcribed signatures. Different topic; disclosed because the same head-versus-parent family motivated this search, and every declaration signature here was verified against the pinned source."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2152",
+      "relationship": "Open exact gate-order classification of validateProposerPreferences at an earlier pin; it classifies gate outcomes but does not state the PQ-crossing head-key false-reject/false-accept consequence against the dependent state's key."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1310",
+      "relationship": "Closed first-failure taxonomy for Gloas proposer-preferences gossip validation; no PQ-crossing key-source statement."
+    }
+  ],
+  "research_direction": "EthLib consensus gossip validation: head-versus-dependent state divergence at the PQ fork crossing.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/ProposerPreferences.lean",
+        "title": "EthLib Consensus.Gossip.ProposerPreferences validateProposerPreferences",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned module imported by the bundle; the proposer is read from the dependent state's lookahead, then at the PQ crossing the signer key is read from the head state, with the source comment noting the head need not descend from the dependent block.",
+        "priority_evidence": "2026-12-19 search: no credited slug or open PR states the proposer-preferences PQ head-key witness; nearest are #3730 (block/sidecar topics) and #2152 (gate order)."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+        "title": "EIP-7732 proposer preferences (ePBS)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative proposer-preferences gossip: preferences are signed by the proposer of the slot fixed by the dependent block; a signature valid under that proposer's key must not be rejected for a key from an unrelated head branch.",
+        "priority_evidence": "Standard rule; no priority claim is made for it."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#keys-and-signatures",
+        "title": "EIP-8530 keys and signatures",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "PQ key registration: validator keys from PQ come from registrations, which later blocks can change, so head and dependent branches can hold different keys at one index.",
+        "priority_evidence": "Standard rule; no priority claim is made for it."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog EthLib exemplar bug-hunt spotlight: generalized #6386 across Consensus/Gossip head-state reads. Block and sidecar topics are occupied by open #3730 and attestation committee reads by open #3804/#3681; proposer-preferences was the remaining parent-rooted entry, where the dependent state fixes the proposer but the PQ-crossing branch reads the signer key from the head state. Dedup by declaration name and statement over GitHub open/closed PR search plus ethereum/EthLib open PR list."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-proposer-preferences-pq-head-key-defect.json",
+    "reproduce": "Lean 4.36.0 lean --trust=0 exits 0 on the bundle source assembled after a local stub transcribing the pinned validateProposerPreferences control flow and every declaration signature verified against EthLib@102cfcdc source (no pinned oleans locally and no Docker for pnp check --lean; real-import compile is for the hosted verifier); axioms of Contribution.result are exactly propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source has no import lines, imports are in the bundle array; basic tactics rfl/decide/omega/grind/simp_all do not close the root statement on the stub."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3fa45781CFE7d74372F97aF0F5Ab70520609074B",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the proposer-preferences PQ-crossing head-key divergence by sweeping pinned gossip head-state reads against the #6386 exemplar after the block/sidecar topics were occupied, proved the exact head-key outcome frontier, deduped against merged and open work, and verified locally with Lean 4.36.0, with AI assistance."
+  },
+  "limitations": "The witness is conditional: it assumes the earlier gossip gates pass (unseen, Gloas epoch, clock, known dependent block and state at the rule fork, valid dependent root, lookahead proposer match) and that the signature verifies under the dependent state's key, which is exactly the PQ-crossing sibling-head scenario; it does not construct a full store or registration histories, and the head-versus-dependent key difference is expressed through the two validity outcomes. Local validation used a faithful stub of the pinned control flow with signatures verified against the pinned source, not pinned oleans. Novelty search is keyword, title and declaration-name level over PR history, so an unkeyworded equivalent statement cannot be excluded."
+}
