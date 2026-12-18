@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8530/7688): any PQ chain slashes <= blocks x (MAX_PROPOSER_SLASHINGS + MAX_ATTESTER_SLASHINGS x maxAttesters) new keys, 32,784/block via #545 (formal)",
+  "claim": "Theorem `SlashingThroughput.pq_slashing_throughput` (dependencies [], no definition in its statement, imports EthLib.Consensus.Proofs.DirectSafety.Evidence and .StarkSite @7e6e4b91, pq). For every preset, config and SignatureChecks, every state x at PQ or later and every run `tail` of EthLib's beacon chain (Run config checks x a), and every duplicate-free list `newly` of keys, each held by a slashed validator at a and by no slashed validator at x: newly.length <= tail.blockCount * (MAX_PROPOSER_SLASHINGS + MAX_ATTESTER_SLASHINGS_ELECTRA * maxAttesters preset .pq). On EthLib's mainnet preset the per-block constant is 16 + 1 * (2,048 * 16) = 32,784 (maxAttesters = 32,768 is #545's (1); the mainnet constant is not restated in this theorem) (MAX_VALIDATORS_PER_COMMITTEE 2^11, MAX_COMMITTEES_PER_SLOT_PQ 2^4). So no chain at PQ, whatever the signature checks (forgeries included), slashes more than 32,784 new keys per block: slashing k keys needs at least ceil(k / 32,784) blocks, and equivocating proposers alone at most 16 per block. Example: a third of the 2^20 active keys that a PQ slot can hold (#545) is 349,526 keys, at least 11 blocks; a third of 2^21 needs 22. Proof: Run.slashed_evidence (the run stays on the PQ side) puts every newly slashed key in a block step's proposer slashing (key of the proposer index) or attester slashing (key of an index in slashingIndices, a subset of attestation1's indices); the keys a step can name are collected per block; OperationsGloasRun gives EthLib's runtime count checks (proposerSlashingsBounded, attesterSlashingsBounded, the EIP-7688 checks of progressive lists), and processAttesterSlashing_checks with isValidIndexedAttestation (index count <= maxAttesters from Gloas) bounds each attester slashing; induction over the run with Run.blockCount, and Nodup.subperm for distinct keys.",
+  "novelty": "EthLib proves per-operation facts (OperationsGloasRun count checks, isValidIndexedAttestation's EIP-7688 limit, Run.slashed_evidence for one key) but no chain-level rate at which a chain can slash; no BP record bounds slashing throughput (corpus and PR title search 2026-12-16). From Glamsterdam the containers' lists are progressive and unbounded by type, so the bound rests on EthLib's runtime checks, which this record connects to the slashed flags of a whole run. It turns our credited #545 (from PQ an indexed attestation holds 32,768 validators) and the credited evidence results #537/#476 into the enforcement latency of PQ accountable safety (#2758): punishing a third of the stake takes a number of blocks linear in its size, for any signature checks. The per-block limits (#2135, OperationsGloasRun), the per-operation count (#489) and the cap (#545) are known, and EthLib counts deposit keys per block along a run (run_block_deposit_keys_pre, pre-Electra). New here: from the slashed flags of any PQ run, through Run.slashed_evidence (#537), to a block-count bound on distinct newly slashed keys that holds for any SignatureChecks, forgeries included.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/545",
+      "relationship": "Our credited per-object capacity: from PQ an indexed attestation holds 32,768 validators. Here it bounds the keys an attester slashing can add along a whole chain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/537",
+      "relationship": "Credited: every slashed validator comes from evidence along any run. Here the evidence is counted per block over a PQ run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/476",
+      "relationship": "Credited: a PQ double vote under two verifying leanXMSS proofs is slashed. This record bounds how many such slashings a chain can apply per block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2758",
+      "relationship": "Credited PQ Gasper accountable safety (a third of the stake is accountable). This record gives the number of blocks needed to slash that third."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#attestation-proofs",
+      "relationship": "PQ indexed attestations with STARK proofs and MAX_COMMITTEES_PER_SLOT_PQ = 16, which sets 32,768 indices per attester slashing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2135",
+      "relationship": "Credited classification of processOperationsGloas: the per-block count checks (tooManyOperations). Here they are summed over the blocks of a whole PQ run and tied to slashed flags."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/489",
+      "relationship": "Credited per-operation count: one attester slashing slashes exactly its slashable common voters. Here: how many keys all slashings of a chain can add per block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/787",
+      "relationship": "Credited per-block-cap law for deposits (drain in ceil(outstanding/MAX) blocks). Same counting shape, but for slashings, from PQ, and through slashing evidence rather than a counter."
+    }
+  ],
+  "research_direction": "IV-G / EthLib#5566: chain-level enforcement of PQ accountable safety (slashing throughput per block)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 Consensus.Transition.Block/Operations (processOperationsGloas count checks, isValidIndexedAttestation), Proofs.Transition.Operations (OperationsGloasRun), DirectSafety.Evidence and Trace (Run.blockCount); corpus/PR search 2026-12-16."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-slashing-throughput-per-block-along-chains.json",
+    "reproduce": "pnp check research/submissions/pq-slashing-throughput-per-block-along-chains.json --lean. Locally: verify_open (pnp.fun 9bca3a63, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash 536dce8b295d3d20115d0f472aefac9da928d024eea0bb869cca1a5a42987417, bundle aff2c72e4ef88a1b2e279e2da39901933ab6d12c5f2cbf406f52c2abac7060ec."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof over EthLib's transition and DirectSafety lemmas. Specification: EIP-7688 and EIP-8530 authors and EthLib contributors."
+  },
+  "limitations": "(1) From PQ only: the run starts at a state at PQ or later (before Gloas the type bounds give a similar count, not stated). (2) An upper bound: that a chain attains 32,784 new keys in one block needs 16 equivocating proposers and 32,768 double voters in one attester slashing; their evidence is not constructed here. (3) Keys are counted, not validator indices; validators that share a key count once. (4) Block steps are counted (Run.blockCount); each block takes its own slot, so slots are at least as many, but slots are not stated."
+}
