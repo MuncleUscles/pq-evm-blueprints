@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BAL bug: Glamsterdam storage clear zeroing omitted from block access list (storageClears never recorded)",
+  "claim": "For pinned EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96, a concrete existential witness shows a genuine block access list defect. A Glamsterdam body at BAL index 1 starts from a block state whose account at the zero address has nonce 1, balance 1 and empty code hash, with storage slot zero holding 1. The end-of-transaction SELFDESTRUCT clear of EIP-8246, deleteMarkedAccounts at Fork.glamsterdam with that address as the only marked account, succeeds and returns a transaction state in which the address is in storageClears and the slot reads 0: the slot was wiped from 1 to 0. Joining that transaction to the body with BodyState.join succeeds, yet the built block access list is exactly one entry for the address with storageChanges [], storageReads [], balanceChanges [], codeChanges [] and only nonceChanges [{index 1, nonce 0}]. EIP-7928 recording semantics require a storage write entry for zeroing a slot whose pre-value exists and whose post-value is zero, so the generated BAL omits a required storage change and its hash differs from the correct BAL. The root cause is structural: AccessListBuilder.recordTransaction records account reads, storage reads, account writes and storage writes but never reads tx.storageClears, so every wipe recorded only there (SELFDESTRUCT clear, creation wipe, account deletion) loses the zeroing of pre-existing slots that were not individually written.",
+  "novelty": "New root-defect witness, not a restatement: no credited or open pq-evm-blueprints record mentions storageClears zeroing omission (open PR search for storageClears on 2026-12-19 returned none). Closest open BAL records classify encoding/round-trip (#1516), builder generation coverage of reads and writes (#1914) and RPC change objects (#2836); none exhibits a wiped pre-existing slot missing from the built list. The witness is reachable through the supported top-level Glamsterdam end-of-transaction clear under valid caller preconditions, with a normal pre-existing account and slot.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdc/EthLib/Execution/Blocks/AccessListBuilder.lean",
+      "relationship": "Pinned builder whose recordTransaction folds accountReads, storageReads, accountWrites and storageWrites and never reads storageClears; module cites EIP-7928 recording semantics."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdc/EthLib/Execution/State/Tracker.lean",
+      "relationship": "destroyStorage fills storageClears and clearAccountPreservingBalance implements the EIP-8246 Glamsterdam clear that wipes storage while keeping balance."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7928",
+      "relationship": "Normative recording semantics: zeroing a slot with an existing pre-value is a storage write that must be recorded."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8246",
+      "relationship": "Normative Glamsterdam SELFDESTRUCT clear: nonce, code and storage are cleared and balance is kept, making the witness reachable at end of transaction."
+    }
+  ],
+  "research_direction": "Wave 2 EthLib bug-hunt: BAL storage-clear zeroing omission witness",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdc",
+        "title": "EthLib pinned pq revision",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions proved about: AccessListBuilder.recordTransaction/build, BodyState.join, deleteMarkedAccounts, destroyStorage, clearAccountPreservingBalance.",
+        "priority_evidence": "Pinned commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in claim; duplicate search 2026-12-19 over credited artifacts and open pq-evm-blueprints PRs for storageClears, block access list and BAL zeroing found no record of this omission."
+      }
+    ],
+    "discovery_basis": "Own scout of EthLib execution layer at the pin plus collision check: merged research artifacts and open PR titles/bodies searched for storageClears (0 open hits), block access list (#1516 encoding, #1914 generation coverage, #2836 RPC objects) and merged BAL submissions (EIP-8141 frame, EIP-8151 signer read, EIP-8298 code hash, Hegota footprint), none claiming the storage-clear zeroing omission. A community ethpq workflow guide was used only as process template; target, witness, slug, theorem and wording are original and adapted to Wave 2 policy v7."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bal-storage-clear-zeroing-omitted.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-bal-storage-clear-zeroing-omitted.json --lean against pinned EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6CbC9c2c2a9A52eB4E5081d0B310876B2BA7f107",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original scout, witness design and Lean proof (Muse Spark agent, Professor Crypto) that the Glamsterdam end-of-transaction storage clear wipes a slot 1 to 0 while the built EthLib block access list records no storage change for it, over pinned EthLib. No custom definitions in the statement; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "limitations": "Scope is the pinned EthLib BAL builder at the Glamsterdam clear path with a single marked account and one pre-existing nonzero slot. The proof exhibits the omission and identifies recordTransaction never reading storageClears as root cause; it does not prove the full corrected recording law for every wipe path (creation, deletion, system calls), nor BAL hash inequality as a separate theorem, since the exact built list already differs from the EIP-7928-required entry."
+}
