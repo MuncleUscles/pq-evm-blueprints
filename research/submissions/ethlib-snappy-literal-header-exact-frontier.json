@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Snappy literal header exact frontier: one-byte tag iff length at most 60, else minimal little-endian length field",
+  "claim": "Over pinned ethereum/EthLib@102cfcdc EthLib.Networking.Snappy literal encoding (literalLengthBytes, literalHeader, literal), Contribution.result proves for every n, with zero custom definitions and zero hypotheses: (1) (literalHeader n).length is exactly 1 when n <= 60 and exactly 1 + literalLengthBytes (n - 1) otherwise, and the header is one byte iff n <= 60; (2) for n <= 60 the header is exactly the single tag byte UInt8.ofNat ((n - 1) * 4); (3) for 60 < n the header is exactly the tag byte UInt8.ofNat ((59 + literalLengthBytes (n - 1)) * 4) followed by the little-endian length field (ByteOrder.toLE (literalLengthBytes (n - 1)) (n - 1)).toList, where the field width lies in [1, 4], is minimal (width 1 or 256 ^ (width - 1) <= n - 1), and holds n - 1 exactly whenever n <= 2 ^ 32; (4) literalLengthBytes is classified exactly: 1 iff n < 2 ^ 8, 2 iff 2 ^ 8 <= n < 2 ^ 16, 3 iff 2 ^ 16 <= n < 2 ^ 24, 4 iff 2 ^ 24 <= n, and n fits its field (n < 256 ^ literalLengthBytes n) iff n < 2 ^ 32; (5) a literal element's length is exactly its header length plus its data length. So the encoder writes the fewest length bytes the Snappy format allows, and the 60/61 boundary is sharp.",
+  "novelty": "The 2026-12-17 spotlight directs a parallel sweep of the Snappy framing boundary exemplified by the overlong-preamble mismatch. Upstream EthLib proofs use literalHeader only inside decompress/compress-size arguments (a length bound 6 * header <= n + 10); no upstream brick and no credited or open submission states the encoder header's exact frontier: the sharp 60/61 one-byte dichotomy, the exact tag byte on both sides, minimality of the little-endian length field, and the exact fit condition n < 2 ^ 32. This is the parallel rule characterization of the writing side against the already-classified reading side (preamble acceptance), closing the framing boundary from both directions.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints PR #1277 EthLib Snappy preamble exact: acceptance and first-failure (closed)",
+      "relationship": "Classifies the decoder-side preamble readPreamble/declaredLength; does not state the encoder literalHeader frontier, tag bytes, or length-field minimality."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #1814 Exact classification of EthLib Snappy block decompression (closed)",
+      "relationship": "Decoder element classification; literalHeader appears at most as an encoder internal, without the exact 60/61 dichotomy or minimal-width classification."
+    },
+    {
+      "reference": "EthLib Networking/Proofs/Snappy/CompressSize.lean at pinned 102cfcdc (upstream)",
+      "relationship": "Private bound 6 * (literalHeader n).length <= n + 10 for compressor size accounting; an inequality, not the exact header form, tag value, or field minimality."
+    },
+    {
+      "reference": "EthLib Networking/Proofs/Snappy/Block.lean at pinned 102cfcdc (upstream)",
+      "relationship": "Round-trip decompression arguments unfolding literalHeader internally; no standalone exact classification of the header."
+    }
+  ],
+  "research_direction": "EthLib Snappy framing: exact literal header and length-field frontier (parallel rule characterization).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Prior-art search 2026-12-18: credited ledger slug scan, bricks Snappy, open+merged PR search literalHeader/literalLengthBytes (0 hits); nearest distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-snappy-literal-header-exact-frontier.json",
+    "reproduce": "Bundle imports EthLib.Networking.Snappy.Block (pinned EthLib@102cfcdc); theorem Contribution.result, zero hypotheses. Locally verified Lean 4.36.0 lean --trust=0 exit 0, axioms [propext, Quot.sound], against verbatim mirror of pinned declarations."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8904c297421c32d38B3035061a5aC55d69a866ca",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection after three-gate dedup on 2026-12-18 (686 credited submission slugs and 646 artifact slugs on the research branch with no topic/payload-bound/snappy-literal slug; GitHub PR search: literalHeader 0 hits, literalLengthBytes 0 hits, topicPayloadBound 0 but upstream bricks already cover it, gossipTopics membership already credited in merged PR #1055, logDistance occupied by closed PR #984, gasLimitToward and custody columns saturated by open PRs), alignment with the 2026-12-17 EthLib exemplar bug-hunt and parallel rule characterization spotlight (Snappy framing boundary), exact statement design over the pinned declarations with zero custom definitions and zero hypotheses, and the complete Lean proof with local mirror verification."
+  },
+  "limitations": "The classification covers the literal element header and its length field only: it does not classify copy elements, the compressor's match choices, frame format chunking, or decoder acceptance, and it states the length field as the pinned ByteOrder.toLE bytes without a separate decode-back equation. Width minimality and exact fit are stated for the field width function itself; above 2 ^ 32 the header still has the stated form but the field no longer holds n - 1 exactly, which the fit iff makes precise."
+}
