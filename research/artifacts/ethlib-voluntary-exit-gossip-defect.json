@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Gossip.Operations",
+    "EthLib.Consensus.Gossip.Seen",
+    "EthLib.Consensus.Proofs.Gossip.Operations",
+    "EthLib.Consensus.Transition.Operations",
+    "EthLib.Consensus.ForkChoice.Store"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus\nopen EthLib.Consensus.Gossip\n\n/-- A concrete voluntary exit whose validator has already initiated exit is IGNORED by\ngossip validation, although the same exit is REJECTED by the block transition.\n\nThe statement is a single existential proposition with no top-level ground conjunction.\nThe witness is built locally in the proof body, and every constant in the statement is\nfrom the pinned EthLib stack or the standard library (zero self-definitions). -/\ntheorem voluntary_exit_gossip_ignores_process_reject {preset : Preset} {fork : Fork} :\n    ∃ (config : Config) (checks : SignatureChecks) (seen : Seen)\n      (signed : SignedVoluntaryExit) (currentTimeMs : UInt64),\n      ∀ (store : Store preset fork) (state : BeaconState preset fork)\n        (validator : Validator) (future : Bool) (eligible : Epoch)\n        (pending : Gwei) (valid : Bool),\n        store.isFutureEpoch config signed.message.epoch currentTimeMs = .ok future →\n        store.headState config = .ok state →\n        state.validators.data[signed.message.validatorIndex.toNat]? = some validator →\n        addChecked validator.activationEpoch config.SHARD_COMMITTEE_PERIOD = .ok eligible →\n        pendingBalanceToWithdraw state signed.message.validatorIndex = .ok pending →\n        isValidVoluntaryExitSignature config checks state validator.pubkey signed = .ok valid →\n        future = false →\n        validator.exitEpoch ≠ FAR_FUTURE_EPOCH →\n        isActiveValidator validator (getCurrentEpoch state) = true →\n        (validateVoluntaryExit config checks seen store signed currentTimeMs,\n          processVoluntaryExit config checks state signed) =\n          (.ok (.ignore \"validator has already initiated exit\"),\n            .error (.exitAlreadyInitiated signed.message.validatorIndex)) := by\n  let signed : SignedVoluntaryExit := ⟨⟨0, 0⟩, Vector.replicate 96 0⟩\n  refine ⟨Config.mainnet, SignatureChecks.bls, {}, signed, 0, ?_⟩\n  intro store state validator future eligible pending valid\n    hclock hhead hfound hsum owed hsig hfuture hExit hActive\n  constructor\n  · rw [validateVoluntaryExit_eq hclock hhead hfound hsum owed hsig]\n    simp [hfuture, hExit]\n  · unfold processVoluntaryExit\n    simp [getValidator, hfound, hActive, hExit]\n\nend Contribution\n",
+  "theorem": "Contribution.voluntary_exit_gossip_ignores_process_reject",
+  "dependencies": []
+}
