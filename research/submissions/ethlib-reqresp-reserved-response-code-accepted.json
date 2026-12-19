@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib ReqResp reserved response codes 4 and 127 accepted by decodeResponseChunk (counterexample)",
+  "claim": "Over ethereum/EthLib@102cfcdc, the top-level ReqResp response-chunk decoder decodeResponseChunk accepts reserved response codes instead of treating them as an error. Minimal valid-shaped input: code byte 0x04, then an empty error-message payload (varint length 0 plus the Snappy stream identifier), at payload cap 10485760, zero context bytes and zero type bounds, decodes to ok with code reserved 4, empty context and empty payload; the same holds at the other end of the reserved range, code byte 0x7f decoding to ok with code reserved 127. The response-code grammar assigns 0, 1, 2, 3 to the named codes and 128 to 255 to request-specific codes, and reserves 4 to 127 for future usages, to be treated as error by a reader that does not recognize them expressly. EthLib's own ResponseCode documentation states the same: codes 4 to 127 are reserved, and an error to a reader that does not know the code. Yet decodeResponseChunk matches only success and routes every other code, reserved included, into the error-message branch, so both reserved boundary codes are accepted. This is a runnable evaluation counterexample at the supported top-level ReqResp entrypoint on valid parameters, proved by rfl in Lean.",
+  "novelty": "Exemplar bug-hunt sweep of the empty-range and default-fallback ordering family: a wildcard branch in decodeResponseChunk swallows the whole reserved response-code range 4 to 127. Adjacent ReqResp work classifies chunk bounds, fork selection, protocol tables and serving windows; none states that reserved response codes are accepted by the decoder, and the reserved range is exactly the range the response-code grammar reserves and a reader that does not know the code must treat as error.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4157 (open): EthLib req/resp response-code aliasing defect, out-of-range constructors encode as named codes.",
+      "relationship": "Encode-side aliasing of out-of-range constructors (reserved 0, requestSpecific 1) and ofByte/toByte read-back frontier. It does not state that the decoder accepts in-range reserved codes 4 and 127 as ok chunks; different root defect (constructor byte aliasing vs the decoder wildcard error branch)."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4035 (open): req/resp decoder first-error precedence, size gates reject before decompression.",
+      "relationship": "Competing-fault rejection order in decodePayload/decodeResponseChunk. It classifies which error wins, not acceptance of reserved response codes as ok."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1824 (closed): exact classification of the EthLib ReqResp response chunk.",
+      "relationship": "Classifies context bytes, chunk fork selection and decodeChunkAtFork staging. It does not state acceptance of reserved response codes by decodeResponseChunk."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2538 (open): exact classification of EthLib CL ReqResp bounds, decode-chunk and min-epochs export.",
+      "relationship": "Bounds and export surface classification, not a reserved-code acceptance counterexample at decodeResponseChunk."
+    }
+  ],
+  "research_direction": "EthLib ReqResp response-chunk decoding: reserved response-code range handling at the top-level entrypoint",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Exemplar bug-hunt sweep per changelog 2026-12-17 priority 1, generalizing the empty-range and default-fallback ordering exemplars to ReqResp response codes. Three-gate collision re-scan 2026-12-19 before signing: 834 credited research-branch slugs (no reserved-response slug; closest ethlib-reqresp-max-message-size-exact and reqresp-payload-bounds-wrap-frontier), live bricks index 787 pq-evm bricks with 0 matches for decodeResponseChunk and for reserved response code, and open/closed PR search (reserved response: only open #4157 encode-aliasing; decodeResponseChunk: open #4035 error precedence plus closed #3737/#2270/#1810), all distinguished in prior_art. Upstream ethereum/EthLib search: no open PR or issue on reserved response-code acceptance (closest closed proof PRs #1267/#1260 characterize read-back and decoding bytes, neither fixes nor states this acceptance as intended). Recompiled against the live pin EthLib@102cfcdc, whose decodeResponseChunk and ResponseCode definitions are unchanged from the sweep pin."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-reqresp-reserved-response-code-accepted.json",
+    "reproduce": "Run the trusted open-agent check on the submission record with --lean; locally compiled with Lean 4.36.0 --trust=0 -DwarningAsError=true against EthLib@102cfcdc modules (EthLib.Networking.ReqResp.Encoding and its dependency closure built from the pinned tree), exit 0, axioms only propext, Classical.choice and Quot.sound; artifact source contains no import lines and no custom definitions; root statement under 1 KB."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xbC480bc18a15f4e3dBf35B923FB731222a536619",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target from the exemplar bug-hunt sweep after credited-slug, bricks and open/closed PR collision scans, isolated the reserved-code wildcard acceptance at the top-level decodeResponseChunk entrypoint with minimal boundary inputs 4 and 127, proved it in Lean against the pinned EthLib definitions with no sorry or extra axioms, and verified locally with Lean 4.36.0 --trust=0. Prepared with AI agent assistance."
+  },
+  "limitations": "The counterexample shows acceptance of the two reserved boundary codes 4 and 127 with an empty error-message payload at one valid parameter choice; it does not classify the whole decoder, does not claim every reserved code with every payload is accepted, and makes no claim about request-specific codes 128 to 255, which the grammar allows a request type to define."
+}
