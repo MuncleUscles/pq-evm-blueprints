@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossip publish ignores a recorded IDONTWANT: mesh, fanout, flood and explicit publish still forward (formal)",
+  "claim": "Over the pinned EthLib revision, the gossip router records an IDONTWANT for a message ID in the sender's dontSend cache, and the relay path honours it: relaysTo is false for that peer and ID, and an accepted received message is not forwarded to that peer. The publish path does not honour it. For every parameters, client choices, peer selection, standing, message-ID function, time, message, router state and peer, after receiveIDontWants records the ID of the message for the peer (spam cap not reached, positive seen lifetime, ID not in the seen cache), relaysTo is false yet publish still forwards the message to that peer in all four dissemination modes: as an eligible mesh peer on a joined topic, as an eligible fanout peer on an unjoined topic, as an eligible topic peer under flood publishing, and as an explicit peer. In the mesh case the same state also shows the contrast: receiveMessage with an accepting validator does not forward the message to that peer. A concrete valid-choices witness (seen lifetime 768, mesh peer plus explicit peer, IDONTWANT recorded at time 1000) exhibits relaysTo false, publish forwarding to the peer, and receiveMessage not forwarding to it. Root cause: publishPeers filters only explicit membership and the publish threshold, and publish appends explicit peers, with no dontSend/relaysTo filter anywhere on the publish path, unlike receiveMessage.",
+  "novelty": "The new content is the cross-function inconsistency at the top-level router entry points: receiveIDontWants plus relaysTo/receiveMessage honour a recorded IDONTWANT, while publish forwards to the same peer for the same message ID in every dissemination mode (mesh, fanout, flood, explicit), quantified over all parameters, choices, selections, standings, message-ID functions, times, messages, states and peers under the valid caller preconditions (spam cap not reached, positive seen lifetime, ID not in the seen cache), with a concrete ClientChoices.Valid witness. The open router record classifies subscriptions/relaysTo/receive behaviour without publish; the closed records classify receiveIDontWants/relaysTo and the publish seen-gate/explicit selection, neither stating that publish bypasses a recorded IDONTWANT. Upstream EthLib states no theorem about publish versus IDONTWANT.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1803",
+      "relationship": "Open classification of subscriptions, relaysTo and receive behaviour; it does not state publish forwarding to a peer with a recorded IDONTWANT."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3151",
+      "relationship": "Closed classification of receiveIDontWants and relaysTo; here the defect is that publish does not consult that recorded state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3113",
+      "relationship": "Closed classification of the publish seen-gate and explicit selection; it does not mention IDONTWANT, which is the missing filter shown here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Gossip/Router.lean",
+      "relationship": "Upstream definitions of receiveIDontWants, relaysTo, receiveMessage, publishPeers and publish with no theorems relating publish to IDONTWANT."
+    }
+  ],
+  "research_direction": "EthLib gossipsub router over pinned EthLib: bug-hunt counterexample, publish path versus recorded IDONTWANT",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the credited submission ledger on the research branch (slug ethlib-gossip-publish-idontwant-ignored lookup 404), the bricks index (dontSend, relaysTo, IDONTWANT and receiveIDontWants absent), and GitHub open and merged PRs on MuncleUscles/pq-evm-blueprints for publish with IDONTWANT (no same-topic record; closest distinguished in prior_art), plus ethereum/EthLib open PRs on dontSend (none open)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossip-publish-idontwant-ignored.json",
+    "reproduce": "Extract the artifact source, prepend the bundle import EthLib.Networking.Gossip.Router from pinned EthLib@102cfcdc, and compile with Lean 4.36.0 --trust=0; theorem Contribution.result depends only on propext, Classical.choice and Quot.sound. Or run the trusted open-agent check on this record with --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the publish-versus-IDONTWANT target after dedup showed the combination untouched, designed the four-mode counterexample with the receiveMessage contrast and concrete valid-choices witness, and formalized it over the pinned EthLib declarations with no custom definitions in the statement."
+  },
+  "limitations": "The counterexample is stated under the valid caller preconditions that make the IDONTWANT record effective (spam cap not reached, positive seen lifetime, message ID not already in the seen cache, peer eligible in the stated mode); it does not classify score-based peer selection, heartbeat maintenance, or the spam-cap accounting itself."
+}
