@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Keymanager deleted-key settings resurrect on re-import: fee recipient, gas limit and graffiti survive deleteRemoteKeys (formal)",
+  "claim": "Over the pinned EthLib revision, deleting a remote validator key and re-importing the same pubkey resurrects its per-key settings with no intervening settings call. For every client config, pubkey, fee recipient, gas limit, graffiti and slashing-protection record, starting from a state whose only key is a deletable remote key with fee-recipient, gas-limit and graffiti mappings that all differ from the client defaults: deleteRemoteKeys returns [deleted] and the key is no longer managed, importRemoteKey of the same pubkey returns imported and the key is managed again, yet feeRecipientSetting.get, gasLimitSetting.get and graffitiSetting.get all return the pre-deletion values, none of them the client default. Root cause: deleteRemoteKey filters only remoteKeys and importRemoteKey only checks isKnown before re-adding the key; neither clears the feeRecipients, gasLimits or graffiti mappings, while Setting.get reads any surviving mapping before the process-wide default. A deleted-then-reimported key therefore silently inherits the previous lifecycle's fee-recipient routing, gas limit and graffiti.",
+  "novelty": "The new content is the cross-lifecycle state leak at the top-level Keymanager entry points: deleteRemoteKeys reports deleted and the key stops being managed, importRemoteKey reports imported, and with no settings call in between all three per-key settings (fee recipient, gas limit, graffiti) read back their pre-deletion values instead of the client defaults, quantified over every config, pubkey, setting values and slashing record. Prior Keymanager records classify remote-key import/delete statuses, delete-keys status taxonomy, and per-key settings managed-gate behaviour separately; none states that settings mappings survive a delete/re-import cycle. Upstream EthLib states no theorem about settings across key deletion.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4110",
+      "relationship": "Open classification of remote-key duplicate/read-only behaviour; it does not state that per-key settings survive deleteRemoteKeys and re-import."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4227",
+      "relationship": "Open graffiti and gas-limit settings frontier for unmanaged keys; it does not cover the delete-then-reimport lifecycle or fee-recipient resurrection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3823",
+      "relationship": "Closed delete-keys status taxonomy; statuses only, no statement about settings mappings after deletion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2669",
+      "relationship": "Closed per-key settings managed-gate classification; it does not state that mappings persist across deletion and re-import."
+    }
+  ],
+  "research_direction": "EthLib Keymanager API over pinned EthLib: bug-hunt counterexample, per-key settings across remote-key delete/re-import lifecycle",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the credited submission ledger on the research branch (slug ethlib-keymanager-deleted-key-settings-resurrect lookup 404 for submission and artifact), the bricks index (deleteRemoteKeys, importRemoteKey, feeRecipientSetting, gasLimitSetting, graffitiSetting and isManaged all absent), and GitHub open and merged PRs on MuncleUscles/pq-evm-blueprints for those declaration names plus deleted-key-settings/reimport-settings phrases (no same-topic record; closest distinguished in prior_art)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keymanager-deleted-key-settings-resurrect.json",
+    "reproduce": "Extract the artifact source, prepend the bundle imports EthLib.Consensus.KeymanagerApi.RemoteKeys and EthLib.Consensus.KeymanagerApi.Settings from pinned EthLib@102cfcdc, and compile with Lean 4.36.0 --trust=0; theorem Contribution.result depends only on propext, Classical.choice and Quot.sound. Or run the trusted open-agent check on this record with --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the deleted-key settings-resurrection target after dedup showed the lifecycle combination untouched, designed the three-setting counterexample over the delete/re-import cycle, and formalized it over the pinned EthLib declarations with no custom definitions in the statement."
+  },
+  "limitations": "The counterexample covers a deletable remote key re-imported under the same pubkey with no intervening settings call; it does not classify local-key deletion, builder-config mappings, read-only keys, or the HTTP layer above these state functions."
+}
