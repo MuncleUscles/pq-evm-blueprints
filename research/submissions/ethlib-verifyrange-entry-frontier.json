@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib verifyRange exact entry-gate frontier: unsorted/beforeStart/emptyValue precedence, beforeStart zero-index collapse, and empty-proof acceptance",
+  "claim": "For EthLib.Execution.Trie.verifyRange on ethereum/EthLib@102cfcdc, RangeFrontier.result proves with zero hypotheses and zero custom definitions: (1) Unsorted gate (1st gate, exact iff): verifyRange returns .error (.unsorted idx) iff strictlyIncreasing fails on the entry nibble paths and idx = ((keys.zip keys.tail).findIdx (fun (a, b) => !decide (a < b))) + 1, masking all later errors; (2) Before-start gate (2nd gate, exact iff & zero-index collapse): verifyRange returns .error (.beforeStart idx) iff idx = 0, keys are strictly increasing, and entries begins with (k0, v0) whose nibble path is < bytesToNibbleList ⟨start.toArray⟩ — in particular, RangeError.beforeStart (i + 1) is provably unreachable for every i because the preceding strictlyIncreasing gate forces the first out-of-range key to be index 0 by transitivity; (3) Empty-value gate (3rd gate, exact iff): verifyRange returns .error (.emptyValue idx) iff keys are strictly increasing, every key is >= start, some entry has empty value (size = 0), and idx is the first empty-value index (and the fallback Trie.root .error .emptyValue arm is unreachable after this gate); (4) Empty-proof (proof = []) exact acceptance & error exclusion: when proof = [], verifyRange never returns .ok true, .error (.proof _), or .error .branchValue, and returns .ok false iff all three entry gates pass and Trie.root hash ⟨false, entries.map ...⟩ = .ok root.",
+  "novelty": "EthLib.Execution.Proofs.Trie.Range proves verifyRange_eq only under all three entry preconditions (hsorted, hstart, hfull) and leaves the failure precedence, error index invariants, and empty-proof regime uncharacterized. No merged pq-evm-blueprints submission characterizes verifyRange or RangeError. In particular, this proof establishes two non-obvious structural invariants of EthLib's snap range verifier: (a) RangeError.beforeStart i is completely unreachable for all i >= 1 despite taking a Nat index and scanning with findIdx, because strictlyIncreasing collapses any before-start violation to index 0; and (b) neither checkSubtree (by induction on fuel and List.mapM) nor post-gate Trie.root can ever emit any entry-gate error (.unsorted, .beforeStart, .emptyValue), making the three entry gates exact bi-implications.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdc EthLib/Execution/Proofs/Trie/Range.lean (strictlyIncreasing_iff_pairwise, verifyRange_eq)",
+      "relationship": "Proves verifyRange_eq under all three entry preconditions. This submission lifts that to an unconditional 0-hypothesis exact characterization of all three entry gates, the zero-index collapse of RangeError.beforeStart, dead-code elimination of the post-gate .emptyValue arm, and the empty-proof acceptance iff."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdc EthLib/Execution/Proofs/Trie/Root.lean (root_eq, prepareData_ok)",
+      "relationship": "Used to prove that post-gate Trie.root never returns .error .emptyValue when all entry values are nonempty."
+    },
+    {
+      "reference": "devp2p snap/1 specification (AccountRange 0x01 and StorageRanges 0x03) and Ethereum Yellow Paper Appendix D",
+      "relationship": "Normative specification for consecutive trie range proofs and MPT root verification implemented by EthLib.Execution.Trie.verifyRange."
+    }
+  ],
+  "research_direction": "EthLib snap range-proof verifier: exact entry-gate frontier, beforeStart zero-index collapse, and empty-proof characterization",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited EthLib/Execution/Trie/Range.lean and EthLib/Execution/Proofs/Trie/Range.lean at ethereum/EthLib@102cfcdc after confirming zero merged pq-evm-blueprints submissions cover verifyRange or RangeError. Observed that strictlyIncreasing forces beforeStart index collapse to 0 and proved all four exact characterizations directly in Lean 4."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-verifyrange-entry-frontier.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-verifyrange-entry-frontier.json --lean against ethereum/EthLib@102cfcdc with Lean 4.36.0; RangeFrontier.result compiles with zero sorry and only standard axioms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x048b14b18520B7508A840EC89C3f78379da5deD1",
+    "contributions": "Identified the uncharacterized verifyRange entry-gate frontier and beforeStart zero-index collapse, proved checkSubtree entry-error exclusion by induction on fuel, proved post-gate Trie.root .emptyValue exclusion, and formalized the complete 0-hypothesis theorem RangeFrontier.result.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Characterizes the three entry-validation gates, RangeError.beforeStart zero-index collapse, and the empty-proof (proof = []) regime completely; non-empty proof subtree acceptance remains governed by checkSubtree and EthLib's existing RangeBinding/RangeComplete theorems."
+}
