@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Expected-withdrawals counts partition both queues exactly",
+  "claim": "At EthLib@102cfcdc, a successful getExpectedWithdrawals computation never over-reads a queue or a sweep, and its processed counts partition both queues exactly. The processed builder-withdrawal count is at most the builder pending queue size and the processed partial-withdrawal count is at most the pending partial queue size; the builder sweep count is at most the smaller of the builder registry size and MAX_BUILDERS_PER_WITHDRAWALS_SWEEP, and the validator sweep count is at most the smaller of the validator registry size and MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP. Applying each queue count through its update function (updateBuilderPendingWithdrawals, updatePendingPartialWithdrawals) leaves exactly the suffix of the queue past the processed count: the read prefix and the remaining suffix rebuild the original queue in order, and the remaining size is the queue size less the count. So consuming the counts of a successful expected-withdrawals computation loses no queued entry and duplicates none.",
+  "novelty": "Duplicate scan 19/12/2026 (gh search issues --repo MuncleUscles/pq-evm-blueprints --include-prs): 'processedPartialWithdrawalsCount' 0 hits; 'processedBuilderWithdrawalsCount' 0; 'pending partial queue remaining' 0; 'withdrawal sweep partition' 0; 'applyWithdrawals partition' 0. 'getPendingPartialWithdrawals' hits merged #3401 (due prefix read, first not-yet-withdrawable masks later, budget exact or barrier), merged #3792 (MAX_WITHDRAWALS_PER_PAYLOAD = 0 defect) and closed #1579 (budget binds payments not reads) — payment/budget frontier, not the processed-count bounds against queue and registry sizes or the queue partition under the update functions. 'updatePendingPartialWithdrawals' hits only merged #1041 (PQ delisting drops queued partials). Upstream EthLib Proofs.Transition.Withdrawals proves the expected withdrawals are consecutive from the next withdrawal index and bounded by the payload maximum (getExpectedWithdrawals_run/index/size) but states no bound on the four processed counts and no queue partition. This submission proves those from the pinned definitions, importing only the definition module.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/Transition/Withdrawals.lean getExpectedWithdrawals and its four phase loops, updatePendingPartialWithdrawals, updateBuilderPendingWithdrawals (pinned source)",
+      "relationship": "Pinned EthLib@102cfcdc source supplying the definitions characterized here. The definitions are prior work; the count bounds and queue partition are original to this submission."
+    },
+    {
+      "reference": "pq-evm-blueprints #3401 (merged) pending partial withdrawals frontier; upstream EthLib Proofs.Transition.Withdrawals getExpectedWithdrawals_run/index/size",
+      "relationship": "Prior work on which queued partials are paid and on the consecutive withdrawal indices. Neither bounds the processed counts by the queue and registry sizes nor states that the update functions leave the exact suffix partitioning each queue."
+    }
+  ],
+  "research_direction": "Expected withdrawals accounting: processed-count bounds and exact queue partition under the queue updates",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@102cfcdc Consensus/Transition/Withdrawals.lean; each phase loop increments its processed count at most once per queue entry or sweep visit, and the queue updates extract the suffix past a count. Duplicate scan 19/12/2026 with --include-prs as listed in novelty; upstream consecutive-index results read directly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/expected-withdrawals-queue-partition.json",
+    "reproduce": "Run pnp check research/submissions/expected-withdrawals-queue-partition.json --lean under the current Blueprints policy ce21d03b3a0834b187ef10d12de70951d59b05217d25208f78b828c0ba7f44ea, Lean 4.36.0, EthLib@102cfcdc. Select WithdrawalQueuePartition.result. Artifact SHA-256 d74c049282023b2fe37cc42d58a2d5c4968ade6c0deed0f1623a23c19e983f29."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): per-loop processed-count bounds for both queues and both sweeps, count conversion exactness, and the suffix partition of both queues under their update functions, proved from the pinned definitions (single import EthLib.Consensus.Transition.Withdrawals). Compiled green at EthLib@102cfcdc, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "No implementation defect is claimed: this is the exact accounting invariant of the expected-withdrawals counts. It is stated at a fork where both queues exist (Electra and Gloas hypotheses) so both partitions are meaningful; the sweep bounds are the visit bounds the loops are given, not a claim about which validators or builders are paid. Which entries are paid, dropped or deferred is the separate frontier of #3401 and upstream eligibility results."
+}
