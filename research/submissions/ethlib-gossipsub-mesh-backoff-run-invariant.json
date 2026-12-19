@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossipsub router: along any run no mesh holds a peer inside its PRUNE backoff, backoffs never shrink, GRAFTs go only to peers out of backoff",
+  "claim": "Theorem `Contribution.gossip_mesh_backoff_run` over ethereum/EthLib@102cfcdc (the commit the track pins), with no definitions of its own in the statement: along any run of EthLib's gossipsub router, no mesh ever holds a peer inside its PRUNE backoff (gossipsub v1.1, \"PRUNE Backoff\"). Subject: `Networking/Gossip/Router.lean`, the router steps `receiveRpc` (L516-556, with `receiveGraft` L282-337 and `receivePrune` L342-362), `join` (L590-614), `leave` (L617-634), `publish` (L671-685), `disconnect` (L828-841) and `heartbeat` (L844-895), and the backoff table read by `backoffEnd` (L182). A run is a list of steps, each a time in milliseconds and one of these six functions at that time, with any arguments; joins and heartbeats use a lawful choice (`Select.Lawful`, as upstream's `RouterStep`). The times may come in any order; T is any time at or after every step. (1) If every mesh peer's backoff on its topic ends by T at the start, the same holds at the end. (2) No run lowers any backoff end. (3) A peer outside a topic's mesh whose backoff there ends after T is outside it at the end; so a peer that a leave at n takes out of the mesh stays out while T is before n plus the unsubscribe backoff, and a peer a heartbeat at n prunes from a joined topic stays out while T is before n plus the pruning backoff. (4) Every GRAFT that a heartbeat or a join at n sends goes to a peer whose backoff on the GRAFT's topic has ended by n, and a received RPC sends no GRAFT.",
+  "novelty": "New, against upstream EthLib and every credited record:\n1. The first run-level backoff result for the router: upstream's run results in Proofs/Gossip/Steps.lean (`steps_nodup`, `steps_nodup_of_empty`, `steps_join_mesh_nodup`, `steps_explicit`, `steps_receiveRpc_forward_nodup`, `steps_idontwant_skip`) are about repeated and explicit peers, forwarding once and IDONTWANT, none about backoff; its backoff facts are one-step (`receiveRpc_graft_backoff`, `leave_backoff`, `heartbeat_prune_backoff`).\n2. That every step keeps the backoff of each peer that stays in a mesh: the folds over the GRAFTs and PRUNEs of an RPC and over the heartbeat's backoff extensions, which no upstream lemma states.\n3. That a heartbeat adds only peers out of backoff and sends GRAFTs only to them (upstream says so in prose only; its `meshAfter_mem` is private), and that no step of the six, and so no run, lowers a backoff; upstream proves the latter only for leave's fold (`backoffEnd_fold_mono`) and, as private lemmas, for an RPC sender's GRAFT and PRUNE folds; open #3872 states it for receiveGraft/receivePrune.\n4. The run needs no time order, a stronger form than steps in time order.\nReused by name: upstream's `receiveRpc_mesh`, `join_graftable`, `join_out`, `leave_mesh`, `leave_backoff`, `heartbeat_prune_backoff` and `foldl_inv`; two small private upstream lookup lemmas are re-proved. The one-step GRAFT/PRUNE results of open #3872 and credited #3789 (score retention) are different statements.",
+  "limitations": "(1) The invariant is about this node's own backoff table: a PRUNE for a topic the node has not joined is ignored by EthLib's choice, so no backoff is recorded for it (upstream SOUNDNESS.md notes this). (2) Part (1) needs the invariant at the start; a router with no mesh has it. (3) The steps are the six functions of `Router.lean`; the scored router (`ScoredRouter`) and the export wrappers are not covered, and joins and heartbeats need a lawful choice. (4) Only GRAFTs that this node sends are covered, not GRAFTs that peers send.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Gossip/Router.lean",
+      "relationship": "The router at the commit the track pins: the six step functions, the backoff table and graftable, used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Steps.lean",
+      "relationship": "Upstream's run relation RouterStep and its run results (no repeated peer, explicit peers); this record makes each step's time part of the run relation, adds disconnect and the backoff invariant."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Router.lean",
+      "relationship": "Upstream's one-step RPC facts; receiveRpc_mesh is used by name for the peers an RPC adds."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Heartbeat.lean",
+      "relationship": "Upstream's one-step heartbeat facts; heartbeat_prune_backoff is used by name for part (3)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3872",
+      "relationship": "Open (zhaoyuhan303): one-step GRAFT/PRUNE acceptance and backoff extension, including backoff never shortened; no run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3789",
+      "relationship": "Credited: gossipsub score retention across reconnects; a different property of the same router."
+    },
+    {
+      "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.1.md#prune-backoff-and-peer-exchange",
+      "relationship": "The rule: a pruned peer must not be grafted again before its backoff ends."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib networking: run-level invariants of the gossipsub router that carries consensus messages",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Upstream EthLib proves only one-step backoff facts and run-level results for repeated and explicit peers; the backoff rule of gossipsub v1.1 is about whole runs.",
+    "sources": [
+      {
+        "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.1.md",
+        "title": "gossipsub v1.1 at dbb98ec6",
+        "authors": [
+          "libp2p specs authors"
+        ],
+        "relationship": "Defines PRUNE backoff: a pruned peer is not grafted again before its backoff ends.",
+        "priority_evidence": "Committed upstream at dbb98ec6; read 2026-12-19."
+      }
+    ]
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The run-level statement, the per-step backoff lemmas for all six router steps, the heartbeat GRAFT lemma, and this record. Work done by AI coding agents operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossipsub-mesh-backoff-run-invariant.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gossipsub-mesh-backoff-run-invariant.json --lean (Policy v7, EthLib@102cfcdc). Import EthLib.Networking.Proofs.Gossip.Steps; the axioms of Contribution.gossip_mesh_backoff_run are propext, Classical.choice and Quot.sound."
+  }
+}
