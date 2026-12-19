@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib aggregate of single attestations: a duplicated single is counted twice in the signature, not in the bits",
+  "claim": "Theorem Contribution.aggregate_duplicate_single_signature_double_count (Lean 4.36.0, import EthLib.Consensus.HonestAggregation from pinned EthLib 102cfcdc). From Electra to before PQ, for every config, state, attestation data, committee index and single attestation of that data and committee whose attester sits in the committee of the slot, when the committee fits the attestation limit and the BLS aggregate of the single signature with itself is some t different from the single signature: constructAggregateOfSingleAttestations on [single, single] and on [single] both succeed, the two aggregates have identical aggregation bits, the first has signature t and the second has the single signature, so their signatures differ. The bits name the signer set once, but the signature aggregates every element of the input list with no deduplication by attester, so a duplicated single attestation makes the aggregate signature fail to correspond to the bits. The PQ path instead takes the first single attestation of each committee member, and the sync committee contribution takes the first message at each seat.",
+  "novelty": "New exact duplicate-input frontier for the Electra-to-pre-PQ aggregate construction: bits are idempotent under repeating one single attestation while the BLS signature is not. Three-gate check 2026-12-19: research tree 840 submissions / 800 artifacts, slug hits for duplicate/aggregate are the PQ XMSS signature-selection, PQ broadcast aggregate, sync-aggregate replay and duplicate-culprit results, none stating the BLS duplicate-single outcome; PR search for constructAggregateOfSingleAttestations gives open #4163 (PQ bits-XMSS correspondence, the deduplicating path) and closed-unmerged #1974 (validator-data entry classification); aggregateAttestation search gives only #1974; aggregate_duplicate search gives 0.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/HonestAggregation.lean",
+      "relationship": "Pinned constructAggregateOfSingleAttestations: bits are set by committee seat membership, while the pre-PQ signature aggregates the signatures of the whole filtered list. The same file's getAggregateXmssSignatures takes the first single of each member, and constructSyncCommitteeContribution takes the first message at each seat."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4163, PQ aggregate bits-XMSS signatures correspondence (open)",
+      "relationship": "Open result on the PQ path, where signatures are selected once per committee member. This candidate is the pre-PQ BLS path, where a repeated single is aggregated twice; it does not restate the PQ correspondence."
+    },
+    {
+      "reference": "research/submissions/ethlib-pq-aggregate-xmss-signature-selection-exact.json (credited)",
+      "relationship": "Credited exact selection of XMSS signatures for an aggregate from PQ. Distinct fork range and signature scheme; the duplicate-input BLS outcome is not stated there."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1974, exact classification of the Beacon API validator-data entry (closed, unmerged)",
+      "relationship": "Closed classification of the aggregateAttestation entry. It does not isolate the duplicated-single input or compare the [single, single] and [single] aggregates."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7549",
+      "relationship": "Normative source for single attestations naming their committee from Electra; the aggregate bits and signature must name the same signer set for the aggregate to verify."
+    }
+  ],
+  "research_direction": "EthLib honest aggregation bug-hunt: duplicate inputs in aggregate construction versus the signer set named by the bits.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/HonestAggregation.lean",
+        "title": "EthLib honest aggregation (pinned EthLib 102cfcdc)",
+        "relationship": "Pinned definitions the theorem is stated over: constructAggregateOfSingleAttestations, committeeSingles, getBeaconCommittee, maxCommitteesPerSlot, maxAttesters and blsAggregateSignatures.",
+        "priority_evidence": "Track config pins EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96; the file at that commit defines the aggregate construction.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7549",
+        "title": "EIP-7549 committee index outside attestation",
+        "relationship": "Normative source for single attestations naming their committee from Electra.",
+        "priority_evidence": "Cited by the pinned EthLib HonestAggregation module header.",
+        "authors": [
+          "EIP-7549 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Pinned-source audit contrasting deduplication in the PQ XMSS selection and sync committee contribution paths with whole-list BLS signature aggregation in constructAggregateOfSingleAttestations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-aggregate-duplicate-single-signature-double-count.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-aggregate-duplicate-single-signature-double-count.json --lean. Locally the same source compiles under Lean 4.36.0 against EthLib@102cfcdc with lake env lean --trust=0 -DwarningAsError=true, and #print axioms Contribution.aggregate_duplicate_single_signature_double_count reports only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6C06A9ec18D1da05498d669C0394f37f418C132",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse"
+    },
+    "contributions": "Identified the bits-versus-signature deduplication asymmetry against the PQ and sync-committee paths in the pinned source, ran the three-gate duplicate check, proved the exact [single, single] versus [single] outcome, and assembled the local candidate with AI agent assistance."
+  },
+  "limitations": "The theorem is conditional on the committee lookup succeeding, the attester holding a seat, the committee fitting the attestation limit, and the BLS aggregate of the single signature with itself being a value different from the single signature (the non-identity case); it does not construct a concrete committee state, and it does not claim a duplicate reaches the function through gossip, where seen keys deduplicate by attester. The entry points that take a collected list, aggregateAttestation and the exported constructAggregateOfSingleAttestations, impose no deduplication themselves."
+}
