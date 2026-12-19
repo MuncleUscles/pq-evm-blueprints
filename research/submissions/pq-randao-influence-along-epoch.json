@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-G (EIP-8530): on any PQ run inside an epoch, whoever decides k block slots reaches at most 2^k RANDAO mixes, short of two VRF openings (formal)",
+  "claim": "Theorem `PqRandaoInfluence.pq_randao_influence` (dependencies [], no own definition in its statement, EthLib@7e6e4b91 names only: `Genesis`, `Run`, `Run.Contains`, `Step.block`, `applySignedBlock`, `getRandaoMix`, `proposerLookahead`, `isValidVrfProof`, `BeaconBlockBody.vrfReveal`). For every preset with SLOTS_PER_EPOCH > 0, config and SignatureChecks, every state x at PQ reached by a run from a genesis state, every finite set C of slots and every set P of slots: there is a finite set M of mixes with |M| <= 2^|C| such that every EthLib run from x that ends in the epoch e of x, and whose blocks outside C sit exactly at the slots of P, ends with its mix of e in M; or there is a second such run from x, ending in e, and a slot t where the two runs carry blocks whose reveals have different secrets that both open leaf t (isValidVrfProof) under the VRF root of the validator that the lookahead of x names for t, as that validator holds it at x. So an adversary who decides publish or withhold in the slots of C, with every other slot's block fixed, can steer the mix of the epoch to at most 2^|C| values, whatever the blocks contain (slashings, deposits, exits, consolidations, parent-payload requests, attestations) and whatever the signature checks. With C = empty set, runs with the same block slots end with the same mix. The second alternative is a VRF binding failure on two explicit openings; credited #490 turns it into a Keccak-256 collision on inputs read off the two reveals (cited, not restated). Proof. (i) VrfKept: every block stage at PQ (parent payload with its withdrawal, consolidation and exit requests, header, execution, RANDAO, slashings, attestations, deposits, exits, credential changes) keeps each registry position and its vrfRoot, so a run inside one epoch does. (ii) A block at PQ writes mix_e := SHA-256(mix_e || secret || DOMAIN_RANDAO), and its reveal opens the leaf of its slot under the root of the proposer that getBeaconProposerIndex reads from the lookahead (EthLib processBlock_operationsInput, StateBeforeOperationsRun, payloadInputs lemmas, processRandao_eq, mixReveal_of_pq_le). (iii) Inside the epoch the lookahead entry of a slot is the one x holds (Run.proposerLookahead_getElem?), and slot steps keep mixes and registry (no epoch transition, no fork after PQ). (iv) So the mix at the end of a run is the hash chain of (slot, secret) over its blocks, in strictly increasing slot order (the header check). Two runs with the same block slots and the same secrets agree; a differing secret at a common slot is the second alternative. (v) For each subset S of C, one run with block set S plus P fixes one mix; that gives M as the image of the powerset of C. AssignedProposers (Run.assignedProposers) supplies the registry entry of the named proposer.",
+  "novelty": "Upstream EthLib has the per-step pieces: a block writes at most the mix of its epoch (MixesKept), the lookahead names one proposer for a slot along a run (ProposerLookahead), a PQ reveal is checked against the proposer's VRF root at the state of the block (randaoRevealValid_of_pq_le). Credited #490 binds two reveals accepted at ONE state; credited #739 replays one PQ RANDAO step. None says how the mix of an epoch depends on a run, nor how many mixes a run can reach. New here: (a) along any PQ run inside one epoch, the epoch's mix is a function of the run's block-slot set (the hash chain over the slots' secrets); that an accepted reveal opens the root its proposer held at the start is open #3492's 'accepted reveals' part, re-proved here only for in-epoch blocks, internally, and not claimed as new; (b) the adversary's whole influence is the choice of block slots: at most 2^|C| mixes for C controlled slots, with any slashings, deposits, exits and requests in the blocks; (c) the only escape is an explicit pair of VRF openings at one slot (a #490 collision). Closed #2762 (limengzz, closed at the account cap, never judged) counted 2^k mixes for the pre-PQ XOR update over given reveal hashes, as arithmetic on mixReveal with no run, no binding and no EthLib transition; at PQ the update is a non-commutative hash chain and the binding is a Merkle opening, which this record handles on EthLib runs. Open #3492 (brilliantnodes) proves VRF-root fixity along whole chains and that an accepted reveal opens the root held at the first state; this record proves only the in-epoch block part it needs, internally, and its statement is about mixes, not keys (open-PR and corpus search 2026-12-17).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/490",
+      "relationship": "Credited: from PQ, two RANDAO reveals accepted at one state carry one secret or name a Keccak-256 collision. This record lifts that binding along any run inside an epoch (the root is the one held at the start) and turns it into a bound on the mixes a run can reach; a differing secret is the explicit escape #490 converts into a collision."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/739",
+      "relationship": "Credited: one PQ RANDAO step replays as a hash iteration, only the current epoch's mix written. Here every block of a run writes that hash step with the secret of its slot, and the whole run is the hash chain over its block slots."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/494",
+      "relationship": "Credited: from PQ, each lookahead proposer is active in its epoch (Run.lookaheadActive at PQ). This record uses the lookahead the same way, through upstream Run.proposerLookahead_getElem? and Run.assignedProposers, to fix the proposer and its VRF root of every slot of the epoch at the start state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3492",
+      "relationship": "Open (brilliantnodes): no chain step rewrites a validator's VRF root; accepted reveals open the root held before. This record reproves only the in-epoch block part (VrfKept) inside its proof; its statement is about the mix of the epoch and the count of reachable mixes, which #3492 does not state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2762",
+      "relationship": "Closed at the account cap, never judged (limengzz): pre-PQ XOR withholding count of 2^k mixes over given reveal hashes, as arithmetic on mixReveal. This record is on EthLib runs from PQ, where the update is a hash chain and each reveal is bound to a VRF root by a Merkle opening."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#randao-reveals",
+      "relationship": "EIP-8530 replaces the BLS RANDAO reveal with the secret of the slot's leaf and its branch under the proposer's VRF root; EthLib implements it, and this record bounds the RANDAO influence it leaves on any PQ run."
+    }
+  ],
+  "research_direction": "IV-G / EthLib#5566: chain-level RANDAO influence of PQ proposers (EIP-8530 VRF reveals along runs)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 Transition/Block.lean (processRandao, randaoRevealValid, mixReveal), Cryptography/Vrf.lean, Proofs/Transition/{MixesKept,ProposerLookahead,AssignedProposers,PayloadInputs,RegistryLifecycle,StateTransition,Trace}.lean; corpus and open-PR search 2026-12-17."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-randao-influence-along-epoch.json",
+    "reproduce": "pnp check research/submissions/pq-randao-influence-along-epoch.json --lean. Locally: verify_open (pnp.fun 9bca3a63, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash a2dbff735216ad1d2a0ea05f63b1ad78de7a832438025a57dbdb6b29555c6980, bundle e8cd31f9fc36ba88e7a36dc52879327bef7ee76a2b0ec860533752c3f74f3753."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof over EthLib's transition lemmas; the registry-keeping lemmas follow the structure of EthLib's RegistryLifecycle for the vrfRoot field. Specification: EIP-8530 authors and EthLib contributors."
+  },
+  "limitations": "(1) One epoch: the runs start at x and end in the epoch of x, so no epoch transition; the effect of the mix on the seed of later epochs (proposers two epochs on) is not composed. (2) A count of distinct mixes, not a probability: the bound need not be attained (a validator may commit equal secrets to several leaves), and SHA-256 is not evaluated, so no matching construction is claimed. (3) The escape alternative is two explicit VRF openings; turning it into a Keccak-256 collision is credited #490 and is not composed. (4) C and P are arbitrary sets of slots: the adversary model (C = the slots of its own proposers, P = the honest blocks that do get included) is a reading, not a network model. (5) x must be reached from a genesis state; this is used only through Run.assignedProposers (the lookahead names validators of the registry). PQ is the last fork, so no upgrade happens inside the runs."
+}
