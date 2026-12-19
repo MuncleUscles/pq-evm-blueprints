@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7708 transfer logs in EthLib are an exact per-account ether ledger of each successful transaction from Glamsterdam",
+  "claim": "From Glamsterdam, the EIP-7708 transfer logs of a transaction are an exact per-account ether ledger in EthLib@102cfcdc. Theorem XferLedger.transfer_logs_ledger: for every processTransaction env block included tx = .ok out, with its default precompile map (`some`) and default lifted rules (no simulation lifts), at a fork from Glamsterdam on, and every address x, balance after + transfer logs out of x + [x = sender] (gas limit x effective gas price + blob gas x blob base fee) = balance before + transfer logs into x + [x = sender] (gas limit - gas used) x effective gas price + [x = coinbase] priority fee of the gas used. Balances are those of TransactionState.ofBlock block and of out.state. Transfer logs are the logs of out.logs from SYSTEM_ADDRESS with three topics, the first TRANSFER_TOPIC and the second (out of x) or third (into x) the word of x, with the amount read big-endian from the data. Hypotheses: SYSTEM_ADDRESS has the empty code hash in the block state before; no authorization of tx recovers (recoverAuthority) to SYSTEM_ADDRESS; SYSTEM_ADDRESS is not among out.state's created accounts. The statement uses EthLib's definitions only. Summed over accounts it agrees with upstream's supply equation (that sum is not proved here); per account it is what EIP-7708 is for: \"All ETH transfers emit a log\", so that balance changes can be tracked from logs. Code covered, at 102cfcdc: runTransactionWith (Transactions/Process.lean L508-553), buyGas and settleGas (Transactions/Settlement.lean L330-392), applyAuthorization (Transactions/Authorization.lean L232-259), processMessage and processCreateMessage with the value move and its log (Evm/Call/MessageCall.lean L462-483), SELFDESTRUCT's move and log (Evm/Instructions/SelfDestruct.lean L91, L153), incorporateChild (Evm/Call/Child.lean L75-104), deleteMarkedAccounts (Transactions/Process.lean L463-470) and pushTransferLog (Evm/TransferLog.lean L77-83).",
+  "novelty": "New:\n1. The per-account ledger of a whole transaction from its EIP-7708 logs. No record or upstream theorem relates transfer logs to balances: upstream's TransferLog.lean and SimulatedLogs.lean give the log's shape and the agreement of the two log lists, and upstream processTransaction_supply, #665 and #1047 are sums over all accounts or fee arithmetic.\n2. Observed: EthLib's LOG3 run by code at SYSTEM_ADDRESS (deployed, delegated or created there) writes a log identical to a transfer log, so the logs are a ledger only when no code runs there; the three hypotheses exclude that, and a failed frame drops such logs.\n3. A step lemma for relations that read log contents. Upstream's FrameStepRules asks every relation to survive an arbitrary appended log (StepRules.lean L69-73), so it cannot carry a ledger; the bundle restates its step dispatch with the LOG step given its real log, whose address is the current account.\nReused: upstream's message induction processMessage_rel_byKind, its step dispatch proofs (copied and adapted), its state lemmas, and its supply proofs as templates.",
+  "limitations": "Only transactions that processTransaction runs, from Glamsterdam: frame transactions (EIP-8141), withdrawals, system calls and the rest of the block are not covered. The three hypotheses on SYSTEM_ADDRESS are needed; the creation one is stated on the result, because a CREATE2 to that address cannot be ruled out without an assumption on Keccak-256. Logs from SYSTEM_ADDRESS of the counted shape are read as transfers; the theorem says nothing about failed calls of processTransaction. Balances are compared as natural numbers. The bundle is above 32,768 bytes, so its source is not shown to the jury.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1ade090fd315895461fc3e249cb1a675aeb55a9/EIPS/eip-7708.md",
+      "relationship": "The transfer log, its emitter SYSTEM_ADDRESS and the moves that write it; the motivation is tracking balance changes from logs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f1ade090fd315895461fc3e249cb1a675aeb55a9/EIPS/eip-8246.md",
+      "relationship": "From Glamsterdam SELFDESTRUCT and the end-of-transaction deletion keep balances, so no move escapes the logs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Call/Supply.lean",
+      "relationship": "Upstream's supply of a message (and Proofs/Transactions/Supply.lean for a transaction): sums over accounts, used as the template. Summed over accounts this result agrees with upstream's supply equation (that sum is not proved here)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Call/StepRules.lean",
+      "relationship": "Upstream's step framework, whose dispatch is restated here without its rule for arbitrary logs; with Run.lean's processMessage_rel_byKind, used by name."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Call/TransferLog.lean",
+      "relationship": "Upstream's shape lemmas for transfer logs; nothing on balances."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1047",
+      "relationship": "Credited: the fee lifecycle as wei amounts (refund, priority fee, burns); its limitations leave out the balance updates, which this result covers per account."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/665",
+      "relationship": "Credited: supply conservation across a mixed block; its limitations say it is about aggregate supply, not each balance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1913",
+      "relationship": "Closed, like #530: the transfer log's shape and injectivity. Open #3476 pairs call gas bounds with the log's shape. None relates logs to balances."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EL accounting laws in EthLib: per-account ledgers from receipts across message recursion and settlement, toward block level with withdrawals",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "EIP-7708 promises that all ether transfers are logged, and upstream's supply theorems are aggregate; no theorem tied the logs to balances.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/f1ade090fd315895461fc3e249cb1a675aeb55a9/EIPS/eip-7708.md",
+        "title": "EIP-7708 at f1ade090",
+        "authors": [
+          "EIP-7708 authors"
+        ],
+        "relationship": "Defines the transfer logs whose ledger property is proved.",
+        "priority_evidence": "Committed upstream at f1ade090; read 2026-12-19."
+      }
+    ]
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement and its system-address hypotheses, the ledger relation and its proof through the message recursion, the log-aware step lemma, the transaction-level settlement, and the submission. Upstream EthLib's induction, step dispatch and state lemmas are reused.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7708-transfer-logs-exact-per-account-ether-ledger.json",
+    "reproduce": "Run pnp check research/submissions/eip7708-transfer-logs-exact-per-account-ether-ledger.json --lean (Policy v7, EthLib@102cfcdc). The axioms of XferLedger.transfer_logs_ledger are propext, Classical.choice and Quot.sound."
+  }
+}
