@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exactly which Beacon API events can a client read at each cut in the stream?",
+  "claim": "StreamReceipt.eventStream_prefix gives a streaming reader and proves what it dispatches for every prefix of the Beacon API event stream printed with EthLib Base.Json.toText. The input to the reader consists only of character chunks. It recovers the topic and full JSON value of each completed event in order. For every i up to the number of subscribed events, at least i events have been dispatched if and only if the received length reaches the end of the blank line of the ith selected frame, with threshold zero for i = 0. There are no extra outputs. The subscription can repeat names. The events may repeat and their JSON can contain arbitrary string contents, nested objects and arrays. The claim assumes only successful parsing of the subscription and that the concatenated chunks are a prefix of the specified stream.",
+  "novelty": "The existing stream law describes a single write and takes the JSON printer as a parameter. This proof verifies the one-line requirement for the actual printer by induction over its three mutually recursive functions. It covers the fast path for plain strings, the escape path, numbers including exponent formatting, and keys as well as values. A fold over incoming characters keeps three line buffers. Monotonicity of its output and a calculation just before the blank line rule out any early dispatch, even in the middle of a nested value. The final induction gives the inclusive dispatch thresholds and the recovered topics and JSON values for all cuts.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/BeaconApi/Events.lean#L22-L81",
+      "relationship": "Closest proof. eventStream_cons describes the next write. Its topic inverse and request lemmas are reused here to decode every received frame."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Base/Proofs/Json/Document.lean#L662-L670",
+      "relationship": "read_toText recovers the value from one complete JSON document. Here the receiver obtains that document by processing a prefix of many frames."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4313",
+      "relationship": "Classifies the lengths of character escapes and printed strings. The new theorem treats the whole document, the subscription and dispatch at every cut."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L10834-L10836",
+      "relationship": "Summarizes the writer and subscription rules. The new receiver proof specifies the contract for partial input as well as completed streams."
+    }
+  ],
+  "research_direction": "IV-I • EthLib SOUNDNESS.md rule characterization for Beacon API subscriptions and delivery of typed server-sent events.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/Events.lean#L80-L178",
+        "title": "Beacon API event types and stream",
+        "relationship": "Specifies subscription tests, field names, blank lines and eventStream.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "The Blueprints track pins EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/BeaconApi/Events.lean#L22-L81",
+        "title": "Beacon API topic and stream proofs",
+        "relationship": "Uses EventTopic.ofName?_name, EventTopic.name_injective and readEventTopics_names.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "The Blueprints track pins EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Base/Json/Document.lean#L117-L233",
+        "title": "EthLib JSON printer",
+        "relationship": "The concrete printer in the statement. The proof covers its entire recursion, including object names.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "The Blueprints track pins EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Base/Proofs/Json/Document.lean#L372-L398",
+        "title": "Value model of printed JSON",
+        "relationship": "Defines the value representation. Uses read_toText later in the same file and the supporting digit and plain-character lemmas.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "The Blueprints track pins EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96."
+      }
+    ],
+    "discovery_basis": "Read SOUNDNESS.md and the event, JSON document and supporting proofs at the track pin. Checked EthLib open PRs, open and merged Blueprints work, and the live brick index for eventStream and Json.toText. Found upstream writing and document lemmas, but no corresponding receiver theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/beacon-event-receipt.json",
+    "reproduce": "Run pnp check research/submissions/beacon-event-receipt.json --lean under the pinned Blueprints verifier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "With Codex, proved the printer invariant, designed the character reader and proved exact ordered recovery and dispatch thresholds. Reused the pinned EthLib topic and document theorems."
+  },
+  "limitations": "The receiver is for the two fields and blank line emitted by this endpoint. The inputs are already decoded characters from a valid prefix. The theorem does not specify a general server-sent events parser, malformed or reordered traffic, UTF-8 decoding, or transport time. Recovered data are EthLib JSON values, which preserve member order and repeated names. No equality of internal object tree shapes or behavior of a deployed client is assumed."
+}
