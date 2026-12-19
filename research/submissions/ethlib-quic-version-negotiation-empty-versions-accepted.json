@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "QUIC Version Negotiation with no Supported Version is Valid, encodes and decodes in pinned EthLib (RFC 8999 defect)",
+  "claim": "Contribution.result (Lean 4.36.0, imports [EthLib.Networking.Quic.Packet] at pinned EthLib 102cfcdc) is a kernel-checked spec-mismatch witness at the supported top-level QUIC packet codec. For every version list vs, the Version Negotiation header with empty connection IDs is Packet.Header.Valid: validity imposes no condition on the Supported Version list at all. Concretely Packet.encode of that header with vs = [] succeeds with the 7 bytes #[0x80,0,0,0,0,0,0] (header form, version 0, both connection-ID lengths 0, and no Supported Version field), and Packet.decode 0 accepts exactly those bytes back as the same header with empty remainder; the same holds with vs = [0], whose single Supported Version is the reserved version 0. RFC 8999 section 6 requires an endpoint to ignore a Version Negotiation packet that contains no Supported Version fields, and RFC 9000 section 6.1 requires the packet to list the versions the server supports, so a conforming sender can never emit the empty list and a conforming receiver must not accept it. The same codec does enforce the analogous sender/receiver rule for Retry: for all d s tag u, a Retry header with empty token is not Valid and Packet.encode rejects it with .packetLength (RFC 9000 section 17.2.5.2). The empty-version Version Negotiation acceptance is therefore a missing check in Header.Valid, encode and decode, not a documented layering choice: the fix is to require vs nonempty (and 0 not in vs) in Header.Valid and to reject an empty version list in decode.",
+  "novelty": "First defect claim on the QUIC Version Negotiation version list in this ledger: live checks 2026-12-19 found zero bricks (749 indexed) and zero open, merged or closed PRs for versionNegotiation or Version Negotiation. The new content is the concrete existential witness that a header satisfying the codec's own Header.Valid precondition encodes to, and decodes from, a packet RFC 8999 section 6 says must be ignored, plus the reserved version-0 list, contrasted with the empty-token Retry rejection the same codec already enforces. Neighbouring QUIC work classifies header validity, encode/decode precedence and packet-number laws as exact behaviour; none states the empty Supported Version list as a normative defect or gives the 7-byte witness.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1807 Exact QUIC packet header encode decode precedence",
+      "relationship": "Closest neighbour: it classifies all six header forms' Valid conditions (including versionNegotiation Valid iff both connection IDs at most 255) and encode/decode error precedence as exact behaviour. It does not claim any defect, does not cite the RFC 8999 section 6 ignore rule, and gives no empty-version encode/decode witness or Retry contrast; this record is the bug-hunt claim that the classified behaviour itself violates RFC 8999/9000."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1697 Exact classification of EthLib QUIC wire format",
+      "relationship": "Classifies Varint, Wire, Frame and packet-number surfaces and header validity with round trips in general; its artifact never mentions versionNegotiation. This record is the specific empty Supported Version defect witness at Packet.encode/decode."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited bricks pr-3798 (QUIC packet-number window) and pr-3621 (ACK ranges)",
+      "relationship": "Packet-number reconstruction and acknowledgement-range laws; no Version Negotiation, header validity or version-list content."
+    }
+  ],
+  "research_direction": "EthLib QUIC packet codec bug-hunting: Version Negotiation Supported Version list validity against RFC 8999/9000",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Quic/Packet.lean",
+        "title": "EthLib QUIC packet headers (EthLib.Networking.Quic.Packet)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Defines Packet.Header, Header.Valid (Version Negotiation branch bounds only the connection IDs), Packet.encode and Packet.decode; the root theorem is about exactly these pinned declarations.",
+        "priority_evidence": "Pinned Policy v7 EthLib commit 102cfcdc in .open-math/open-policy.json; declarations read and the proof checked at that commit in the local checkout."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc8999#section-6",
+        "title": "RFC 8999 section 6, Version Negotiation",
+        "authors": [
+          "IETF"
+        ],
+        "relationship": "Normative rule that an endpoint must ignore a Version Negotiation packet containing no Supported Version fields or a truncated Supported Version value.",
+        "priority_evidence": "Published RFC text; section 6 ignore rule quoted in the claim."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9000#section-6.1",
+        "title": "RFC 9000 section 6.1, Version Negotiation packet",
+        "authors": [
+          "IETF"
+        ],
+        "relationship": "Normative rule that a Version Negotiation packet lists the versions the server supports; section 17.2.5.2 gives the empty Retry token discard rule used as the in-codec contrast.",
+        "priority_evidence": "Published RFC text; sections 6.1 and 17.2.5.2 cited in the claim."
+      }
+    ],
+    "discovery_basis": "Reading Header.Valid at the pinned commit: the versionNegotiation branch bounds only the two connection IDs (at most 255) and never inspects the version list, while the retry branch requires a nonempty token. Packet.versions accepts the empty tail and decodeList returns the header without a nonempty check, so the 7-byte empty-version packet round-trips through the top-level codec. Checked against RFC 8999 section 6 and RFC 9000 sections 6.1/17.2.5.2. Collision scan 2026-12-19: live bricks (749) and GitHub open+merged+closed PRs searched for versionNegotiation, Version Negotiation, supported version, Packet.Header.Valid and Quic.Packet.encode, all zero for this defect; closest neighbours disclosed in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-quic-version-negotiation-empty-versions-accepted.json",
+    "reproduce": "Lean 4.36.0, imports [EthLib.Networking.Quic.Packet] (pinned EthLib 102cfcdc): check the bundle source with lean --trust=0; Contribution.result proves every empty-connection-ID Version Negotiation header is Valid, the empty and [0] version lists encode to the stated bytes and decode back, and empty-token Retry is invalid and rejected by encode. Axioms: propext and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1cCF32BeF7Dca3fA4446e51935f2070c478ffA8E",
+    "contributions": "Kernel-checked QUIC Version Negotiation defect witness for pinned EthLib: Header.Valid imposes no condition on the Supported Version list, the empty list encodes to #[0x80,0,0,0,0,0,0] and decodes back (as does the reserved version-0 list), violating RFC 8999 section 6 and RFC 9000 section 6.1, contrasted with the empty-token Retry rejection the same codec enforces; formalized in Lean 4.36.0 against EthLib.Networking.Quic.Packet at 102cfcdc.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "high",
+      "workflow": "ethpq five-track pipeline"
+    }
+  },
+  "limitations": "Exactly the pinned EthLib QUIC packet header codec: the witness uses empty connection IDs and unused bits 0, and the theorem does not classify Version Negotiation handling in a full QUIC endpoint (version selection, Retry integrity, or connection state), nor other header forms beyond the empty-token Retry contrast. Whether a higher EthLib layer additionally filters empty version lists is outside this record; the defect is stated at the supported Packet.encode/decode entry points whose own Header.Valid precondition admits the packet."
+}
