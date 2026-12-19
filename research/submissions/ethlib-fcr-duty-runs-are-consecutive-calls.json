@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib fast confirmation: under the duty, an honest validator's runs at consecutive slots are upstream's run of calls (SOUNDNESS L6379, EthLib@102cfcdc)",
+  "claim": "FcrConsec.dutyRunsAreCalls, over ethereum/EthLib at the commit the track pins (102cfcdc), with no definition of its own in the statement. Take an execution e of honestConfirming (Proofs/ForkChoice/HonestConfirmations.lean L86), where honest validators run the fork choice, vote and run the fast confirmation rule, that meets the duty Confirms slots stable (L303-313). Let v be honest, starting in ConfirmingState.Initial (no run, rule store from its store's finalized checkpoint). Let every slot from firstSlot to lastSlot = firstSlot + k be in slots, firstSlot start at or after e.startTime and stable, lastSlot's start fit in 64 bits, and every slot before firstSlot start before e.startTime. Then there are k+1 increasing event indices and an optimistic store per event such that the i-th event:\n(1) is the duty's run of v at slot firstSlot + i (ConfirmAt, L275-296);\n(2) is the i-th call (CallAt, FastConfirmation/ConfirmedCalls.lean L57-62) of a run of calls of v inside the fork choice execution e.toForkChoice (L216), from getFastConfirmationStore of v's start store, with v's store up to date at the call and the call at the start of its slot;\n(3) for i >= 1, finds the slot and result of run i-1 as its last run and rule store, records as previous slot head the head that run i-1 computed, and at an epoch's first slot (when SLOTS_PER_EPOCH > 1) takes as current-epoch observed justified checkpoint the unrealized justified checkpoint of v's store at run i-1, keeping run i-1's at other slots.\n(2) gives the premises upToDate, atSlots and calls of upstream's safety theorem Execution.confirmedWalk_end_on_honest_heads (FastConfirmationSafety.lean L124-130), which no theorem derived from the duty. (3) closes EthLib's SOUNDNESS.md line 6379: \"No theorem yet shows that, under the duty, the runs of a validator come at consecutive slots, so that the head that the rule records for the slot before is the head of the run before.\" It holds at every fork, PQ included, for any signature checks.",
+  "novelty": "New:\n1. The last-run slot only grows along an execution, so the duty's runs come in slot order, with no run of v between two consecutive slots, and none before the first slot (by monotone time and checked slot-start arithmetic).\n2. The rule store at each run is the fold of the earlier runs, so the runs are upstream's CallAt run in Execution.toForkChoice, with its upToDate and atSlots premises.\n3. The SOUNDNESS L6379 step, and the observed checkpoint carried across an epoch boundary.\nUpstream's call_succ derives that checkpoint step only inside CallsCtx, whose atSlots field assumes the consecutive slots derived here. Reused unchanged: ConfirmAt, Confirms, toForkChoice_world, monotone_time, exists_timeAtSlotMs_of_le, updateFastConfirmationVariables_heads, onFastConfirmation_checkpoints, isStartSlotAtEpoch_next_eq_false. Proved again: the private next_exists of ConfirmedCalls.lean.",
+  "limitations": "Only the calls, their slots and up-to-date stores are supplied; the other premises of confirmedWalk_end_on_honest_heads (anchor facts, synchrony, the per-call obligations, BLS checks) are not discharged. That theorem's calls start from getFastConfirmationStore anchor, which these are when v's start store is the anchor store, its premise initial. The duty must cover every slot of the range, and each run must succeed, as Confirms asks; no theorem here shows the duty can be met. The range must begin at the first slot that starts at or after the execution's start; earlier runs are excluded by that hypothesis. No defect is reported.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L6379",
+      "relationship": "States the gap closed here; the sentence is unchanged on EthLib's pq head (L7138)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/HonestConfirmations.lean#L86",
+      "relationship": "The protocol honestConfirming, ConfirmingMoves (L55), ConfirmAt (L275), the duty Confirms (L303) and Execution.toForkChoice (L216), used unchanged. Upstream proves only the one-step ConfirmingMoves.fcr_eq_or (L104) and the induction confirmingInduction; no theorem reads the last run across runs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/ConfirmedCalls.lean#L57",
+      "relationship": "CallAt (L57-62), the run of calls this result produces. call_succ (L585) reads consecutive calls inside CallsCtx (L492), whose atSlots field assumes the slots; next_exists (L477) is private and proved again here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmationSafety.lean#L46",
+      "relationship": "Execution.confirmedWalk_end_on_honest_heads takes events with upToDate, atSlots and calls (L124-130) as premises; this result derives those three from the duty. Not used in the proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/Basic.lean#L1013",
+      "relationship": "updateFastConfirmationVariables_heads (L1013) and onFastConfirmation_checkpoints (L1234), used unchanged for the head and checkpoint steps."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2014",
+      "relationship": "Our credited record: fast-confirmation safety at PQ for any checks, given quorum drift. It concerns the quorum drift bound, not the runs of the duty; not used."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib SOUNDNESS.md gaps: premises of fast confirmation safety derived from the honest validators' duty, at every fork including PQ",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "ethereum/EthLib, pq branch at 102cfcdc",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the network model, the confirming protocol, its duty, the run of calls and the rule, and proves the lemmas used here.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the ordering of the duty's runs, the fold of the rule store and the derived calls, heads and checkpoints are claimed."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md line 6379 says no theorem shows that the duty's runs come at consecutive slots. Upstream's safety theorem assumes exactly that run of calls, so the bridge from the duty was proved."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-fcr-duty-runs-are-consecutive-calls.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-fcr-duty-runs-are-consecutive-calls.json --lean (Policy v7, EthLib@102cfcdc). The axioms of FcrConsec.dutyRunsAreCalls are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement, the run-order and fold lemmas and their proofs, and the submission, written with Claude Opus 5.5. The network model, the confirming protocol, the run of calls and the rule lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
