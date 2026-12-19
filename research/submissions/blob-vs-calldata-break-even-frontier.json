@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Blob-vs-calldata break-even frontier exact: full blob cheaper iff blob base fee below 40x/10x/64x execution base fee (formal)",
+  "claim": "Kernel-checked Lean 4.36.0 proof of the exact data-availability price frontier between one EIP-4844 blob and the same bytes as calldata, stated directly over the EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c declarations themselves (EthLib.Base.GAS_PER_BLOB, EthLib.Execution.Transactions.floorTokens/dataCost/zeroBytes/MAX_BLOBS_PER_TRANSACTION, EthLib.Execution.Evm.gasSchedule TX_DATA_TOKEN_FLOOR, GasCosts.TX_BASE/TX_MAX_GAS_LIMIT/TX_DATA_TOKEN_STANDARD, EthLib.Execution.Fees.BlobBaseFee.BLOB_BASE_COST): GAS_PER_BLOB = 2^17 = 131072 (EthLib/Base/ChainConfig.lean), TX_BASE = 21000, TX_DATA_PER_ZERO = 4, nonzero byte 16, TX_DATA_TOKEN_FLOOR = 10 from Pectra (EIP-7623) and 16 from Glamsterdam with 4 floor tokens per byte (EIP-7976, EthLib/Execution/Transactions/Validity.lean tokens/floorTokens/calldataFloor), TX_MAX_GAS_LIMIT = 16777216 (EIP-7825), MAX_BLOBS_PER_TRANSACTION = 6 (EIP-7594), BLOB_BASE_COST = 8192 (EIP-7918 reserve). For every calldata ByteArray, with z = zeroBytes data and n = data.size - z, max (TX_BASE + dataCost .pectra data) (TX_BASE + (gasSchedule .pectra).TX_DATA_TOKEN_FLOOR * floorTokens .pectra data) = TX_BASE + 10z + 40n exactly (the EIP-7623 floor always dominates the intrinsic data charge 4z+16n), and at Glamsterdam the same max with floorTokens .glamsterdam equals TX_BASE + 64 * data.size exactly (EIP-7976 flat 64 gas per byte). For a full 131072-byte blob, writing g for the execution base fee and b for the base fee per blob gas: the blob data fee 131072b is strictly below the all-nonzero Pectra calldata floor data charge 5242880g iff b < 40g (the common 21000g base cancels); below the all-zero Pectra floor data charge 1310720g iff b < 10g; and below the Glamsterdam floor data charge 8388608g iff b < 64g regardless of byte composition, because EIP-7976 charges 64 gas per byte flat. For every composition z+n = 131072 the Pectra floor data charge (10z+40n)g lies between 1310720g and 5242880g, so b < 10g makes the blob cheaper for every composition and b >= 40g makes it never cheaper, both thresholds sharp at the all-zero and all-nonzero extremes (immediate corollaries of the stated band and iff thresholds). The EIP-7918 reserve branch binds iff 8192g > 131072b iff g > 16b, i.e. the reserve only engages below one sixteenth of the execution base fee, a factor 640 (Pectra all-nonzero) to 1024 (Glamsterdam) below the break-even ratio. Sharp capacities under the EIP-7825 transaction cap: Pectra floor tokens t fit iff t <= 1675621 and Glamsterdam calldata bytes fit iff d <= 261815, while 6 blobs carry 786432 bytes whose Glamsterdam calldata floor 21000+64*786432 exceeds the cap, so a maximal blob transaction moves data that no single calldata transaction can carry at Glamsterdam. Axioms exactly propext, Classical.choice, Quot.sound; no sorry, native_decide or bv_decide; lean --trust=0 -DwarningAsError=true exit 0.",
+  "novelty": "The new step is the cross-market break-even frontier itself: an exact iff comparing the two data-availability price schedules (blob gas market vs calldata floor) at pinned EthLib constants, with composition-independent Glamsterdam threshold 64, sharp Pectra composition band [10,40], the EIP-7918 reserve ratio 1/16 located against both thresholds, and sharp single-transaction capacities on both sides under EIP-7825. Credited calldata-floor-threshold characterizes when the floor binds inside one transaction, not blob-vs-calldata choice; credited eip7918-blob-excess-envelope and ethlib-eip7918-reserve-cannot-freeze-blob-excess treat excess-gas dynamics, not the price-ratio frontier; credited eip8479-blob-fee-parity is LeanDA cell pricing. Duplicate check 2026-12-15: research-branch slug list (571 submissions) has no break-even/breakeven slug and no blob-vs-calldata slug (blob slugs are sidecar/schedule/excess/LeanDA/settlement; calldata slugs are floor-threshold/copy/WHIR envelopes); GitHub PR search in this repo for blob-vs-calldata, calldata-vs-blob, blob break-even and floorTokens blob returns only this PR #2375 itself plus unrelated access-list (#2378) and EIP-8479 LeanDA (#81) items.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/calldata-floor-threshold.json",
+      "relationship": "Credited: when the EIP-7623/7976 calldata floor binds within a transaction. It does not compare against the blob fee market or give break-even price ratios and capacities."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/eip7918-blob-excess-envelope.json",
+      "relationship": "Credited: excess blob gas envelope under EIP-7918. Excess dynamics, not the blob-vs-calldata break-even frontier or reserve-ratio location proved here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+      "relationship": "The root statement is over the pinned EthLib declarations themselves (GAS_PER_BLOB, floorTokens, dataCost, zeroBytes, gasSchedule TX_DATA_TOKEN_FLOOR, TX_BASE, TX_MAX_GAS_LIMIT, TX_DATA_TOKEN_STANDARD, MAX_BLOBS_PER_TRANSACTION, BLOB_BASE_COST), imported from EthLib.Base.ChainConfig, EthLib.Execution.Transactions.Validity and EthLib.Execution.Fees.BlobBaseFee; no constant is transcribed into a standalone model."
+    }
+  ],
+  "research_direction": "EIP-4844 blob versus EIP-7623/7976 calldata floor pricing in EthLib: break-even ratios and tx-cap capacities.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "EthLib at 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (pq branch)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Source of every constant and formula in the statement: Base/ChainConfig.lean GAS_PER_BLOB, Execution/Evm/Gas/Prices.lean TX_BASE and token floor schedule, Execution/Transactions/Validity.lean tokens/floorTokens/calldataFloor/MAX_BLOBS_PER_TRANSACTION, Execution/Fees/BlobBaseFee.lean BLOB_BASE_COST and reserve condition.",
+        "priority_evidence": "Policy v7 pin for the pq-evm-blueprints track."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4844",
+        "title": "EIP-4844 Shard Blob Transactions",
+        "authors": [
+          "EIP-4844 authors"
+        ],
+        "relationship": "Normative blob gas accounting: GAS_PER_BLOB per blob and the separate blob base fee market.",
+        "priority_evidence": "Final EIP, Dencun. Normative specification text at eips.ethereum.org, implemented at the pinned EthLib commit."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7623",
+        "title": "EIP-7623 Increase calldata cost",
+        "authors": [
+          "EIP-7623 authors"
+        ],
+        "relationship": "Normative calldata floor: 10 gas per token, 1 token per zero byte and 4 per nonzero byte.",
+        "priority_evidence": "Final EIP, Pectra. Normative specification text at eips.ethereum.org, implemented at the pinned EthLib commit."
+      }
+    ],
+    "discovery_basis": "Statement written directly over the pinned EthLib declarations listed above (read 2026-12-15 from ethereum/EthLib@7e6e4b91); the break-even ratios 10/40/64, reserve ratio 1/16 and capacities 1675621/261815/786432 are exact integer consequences proved by unfolding those declarations (floorTokens/dataCost/gasSchedule at .pectra/.glamsterdam) plus omega and multiplication monotonicity. Verified locally: the 61-module EthLib import closure built from the pinned sources, artifact source compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0, #print axioms BlobCalldataFrontier.result = propext, Classical.choice, Quot.sound, no sorry/native_decide/bv_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/blob-vs-calldata-break-even-frontier.json",
+    "reproduce": "pnp check research/submissions/blob-vs-calldata-break-even-frontier.json under Policy v7; locally the artifact source with its EthLib imports compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0 (EthLib modules built from pinned commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c) and #print axioms BlobCalldataFrontier.result = propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7D1A8F6d88F83E46AFd42fFfE9b44C6cDb04958a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I derived the blob-vs-calldata break-even frontier over the pinned EthLib declarations (GAS_PER_BLOB, floorTokens, dataCost, gasSchedule, BLOB_BASE_COST), proved the exact iff thresholds, composition band, reserve-ratio location and sharp transaction-cap capacities, and verified the bundle locally (trust 0, warningAsError, axiom audit)."
+  },
+  "limitations": "The comparison prices a data-only transaction: execution beyond the 21000 base, access lists, contract creation, authorizations and priority fees are excluded on both sides, and the Glamsterdam base is taken as 21000 although EIP-2780 splits the base by case, which shifts both totals by the same base term only when the same case applies. Blob data is priced per full 131072-byte blob; partial-blob padding waste for data not filling a blob, blob schedule target/max dynamics, and the fake-exponential path of the blob base fee itself are not modeled. The statement is an exact price frontier, not a claim about which market is cheaper at any live fee values."
+}
