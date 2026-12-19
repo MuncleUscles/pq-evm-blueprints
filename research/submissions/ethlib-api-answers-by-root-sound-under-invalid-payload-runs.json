@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Beacon API answers by root (bootstrap, state by state root) stay sound on fork choice stores that also take invalid payloads (EthLib@102cfcdc)",
+  "claim": "ApiInvalid.invalid_runs_answers, over ethereum/EthLib at the commit the track pins (102cfcdc), with no definition of its own in the statement. Take the store that getForkchoiceStore builds from an anchor state and block, and any run from it of the seven handler steps of Store.ReachableAt (Proofs/ForkChoice/Reachable.lean L206-247) and Store.onInvalidPayload (ForkChoice/Optimistic.lean L220-247), in any order and any number of times, all at the anchor's fork. On every store reached:\n(1) a state is held exactly at the roots where a block is; each block sits at its own hash tree root, at the anchor's fork, with a state of that fork whose hash tree root is the block's state root;\n(2) resolveStateId (.root r) (BeaconApi/Identifiers.lean L226-240) returns only a state with state root r, returned with the root of a held block whose state root field is r, and returns none exactly when no held block names r;\n(3) if the schedule puts Capella to PQ in order, every bootstrap that bootstrapFor (BeaconApi/LightClient.lean L57-81) serves starts a light client (initializeLightClientStore succeeds);\n(4) for a fork before PQ, an anchor state at the anchor block's slot whose latest block header matches that block but for the state root, and a schedule with Electra <= Fulu and Gloas <= Heze <= PQ: bootstrapFor serves a root exactly when the store holds its block at the fork, at an epoch from Altair that the schedule gives to that fork; every other root gets the 404 error noBootstrap.\nParts (3) and (4) also assume upstream's lawful state type and nonzero preset sizes. This closes the gap that EthLib's SOUNDNESS.md states at line 10500: \"No theorem covers a store that the handlers reach after the step.\" So a node that drops blocks for invalid payloads and keeps importing still serves only correct bootstraps and states by root.",
+  "novelty": "New:\n1. All four parts on stores that take invalid payloads between handler steps, any number of times. Upstream proves (2), (3) and (4) on Store.ReachableAt stores only (stateRoot_resolveStateId_root, bootstrapFor_valid_of_reachable, bootstrapFor_ok_of_reachable, bootstrapFor_error_iff_of_reachable) and carries (3) over one final invalid payload (bootstrapFor_valid_of_onInvalidPayload).\n2. A store invariant read root by root (Sound in the bundle), kept by every handler and by onInvalidPayload, which later results on such stores can reuse. Upstream's proofs go by induction on Store.ReachableAt, which has no removal step, and read each state from its parent's state (blockStatesFromParents).\n3. The none case of states by state root, not stated upstream even for reachable stores.\nReused: upstream's per-handler lemmas (onBlock_same_or_insert, the frame lemmas, onInvalidPayload_blocks_blockStates), its reachable-store facts for the first store, the transition facts (stateTransition_steps, latestBlockHeader_processBlock), bootstrapFor_valid and createLightClientBootstrap_exists. The proofs of (3) and (4) follow upstream's with the invariant in place of reachability.",
+  "limitations": "Every step runs at the anchor's fork, as in Store.ReachableAt, so no fork crossing is covered. Only the answers by root are covered: the bootstrap and states named by state root, not the head, finalized, justified or slot identifiers or other endpoints. Part (4) keeps upstream's assumptions on the anchor and the schedule. It is not shown that a run with invalid payloads reaches a store outside Store.ReachableAt, although removals take blocks away, which no step of Store.ReachableAt does. This reports no defect.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L10500",
+      "relationship": "States the gap closed here: after bootstrapFor_valid_of_onInvalidPayload (one invalid payload at the end), no theorem covers a store that the handlers reach after the step."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/Optimistic.lean#L220",
+      "relationship": "Store.onInvalidPayload (L220-247), the removal step of the run, used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/Reachable.lean#L206",
+      "relationship": "Store.ReachableAt (L206-247): the seven handler steps, used unchanged in the run, and its facts used for the first store; onBlock_same_or_insert (L160) for the block step."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/BeaconApi/LightClientBootstrapReachable.lean#L43",
+      "relationship": "bootstrapFor_valid_of_reachable (L43), bootstrapFor_ok_of_reachable (L92), bootstrapFor_error_iff_of_reachable (L152) and bootstrapFor_valid_of_onInvalidPayload (L209): parts (3) and (4) on reachable stores and over one final invalid payload. Here they hold on every store of a run with invalid payloads."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/BeaconApi/StateQueries.lean#L56",
+      "relationship": "stateRoot_blockStates (L56) and stateRoot_resolveStateId_root (L77): part (2)'s first half on reachable stores, through blockStatesFromParents."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/Optimistic.lean#L628",
+      "relationship": "onInvalidPayload_blocks_blockStates (L628): an invalid payload keeps or removes each root's block and state together; used unchanged. Upstream's Interleaved (Proofs/ForkChoice/OptimisticInterleave.lean L34) interleaves imports and removals but proves only that the removals succeed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1349",
+      "relationship": "Credited (playfaculty): onInvalidPayload's pruning, scores and head from Gloas. It says nothing about Beacon API answers; not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3997",
+      "relationship": "Open PRs by PowerVANO: #3997 keeps the optimistic and fork choice stores in agreement over runs of invalid payloads with no imports between them, and #4042 gives the exact bootstrap answer on reachable stores under any schedule. Neither covers stores with invalid payloads between imports; not used."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib SOUNDNESS.md gaps: Beacon API answers on fork choice stores that the handlers reach, invalid payloads included",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "ethereum/EthLib, pq branch at 102cfcdc",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the handlers, onInvalidPayload, resolveStateId and bootstrapFor, and proves the per-handler, reachable-store, transition and bootstrap lemmas used here.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the statements on runs with invalid payloads and the invariant are claimed."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md line 10500 says no theorem covers a store that the handlers reach after an invalid payload. Upstream's facts go through an induction that has no removal step, so an invariant read root by root was used instead."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-api-answers-by-root-sound-under-invalid-payload-runs.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-api-answers-by-root-sound-under-invalid-payload-runs.json --lean (Policy v7, EthLib@102cfcdc). The axioms of ApiInvalid.invalid_runs_answers are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement, the invariant and its proofs, and the submission, written with Claude Opus 5.5. The handler, transition and bootstrap lemmas are upstream's (EthLib contributors), and the proofs of parts (3) and (4) follow upstream's.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
