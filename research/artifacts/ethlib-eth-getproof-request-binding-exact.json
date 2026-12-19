@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Rpc.Proof"
+  ],
+  "source": "open EthLib.Base\nopen EthLib.Execution.Rpc\nopen EthLib.Execution.State\n\nnamespace Contribution\n\ntheorem ethlib_eth_getproof_request_binding_exact :\n    ∀ (hash : ByteArray → Hash32) (stateRoot : Hash32) (a : Address)\n      (keys : List StorageKey) (answer : AccountProof),\n      verifyAccountProofFor hash stateRoot a keys answer =\n        (if answer.address ≠ a then .error .addressMismatch\n         else if answer.storageProof.map (·.key) ≠ keys then .error .keysMismatch\n         else (answer.verify hash stateRoot).mapError .proof) ∧\n      ((∃ outcome, verifyAccountProofFor hash stateRoot a keys answer = .ok outcome) ↔\n        answer.address = a ∧ answer.storageProof.map (·.key) = keys ∧\n          ∃ outcome, answer.verify hash stateRoot = .ok outcome) := by\n  intro hash stateRoot a keys answer\n  refine ⟨?_, ?_⟩\n  · unfold verifyAccountProofFor\n    by_cases haddr : answer.address = a\n    · by_cases hkeys : answer.storageProof.map (·.key) = keys\n      · simp [haddr, hkeys]\n      · simp [haddr, hkeys]\n    · simp [haddr]\n  · unfold verifyAccountProofFor\n    by_cases haddr : answer.address = a\n    · by_cases hkeys : answer.storageProof.map (·.key) = keys\n      · simp only [haddr, hkeys, ↓reduceIte, true_and]\n        constructor\n        · rintro ⟨outcome, h⟩\n          cases hv : answer.verify hash stateRoot with\n          | error e => rw [hv] at h; cases h\n          | ok outcome' => exact ⟨outcome', rfl⟩\n        · rintro ⟨outcome, hv⟩\n          exact ⟨outcome, by simp [hv, Except.mapError]⟩\n      · simp [haddr, hkeys]\n    · simp [haddr]\n\n\nend Contribution\n",
+  "theorem": "Contribution.ethlib_eth_getproof_request_binding_exact",
+  "dependencies": []
+}
