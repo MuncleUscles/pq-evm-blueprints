@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-7906/8141): a concrete frame transaction, valid with no signature, whose failed ASSERT keeps a SENDER frame's write; kernel-run (formal)",
+  "claim": "Theorem `FrameAssertWitness.sender_write_survives_failed_assert` (dependencies [], no definitions of this bundle in its statement, four EthLib imports) over ethereum/EthLib@102cfcdc (pq, the Wave 2 pin), at Fork.provisional, the fork from which EthLib admits ASSERT frames (EIP-7906 moved there from Hegota). It is an existential with a concrete witness: there are a block environment, a state, a frame transaction tx, an inclusion record, an output, a run r2, an address c and a key k such that (1) the modes of tx's frames are [VERIFY, SENDER, VERIFY, ASSERT]; (2) EthLib's block inclusion check passes: checkFrameInclusion blockEnv.chainId blockEnv (0,0,0) state tx = ok included (chain, static rules of validateFrameTransaction with the signature hash, gas capacity, fee budget at a base fee of 1 gwei, account nonce); (3) after the first two frames no payer is set: runFrames at Fork.provisional on tx.frames.take 2 from FrameLoop.start = ok r2 and r2.st.payer = none; (4) the whole transaction runs, settles and pays: processFrameTransaction with included.validation, included.env tx, included.fees, baseFeeOf and blobGasPriceOf = ok out; (5) the receipts are success, success, success, failure, so the ASSERT frame failed; (6) c is the target of the SENDER frame, its slot k reads 0 in the state before and is nonzero in out.state. So the rollback of a failed ASSERT (EIP-7906 on EthLib's frame loop) keeps the write of a SENDER frame that runs before the payment approval, in a transaction that enters a block. No signature is involved: the sender is a contract whose code is PUSH1 2 PUSH1 0 PUSH1 0 APPROVE (it approves its own execution), the paymaster's is the same with scope 1, the SENDER frame calls a contract that stores 1 in slot 0, and the ASSERT frame calls a contract that reverts. Method, reusable for any frame transaction whose frames send no message: `fuelRun` runs a frame by steps with fuel, `fuelRun_sound` proves it equal to EthLib's runFrame when it ends, `processMessage_eq_pmF` lifts this to processMessage for every lawful gas meter (through EthLib's processMessage_map_val), and `exF`, `runF`, `procF` are executeFrame, runFrames and processFrameTransaction with the message runner as a parameter, definitionally equal to them at processMessage. The kernel then evaluates the whole run once (`chk_true`, decide +kernel).",
+  "novelty": "Three credited records on this track state the EIP-7906 / EIP-8141 counterexamples as implications over runs of runFrames and say that no concrete transaction is built because a secp256k1 signature would need ECDSA in the kernel: #813 (900 points, the failed-ASSERT order counterexample, limitation: 'the theorem does not build a concrete signed transaction'), #940 (batch payer) and #1238 (payer reservation). This record builds one, for #813's case, at the level of the whole transaction: it passes EthLib's own inclusion check (checkFrameInclusion) and processFrameTransaction settles it. The hypotheses of #813 are therefore met by a valid transaction, not only by abstract runs, and the defect is observable in the state that a block receives. The key step is a contract sender that approves with APPROVE, which needs no signature, and a generic bridge that lets the kernel evaluate EthLib's well-founded processMessage and runFrame: their recursion proofs are opaque to the kernel, so whole-run evaluation was not possible before. The bridge (fuelRun_sound, processMessage_eq_pmF and the three parameterised texts) holds for every message with no value, no precompile and no protocol verifier, and any frame transaction or message whose frames send no message can be evaluated with it in seconds (this one: about 15 s to elaborate, under 5 min for the six checkers). At the Wave 2 pin, which moved ASSERT frames to Fork.provisional and added the set-delegate operation and SELFDESTRUCT deletion to the frame loop, the rollback point of a failed ASSERT is unchanged, so the defect is still present at the current pin. Open PR #1881 (not judged) builds a two-frame APPROVE transaction for an RPC defect by a hand-written proof of about 187 KB; this record shares no code with it and its method is generic.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/813",
+      "relationship": "Credited counterexample (Contribution.failedAssert_order): for arbitrary frames v, s, p, a, a failed ASSERT keeps the writes of a SENDER frame that runs before the payer frame. Its limitation says no concrete signed transaction is built. This record realizes its part (1) with a concrete transaction that passes inclusion and settles. No declaration of it is imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/940",
+      "relationship": "Credited batch-payer counterexample with the same limitation (signature validity is a hypothesis). The bridge of this record applies to its setting too; that is not done here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1238",
+      "relationship": "Credited payer-reservation result with the same limitation (no signed transaction is built). Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1881",
+      "relationship": "Open, unjudged PR by another author: a concrete two-frame APPROVE transaction for RPC and EIP-4444 defects, proved by hand. Concurrent work on a different defect; no code shared."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Interpreter.lean",
+      "relationship": "EthLib's runFrame_of_step_eq_next, runFrame_of_step_eq_error and runFrame_of_running_eq_false, used unchanged in fuelRun_sound."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Logic/Callee.lean",
+      "relationship": "EthLib's processMessage_map_val, used unchanged in processMessage_eq_pmF to pass from runFrame to processMessage."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "executeFrame, runFrames and processFrameTransaction, whose texts exF, runF and procF repeat with the message runner as a parameter (definitionally equal at processMessage, checked by rfl)."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: concrete, kernel-evaluated EIP-8141 frame transactions with no signature; EIP-7906 ASSERT rollback realized end to end.",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Found by reading the limitations of credited records of 475 points or more on this track (15 Dec 2026; rechecked on 19 Dec 2026 against the Wave 2 pin and the merged records and open PR heads up to #4109): #813, #940 and #1238 each say that no concrete transaction is built because a signature would need ECDSA in the kernel. Searched the merged records and the heads of all open PRs for concrete frame transactions; the only one found is open #1881 (a different defect, hand-written proof).",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/813",
+        "title": "EIP-7906 counterexample: a failed ASSERT keeps every SENDER frame that runs before the payment approval",
+        "authors": [
+          "DaveDave-infosec"
+        ],
+        "relationship": "The abstract counterexample that this record makes concrete; its limitation names the gap (no concrete transaction without ECDSA in the kernel).",
+        "priority_evidence": "Credited on the evidence branch with 900 points before this record."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/bdec619add117cc7d79d21a0d6551216016b4104/EIPS/eip-7906.md",
+        "title": "EIP-7906: ASSERT frame mode",
+        "authors": [
+          "EIP-7906 authors (ethereum/EIPs)"
+        ],
+        "relationship": "The specification of the ASSERT mode whose rollback point the witness exhibits, as EthLib implements it at the pin.",
+        "priority_evidence": "Published EIP draft at the commit EthLib cites."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7906-failed-assert-keeps-sender-write-concrete-tx.json",
+    "reproduce": "pnp check research/submissions/eip7906-failed-assert-keeps-sender-write-concrete-tx.json --lean on the pinned Wave 2 Policy v7 verifier (policy ce21d03b). Selected theorem: FrameAssertWitness.sender_write_survives_failed_assert. A local run of scripts/verify_full_lean.py (protocol 6789310b, policy ce21d03b, image open-math-full-lean-v7@sha256:ad058a60, EthLib@102cfcdc) passed all six checkers on 19 Dec 2026, with no definitions of the bundle in the statement; rendered statement 7,619 bytes. The only kernel evaluation is chk_true (decide +kernel) over the fuel runner, 30 steps per frame."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the signature-free witness (APPROVE-based sender and paymaster), the fuel runner and its soundness, the processMessage bridge, the parameterised texts and the statement. EthLib's (ethereum/EthLib@102cfcdc, CC0-1.0): every definition of the model and the lemmas named in prior art. DaveDave-infosec's #813: the counterexample that the witness realizes."
+  },
+  "limitations": "(1) One witness, at Fork.provisional, from a hand-built state: four contracts whose codes are stored under their Keccak-256 hashes (computed in the kernel). Genesis and deployment are not modelled. (2) Transaction level: checkFrameInclusion and processFrameTransaction, not applyFrameTransaction or a whole block (the block access list join and receipts are not stated). (3) The bridge covers messages with no value, no precompile, no protocol verifier and no child message; a frame that calls another contract would need runFrame_of_step_eq_child. (4) Part (2) of #813 (payer before the SENDER frame, writes dropped) is not instantiated. (5) The result is about EthLib's model of Draft EIPs at the pin, not about a client; whether the rollback point is intended by EIP-7906 is a question for its authors."
+}
