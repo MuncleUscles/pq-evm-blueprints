@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.KeymanagerApi.RemoteKeys",
+    "EthLib.Consensus.KeymanagerApi.Settings"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus.KeymanagerApi\nopen EthLib.Cryptography.Bls\nopen EthLib.Consensus\n\ntheorem result :\n    ∀ (config : ClientConfig) (k : BLSPubkey) (addr : ExecutionAddress)\n      (gas : UInt64) (graf : String) (record : Interchange),\n      addr ≠ config.defaultFeeRecipient →\n      gas ≠ config.defaultGasLimit →\n      graf ≠ config.defaultGraffiti →\n      let s0 : KeyState :=\n        { localKeys := []\n          remoteKeys := [{ pubkey := k, url := none, readonly := some false }]\n          slashingProtection := record\n          feeRecipients := [(k, addr)]\n          gasLimits := [(k, gas)]\n          graffiti := [(k, graf)] }\n      let s1 := (deleteRemoteKeys s0 [k]).2\n      let s2 := (importRemoteKey s1 { pubkey := k, url := none }).2\n      (deleteRemoteKeys s0 [k]).1 = [.deleted] ∧\n      s1.isManaged k = false ∧\n      (importRemoteKey s1 { pubkey := k, url := none }).1 = .imported ∧\n      s2.isManaged k = true ∧\n      feeRecipientSetting.get config s2 k = addr ∧\n      feeRecipientSetting.get config s2 k ≠ config.defaultFeeRecipient ∧\n      gasLimitSetting.get config s2 k = gas ∧\n      gasLimitSetting.get config s2 k ≠ config.defaultGasLimit ∧\n      graffitiSetting.get config s2 k = graf ∧\n      graffitiSetting.get config s2 k ≠ config.defaultGraffiti := by\n  intro config k addr gas graf record haddr hgas hgraf\n  simp only []\n  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>\n    simp [deleteRemoteKeys, deleteRemoteKey, importRemoteKey, KeyState.isManaged,\n      KeyState.isKnown, KeyState.isRemote, KeyState.isActive, feeRecipientSetting,\n      gasLimitSetting, graffitiSetting, Setting.get, haddr, hgas, hgraf]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
