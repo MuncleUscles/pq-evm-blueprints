@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "title": "Exact frontier of EthLib validator exit initiation (initiateValidatorExit)",
+  "kind": "lemma",
+  "claim": "For every preset, fork, config, beacon state and validator index, EthLib initiateValidatorExit, the shared exit-initiation step behind voluntary exits, EL withdrawal requests, consolidations and slashings, succeeds exactly in two cases. If the registry read fails there is no success. If the validator has already started to exit (exit epoch other than FAR_FUTURE_EPOCH) the result is the unchanged state, with no churn read at all. If it has not, success is exactly: the exit-queue step exitEpochAndUpdateChurnAtFork succeeds on the state with the validator's PQ registration removed, at its effective balance; the withdrawable epoch, the exit epoch plus MIN_VALIDATOR_WITHDRAWABILITY_DELAY, fits in 64 bits; and writing the validator back with those two epochs succeeds. Every failure is classified in precedence order: the registry read error itself, else the churn step's error unchanged, else the withdrawable-epoch overflow as an arithmetic error, else the registry write error; an already-exiting validator masks every later failure. On a fresh successful exit the registry reads back exactly the same validator record with only its exit and withdrawable epochs replaced, the withdrawable epoch is exactly the delay after the exit epoch with no wrap, and whenever the assigned exit epoch is not FAR_FUTURE_EPOCH, initiating the exit again on the resulting state is the identity.",
+  "novelty": "First exact frontier of the initiateValidatorExit entry itself: the success iff with its already-exiting identity branch, the complete error-precedence taxonomy, and the readback, exact-delay and replay-identity frontier. Upstream EthLib proves only the forward direction of a successful exit and a withdrawable-epoch equation; prior submissions classify the voluntary-exit operation and request layers above this step, the slashing entry that calls it, and the churn-queue arithmetic inside it, not the initiation step or its failure masking.",
+  "research_direction": "Consensus-layer validator lifecycle over pinned EthLib: exact success, failure-precedence and replay frontier of exit initiation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Mutators.lean",
+      "relationship": "EthLib upstream initiateValidatorExit_ok and initiateValidatorExit_withdrawableEpoch: Forward characterization of a successful exit and its withdrawable epoch; no converse, no error taxonomy or masking order, no replay identity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1052",
+      "relationship": "EthLib processVoluntaryExit exact classification (closed): The signed voluntary-exit operation gates above this step; initiation is one step inside it, not classified on its own."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2803",
+      "relationship": "Exact CL voluntary-exit operation classification (closed): Operation-level success and first errors; different entry and no initiation failure taxonomy."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1608",
+      "relationship": "Replayed PQ voluntary exit request is an exact silent no-op (open): EL-request layer replay; this result gives replay identity of the initiation step itself at every fork."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1749",
+      "relationship": "EthLib processProposerSlashing complete normal form (closed): Slashing entry that calls initiation then marks and pays; not the initiation frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4078",
+      "relationship": "Churn queue composition law for placeInChurnQueue (open): Queue-placement arithmetic inside the churn step; this result treats that step as the boundary and classifies initiation around it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/initiate-builder-exit-normal-form.json",
+      "relationship": "initiate-builder-exit-normal-form (credited): The builder-registry analogue for Gloas builders; different registry, credentials and queue, no validator exit initiation."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Three-gate scan 2026-12-19: research tree 1684 files untruncated, zero hits for initiateValidatorExit, validator-exit, exit-initiation and the slug; bricks index 3521 entries, zero hits for validator-exit and exit-initiation and only mentions of initiateValidatorExit inside other results; GitHub PR search initiateValidatorExit total 10 with no open exact classification of the entry (open items are voluntary-exit replay and slashing correlation). Neighbouring CL entries were occupied or merit-rejected, so this unoccupied shared sub-entry was selected.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Mutators.lean",
+        "title": "EthLib Consensus Mutators",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned initiateValidatorExit, getValidator, setValidator and removeValidatorPqRegistration definitions characterized here.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96"
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Churn.lean",
+        "title": "EthLib Consensus Churn",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned exit-queue churn step that initiation calls, treated here as its boundary.",
+        "priority_evidence": "EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/cl-validator-exit-initiation-frontier-exact.json",
+    "reproduce": "Run pnp check on the submission record with --lean under the pq-evm-blueprints Policy v7, Lean 4.36.0; select Contribution.result. Imports: EthLib.Consensus.Mutators."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD5FF8152f3B7A878007EDe74F71862338C233698",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact success iff, error-precedence taxonomy, readback, exact withdrawable delay and replay identity of EthLib initiateValidatorExit over the pinned definitions."
+  },
+  "limitations": "The exit-queue step exitEpochAndUpdateChurnAtFork is treated as the boundary oracle: which epoch the queue assigns and how it spends churn are characterized by the churn results, not unfolded here. Replay identity is stated when the assigned exit epoch is not FAR_FUTURE_EPOCH; at that value a replay re-runs the queue step."
+}
