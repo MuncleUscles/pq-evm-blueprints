@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib SOUNDNESS.md:6642/6648/6654/6700 at PQ: gossip-accepted aggregates join into one attestation the block step accepts, and the merged block proof covers it",
+  "claim": "Theorem `PqOnChainAggregate.result` over ethereum/EthLib@102cfcdc (pq), no dependencies, no definitions of this bundle in its statement. For every preset, config, signature checks and fork with .pq <= fork: let signed aggregates share one data, let validateAggregateAndProof (any checks) accept each at a store whose Store.voteState for the vote is `vote`, let their committees differ and let computeOnChainAggregate join them into `attestation`. Let `vote` and `block` follow a state `common` by RunKept runs with SigningContextKept, both registries satisfy KeysOfFork, and the epoch of the slot lies within the seed lookahead of `common` and before either state's mix ring wraps (MIN_SEED_LOOKAHEAD <= MAX_SEED_LOOKAHEAD), as upstream assumes. Then (1) for every state `stark` reached from `common` the same way (such as the state after the block's attestations, where processStark runs) and every order of the aggregates by strictly increasing committee, there are statement arrays, one per aggregate, each accepted by checks.xmss.verifyAggregates with that aggregate's own STARK proof, such that getAttestationStatements at `stark` of the attestation is exactly their concatenation in that order; and for every prover with MergeSoundOn checks.xmss, if getBlockProof merges the aggregates' proofs in that order into `proof`, checks.xmss.verifyAggregates accepts `proof` for the attestation's statements. (2) checkAttestationCommittees at `block` accepts the attestation. (3) Under the data and state premises of processAttestation_exists_ok that the theorem does not prove (with the PQ inclusion delay), processAttestation at `block` accepts it and sets each attester's timely target flag when the target root matches. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "New argument: at PQ an attestation carries no signature, so the BLS step that carries the pre-PQ chain (isValidIndexedAttestation_of_computeOnChainAggregate, then SigningContextKept.isValidIndexedAttestation across runs) has no counterpart, and the block proof must cover the join instead. This bundle proves that coverage in three new steps: (a) the EIP-8530 statements of the on-chain aggregate are exactly the statements that gossip checked against each network aggregate's own proof, concatenated in committee order (the committee walk over the joined bits splits into per-aggregate blocks; groups_statements, attestationStatementsOf_join); (b) those statements are carried from the vote state to any state reached from a common state, where leanXMSS keys are fixed by KeysOfFork, since from PQ the BLS key field is requestPubkey of the leanXMSS key and SigningContextKept only keeps BLS keys; (c) a MergeSoundOn merge of the gossip proofs in that order, as getBlockProof builds it, proves the join's statements. With these it lifts the before-PQ gates named at SOUNDNESS.md:6642, :6648, :6654 and :6700 (OnChainAggregate.lean:214, :575, :698, :774) for any signature checks. Closest work: #3780 (1200) lifted four other SOUNDNESS-named beforePq results; our #3821 (475) is a SOUNDNESS-style processAttestation law; our open #4176 (PTC seat at PQ) and #4179 (PQ committee sizes) lift different results. #1753 (merged) reads the claims of a block whose proof check passed, the converse direction; #3640 (closed) covered honest slot aggregates only, which upstream already proves (processStark_of_honestSlotAggregates); #3626 (closed) is a success law of computeOnChainAggregate, not gossip-to-block. No ethereum/EthLib theorem or PR up to pq e01e5968 states a PQ form.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/OnChainAggregate.lean#L214-L885",
+      "relationship": "isValidIndexedAttestation_of_computeOnChainAggregate, onChainAggregate_checks_of_gossip, onChainAggregate_checks_of_gossip_of_runKept and processAttestation_onChainAggregate_of_gossip, all gated fork < .pq; this record lifts them to PQ. Three private lemmas of this file and RunKept.seedKept are copied unchanged into the bundle."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L6642-L6710",
+      "relationship": "Lines 6642, 6648, 6654 and 6700 state these results from Electra and before PQ only; this record closes them at PQ."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/HonestProposer.lean#L299-L355",
+      "relationship": "computeOnChainAggregate (PQ branch: no signature, the block proof covers the attestation) and getBlockProof, the objects of conjunct (1)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Gossip/Pq.lean#L186-L390",
+      "relationship": "PQ gossip acceptance characterization (credited track work, #470), used to read each aggregate's statements and its verified proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/HonestProposer.lean#L1744",
+      "relationship": "processStark_ok_of_getBlockProof: how a block proof merged from parts passes processStark; conjunct (1) supplies those parts for a gossip-built on-chain aggregate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3780",
+      "relationship": "Credited (1200) lift of four SOUNDNESS-named beforePq results; same family, different results."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1753",
+      "relationship": "Merged: claims of a block whose processStark passed (soundness direction); this record is the completeness direction from gossip."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8530",
+      "relationship": "Normative source of PQ attestation proofs: attestations carry no signature and the block's STARK proof covers their statements."
+    }
+  ],
+  "research_direction": "PQ lifts of SOUNDNESS.md-named EthLib attestation-aggregation results (EIP-8530 merged block proofs)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "title": "EthLib on-chain aggregate proofs (pinned pq branch)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/OnChainAggregate.lean",
+        "relationship": "The pre-PQ results lifted here, and the committee lemmas reused or copied.",
+        "priority_evidence": "Track-pinned EthLib at 102cfcdc (CC0-1.0); files read for this submission."
+      },
+      {
+        "title": "EthLib SOUNDNESS.md (pinned pq branch)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md",
+        "relationship": "Lines 6642, 6648, 6654 and 6700 name the before-PQ restriction that this record closes.",
+        "priority_evidence": "Track-pinned EthLib at 102cfcdc (CC0-1.0); still present at the pq tip e01e5968 (2026-12-19)."
+      }
+    ],
+    "discovery_basis": "Searched all PRs of this repository (open and closed) for computeOnChainAggregate, OnChainAggregate, on-chain aggregate, getBlockProof, processStark aggregate, merged proof, gossip to block and the SOUNDNESS lines; read #3626, #3640, #1753, #3780; checked ethereum/EthLib pq up to e01e5968 (only docs and a committee-shuffle fix touch these files, no PQ form)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-onchain-aggregate-gossip-to-block.json",
+    "reproduce": "pnp check research/submissions/pq-onchain-aggregate-gossip-to-block.json --lean (Policy v7, Wave 2, policy ce21d03b). Local: scripts/verify_full_lean.py at protocol 6789310b with the Wave 2 image ad058a60 and the intake probe (production_verified; axioms propext, Classical.choice, Quot.sound; intake probe 0/3)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent stated and proved the statement decomposition of the PQ on-chain aggregate, its transfer across runs through leanXMSS keys, the merge coverage and the PQ lifts, and machine-checked the bundle with the official verifier. EthLib definitions and lemmas come unchanged from ethereum/EthLib@102cfcdc (CC0-1.0)."
+  },
+  "limitations": "(1) The store forms (OnChainAggregateStore.lean) are not lifted: the common state, the runs and the vote state are premises; at PQ gossip reads Store.voteState, and no theorem here derives the runs from one store. (2) All states are at one fork from PQ; an aggregate whose vote and inclusion fall on two sides of the Heze-to-PQ upgrade is not covered (SOUNDNESS.md:6683). (3) KeysOfFork of the vote state and of the target state is a premise; every state reached from a genesis of deposits meets it (reachable_keysOfFork). (4) As upstream, the epoch must lie in the seed lookahead of the common state and before each mix ring wraps. (5) MergeSoundOn is an assumption on the prover, as in processStark_ok_of_getBlockProof; nothing is claimed about a STARK system. (6) Conjunct (1) covers one on-chain aggregate; a block with several attestations composes through getBlockStatements and one merge over all parts, which is not stated. (7) Conjunct (3) keeps the data and state premises of processAttestation_exists_ok; it is a sufficient condition. (8) No claim about later EthLib revisions."
+}
