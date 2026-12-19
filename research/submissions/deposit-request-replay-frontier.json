@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A replayed deposit request queues a second pending deposit, except exactly at the pre-Glamsterdam queue limit",
+  "claim": "Over ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96, DepositRequestReplayFrontier.result proves the exact replay law for EIP-6110 deposit requests before PQ. For every preset, fork from Electra and before PQ, beacon state, successor state and deposit request, if processDepositRequest succeeds on the state and leaves the successor, then replaying the same request on the successor either succeeds and appends a second copy of the same pending deposit (same pubkey, withdrawal credentials, amount, signature and slot) to the pending-deposit queue, or the fork is before Glamsterdam, the first run filled the queue exactly to PENDING_DEPOSITS_LIMIT, and the replay fails with exactly the accessor error listFull at that limit. From Glamsterdam the queue is progressive and unbounded, so the second copy is always queued.",
+  "novelty": "Upstream EthLib and the credited intake result classify a single deposit request: before PQ its deposit joins the pending queue, recording the start index in Electra. Neither says what a second run of the same request on its own successor does. The new step composes the request with itself. Before PQ no preregistration is met on either run and recording the start index again changes no queue or slot, so the replay is a second queue append of the identical pending deposit. The only obstruction is capacity: before Glamsterdam the queue is bounded by PENDING_DEPOSITS_LIMIT, and the replay fails with listFull exactly when the first run filled it to that limit; from Glamsterdam the progressive queue has no limit, so a replayed deposit request always double-queues. Hence deposit-request replay protection before PQ rests entirely on the execution layer never repeating a request, not on any consensus-layer deduplication.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Consensus/Transition/Operations.lean (processDepositRequest, recordDepositRequestsStart), EthLib/Consensus/Transition/Preregistrations.lean (usePreregistration), EthLib/Consensus/Mutators.lean (addPendingDeposit, appendWithinLimit), EthLib/Consensus/Proofs/Transition/Operations.lean (processDepositRequest_ok, DepositRequestRun)",
+      "relationship": "Pinned upstream definitions and theorems proved about: a deposit request records its start index in Electra, meets a preregistration only from PQ, and otherwise appends its pending deposit within the fork's queue limit, which is PENDING_DEPOSITS_LIMIT before Glamsterdam and unbounded from Glamsterdam."
+    },
+    {
+      "reference": "EIP-6110 deposit requests; EIP-7688 progressive lists",
+      "relationship": "Normative source of the pending-deposit queue, its Electra limit and its progressive, unbounded form from Glamsterdam, whose boundary is exactly where replay stops being able to fail."
+    }
+  ],
+  "research_direction": "IV-G EthLib consensus layer: EIP-6110 deposit request replay and pending-deposit queue capacity frontier at processDepositRequest",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "EthLib deposit request transition and run classification",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about: processDepositRequest records the start index, meets a preregistration only from PQ, and appends the pending deposit within the fork's queue limit.",
+        "priority_evidence": "Pinned commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the claim and prior art; duplicate search over credited and open pq-evm-blueprints records for processDepositRequest and deposit request replay found single-request intake and normal-form results, but no replay of a successful deposit request on its own successor."
+      }
+    ],
+    "discovery_basis": "Duplicate search over credited and open pq-evm-blueprints records for processDepositRequest and deposit request replay found a credited single-request intake result and an open single-step normal form, but no replay of a successful deposit request on its own successor. The successor replay was then analysed by re-running every step before PQ: no preregistration is met on either run and recording the deposit-requests start index again changes no queue or slot, so the only obstruction is capacity -- the replay appends a second identical pending deposit except before Glamsterdam when the first run filled the bounded queue exactly to PENDING_DEPOSITS_LIMIT, where it fails with exactly listFull at that limit; from Glamsterdam the progressive queue is unbounded."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/deposit-request-replay-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/deposit-request-replay-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact replay law for a pre-PQ deposit request on its own successor, over pinned EthLib."
+  },
+  "limitations": "This is about replaying the same deposit request immediately on the successor state its own run leaves, at forks from Electra and before PQ. It does not cover PQ, where a matching preregistration is consumed by the first run and a mismatching one rejects both runs, a different request, replay after intervening transitions that drain or fill the queue or move the slot, or whether the execution layer can repeat a request in practice. It says nothing about commits after the pinned revision."
+}
