@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Proofs.Secp256k1.Sign",
+    "EthLib.Execution.Proofs.Evm.Call.MessageCall",
+    "EthLib.Execution.Proofs.Evm.Precompiles.Ecrecover"
+  ],
+  "source": "/-!\n# ECDSA correctness for ECRECOVER opt-in isolation (Brick 1)\n\nStandalone formalization of part (a) of the enrolled milestone\n`ethlib-eip8151-ecrecover-optin-isolation`: a signature made with `Ecdsa.sign`\nrecovers, through `Precompiles.Ecrecover.callData` and `compute`, to the\nsigner's address. The processMessage half (part (b)) is Brick 2; the closer\n(Brick 3) assembles both halves into the enrolled statement.\n-/\n\nnamespace EcrecoverEcdsaCorrectness\n\nopen EthLib.Base\nopen EthLib.Cryptography.Secp256k1\nopen EthLib.Execution.Evm\nopen EthLib.Execution.State\n\ntheorem ecdsa_sign_outputSigner\n    {sk r s : Fn} {odd : Bool} {hash : Bytes32} {qx qy : Fp}\n    (hmul : Point.mul sk Point.generator = .affine qx qy)\n    (hsign : Ecdsa.sign sk hash = .ok (r, s, odd)) :\n    Precompiles.Ecrecover.outputSigner\n      (Precompiles.Ecrecover.compute\n        (Precompiles.Ecrecover.callData hash\n          (if odd then 28 else 27) r.val s.val)) =\n      some (address qx qy) := by\n  have hv : (if odd then 28 else 27) = 27 ∨ (if odd then 28 else 27) = 28 := by\n    cases odd <;> simp\n  have hvlt : (if odd then 28 else 27) < 2 ^ 256 := by\n    cases odd <;> omega\n  have hmodlt : Fn.modulus < 2 ^ 256 := by\n    unfold Fn.modulus\n    omega\n  have hrlt : r.val < 2 ^ 256 := Nat.lt_trans r.isLt hmodlt\n  have hslt : s.val < 2 ^ 256 := Nat.lt_trans s.isLt hmodlt\n  rw [Precompiles.Ecrecover.compute_callData hash hvlt hrlt hslt]\n  have hrecover := Ecdsa.recover_sign_rfc6979 hsign\n  rw [hmul] at hrecover\n  have hid : (⟨(if odd then 28 else 27) - 27, by cases odd <;> omega⟩ : Fin 2) =\n      (if odd then 1 else 0) := by\n    cases odd <;> rfl\n  rw [← hid] at hrecover\n  rw [Precompiles.Ecrecover.output_of_recover hash hv hrecover]\n  exact Precompiles.Ecrecover.outputSigner_ofAddress (address qx qy)\n\nend EcrecoverEcdsaCorrectness\n",
+  "theorem": "EcrecoverEcdsaCorrectness.ecdsa_sign_outputSigner",
+  "dependencies": []
+}
