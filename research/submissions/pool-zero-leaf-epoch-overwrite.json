@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "research-note",
+  "title": "PqPrivacyPool8288: zero-commitment deposits preserve currentRoot at every index and overwrite historicalRoots[currentRoot], invalidating pending spends",
+  "claim": "In the pinned PqPrivacyPool8288 baseline (MuncleUscles/pq-evm-blueprints main@772ca9778504ccade6df3a44b2749ef3dcea61da, baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol L81-131, L175-176), deposit(bytes32(0)) with msg.value = 1 wei is accepted at any nextLeafIndex 0 <= idx < 2^20 and leaves newRoot == currentRoot identically for every hash function H, because every uninserted leaf in the depth-20 incremental Merkle tree is already initialized to zeros[0] = bytes32(0). Line 128 then executes historicalRoots[newRoot] = currentEpoch + 1, overwriting the prior epoch mapped to currentRoot and causing every pending spend2In2Out proof targeting (currentRoot, epoch) to permanently revert with InvalidMerkleRoot() at L176 (even after LeanPcs8288Verifier approved the batch). The same overwrite occurs in spend2In2Out when cm0 == cm1 == bytes32(0) (L220-224). We also document the write-only depositedAmountByIndex mapping (L48, L125), missing block.chainid in encodeSpendDepClaim96 (L136-156), and verify two minimal repairs (ZeroCommitment guard and mapping(uint64 => bytes32) rootByEpoch).",
+  "novelty": "Prior PqPrivacyPool8288 contributions cover forged root0 / toy profiles (#43), payout-recipient front-running (pool-recipient-binding, #53), gas accounting (pool-spend-gas-envelope), balance conservation (pq-privacy-pool-8288-conservation), and open PRs #237/#254 (amount/recipient binding and authenticated spend). None of the 139 submissions or open PRs on pq-evm-blueprints identifies the universal zero-leaf root-preservation and historicalRoots[currentRoot] epoch-overwrite griefing defect or the non-overwriting rootByEpoch repair.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/772ca9778504ccade6df3a44b2749ef3dcea61da/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+      "relationship": "Pinned Solidity baseline audited here (constructor L81-89, _insertLeaf L100-117, deposit L120-131, encodeSpendDepClaim96 L136-156, spend2In2Out L162-232)."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints (pool-recipient-binding, PR #53)",
+      "relationship": "Prior security audit of PqPrivacyPool8288 fixing payout-recipient front-running; did not examine zero-commitment deposits or historicalRoots epoch overwriting."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints (pq-privacy-pool-8288-conservation)",
+      "relationship": "Prior formalization of pool balance conservation; assumes valid root/epoch lookups and does not address 1-wei zero-leaf epoch-overwrite griefing."
+    }
+  ],
+  "research_direction": "W3-B/EIP-8288 privacy-pool protocol security: concrete state-machine defect and non-overwriting epoch-root repair in PqPrivacyPool8288",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "MuncleUscles/pq-evm-blueprints maintainers"
+        ],
+        "priority_evidence": "Pinned baseline Solidity contract on main@772ca9778504ccade6df3a44b2749ef3dcea61da.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/772ca9778504ccade6df3a44b2749ef3dcea61da/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+        "title": "PqPrivacyPool8288.sol (main@772ca9778504)",
+        "relationship": "Exact contract source containing the audited _insertLeaf, deposit, historicalRoots, and spend2In2Out logic."
+      }
+    ],
+    "discovery_basis": "Audited PqPrivacyPool8288.sol line-by-line and grepped all 139 submissions on upstream/research plus all open PRs on 2026-12-07 for historicalRoots, depositedAmountByIndex, and zero-leaf epoch overwrites (zero prior reports). Confirmed the defect across even, odd, and power-of-two leaf indices with an executable Python PoC."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/pool-zero-leaf-epoch-overwrite.md",
+    "reproduce": "Extract the Appendix Python 3 stdlib script from research/notes/pool-zero-leaf-epoch-overwrite.md and run python3 poc.py (<1 second). It reproduces exact root preservation, historicalRoots overwrite, and pending-spend invalidation across 10 leaf indices, and verifies the rootByEpoch repair. Also run pnp check."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xBA802D56beAA5C51a18f5e78b032ee33EB439f7D",
+    "contributions": "AI-assisted security audit: read PqPrivacyPool8288.sol line-by-line, proved universal zero-leaf root preservation in the depth-20 incremental Merkle tree, identified the 1-wei epoch-overwrite griefing attack and secondary binding gaps, implemented the executable PoC and rootByEpoch repair check, and wrote this note."
+  },
+  "limitations": "Code-level security analysis, inductive proof, and Python 3 model PoC rather than a 6-checker Lean 4.36 theorem or revm execution trace. The Python PoC uses stdlib sha3_256 rather than EVM keccak256, which does not affect validity because the root-preservation identity holds for every hash function H."
+}
