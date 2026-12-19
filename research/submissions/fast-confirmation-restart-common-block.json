@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Fast confirmation after a restart at the last common block of two fork-choice heads",
+  "claim": "For two stores with successful getHead calls, suppose the later store preserves all earlier block reads, both heads descend from the earlier finalized root, and any unrealized justification returned for the old head is on its chain. The heads have a unique highest shared pending block. BeaconApi.commonAncestorSlot computes its slot given fuel at least the old tip slot minus that slot. For every successful earlier onFastConfirmation, the later store holds the saved block. Given a known current slot, a stored fresh confirmation and a positive epoch length, recomputing the later head and running getRestartResilientConfirmedRoot has the following exact success condition. If the saved block is older or tied, the fresh root wins. Otherwise, with saved slot b and epoch length p, both b + p and the due slot (ceil(b / p) + 2) * p must fit in UInt64. Under those bounds the saved root wins exactly when the current slot is strictly before the due slot and b is at most the last common slot. The fresh root wins in the remaining in-range cases.",
+  "novelty": "The common slot depends only on the two heads and works for every earlier successful confirmation run. The proof derives saved-root ancestry from the old run, transfers the walk through retained block reads, and proves that a walk to the shared finalized block suffices to decide even a negative ancestry query. Thus a saved block beyond the split gives a definite false answer. We also identify the mathematically highest shared block with the result of the executable Beacon API walk, including chains with skipped slots.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L6357-L6366",
+      "relationship": "The restart discussion leaves the saved root and the head as inputs. This proof connects those inputs to an earlier successful fast-confirmation run and the two stores’ computed heads."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/ConfirmedRoot.lean#L815-L852",
+      "relationship": "The characterization of onFastConfirmation supplies the possible start and walk outcomes. We derive membership of the saved root on the old head’s chain for every such outcome."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/Basic.lean#L1159-L1214",
+      "relationship": "The one-store restart theorem specifies the arithmetic guards and the ancestor query. We prove that this query terminates successfully and replace its answer with a comparison to the common slot."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/ChainEvents.lean#L177-L186",
+      "relationship": "The executable commonAncestorSlot walk computes the same cutoff. We prove a sufficient fuel bound using the slot difference even when a parent step skips slots."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2335",
+      "relationship": "This earlier classification concerns the supplied restart inputs. Here the saved block comes from the earlier store and the recovery test uses the last common block of two computed heads."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1930",
+      "relationship": "This work analyzes the path and depth of a chain reorganization event. Here a shared block is derived from a common finalized ancestor, then used to decide restart recovery."
+    }
+  ],
+  "research_direction": "IV-G consensus fork choice, EthLib #2060. Characterize fast-confirmation recovery across a change of head under explicit store assumptions.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L6357-L6366",
+        "title": "EthLib SOUNDNESS, fast confirmation after restart",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The restart discussion leaves the saved root and the head as inputs. This proof connects those inputs to an earlier successful fast-confirmation run and the two stores’ computed heads.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 predates this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/ConfirmedRoot.lean#L815-L852",
+        "title": "EthLib fast-confirmation output characterization",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The characterization of onFastConfirmation supplies the possible start and walk outcomes. We derive membership of the saved root on the old head’s chain for every such outcome.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 predates this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/Basic.lean#L1159-L1214",
+        "title": "EthLib restart success conditions",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The one-store restart theorem specifies the arithmetic guards and the ancestor query. We prove that this query terminates successfully and replace its answer with a comparison to the common slot.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 predates this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/ChainEvents.lean#L177-L186",
+        "title": "EthLib Beacon API chain events",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The executable commonAncestorSlot walk computes the same cutoff. We prove a sufficient fuel bound using the slot difference even when a parent step skips slots.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 predates this submission."
+      }
+    ],
+    "discovery_basis": "I checked the pinned EthLib definitions, proof modules and SOUNDNESS discussion, the track’s credited claims and open research pull requests, and upstream fork-choice activity. The closest entries I found were #2335 and #1930. I found no matching two-store theorem in those sources. This search cannot exclude concurrent or unpublished work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fast-confirmation-restart-common-block.json",
+    "reproduce": "Run pnp check research/submissions/fast-confirmation-restart-common-block.json --lean with the pinned Policy v7 verifier image. The theorem is Restart.restart_at_last_common_block."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x483450eb42638a204643c3fAbb31DACcB18B7246",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex (GPT-6) selected the scope, wrote the Lean proof and submission record, and ran local checks. The proof imports the pinned EthLib modules directly and uses no submitted proof bundles."
+  },
+  "limitations": "This is a conditional result about two stores under the same fork rules and configuration. It assumes retained block reads and checkpoint ancestry. It does not construct a network execution, justify those assumptions after pruning, or prove consensus safety or finality. The fresh confirmation can be any stored block. The Beacon API statement concerns the pending-node commonAncestorSlot call only. Overflow rules out successful recovery in the newer-block case without identifying the exact error value."
+}
