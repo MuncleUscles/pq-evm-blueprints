@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-5656 MCOPY vs MLOAD/MSTORE loop crossover: loop wins at 0 words, tie at 1, MCOPY wins from 2, expansion cancels",
+  "claim": "For every word count w, current memory size m, destination d, source s and byte size with size = 32*w, at pinned EthLib prices the memory-expansion cost of the two MCOPY ranges is exactly memoryGasCost of the larger of the rounded current size and (for w > 0) the rounded destination and source ends, minus memoryGasCost m; for w = 0 the ranges grow nothing. Charging that same expansion cost E to both sides, MCOPY at OPCODE_MCOPY_BASE + OPCODE_COPY_PER_WORD*w + E against an unrolled MLOAD/MSTORE loop body at (OPCODE_MLOAD_BASE + OPCODE_MSTORE_BASE)*w + E satisfies the exact trichotomy: MCOPY is strictly cheaper iff 2 <= w, the prices are equal iff w = 1, and the loop is strictly cheaper iff w = 0. The expansion cost cancels at every memory size and offset.",
+  "novelty": "Three-gate check 2026-12-16: 632 merged research slugs contain mcopy-contiguous-coalescing and mcopy-directional-equivalence but no crossover slug; GitHub code search mcopy_loop 0; open+merged PR search MCOPY loop crossover, copy loop crossover and EIP-5656 loop all 0. Prior work prices MCOPY alone (open #1440 exact MCOPY gas and memory classification), memory expansion alone (closed #1397 extendMemory telescoping), and the copy family alone (closed #1463 KECCAK256 and copy-family gas). None compares MCOPY against the MLOAD/MSTORE loop it replaces, and none states the exact 0/1/2-word crossover with expansion cancellation at arbitrary offsets.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1440: exact MCOPY gas and memory classification for EthLib",
+      "relationship": "Prices MCOPY in isolation; no loop comparison or crossover threshold."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #1397: exact telescoping law for EthLib extendMemory",
+      "relationship": "Memory-expansion cost alone; here expansion is shown to cancel identically between MCOPY and the loop."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #1463: exact KECCAK256 and copy-family gas classification for EthLib",
+      "relationship": "Copy-family prices; no MCOPY-versus-loop frontier."
+    },
+    {
+      "reference": "EIP-5656 MCOPY specification: base cost 3 plus 3 per word plus memory expansion",
+      "relationship": "Normative price source; the theorem is the exact crossover against the load/store loop at EthLib pinned prices."
+    }
+  ],
+  "research_direction": "EIP-5656 MCOPY against the MLOAD/MSTORE loop in EthLib: exact word-count crossover with memory-expansion cancellation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5656",
+        "title": "EIP-5656: MCOPY - Memory copying instruction",
+        "relationship": "Defines MCOPY and its gas cost: verylow base plus per-word copy cost plus memory expansion.",
+        "priority_evidence": "Specification gas section: MCOPY costs 3 + 3 * words + memory expansion, replacing MLOAD/MSTORE loops.",
+        "authors": [
+          "EIP-5656 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Three-gate collision check 2026-12-16 (merged slug tree, code search, open+merged PR search with synonyms) found no MCOPY loop crossover result; nearest neighbours disclosed in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip5656-mcopy-loop-crossover-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip5656-mcopy-loop-crossover-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xDb77a532c41D155bD011cFb56ea8Aeee11994D1A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4.36.0 against EthLib@7e6e4b91 the exact MCOPY-versus-loop crossover for every word count, memory size and offsets: exact two-range expansion cost formula, loop strictly cheaper iff w = 0, equality iff w = 1, MCOPY strictly cheaper iff w >= 2, with expansion cancelling. Axioms exactly propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide."
+  },
+  "limitations": "The loop side is the unrolled MLOAD/MSTORE loop body at EthLib opcode prices with the same memory-expansion charge; loop control, stack shuffling and offset pushes are excluded, so the stated equality at one word is the price-model frontier and any real loop overhead only widens the MCOPY advantage. Byte sizes are word multiples (size = 32*w) as in the theorem."
+}
