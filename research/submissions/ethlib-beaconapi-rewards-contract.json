@@ -1,0 +1,70 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "pi",
+      "model": "gpt-6.3-astra"
+    },
+    "contributions": "Developed the Lean equivalences for endpoints, fork-specific ideal rewards, list alignment, error precedence, signed ranges and JSON readback over pinned EthLib.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE"
+  },
+  "claim": "BeaconRewards.rewards_contract characterizes the complete Except result of all three store-independent Beacon API rewards endpoints in EthLib@102cfcdc, for arbitrary presets, forks, states, inputs, envelopes and errors. Attestations: genesis, a wrong previous epoch or a nonterminal slot gives epochNotKnown (404), ahead of any computation. Otherwise the first failure of state preparation, ideal rows or requested totals gives internalError (500). Even an oversized ideal row does not preempt failure of the totals. Only after all three succeed does a signed field outside [-2^63,2^63) in either list give rewardOutOfRange (500). The success and range paths characterize preparation via justification and fork-dependent inactivity updates and ideal rows via positional correspondence with idealBalances. Success fixes the entire envelope; for every returned row of either array, lookup of inclusion_delay succeeds exactly before Altair. Sync: outside Altair <= fork < PQ the result is invalidSyncRewardsRequest (400). Inside, seat resolution then participant reward determine failure (500) or the exact sorted, request-filtered array of seat sums; the range error is impossible. Block: the entire answer is the JSON envelope of a successful blockRewards or internalError \"no block rewards\" (500) exactly when blockRewards fails, irrespective of the underlying TransitionError. Companion iff lemmas characterize each ideal row on both fork paths, the first failing ideal position, preparation errors, all three signed range predicates and arbitrary key/value lookup for all four JSON row types.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-beaconapi-rewards-contract.json",
+    "kind": "formal",
+    "reproduce": "Run pnp check research/submissions/ethlib-beaconapi-rewards-contract.json --lean with the pinned Policy v7 verifier and Lean 4.36.0. Select BeaconRewards.rewards_contract."
+  },
+  "kind": "lemma",
+  "limitations": "These are contracts of the pinned pure functions, not transport, store selection, metadata injection, import validity or a proof that every error is reachable. In particular, the pure sync response returns 400 from PQ, whereas the C-ABI/Python export rejects the removed endpoint earlier with code 0 (EthLib/Consensus/Exports/BeaconApiRewards.lean:55, rejectRemovedAtPq). The block contract leaves all accounting inside blockRewards abstract. No upstream coverage files are changed.",
+  "novelty": "The pinned proofs already establish response inversions, the attestation range-error iff, sync success from computation and range exclusion, sync selection and seat sums, and fork-dependent inclusion projections. Generic mapM positional and first-failure results and JSON object lookup lemmas also exist. This submission combines and extends those ingredients into exhaustive endpoint-level success and arbitrary-error equivalences, including observable inclusion-key presence and ordered failure causes. The arbitrary-error proof derives the attestation range case directly rather than invoking the existing range-error iff. It distinguishes the two 500 messages and shows why computation failure takes precedence. The success contract ties both arrays to the same prepared state, every ideal balance position to its computed row, and signed field bounds to the returned rows. The sync contract eliminates both the range guard and the intermediate reward list from the endpoint specification. The ideal component iff lemmas reconstruct a complete row from successful calls, and the list error iff identifies the first failing call. No claim about how rewards are netted is needed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/BeaconApi/Rewards.lean",
+      "relationship": "attestationRewards_parts_of_altair and attestationRewards_parts_of_lt_altair describe the inclusion field. idealAttestationRewards_mem and idealRewardsOf_parts_of_lt_altair cover ideal entries. syncCommitteeRewards_indices and syncCommitteeRewards_reward establish selection, ordering and seat sums. Compare attestationRewardsResponse_ok, attestationRewardsResponse_eq_rewardOutOfRange_iff, syncCommitteeRewardsResponse_ok, syncCommitteeRewardsResponse_of_not, syncCommitteeRewardsResponse_of_syncCommitteeRewards, syncCommitteeRewardsResponse_ne_rewardOutOfRange and blockRewardsResponse_ok with the two-sided endpoint contracts here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L10653-L10772",
+      "relationship": "Describes the response computations and bounds. The choices at lines 11099-11122 motivate the timing, ideal, inclusion, sync selection and block failure laws."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Base/Proofs/MapM.lean",
+      "relationship": "mapM_eq_ok_iff gives generic positional correspondence. The ideal-list failure proof applies mapM_error and mapM_eq_error_of_getElem to identify the first failing balance position."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Base/Proofs/Json/Object.lean",
+      "relationship": "getObjVal?_mkObj and getObjVal?_mkObj_of_not_mem give readback and missing-key behavior. The row proofs use them to characterize arbitrary key/value lookup and inclusion_delay presence."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2716",
+      "relationship": "This attestation rewards export classification passed independent verification but was rejected on merit. It already described the order of failures and the success envelope. Here the pure response contract also relates each ideal row to its balance by position, identifies the first failing position and proves exactly when lookup of inclusion_delay succeeds in either array."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2775",
+      "relationship": "This sync committee rewards export classification passed independent verification but was rejected on merit. It described the fork gate and a conditional range-error branch. Here the exhaustive pure response contract rules out that branch, relates successful rows to sorted, request-filtered seat sums and characterizes JSON lookup for every key and value."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3514",
+      "relationship": "Separate work about self-slashing accounting. Here blockRewards is an abstract input to the response wrapper; no slashing calculation is unfolded or disputed."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Compared the pinned executable module, proof module and SOUNDNESS.md with coverage/characterizes.txt and the research tree. Selected the missing whole-result and error-order contracts, not a defect claim.",
+    "mode": "extension",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96.",
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/Rewards.lean",
+        "relationship": "This CC0-1.0 module defines the reward computations, JSON encoders and pure responses characterized here. The supporting proof modules are cited separately in prior_art.",
+        "title": "EthLib Beacon API rewards definitions"
+      }
+    ]
+  },
+  "research_direction": "IV-G SOUNDNESS.md rule characterization: Beacon API rewards and fork-dependent response contracts",
+  "schema_version": 3,
+  "title": "Beacon API rewards: exact envelopes, first failing stages, inclusion keys and the Altair-to-PQ sync window"
+}
