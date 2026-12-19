@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "KZG batch challenge as EthLib's SHA-256 digest mod r: exact fibres (3 or 2 of 2^256 per Fr element) and root bound (q+1)*3d/2^256 with the real reduction",
+  "claim": "Theorem KzgReduce.result over EthLib@102cfcdc (no own definition in the statement). Setting: EthLib's challenge hash Fr.hashToBlsField (Cryptography/Bls/Fr.lean) reads the SHA-256 digest big-endian and reduces it into Fr; here SHA-256 is a random oracle onto 32-byte digests (Vector UInt8 32) and the challenge is ((ByteOrder.ofBE u.toList : Nat) : Fr). (1) For every x in Fr, a uniform digest reduces to x with probability EXACTLY 3/2^256 if x.val < 2^256 - 2r and 2/2^256 otherwise (2^256 = 2r + (2^256 - 2r), 0 < 2^256 - 2r < r), so the challenge is not uniform: max/min ratio 3/2, 3/2^256 = 1.3585.../r, and about 20.8% of elements ((2^256 - 2r)/r) have 3 preimages. The map is the body of Fr.hashToBlsField (Bls/Fr.lean:284-288) after the digest, Fr.ofNat (ofBE ..), with Fr.ofNat n = (n : Fr) by rfl (FrZMod.ofNat_eq_natCast); the oracle replaces Hash.sha256 by uniform 32-byte digests. (2) For every input type X, error polynomial map and admissibility predicate whose nonzero admissible polynomials have degree <= d, and every adversary with at most q oracle calls (IsTotalQueryBound) that outputs an input which the verifier then hashes and reduces: Pr[admissible, error polynomial nonzero, reduced challenge a root] <= (q+1) * 3d/2^256. For the KZG batch check, d = n - 1 follows by upstream's one-line instantiation (natDegree_batchErrorPoly_le, as in prEvent_batchErrorPoly_root_le), giving (q+1) * 3(n-1)/2^256 in place of (q+1)(n-1)/r; that corollary is not part of the statement (32,768 B limit). Proof: ofBE is a bijection from 32-byte vectors onto [0, 2^256) (ofBE_lt, ofBE_toBE_of_lt, ofBE_inj); (n : Fr) = x iff n = x.val mod r (Fr.toZMod); Nat.count_modEq_card with 2^256 / r = 2 and 2^256 mod r = 2^256 - 2r (kernel decide); the root set of a nonzero degree-d polynomial has <= d elements, each with <= 3 preimages (fiberwise count), then VCVio's bad-query bound for the lazy oracle as in upstream prEvent_batchRomRoot_le.",
+  "novelty": "SOUNDNESS.md at the pin (assumptions, KZG batch checks): 'That hash reduces a SHA-256 digest modulo r, so it is not exactly uniform even if SHA-256 is a random oracle. Then each value has probability at most 3/2^256, which is below 1.36/r, and the bounds grow by that factor.' (and for PeerDAS batches: 'That idealises SHA-256 reduced modulo r, whose values are not exactly uniform'). Prose only: upstream prEvent_batchRomRoot_le / prEvent_batchErrorPoly_root_le and the cell/blob games take a uniform-Fr oracle. This record proves the exact fibre law and the root bound for EthLib's actual reduction, closing that idealisation step for the batch-root term. The game step is upstream prEvent_batchRomRoot_le with a digest oracle in place of the uniform-Fr oracle; what is new is the exact fibre law of the reduction (2 or 3 preimages per element, via Nat.count_modEq_card with 2^256 = 2r + (2^256 - 2r)) and the fiberwise per-query root bound 3d/2^256. No BP PR or record on the hashToBlsField reduction bias (titles checked: hashToBlsField, bias, mod r; #1606 is ML-KEM rejection sampling).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/Kzg/BatchChallenge.lean",
+      "relationship": "Upstream prEvent_batchRomRoot_le / prEvent_batchErrorPoly_root_le, (q+1) d/r with a uniform-Fr oracle; this record follows its bad-query proof with a digest oracle and the real reduction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3237",
+      "relationship": "Closed, 0 pts: a deterministic truncation-fibre count. Here the fibre law is the per-query step of the batch-root bound that SOUNDNESS names."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Bls/Fr.lean",
+      "relationship": "Fr.hashToBlsField: SHA-256 digest read big-endian, reduced modulo r (the map modelled here)."
+    }
+  ],
+  "research_direction": "KZG/PeerDAS batch checks over EthLib: challenge-hash idealisation, exact reduction bias",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Lane k15 self-scout (LANE-BURN). Read SOUNDNESS.md of the pinned EthLib@102cfcdc (KZG batch checks: SHA-256 mod r not uniform, prose only) and Cryptography/Proofs/Kzg/BatchChallenge.lean, Bls/Fr.lean; checked BP PR titles, lane notes, decisions and the cap queue for duplicates."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kzg-batch-challenge-mod-r-reduction-bound.json",
+    "reproduce": "pnp check research/submissions/kzg-batch-challenge-mod-r-reduction-bound.json --lean. Locally: verify_open (pnp.fun 49f86aba, policy ce21d03b, image dac57edd45b1, EthLib@102cfcdc) pass, production_verified, checker_set 6/6, statement_hash 45e86a891eec588a884eb14ed044fab9f936ff29496f7bf1caf02bbc77cc1242, bundle ae1bcc865dade73c2bd722adbd2edf0dd8ef2c2a79a905d275eb34c20085fc0f; theorem KzgReduce.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the SOUNDNESS.md prose claim, proved the exact fibre law of the reduction and the root bound with the real reduction."
+  },
+  "limitations": "(1) SHA-256 is still a random oracle (onto 32-byte digests), as in every EthLib hash bound; only the reduction modulo r is no longer idealised. (2) The statement covers the generic root game; the batch corollary d = n - 1 (natDegree_batchErrorPoly_le) is upstream's one-line instantiation and is not in the statement (size limit); the cell/blob games and blobBindingAdvantage_le (shared cache) are not re-proved here. (3) The input encoding of the real hash is abstracted as the oracle's input type X, as upstream."
+}
