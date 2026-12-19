@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-3076 remote signer watermark soundness: no signing below the starting record minima",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, theorem Contribution.remoteSigner_watermark_soundness (imports EthLib.Consensus.Proofs.RemoteSigningApi.Endpoints only, no dependencies, standard axioms only) proves the complete slashing-protection soundness of the EIP-3076 remote signer at its public sign endpoint, over an arbitrary run of sign calls from an arbitrary starting protection record. Six clauses: (1) every block signed in the run is above the least starting recorded slot for its key, or an exact repeat of a starting block; (2) every attestation signed in the run has source epoch at or above the least starting source epoch and target epoch above the least starting target epoch, or is an exact repeat of a starting attestation; (3) two blocks signed in the run for the same key and slot carry the same signing root; (4) two slashable attestations signed in the run for the same key carry the same signing root; (5) every signed block agrees on the signing root with every starting block of its slot; (6) no signed attestation is slashable with any starting attestation. Clauses (1) and (2) are the watermark guarantees of EIP-3076 slashing protection stated against the starting record itself: the signer can never be rolled back below the minima it started with, which is exactly the property that makes importing an interchange file protective. The proof maintains a watermark invariant (least recorded slot, source epoch and target epoch per key never move, repeats transfer back to the starting record) across every sign call, including calls that fail, sign other request kinds, or sign for other keys.",
+  "novelty": "Upstream EthLib proofs for the remote signing API give pairwise root equality inside a run and freshness against the starting record, but no theorem about the least recorded slot or epochs (minBlockSlot, minSourceEpoch, minTargetEpoch) and no statement that a run cannot sign below the starting minima. The watermark clauses are new, and the six clauses together are the complete EIP-3076 soundness statement for the sign endpoint over a run: watermark, pairwise non-slashability inside the run, and non-slashability against the starting record. Open PR #2585 covers pass classes and verbatim replay of single requests, a different surface; no credited or open work states the run-level watermark.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/RemoteSigningApi.lean: sign, signedBlocks, signedVotes, eip3076Policy",
+      "relationship": "Pinned definitions of the public sign endpoint and the run collectors proved sound here."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/SlashingProtection.lean: minBlockSlot, minSourceEpoch, minTargetEpoch, isRepeatBlock, isRepeatAttestation, checkBlock, checkAttestation",
+      "relationship": "Pinned EIP-3076 record minima and repeat predicates whose watermark preservation is proved here."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Proofs/RemoteSigningApi/Endpoints.lean: signingRoot_eq_of_signedBlocks, signingRoot_eq_of_signedVotes, signedBlocks_fresh, signedVotes_fresh",
+      "relationship": "Upstream pairwise and freshness clauses reused as clauses (3)-(6); they do not state the watermark."
+    },
+    {
+      "reference": "EIP-3076 slashing protection interchange format: min-slot and watermark signing rules",
+      "relationship": "Specification whose watermark guarantee is formalized against the pinned model; no specification text is claimed."
+    },
+    {
+      "reference": "Open PR #2585 on MuncleUscles/pq-evm-blueprints: remote signer pass classes and verbatim replay",
+      "relationship": "Single-request pass/replay surface; does not state run-level watermark soundness."
+    }
+  ],
+  "research_direction": "Soundness theorems at public EthLib entry points where an emitted signature carries a slashing-safety meaning for validator operators, at the pinned commit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/RemoteSigningApi.lean",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91, EIP-3076 remote signing API",
+        "relationship": "Pinned definitions of sign, signedBlocks, signedVotes and eip3076Policy proved sound here.",
+        "priority_evidence": "The pinned definitions predate this work and are credited to EthLib contributors; only the machine-checked watermark soundness statements over the pinned model are claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/SlashingProtection.lean",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91, EIP-3076 slashing protection record",
+        "relationship": "Pinned record minima minBlockSlot, minSourceEpoch, minTargetEpoch and repeat predicates whose watermark preservation is proved here.",
+        "priority_evidence": "The pinned definitions predate this work and are credited to EthLib contributors; only the machine-checked watermark soundness statements over the pinned model are claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched the full blueprints ledger (850 records via pnp list, 50 per page) and 1000 open research PR titles for remote signer, slashing protection, watermark, minBlockSlot and EIP-3076; hits were pass-class, domain-census and export-gate work, none stating run-level watermark soundness. Read the pinned RemoteSigningApi and SlashingProtection definitions and upstream endpoint proofs to isolate the missing minima preservation. Search limits: ledger claim text and PR titles only, not full PR bodies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-remote-signer-watermark-soundness.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-remote-signer-watermark-soundness.json --lean, or hosted pnp preflight on the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x115A0935BAEbf6B0F2A3B6A844A78Ce294C547D8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedupe search across the blueprints ledger, open PR titles and upstream proofs; stated the six-clause watermark soundness theorem; wrote and locally compiled the Lean proof against pinned EthLib sources with warnings as errors (axioms: propext, Classical.choice, Quot.sound). AI-assisted research and proof writing."
+  },
+  "limitations": "The theorem is about the pinned EthLib model of the signer: it assumes the starting protection record is the one imported, and says nothing about persistence, concurrent signer instances sharing a key, BLS signature validity beyond the upstream endpoint proofs, or request kinds other than blocks and attestations beyond their leaving the record unchanged. Exact repeats of starting records remain signable, as EIP-3076 allows."
+}
