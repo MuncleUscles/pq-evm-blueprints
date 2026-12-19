@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact frontier of EthLib EL block-transition header fill: filled header passes output checks iff roots exist and blob gas fits 64 bits",
+  "claim": "For pinned EthLib@7e6e4b91, fillHeader is the builder side of the EL block transition and firstFailure (outputChecks header output roots) is the last stage of stateTransitionWith. With no hypotheses on fork, header, output or roots, firstFailure (outputChecks (fillHeader header output roots) output roots) is exactly: wrongWithdrawalsRoot 0 none if fork is at least Shapella (EIP-4895) and roots.withdrawals is none; else wrongBlobGasUsed (output.gas.blob % 2^64) output.gas.blob if fork is at least Dencun (EIP-4844) and 2^64 <= output.gas.blob; else wrongBlockAccessListHash 0 none if fork is at least Glamsterdam (EIP-7928) and output.accessListHash is none; else ok. So a filled header passes its own output checks iff none of the three conditions holds: the gas-used, transactions/state/receipts roots, logs Bloom and requests-hash checks (EIP-7685) pass identically, a missing root is filled with the zero hash and then rejected, and blob gas is truncated by the 64-bit header field exactly at 2^64.",
+  "novelty": "Transition connection: fillHeader/outputChecks are the two sides of the final output-check stage of the EL block state transition (stateTransitionWith), not a standalone helper census. The obstacle is the mismatch between the fill defaults and the checks: missing withdrawals/access-list roots are filled as zero and then rejected, and blob gas past the EIP-4844 64-bit field is truncated, so the builder entry can produce a header its own transition rejects. This gives the exact first-failure precedence and payloads and the sharp 2^64 boundary, with no hypotheses. Three-gate sweep 2026-12-17: 564 credited research-branch slugs, 291 pq-evm-blueprints bricks (index generated 2026-12-11), and fresh GitHub pulls lists (930 open, 2704 closed of which 737 merged) contain no fillHeader/outputChecks title; GitHub issue search fillHeader returns 0 and outputChecks only the stateTransitionWith/applyBody/body-entry classifications below, none of which states this filled-header frontier.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #3384 exact classification of EthLib EL top-level stateTransitionWith verifier entry",
+      "relationship": "Classifies the whole transition entry; does not isolate the filled-header output-check frontier, its three possible errors, precedence, or the 2^64 blob-gas boundary."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #2508 exact classification of the EthLib EL applyBody post-transaction tail",
+      "relationship": "Body tail after transactions; no header-fill versus output-checks characterization."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged PR #2058 exact classification of the EthLib EL block body transition entry points",
+      "relationship": "Body entry points; does not state when a filled header passes or fails outputChecks."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b91 EthLib/Execution/Proofs/Blocks/Transition.lean outputChecks_fillHeader",
+      "relationship": "Upstream proves only sufficiency under three hypotheses (blob gas fits 64 bits, withdrawals root exists from Shapella, access-list hash exists from Glamsterdam); no converse, exact error payloads, or first-failure precedence."
+    }
+  ],
+  "research_direction": "EL block transition builder entry: exactly when a filled header passes the transition output checks, root defaults and 64-bit blob-gas truncation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib pinned commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (EthLib/Execution/Blocks/Transition.lean fillHeader, outputChecks, stateTransitionWith)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned definitions of the header fill and the output checks that close the EL block state transition; normative fields are EIP-4895 withdrawals root, EIP-4844 blob gas used, EIP-7685 requests hash and EIP-7928 block access list hash.",
+        "priority_evidence": "EthLib@7e6e4b91 pin; fillHeader and outputChecks are defined in EthLib/Execution/Blocks/Transition.lean at the pinned commit and stateTransitionWith runs firstFailure (outputChecks ...) last. Three-gate sweep 2026-12-17 (564 credited slugs, 291 blueprints bricks, 930 open and 2704 closed PR titles refreshed via the GitHub API, GitHub search fillHeader 0) found the filled-header exact frontier unclaimed."
+      }
+    ],
+    "discovery_basis": "Credited-slug, bricks, fresh open/closed-title and GitHub theorem-name sweeps 2026-12-17 found the EL transition entries classified but the filled-header output-check frontier unproved; the three-error precedence with zero-root defaults and the sharp 2^64 blob-gas truncation boundary is the unclaimed exact frontier."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/el-fill-header-output-checks-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, EthLib@7e6e4b91: extract artifact source, run lake env lean --trust=0 in the EthLib workspace with the artifact imports; exit 0 and #print axioms Contribution.result gives propext, Classical.choice, Quot.sound. Assembled form (import Init, artifact imports, namespace wrapper, source) also verified exit 0 with the same axioms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA4Eb7bebD057b0a39Ea075C05Bd9F9e4472cC198",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Authored the exact EL filled-header output-check frontier: three possible first failures with exact payloads and precedence, zero-root defaults, sharp 2^64 blob-gas truncation boundary and the pass iff, verified locally with exact axioms."
+  },
+  "limitations": "Characterizes fillHeader against outputChecks for arbitrary header, output and roots; it does not show that a real runBody output satisfies the three conditions, nor classify the earlier stateTransitionWith stages (fork gate, checkBlock, body execution)."
+}
