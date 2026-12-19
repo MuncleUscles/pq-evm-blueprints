@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib Gloas OptimisticSync and Store.onInvalidPayload root-keying defects when sibling blocks share a payload blockHash (EthLib@e01e5968)",
+  "claim": "Over pinned Wave 2 ethereum/EthLib@e01e5968a98a8fd0979a0ca5d354147007f1ec96 (EthLib.Consensus.ForkChoice.OptimisticSync and EthLib.Consensus.ForkChoice.Optimistic), theorem EthLibGloasOptHash.gloas_optimistic_shared_blockhash_and_invalidation_defects (0 self-defs, baselineOnlyStatement: true, 19,931 B canonical statement < 20,000 B, 32,191 B bundle <= 32,768 B, ethlibLint: true, axioms [Classical.choice, Quot.sound, propext]) proves four coupled Gloas defects on one minimal-preset Glamsterdam fork-choice tree: anchor aR (slot 0, hash aH), two sibling blocks s1R != s2R (slot 1, parentRoot = aR) whose bids name the same execution payload blockHash = sH (opt.namesBlockHash g sH s1R = true, opt.namesBlockHash g sH s2R = true), child cR extending s2R (parentBlockHash = sH, blockHash = cH), and trigger block tB extending s1R (parentBlockHash = sH). Whereas consensus-specs specs/gloas/optimistic-sync.md keys Gloas optimistic status and invalidation by payload block_hash, EthLib keys optimisticRoots and Store.removeFullDescendants by beacon block Root, causing four failures: (1) Validating head fails to clear head and blocks builders (OptimisticSync.lean:246, 262, 331, 384, 444, 556): opt.onValidPayload s1R = .ok oV1 clears s1R (oV1.isOptimistic s1R = false), yet sibling s2R keeps oV1.isOptimisticPayload g sH = true, oV1.isNodeOptimistic g (s1R, .full) = .ok true, oV1.isHeadOptimistic c = .ok true, mayBuilderSubmitBid c oV1 fc0 g = .ok false, and oV1.latestVerifiedNode g (s1R, .full) = .ok (s1R, .pending). (2) Validating descendant cR leaves an inconsistent optimistic tree (OptimisticSync.lean:262, 444): opt.onValidPayload cR = .ok oV3 clears cR and s2R (oV3.isNodeOptimistic g (cR, .full) = .ok false), yet sibling s1R keeps oV3.isOptimisticPayload g sH = true and marks cR's own empty/pending nodes optimistic (oV3.isNodeOptimistic g (cR, .empty) = .ok true, .pending = .ok true). (3) Invalidating s1R leaves invalidated payload sH and descendant cR optimistic (OptimisticSync.lean:466): opt.onInvalidatedPayload s1R = .ok oI1 drops s1R yet retains oI1.isOptimisticPayload g sH = true and oI1.isNodeOptimistic g (cR, .full) = .ok true. (4) Fork-choice EL invalidation fails to purge sibling and selects invalid descendant as head (Optimistic.lean:130, 167, 220): fc0.onInvalidPayload tB (some aH) = .ok fc1 drops s1R (fc1.isPayloadVerified s1R = false), yet keeps sibling s2R and child cR verified and fc1.getHead c .glamsterdam = .ok (cR, .full).",
+  "novelty": "Audited merged records and open PRs on MuncleUscles/pq-evm-blueprints (including #4080, #4087, #4010, #4006, #2843) and upstream ethereum/EthLib issues/PRs through Wave 2 pin e01e5968 on 2026-12-19. Prior work covers pre-Gloas Fusaka chain-event crashes / stale unrealized checkpoints and pre-Gloas removeBlocks field preservation; no existing PR or upstream EthLib issue exhibits an existential counterexample proving that EthLib's Root-keyed Gloas OptimisticStore and Store.onInvalidPayload/removeFullDescendants violate payload-hash semantics when two sibling blocks share an execution payload blockHash—simultaneously leaving a validated head optimistic (locking out builders and demoting latestVerifiedNode), creating a non-optimistic full node whose own pending/empty nodes are optimistic, failing to purge invalidated payloads in OptimisticStore.onInvalidatedPayload, and causing Store.getHead to select a descendant of an EL-invalidated payload as canonical head.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/OptimisticSync.lean",
+      "relationship": "Defines OptimisticStore (lines 117-127), isOptimisticPayload (line 246), isNodeOptimistic (line 262), isHeadOptimistic (line 331), latestVerifiedNode (line 384), onValidPayload (line 444), onInvalidatedPayload (line 466), and mayBuilderSubmitBid (line 556), all backed by Root-keyed optimisticRoots."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/Optimistic.lean",
+      "relationship": "Defines Store.firstInvalidPayload (line 130), Store.removeFullDescendants (line 167), and Store.onInvalidPayload (line 220), which invalidate only beacon-block descendants of a single Root rather than all blocks naming the invalidated execution payload Hash32."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/master/specs/gloas/optimistic-sync.md",
+      "relationship": "Gloas optimistic-sync specification requiring optimistic payload status, validity transitions, and invalidation to track execution payload block_hash rather than a single beacon block root."
+    }
+  ],
+  "research_direction": "EthLib Gloas optimistic-sync and fork-choice invalidation audit vs Hash32-keyed consensus-specs Gloas semantics.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/OptimisticSync.lean",
+        "title": "EthLib Consensus.ForkChoice.OptimisticSync at pinned Wave 2 commit e01e5968",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the Root-keyed Gloas OptimisticStore transitions onValidPayload and onInvalidatedPayload and hash-based queries whose shared-blockHash defects are proved here.",
+        "priority_evidence": "Pinned Wave 2 EthLib revision e01e5968a98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968a98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/Optimistic.lean",
+        "title": "EthLib Consensus.ForkChoice.Optimistic at pinned Wave 2 commit e01e5968",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines Store.onInvalidPayload and Store.removeFullDescendants whose sibling-payload retention and invalid-head selection defect is proved here.",
+        "priority_evidence": "Pinned Wave 2 EthLib revision e01e5968a98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      }
+    ],
+    "discovery_basis": "Spec-conformance audit of EthLib/Consensus/ForkChoice/OptimisticSync.lean and EthLib/Consensus/ForkChoice/Optimistic.lean against ethereum/consensus-specs specs/gloas/optimistic-sync.md at Wave 2 pin EthLib@e01e5968."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gloas-optimistic-shared-blockhash-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gloas-optimistic-shared-blockhash-defects.json --lean on Wave 2 Policy v7 (EthLib@e01e5968). Locally verified with Lean 4.36.0 --trust=0 -DwarningAsError=true (19.16s, 0 self-defs, baselineOnlyStatement: true, ethlibLint: true, 19,931 B canonical statement, 32,191 B bundle, bundle_hash f9671c856aeeb66fa47abb383eac9c6786713eac52836b1012d21cd8ae93f010, statement_hash 160fabe310e2431f025f4068333d56e82736d9c3addba45167f26bd2242a4a0e, axioms [Classical.choice, Quot.sound, propext]), IntakeProbe (39 EthLib target decls, 0/1 parts fallen), and all 6 independent kernel checkers (leanchecker 20.22s, leanchecker-paranoid 26.76s, lean4lean 26.31s, nanoda_bin 6.55s, con-leche --jobs=2 22.90s, con-ron --jobs=2 29.47s; total 241.16s)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified and formally proved four coupled Gloas shared-blockHash optimistic-sync and fork-choice invalidation defects across EthLib.Consensus.ForkChoice.OptimisticSync and EthLib.Consensus.ForkChoice.Optimistic at pinned Wave 2 EthLib@e01e5968 across all six independent kernel checkers."
+  },
+  "limitations": "Proves all four defects on Preset.minimal and Config.minimal (with ALTAIR..GLOAS_FORK_EPOCH = 0) at Fork.glamsterdam on a concrete four-block optimistic tree with two sibling blocks sharing an execution payload blockHash at pinned Wave 2 EthLib@e01e5968a98a8fd0979a0ca5d354147007f1ec96. Does not modify upstream EthLib code."
+}
