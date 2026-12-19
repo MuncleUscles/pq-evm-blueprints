@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Serialization.JsonRpc"
+  ],
+  "source": "namespace Contribution\n\nopen Lean (Json)\nopen EthLib.Serialization.JsonRpc\n\n/-- JsonRpc onlyKeys frontier. The strict Engine API object reader\n`onlyKeys` accepts a JSON value exactly when it is an object and every\nkey it holds is one of the given keys. A key counts whatever its value,\n`null` included: unlike the `fields` reader, which drops null-valued\nfields as not provided, an unknown key with a `null` value still makes\n`onlyKeys` reject the object. -/\ntheorem onlyKeys_eq_ok_iff (what : String) (keys : List String) (j : Json) :\n    onlyKeys what keys j = .ok () ↔\n      ∃ kvs, j = .obj kvs ∧ ∀ p ∈ kvs.toList, p.1 ∈ keys := by\n  cases j with\n  | obj kvs =>\n    simp only [onlyKeys, outsideField, reject]\n    by_cases hf : kvs.toList.find? (fun x => !keys.contains x.1) = none\n    · rw [hf]\n      constructor\n      · intro _\n        refine ⟨kvs, rfl, ?_⟩\n        intro p hp\n        by_cases hmem : p.1 ∈ keys\n        · exact hmem\n        · exfalso\n          have htrue : (fun x : String × Json => !keys.contains x.1) p = true := by\n            simp [hmem]\n          exact (List.find?_eq_none.mp hf p hp) htrue\n      · intro _\n        rfl\n    · obtain ⟨q, hq⟩ := Option.ne_none_iff_exists'.mp hf\n      rw [hq]\n      constructor\n      · intro h\n        cases q with\n        | mk name value => simp at h\n      · rintro ⟨kvs', hj, hall⟩\n        cases hj\n        exfalso\n        have hmem : q ∈ kvs.toList := List.mem_of_find?_eq_some hq\n        have htrue := List.find?_some hq\n        simp at htrue\n        exact htrue (hall q hmem)\n  | null => simp [onlyKeys, reject]\n  | bool b => simp [onlyKeys, reject]\n  | num n => simp [onlyKeys, reject]\n  | str s => simp [onlyKeys, reject]\n  | arr a => simp [onlyKeys, reject]\n\nend Contribution\n",
+  "theorem": "Contribution.onlyKeys_eq_ok_iff",
+  "dependencies": []
+}
