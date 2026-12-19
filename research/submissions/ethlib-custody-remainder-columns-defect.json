@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib custody remainder-columns defect: 10 columns and 3 groups leave column 9 in no group, full custody misses it",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib custody definitions computeColumnsForCustodyGroup, getCustodyGroups, getCustodyColumns and getCustodyColumnBits (EthLib@7e6e4b91, Policy v7), imported from EthLib.Consensus.DataAvailability.CustodyColumns. The Custody module header and the computeColumnsForCustodyGroup docstring say a group holds the columns congruent to it modulo the number of groups, and the CustodyColumns header says a custody bit is set when its column belongs to one of the node's custody groups. But computeColumnsForCustodyGroup lists G * i + g only for i < NUMBER_OF_COLUMNS / NUMBER_OF_CUSTODY_GROUPS (floor division), and neither Config nor Preset checks that the group count divides the column count. Exactly: (1) for every config and preset with NUMBER_OF_CUSTODY_GROUPS = 3 and NUMBER_OF_COLUMNS = 10, the three groups are [0, 3, 6], [1, 4, 7] and [2, 5, 8]; for every nodeId and fuel, a node custodying all 3 groups gets exactly [0, 3, 6, 1, 4, 7, 2, 5, 8], so column 9, which satisfies 9 % 3 = 0, is in no group and is missed by full custody, and bit 9 of getCustodyColumnBits is false. Such parameters are reachable: Config.mainnet with NUMBER_OF_CUSTODY_GROUPS := 3 and Preset.mainnet with FIELD_ELEMENTS_PER_BLOB := 5 and FIELD_ELEMENTS_PER_CELL := 1 give 3 groups and 10 columns. (2) In general, every group below the group count has exactly (NUMBER_OF_COLUMNS / NUMBER_OF_CUSTODY_GROUPS).toNat columns, so when the group count does not divide the column count, all groups together hold strictly fewer columns than exist: NUMBER_OF_CUSTODY_GROUPS.toNat * (NUMBER_OF_COLUMNS / NUMBER_OF_CUSTODY_GROUPS).toNat < NUMBER_OF_COLUMNS.toNat. (3) The mainnet contrast is sharp: NUMBER_OF_COLUMNS = 128 and NUMBER_OF_CUSTODY_GROUPS = 128 divide exactly, and every group g < 128 holds exactly [g]. No live impact is claimed: mainnet parameters divide exactly and the floor formula is the EIP-7594 formula as written; the defect is that EthLib's own congruence wording promises membership that the code silently drops for the remainder columns, with no divisibility precondition stated or checked anywhere in Config or Preset.",
+  "novelty": "New versus the credited records is the remainder-column behaviour of the pinned EthLib custody definitions stated as a defect: the concrete 10-column, 3-group witness where column 9 is congruent to group 0 but belongs to no group, full custody (count = number of groups, every nodeId and fuel) still misses it, its custody bit is never set, the general per-group length law, and the counting law that all groups together hold strictly fewer columns than exist whenever the group count does not divide the column count, with the exact 128/128 mainnet contrast. Credited and open custody records work in the valid regime or count shared columns under the same truncation; none states that the congruence promise fails for remainder columns or that full custody can miss a column. Fresh duplication check 2026-12-12, run twice: GitHub search over MuncleUscles/pq-evm-blueprints for computeColumnsForCustodyGroup returns only closed #536 (mainnet reconstruction at 64 or more groups), for getCustodyColumns returns open #1042 (k-node t-fold counting under the truncation), closed #766 (search fuel frontier) and #536, and for custody remainder and remainder columns returns 0; MuncleUscles/verified-ethereum returns 0 for every term; ethereum/EthLib returns only the original feature and proof PRs and 0 for custody remainder. Reported upstream as ethereum/EthLib#6215 on 2026-12-12. The pinned Custody.lean and CustodyColumns.lean files are byte-identical on the upstream pq branch at this check, so the difference is not already fixed upstream.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/DataAvailability/Custody.lean and CustodyColumns.lean (computeColumnsForCustodyGroup, getCustodyGroups, getCustodyColumns, getCustodyColumnBits)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from EthLib.Consensus.DataAvailability.CustodyColumns, not transcribed. The module headers and docstring promising congruence membership, with no divisibility precondition stated, are the clauses the counterexample refutes off the dividing regime. Both files are byte-identical on the upstream pq branch at this check. Reported upstream as ethereum/EthLib#6215."
+    },
+    {
+      "reference": "pq-evm-blueprints pr-1042: PeerDAS exact k-node t-fold custody columns (open)",
+      "relationship": "Counts columns held by at least t of k nodes under the same floor truncation, including the unreachable top columns in its counting identity. It does not state the defect: no congruence-promise failure, no concrete remainder witness, no full-custody-misses-a-column statement and no custody-bit consequence. This record states that defect and the per-group length and counting laws behind it."
+    },
+    {
+      "reference": "pq-evm-blueprints pr-536: mainnet custody reconstruction iff at least 64 groups (closed); pr-766: custody search fuel frontier (closed)",
+      "relationship": "Valid-regime custody results at mainnet parameters and the group-search fuel frontier. Neither states the remainder-column drop when the group count does not divide the column count."
+    },
+    {
+      "reference": "verified-ethereum pr-777: leanVM foldRow head-taking defect (credited); pq-evm-blueprints pr-967: EthLib bitReversalPermutation defect (open)",
+      "relationship": "The credited and queued instances of this defect shape: an exported definition whose documented precondition nothing checks, silently returning a wrong value, proved with general laws plus concrete witnesses and an honest no-live-impact limitation. This record applies the same shape to the pinned EthLib custody columns."
+    }
+  ],
+  "research_direction": "EthLib custody remainder-columns defect: 10 columns and 3 groups leave column 9 in no group",
+  "provenance": {
+    "discovery_basis": "Read the pinned EthLib/Consensus/DataAvailability/Custody.lean and CustodyColumns.lean definitions: computeColumnsForCustodyGroup lists G * i + g for i below the floor division NUMBER_OF_COLUMNS / NUMBER_OF_CUSTODY_GROUPS, erroring only when the group is out of range, while the headers promise congruence membership and Config and Preset are plain structures with no divisibility invariant (NUMBER_OF_COLUMNS is FIELD_ELEMENTS_PER_EXT_BLOB / FIELD_ELEMENTS_PER_CELL). Evaluated the witness 10 columns and 3 groups against the pinned definitions: groups [0, 3, 6], [1, 4, 7], [2, 5, 8], full custody [0, 3, 6, 1, 4, 7, 2, 5, 8] with column 9 absent and bit 9 false, generalised to the per-group length law and the strict counting law off the dividing regime, and recorded the exact 128/128 mainnet contrast. Checked duplication against pq-evm-blueprints, verified-ethereum and ethereum/EthLib search for computeColumnsForCustodyGroup, getCustodyColumns, getCustodyColumnBits, custody remainder and remainder columns on 2026-12-12, verified the pinned custody files are byte-identical on the upstream pq branch, and reported the defect upstream as ethereum/EthLib#6215.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints policy; Custody.lean and CustodyColumns.lean re-checked byte-identical on the upstream pq branch on 2026-12-12, and the defect reported upstream as ethereum/EthLib#6215 the same day.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/DataAvailability",
+        "relationship": "Defines computeColumnsForCustodyGroup, getCustodyGroups, getCustodyColumns and getCustodyColumnBits; the theorem is stated over these pinned definitions.",
+        "title": "EthLib PeerDAS custody columns (pinned 7e6e4b91)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-custody-remainder-columns-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-custody-remainder-columns-defect.json. Artifact imports only EthLib.Consensus.DataAvailability.CustodyColumns, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the custody remainder-columns defect laws for pinned computeColumnsForCustodyGroup, getCustodyColumns and getCustodyColumnBits (EthLib@7e6e4b91)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: live duplication check against pq-evm-blueprints, verified-ethereum and ethereum/EthLib records, derivation of the custody remainder-columns defect laws over the pinned EthLib definitions, Lean proof, upstream report ethereum/EthLib#6215 and this record. No live impact claimed."
+  },
+  "limitations": "Scope is the pinned custody definitions themselves when NUMBER_OF_CUSTODY_GROUPS does not divide NUMBER_OF_COLUMNS, plus the exact mainnet contrast. Mainnet parameters divide exactly (128 columns, 128 groups) and the floor formula is the EIP-7594 formula as written, so no live-network, deployed-client or sampling consequence is claimed. This is a statement and API accuracy defect: EthLib's headers promise congruence membership with no divisibility precondition stated or checked in Config or Preset, and full custody silently misses the remainder columns. The suggested upstream fix, checking divisibility where parameters are set or documenting that remainder columns belong to no group, is upstream's decision (ethereum/EthLib#6215) and is not proved here."
+}
