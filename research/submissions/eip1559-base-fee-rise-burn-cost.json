@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-1559): raising the base fee burns at least 16 x target wei per wei of rise along every EthLib chain, and full blocks attain it",
+  "claim": "Theorem `BaseFeeCost.base_fee_rise_burn_cost` (dependencies [], no definition in its statement, EthLib@7e6e4b91 names only: `stateTransition`, `BlockChain.addBlock`, `Header.baseFeePerGas`, `createdWei`, `calculateBaseFeePerGas`; imports EthLib.Execution.Proofs.Blocks.{Supply,Validate,Transition} and Proofs.Fees.BaseFee). Two parts. (1) Take blocks 0..k at forks from London, the first k before Glamsterdam, where each block passes EthLib's `stateTransition` (with or without the seal check) on the chain that the block before it leaves, every gas limit among the first k is even with target at least T, and every base fee among them is at least 16 wei. Then (chains k).state.supply + 16*T*(fee_k - fee_0) <= (chains 0).state.supply + the sum of `createdWei` of blocks 0..k-1. Reading: whoever fills the blocks, every wei by which the base fee of block k exceeds that of block 0 has cost at least 16*T wei of burned base fee beyond the ether the blocks create; at a 30M target, 480M wei (0.48 gwei) per wei of rise, so pushing the base fee from 1 gwei to 2 gwei burns at least 4.8e17 wei. (2) The constant is sharp: for every T >= 1, c >= 1 and k, k full blocks of gas limit 2T from a base fee of 8^k*c reach exactly 9^k*c (iterating `calculateBaseFeePerGas (2T) (2T)`), and the base fee they burn, the sum of fee_j * 2T, equals 16*T*(9^k*c - 8^k*c). Proof: per block above its target T_i, the rise is max(floor(floor(b*(u-T_i)/T_i)/8), 1); either it is 1 and b*u >= 16*(T_i+1), or 16*T_i*rise <= 2*b*(u-T_i) <= b*u because u <= 2*T_i; at or below the target the fee does not rise. The header check of the next block (checkHeader through checkBlock_checkHeader, the wrongBaseFee check) gives its base fee as the EIP-1559 update of this block; stateTransition_supply_le_of_lt_glamsterdam gives post.supply + gasUsed*baseFee <= supply + createdWei; the rise from block 0 splits at each block and the induction adds the per-block costs. Full blocks at 8m give 9m, a rise of m for a burn of 16*T*m.",
+  "novelty": "Known in EthLib@7e6e4b91: the one-step update and its bounds (Proofs/Fees/BaseFee: of_gt/of_lt, monotonicity, calculateBaseFeePerGas_le_of_mul_le), and Proofs/Blocks/BaseFeeBound, which bounds the fee a block passes on by max(own fee, fee after a full block at supply/(t+1)), a one-block overflow guard. Credited: #642 (floor 7 wei, empty-block decay), #1426 (one-step symmetry, 7/8..9/8 compounding of the fee alone), #1203 (one-block budget), #447 (fee floor from a valid header history), #1047/#714/#665 (per-transaction and per-block settlement and supply identities). None relates the rise of the base fee to the ether burned to cause it. New here: an exchange rate between fee rise and burn, 16*target wei per wei, proved for every block (including the max(...,1) rounding, which is where the fee floor of 16 enters) and carried along any run of EthLib blocks into the supply, so it holds against any proposer or builder; and its sharpness, by full blocks from 8^k*c that burn exactly that amount. Corpus and PR search 2026-12-17 (base fee with burn/manipulation/attack/cost): no record or open PR.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/642",
+      "relationship": "Credited multi-block dynamics of the EIP-1559 fee alone (floor min(b,7), decay of empty blocks by 7/8). This record adds the burn: what a rise of the fee costs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1426",
+      "relationship": "Credited one-step symmetry and 7/8..9/8 compounding of calculateBaseFeePerGas, with 8^k c -> 9^k c for full blocks. Here the same full blocks are the witness that the burn bound is sharp; the burn bound itself is not in #1426."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/447",
+      "relationship": "Credited fee floor from a valid header history (validateHeader). Here the header base-fee check is used the same way, along stateTransition runs, and combined with the supply."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1047",
+      "relationship": "Credited full fee lifecycle per transaction (refund + priority + burn). Here only the block-level burn bound of EthLib (stateTransition_supply_le_of_lt_glamsterdam) is used, summed along a run against the rise of the fee."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1203",
+      "relationship": "Credited one-block budget of the base fee update. Here the rise per block is priced in burned wei and the price is carried along runs."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-1559#specification",
+      "relationship": "The base fee update and the burn of base fee times gas used."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: economic security of the EIP-1559 fee market along EthLib chains (cost of raising the base fee)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 Fees/BaseFee, Proofs/Fees/BaseFee, Proofs/Blocks/{Supply,BaseFeeBound,Validate,Transition,Reaches}; corpus and PR search 2026-12-17; brute-force check of the one-block rate on small limits."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip1559-base-fee-rise-burn-cost.json",
+    "reproduce": "pnp check research/submissions/eip1559-base-fee-rise-burn-cost.json --lean. Locally: verify_open (pnp.fun 9bca3a63, policy dc6cc954) passes all 6 checkers, production_verified, statement_hash c418b6958da9e9ce08778384ba166ff0630b670b1b4300d2e16aa5ebd4f136bd, bundle 7e3694e4d0fac55351519ed6b73dc72830887069b42c6ba30b491f265e9c5eb9."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof over EthLib's block transition and fee rule. Specification: EIP-1559 authors and EthLib contributors."
+  },
+  "limitations": "(1) Forks from London to before Glamsterdam. From Glamsterdam the header counts gas before refunds (EIP-7778) and state gas apart (EIP-8037), so the burn per header gas can be lower; that range is not covered and its constant is not computed. (2) Gas limits must be even (a full block of an odd limit uses 2T+1 gas; the constant there is 16T-8, not stated) and base fees at least 16 wei (below that a one-wei rise can cost less than 16T). (3) T is one lower bound on the targets of the run; with varying targets the bound uses the least. (4) Sharpness is shown on the EIP-1559 update itself (iterating calculateBaseFeePerGas on full blocks), not on concrete EthLib blocks with transactions. (5) Blob gas and its burn only add to the burn and are not used."
+}
