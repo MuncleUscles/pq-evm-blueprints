@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact AES-GCM nonce-reuse frontier in EthLib: key-stream and tag-mask cancellation, known-plaintext recovery (formal)",
+  "claim": "For every forward cipher, tag length and IV, two successful EthLib AES-GCM encryptions (SP 800-38D section 7.1) under the same cipher, tag length and IV are classified exactly at the nonce-reuse frontier. Ciphertexts keep the plaintext length and tags have exactly t bytes. For equal-length plaintexts the bytewise XOR of the ciphertexts is exactly the bytewise XOR of the plaintexts: the counter key stream from inc32(J0) cancels with no assumption on the cipher. XORing that with either plaintext recovers the other byte by byte, so one known plaintext under a reused IV exposes the second. The bytewise XOR of the tags is exactly the first t bytes of the XOR of the two GHASH blocks over the padded AAD, ciphertext and length block: the tag mask CIPH(J0) cancels exactly, and the tags are equal if and only if those first t GHASH bytes are equal. Separately, a 96-bit IV is read back from its pre-counter block J0: bytes 0-11 are the IV, bytes 12-14 are zero and byte 15 is one, so distinct 96-bit IVs give distinct pre-counter blocks for every hash subkey.",
+  "novelty": "EthLib's own AES-GCM proofs give roundtrip correctness, tag uniqueness for one message, short-tag rejection and counter distinctness inside one message; no statement relates two encryptions under one IV. Earlier AES-GCM submissions classified length gates, error precedence and decrypt decision trees and closed without a merit verdict or credit; none states key-stream cancellation between two ciphertexts, known-plaintext recovery, tag-mask cancellation to the GHASH difference, the exact tag-equality criterion, or 96-bit IV readback from J0. This is the safety frontier of IV reuse at the top-level encrypt entry point, proved for every forward cipher rather than only AES under a fixed key.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Aes/Gcm.lean",
+      "relationship": "Pinned definitions of encrypt, tag, ghash, ghashInput and preCounter, imported directly; every clause is proved from those definitions and the pinned CTR/GCM proof lemmas, with no credited dependencies."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1630",
+      "relationship": "Closed without credit: AES-GCM error precedence, decrypt decision tree and single-message roundtrip. It states no two-message key-stream or tag-mask cancellation and no known-plaintext recovery."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3056",
+      "relationship": "Closed without credit: AES-GCM tag lengths, error codes, pre-counter and length gate. It does not relate two encryptions under one IV or read a 96-bit IV back from J0."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3245",
+      "relationship": "Closed without credit: AES-CTR counter period and collision congruence for one counter stream. It states no GCM ciphertext XOR law, tag-mask cancellation or tag-equality criterion."
+    }
+  ],
+  "research_direction": "Sharp safety frontier theorems over pinned EthLib@102cfcdc cryptography, upstream-ready for ethereum/EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Aes/Gcm.lean",
+        "title": "EthLib AES-GCM",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream definitions of encrypt, tag, ghash, ghashInput and preCounter, imported directly; every clause is proved from those definitions with no credited dependencies.",
+        "priority_evidence": "Pinned commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 on ethereum/EthLib; Aes/Block.lean, Aes/Ctr.lean and Aes/Gcm.lean are byte-identical at the earlier pin 7e6e4b91 where the local Lean 4.36.0 compile was run."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate 2026-12-19, four layers. Open PRs: no AES-GCM, nonce-reuse or key-stream-reuse submission is open (816 open PRs scanned; nearest are QUIC AEAD verification and ChaCha20/Poly1305 laws, different constructions). Closed-unmerged: #1630 AES-GCM frontier, #3056 length laws, #1667 AES-GCM/HKDF classification and #3245 AES-CTR counter period, all closed without credit and none stating two-message cancellation. Merged/research submissions: no aes, gcm, ghash or nonce-reuse slug among 840 research submissions. Fresh closures since 18:40 WIB were also checked and rejected with proof: forkchoice finalized rollback is a documented scope boundary, builder-balance and three-queue churn are crowded exact-floor surfaces with open successors."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aes-gcm-nonce-reuse-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/aes-gcm-nonce-reuse-exact-frontier.json --lean against pinned EthLib@102cfcdc."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Theorem statement and Lean proof authored this session; local Lean 4.36.0 typecheck clean, axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "limitations": "Classifies two successful encryptions under one cipher, tag length and IV, with equal-length plaintexts for the ciphertext XOR law; it does not claim an EthLib defect, since nonce reuse is a caller obligation under SP 800-38D, and it does not reprove GHASH polynomial forgery bounds, AES itself, or decryption. The tag clauses are exact byte equalities, not a probability bound over a random hash subkey."
+}
