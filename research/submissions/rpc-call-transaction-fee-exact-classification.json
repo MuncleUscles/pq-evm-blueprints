@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib eth_call unsigned gas/fee transaction construction",
+  "claim": "For EthLib at the pinned revision, RpcCallTransactionFeeExact.result classifies GenericTransaction.toTransaction, the unsigned gas/fee transaction construction shared by eth_call and eth_estimateGas (Tx abbreviates it; W n is n as a 256-bit word). Checks is: kind<=4; kind<=1 forces maxFeePerGas and maxPriorityFeePerGas absent; kind>=2 forces gasPrice absent; kind 0 forces accessList absent; kind!=3 forces blobVersionedHashes and maxFeePerBlobGas absent; kind!=4 forces authorizationList absent; and a present chainId equals the node's. Bounds is nonce, gas, value.getD 0, maxPriorityFeePerGas.getD 0, the passed maxFee and gasPrice.getD 0 each below 2^256, in that order. Exact stated errors, in order: kind>4 rejects as 'type: not a transaction type' first; then a fee cap or priority fee on kind 0/1 as 'a fee cap needs type 2, 3 or 4'; after Checks, out-of-range passed nonce, passed gas, then passed maxFee (after value/priority bounds) reject as 'nonce/gas/maxFeePerGas: too large'; kinds 3/4 without recipient reject before the kind-3 blob-fee-cap 2^256 bound and kind-4 nonce 2^64 bound, each 'too large'. Under Checks and Bounds each kind builds exactly the stated transaction in constructor field order: kind 0 legacy and kind 1 access-list carry gasPrice.getD 0; kinds 2/3/4 carry maxPriorityFeePerGas.getD 0 and fee cap W maxFee from the passed argument, not the request's maxFeePerGas value; all carry passed nonce/gas, value.getD 0, input.getD empty, accessList.getD [] where the kind has one, blob hashes/authorizations getD [] on kinds 3/4, chainId on kinds 1-4, and zero signature fields. Success holds iff Checks, Bounds, the kind-3 blob-fee bound, kind-4 nonce<2^64 and recipient presence for kinds 3/4. The request's sender, own nonce/gas, blobs, commitments and proofs are never read.",
+  "novelty": "Anti-duplicate search on 2026-12-15 (novelty_index.py query toTransaction callWord callUint64 callParamError): callWord/callUint64/callParamError had 0 hits; the single toTransaction hit is BlobCarrier.toTransaction in el-tx-network-elided-export, a disjoint surface. Adjacent local proofs: rpc-generic-transaction (request reader and kind/namesFee inference only), rpc-prepare-call and rpc-eth-call/rpc-estimate-gas (use toTransaction opaquely inside preparation); none classifies its kind/field checks, fee defaults, passed-maxFee cap, per-kind construction, success iff or ignored request fields.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/Call.lean EthLib/Execution/Rpc/GenericTransaction.lean EthLib/Execution/Transactions/Types.lean",
+      "relationship": "Defines GenericTransaction.toTransaction, callWord, callUint64, callParamError and the five transaction kinds at the pinned revision; the present result is their exact classification, proved from the definitions."
+    }
+  ],
+  "research_direction": "EthLib eth_call/eth_estimateGas top-level gas/fee entry: kind/field compatibility, fee defaults and passed fee cap, per-kind unsigned construction",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc/Call.lean",
+        "title": "EthLib eth_call transaction construction definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines callWord, callUint64, callParamError and GenericTransaction.toTransaction at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-call-transaction-fee-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-call-transaction-fee-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact eth_call/eth_estimateGas unsigned gas/fee transaction classification for EthLib, including check order for kind/fee-cap, passed nonce/gas/maxFee word-bound order, recipient/blob-fee/64-bit-nonce tail, exact per-kind construction with passed-maxFee cap and zero signature, success iff, and ignored-field invariance, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned toTransaction definition only; exact error messages/order are stated only for the listed rejections (the remaining Checks/Bounds conditions enter through the success iff), and it does not prove kind inference, prepareCall fee-cap derivation, intrinsic gas, or execution of the built transaction."
+}
