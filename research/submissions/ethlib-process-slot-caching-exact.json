@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib CL processSlot slot caching and Gloas next-payload availability",
+  "research_direction": "CL state-transition slot caching exactness over pinned EthLib",
+  "claim": "For EthLib's CL processSlot at the pinned revision, one slot-caching step is fully classified. Success holds exactly when the five stages succeed in order: hashTreeRoot of the state, the circular stateRoots write at slot mod SLOTS_PER_HISTORICAL_ROOT, hashTreeRoot of the latest header (its stateRoot filled with the state root exactly when it was 32 zero bytes), the circular blockRoots write, and processNextPayloadAvailability on the cached state. Every error is masked by the first failing stage, with SSZ errors wrapped as .ssz and circular-write errors as .accessor, in that precedence order. On success the slot, genesis time, validators, balances, randao mixes and slashings are preserved, the header keeps its slot, proposer index, parent root and body root (and a nonzero stateRoot), the two circular buffers take the state root and header root at the slot position and are unchanged at every other position, pre-Gloas the payload-availability field is unchanged, and from Gloas exactly the bit at (slot+1) mod SLOTS_PER_HISTORICAL_ROOT is cleared with all other bits preserved. At slot 2^64-1 from Gloas, once the caching stages succeed, the step errors with accessor arith overflow because there is no next slot; with a zero SLOTS_PER_HISTORICAL_ROOT it errors with accessor arith divisionByZero at the first circular write.",
+  "novelty": "No credited record classifies processSlot itself: the 3,064-entry novelty index returns 25 processSlot/processSlots hits, all using it as a step inside larger results (epoch-boundary slot advance, CL state-transition gates, inactivity/PQ frame lemmas), none stating its internal caching, header fill, error precedence or availability-bit law. A same-core PR #2337 was closed on 2026-12-16 for a proof/bundle namespace failure without a merit verdict; this is a fresh proof whose statement adds the success frame, both circular-buffer entry/other-position laws, the header field frame, and the pre-Gloas/Gloas availability laws on top of the staged success/error classification. Title search for processSlot over the track returns only that closed PR, so no open PR occupies this core.",
+  "limitations": "hashTreeRoot is used exactly as EthLib defines it; this classifies the caching step around the two hash computations, not SSZ hash-tree-root correctness, SHA-256, or the wider state transition (processEpoch, block processing) that calls processSlot. Statement-form note: Rt/RV/RVn/cap/hs/hh/wr/ix/ix1/ent/bt/IsOk/IsErr/P1-P4 and hdrOf/midOf are local definitional wrappers (Rt = Root, RV preset = rooted circular buffer of roots at SLOTS_PER_HISTORICAL_ROOT, cap = that length as a Nat, hs/hh = hashTreeRoot of a state/header, wr = writeCircularRooted of a root, modIx/ix/ix1 = circular slot indices, ent = rooted-buffer entry, bt = payload-availability bit, IsOk x a means x = .ok a, IsErr x e means x = .error e, P1-P4 are the successive prefixes of the five caching stages: P1 state-root hash, P2 plus stateRoots write, P3 plus header hash, P4 plus blockRoots write; hdrOf fills the header stateRoot exactly when it was 32 zero bytes, midOf is the state with both circular buffers and the header cached) used so repeated instance and stage-prefix terms render once in the canonical statement; processSlot and processNextPayloadAvailability are stated directly and the mathematical content is unchanged; the frame clause states the resulting latest header as hdrOf state r, which gives the header field and stateRoot-fill laws in the claim.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2337 (closed 2026-12-16, proof/bundle namespace failure, no merit verdict)",
+      "relationship": "Same entry function and staged-classification idea, but it never passed the bundle check and was never judged on merit. This submission is an independent proof with a stronger statement: success frame, circular-buffer entry and other-position preservation, header field frame, and explicit pre-Gloas/Gloas availability-bit laws."
+    },
+    {
+      "reference": "research/submissions/epoch-boundary-slot-advance-exact-classification.json (credited, pq-evm-blueprints)",
+      "relationship": "Classifies advanceSlot/epochIfLast and uses processSlot as an opaque stage whose success/error is passed through. It states nothing about what processSlot writes into stateRoots/blockRoots, the header stateRoot fill, or payload availability, which is exactly what this submission adds."
+    },
+    {
+      "reference": "research/submissions/cl-state-transition-gate-exact-classification.json (credited, pq-evm-blueprints)",
+      "relationship": "Classifies the outer state-transition validation gates and references processSlots as a stage. It does not classify the single-slot caching step's internal writes, masking order, or availability bit."
+    }
+  ],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-process-slot-caching-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-process-slot-caching-exact.json --lean; locally lean --trust=0 (Lean 4.36.0) on the artifact source with imports [EthLib.Consensus.Transition.StateTransition] exits 0 with compiler messages 77 bytes (the #print axioms C.result line: propext, Classical.choice, Quot.sound); canonical render measured at 27451 bytes (local replica of pnp-tools export.py semantics: theorem type plus local-definition closure), below the 32768-byte pilot limit."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark-1.3"
+    },
+    "contributions": "Selected the unclassified processSlot caching step after triple dedup (novelty index over credited records, GitHub PR title search, closed-PR verdict review), stated the exact staged classification with frame and buffer/availability laws, and proved it in Lean 4.36.0 against pinned EthLib with only the allowed axioms.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xF889F289cC2C045eD67494D0A994641c820af381"
+  },
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Searched the 3,064-entry novelty index for processSlot (25 hits, all step-usage in larger credited results, no internal classification), GitHub PR titles for processSlot (only closed #2337, proof/bundle failure without merit verdict), and the pinned EthLib tree for an upstream classification theorem (none) on 2026-12-16.",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "title": "EthLib Consensus.Transition.StateTransition at 7e6e4b91",
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/StateTransition.lean",
+        "relationship": "Pinned definitions classified by this submission (processSlot, processNextPayloadAvailability, unsetNextPayloadAvailability).",
+        "priority_evidence": "Definitions present at the pinned commit with no accompanying classification theorem."
+      }
+    ]
+  }
+}
