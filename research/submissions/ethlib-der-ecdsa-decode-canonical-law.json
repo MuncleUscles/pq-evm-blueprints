@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib DER ECDSA decode canonical law: a strict signature is exactly the encoding of its scalars",
+  "claim": "Contribution.result, anchored on EthLib.Serialization.Der at EthLib@102cfcdc (ecdsaInteger / encodeEcdsaSignature / decodeEcdsaScalars, the DER SEQUENCE of two INTEGERs of RFC 3279 section 2.2.3 that EthLib writes and strictly reads for ECDSA signatures, with EthLib.Base.ByteOrder.ofBE reading the integer contents), proves as 12 separate quantified conjuncts with no ground census conjunct the exact canonical semantics of the codec: decoding an encoding returns exactly the two scalars reduced modulo 256^32, and refuses exactly when a reduced scalar is zero; for scalars in (0, 2^256) decoding the encoding returns them; every accepted signature is byte-for-byte the encoding of the scalars it decodes to, with both scalars in (0, 2^256), so the accepted signatures are exactly the encodings of such scalar pairs, the encoding is injective on that range, an accepted signature is a fixed point of decode-after-encode, and its size is between 8 and 72 bytes; and each integer is a 0x02 tag and a short-form length over 1 to 33 content bytes that read big-endian as the scalar modulo 256^32, whose first content byte is below 128 and is either the single zero byte, a nonzero byte, or a zero sign pad before a byte of at least 128, with the whole integer 3 to 35 bytes and the SEQUENCE header byte 0x30 followed by a length byte that counts exactly the remaining bytes. Reusable wherever a reader must know that a strict DER ECDSA signature has one spelling per scalar pair and that no redundant octet, negative integer, long-form length or trailing byte is accepted.",
+  "novelty": "Collision scout 2026-12-19 via gh search prs on MuncleUscles/pq-evm-blueprints: slug ethlib-der-ecdsa-decode-canonical-law 0 hits, DER ECDSA decode 0 hits, decodeEcdsaScalars only closed #1565 (encode fiber and size spectrum, not merged or credited; disclosed). Distinct from #1565: this record characterizes the decoder, not the encoder fiber - decode-after-encode with the exact zero-refusal iff, accepted-implies-canonical-encoding, the exact image of the decoder, injectivity on the valid range, the canonical fixed point, and the sign-pad/minimality form of each integer content. Distinct from our credited #3683 (marked-balance), #3924 (round-to-increment), active #4174 (logs Bloom) and #4186 (SSZ path step), and from jury-rejected #3926 (SSZ Desc BEq).",
+  "prior_art": [
+    {
+      "reference": "Pinned EthLib@102cfcdc EthLib/Serialization/Der.lean: ecdsaInteger writes the fewest big-endian content bytes of the scalar modulo 256^32 with a 0x00 sign pad when bit 8 is set, encodeEcdsaSignature wraps two integers in a SEQUENCE, and decodeEcdsaScalars reads the scalars and accepts only when re-encoding reproduces the input with both scalars in (0, 2^256)",
+      "relationship": "The pinned definitions are upstream semantics. This record proves the decode-after-encode law with exact zero refusal, that acceptance is exactly canonicity, injectivity on the valid range, and the integer content form, none of which the upstream file states."
+    },
+    {
+      "reference": "RFC 3279 section 2.2.3 (Ecdsa-Sig-Value ::= SEQUENCE { r INTEGER, s INTEGER }) and X.690 section 8.3, as cited in the pinned Der file",
+      "relationship": "Motivation only: the canonical form the codec enforces is the DER form those clauses define."
+    }
+  ],
+  "research_direction": "Exact canonical decode semantics of DER ECDSA signatures in EthLib",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Extension: the pinned Der definitions are upstream; the new step is the quantified 12-conjunct characterization (decode-after-encode modulo 256^32 with zero-refusal iff, valid-range roundtrip, accepted implies canonical encoding with scalar bounds, exact decoder image, injectivity on the valid range, integer content form with sign-pad minimality, integer and accepted-signature size bounds, canonical fixed point, SEQUENCE and INTEGER header bytes). Honest disclosure: the decoder itself re-encodes to check canonicity, so accepted-implies-canonical is partly by construction; the substantive part is that every encoding of valid scalars is accepted and decodes back, which needs the big-endian read of the minimal integer contents to recover the scalar exactly, including the sign-pad case.",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-der-ecdsa-decode-canonical-law.json",
+    "reproduce": "pnp format + pnp check research/submissions/ethlib-der-ecdsa-decode-canonical-law.json at the current protocol pin, then hosted preflight / hosted Lean in the Policy v7 verifier. Locally the artifact source compiles with Lean 4.36.0 --trust=0 -DwarningAsError=true against a stub of the pinned declarations (ByteOrder.toBE/byteLength/ofBE and Der ecdsaInteger/encodeEcdsaSignature/decodeEcdsaScalars copied verbatim from EthLib@102cfcdc), axioms exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: anchored DER ECDSA codec model, canonical decode proofs, formalization, and duplicate check."
+  },
+  "limitations": "Models the scalar codec alone; it does not model curve order checks (each curve checks its own scalar range after this read, as upstream states), signature validity, or the general DER reader in the same module."
+}
