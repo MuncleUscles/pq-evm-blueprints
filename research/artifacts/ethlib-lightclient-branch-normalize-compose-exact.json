@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.LightClient.Upgrade"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus\n\n/-- Normalizing a light-client Merkle branch in two steps, to the depths of\ntwo generalized indices, is exactly normalizing it once to the deeper of the\ntwo: the shallower step is masked, the order of the steps does not matter,\nand a step to a depth the branch already reaches changes nothing. -/\ntheorem normalizeMerkleBranch_compose_max (branch : List EthLib.Base.Bytes32)\n    (g h : Nat) :\n    normalizeMerkleBranch (normalizeMerkleBranch branch g) h =\n      normalizeMerkleBranch branch (max g h) := by\n  have mono : ∀ a b : Nat, a ≤ b → Nat.log2 a ≤ Nat.log2 b := by\n    intro a b hab\n    by_cases ha : a = 0\n    · subst ha; exact Nat.zero_le _\n    · exact (Nat.le_log2 (by omega)).mpr\n        (Nat.le_trans (Nat.log2_self_le (by omega)) hab)\n  have hlog : Nat.log2 (max g h) = max (Nat.log2 g) (Nat.log2 h) := by\n    by_cases hle : g ≤ h\n    · have hle2 := mono g h hle\n      rw [show max g h = h by omega,\n        show max (Nat.log2 g) (Nat.log2 h) = Nat.log2 h by omega]\n    · have hle' : h ≤ g := Nat.le_of_not_le hle\n      have hle2 := mono h g hle'\n      rw [show max g h = g by omega,\n        show max (Nat.log2 g) (Nat.log2 h) = Nat.log2 g by omega]\n  have hadd : ∀ (a b : Nat) (x : EthLib.Base.Bytes32),\n      List.replicate a x ++ List.replicate b x = List.replicate (a + b) x := by\n    intro a b x\n    induction a with\n    | zero => simp\n    | succ a ih => simp [List.replicate_succ, ih, Nat.succ_add]\n  simp only [normalizeMerkleBranch, List.length_append, List.length_replicate, hlog]\n  rw [← List.append_assoc, hadd,\n    show h.log2 - (g.log2 - branch.length + branch.length) +\n        (g.log2 - branch.length) =\n      max g.log2 h.log2 - branch.length by omega]\n\n\nend Contribution",
+  "theorem": "Contribution.normalizeMerkleBranch_compose_max",
+  "dependencies": []
+}
