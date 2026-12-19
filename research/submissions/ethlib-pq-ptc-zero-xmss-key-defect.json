@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ PTC defect: payload-attestation vote on a pre-PQ block state is verified against the zero XMSS key",
+  "claim": "Over pinned EthLib@102cfcdc, Store.onPayloadAttestationMessage reads the post-block state at its own fork, which can be earlier than the vote's fork, and Store.validatePtcMessage branches only on the vote fork: before PQ it demands a pre-PQ state, but at vote fork .pq it verifies the leanXMSS signature against validator.xmssPubkey read from that possibly pre-PQ state, with no symmetric guard. Before PQ Validator.KeysAt gives xmssPubkey = zeroXmssPubkey (the layout omits the field; reachable pre-PQ states have this invariant), so a PQ payload-attestation vote naming a block whose post-state is still pre-PQ is checked against the all-zero key, not the validator's registered leanXMSS key. Contribution.result proves for every preset/config/checks/store/message, at vote fork .pq with stateFork < .pq and KeysAt: (1) validatePtcMessage succeeds iff checks.xmss.verify zeroXmssPubkey (padToMessage signingRoot) xmssSignature = true; (2) with the handler preconditions (known forked block state, committee seat, recordable votes) onPayloadAttestationMessage accepts and records the vote whenever the zero-key check passes, for either isFromBlock value; (3) when the zero-key check fails, validation rejects with invalidPayloadAttestation. Both fork hypotheses are essential: without stateFork < .pq, KeysAt gives the request-form relation instead of the zero key; without the PQ vote, the BLS branch with its state-fork guard applies. The gossip path reads the validator from the head state at the vote fork and does not have this defect.",
+  "novelty": "New versus credited and open records is the missing state-fork guard on the PQ branch of validatePtcMessage and its zero-key consequence at the handler entry point. Duplication check 2026-12-19: no open pq-evm-blueprints PR mentions validatePtcMessage, onPayloadAttestationMessage or zeroXmssPubkey; credited records mentioning the handler (pq-ghost-delayed-pivot, pq-state-transition-fork-choice-gossip-bls-free) concern head movement under accepted wire votes and BLS-freedom from PQ, neither states that a PQ vote on a pre-PQ block state is verified against the zero XMSS key. Credited ethlib-ptc-members-active-across-pq-except-carried-epochs concerns committee membership across PQ, not the signature key read. The upstream characterization validatePtcMessage_eq_ok_iff_of_pq states verification against validator.xmssPubkey for a general stateFork but does not combine it with the pre-PQ KeysAt invariant to expose the zero key, nor lift it to handler acceptance/rejection.",
+  "prior_art": [
+    {
+      "reference": "EIP-8530, leanXMSS signatures from PQ; EIP-7732 payload timeliness committee",
+      "relationship": "Normative source: from PQ a PTC vote is a leanXMSS signature by the committee member, so it must verify under that validator's registered leanXMSS key."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited pq-state-transition-fork-choice-gossip-bls-free",
+      "relationship": "Shows only leanXMSS checks count from PQ; does not state which key the handler reads when the block state is pre-PQ."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited pq-ghost-delayed-pivot",
+      "relationship": "Head movement under accepted onPayloadAttestationMessage wire votes; does not state the zero-key verification defect."
+    }
+  ],
+  "research_direction": "EthLib fork-choice PTC handler at the PQ boundary: missing state-fork guard makes PQ vote verify against zero XMSS key from pre-PQ block state",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "EthLib fork-choice handlers: validatePtcMessage and onPayloadAttestationMessage",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the vote-fork-only branch, the documented pre-PQ state guard, and the handler reading the block state at its own fork; the defect is in these definitions.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy; duplication check 2026-12-19 found no open PR or credited record stating this defect."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Containers/Misc.lean",
+        "title": "EthLib Validator.KeysAt invariant",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Before PQ the leanXMSS key field is zeroXmssPubkey; from PQ the BLS field is the request form of the leanXMSS key.",
+        "priority_evidence": "Same pinned revision; KeysAt else-branch is xmssPubkey = zeroXmssPubkey."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Payload.lean",
+        "title": "EthLib gossip payload-attestation validation",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Gossip reads the validator from the head state at the vote fork, showing the intended key source the handler misses at the boundary.",
+        "priority_evidence": "Same pinned revision; validatePayloadAttestationMessage uses headState at fork."
+      }
+    ],
+    "discovery_basis": "Audited the PQ boundary of the pinned EthLib fork-choice PTC handler: the pre-PQ branch guards the state fork, the PQ branch does not, and KeysAt makes the pre-PQ xmssPubkey field zero. Anti-duplicate search 2026-12-19 across open pq-evm-blueprints PRs and credited research submissions found no equivalent result."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-ptc-zero-xmss-key-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Local: compiled clean with -DwarningAsError=true against EthLib@102cfcdc module EthLib.Consensus.ForkChoice.Handlers; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x40d5957EfB3bC183a9789a4A73002eF98acc3753",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: EthLib PQ-boundary defect audit, duplication check against credited/open records, proof derivation and local compile verification."
+  },
+  "limitations": "Scope is the pinned validatePtcMessage/onPayloadAttestationMessage definitions at vote fork .pq with a pre-PQ block state satisfying KeysAt (the reachable-state invariant) and the handler's own preconditions stated as hypotheses. The bundle does not construct a concrete reachable store through the PQ upgrade, and does not claim a signature verifying under the zero key exists for the deployed leanXMSS scheme; the defect is that acceptance is decided by the zero key at all, so the honest signature under the registered key is rejected whenever it fails under zero, and the gossip and handler paths disagree at the boundary."
+}
