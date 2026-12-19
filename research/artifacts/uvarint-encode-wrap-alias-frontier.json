@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Networking.Proofs.Encoding.Uvarint"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Networking.Encoding\n\n/-- Uvarint encode wrap frontier. The multiformats unsigned varint\nencoder takes a natural number, but writes the protobuf varint of its\nreduction modulo `2 ^ 64`. Decoding that encoding therefore reads back\nexactly the reduced value when it is below the nine-byte bound\n`2 ^ 63`, and refuses it as `tooLarge` otherwise: a value at or above\n`2 ^ 64` silently aliases to the encoding of its residue, with no\nerror at encode time. -/\ntheorem uvarint_decode_encode_wrap (n : Nat) :\n    Uvarint.decode (Uvarint.encode n) =\n      if n % 2 ^ 64 < 2 ^ 63 then .ok (n % 2 ^ 64, [])\n      else .error (.tooLarge (UInt64.ofNat n)) := by\n  have hsplit : Varint.split (Varint.encode (UInt64.ofNat n)) =\n      (Varint.encode (UInt64.ofNat n), []) := by\n    simpa using EthLib.Networking.Proofs.Encoding.Varint.split_encode (UInt64.ofNat n) []\n  have hdec : Varint.decode (Varint.encode (UInt64.ofNat n)) = .ok (UInt64.ofNat n) :=\n    EthLib.Networking.Proofs.Encoding.Varint.decode_encode _\n  have hval : (UInt64.ofNat n).toNat = n % 2 ^ 64 := by\n    rw [UInt64.toNat_ofNat']\n  simp only [Uvarint.decode, Uvarint.encode, hsplit, hdec, Except.mapError, bind, Except.bind,\n    Uvarint.bound, hval]\n  by_cases h : n % 2 ^ 64 < 2 ^ 63\n  · rw [ite_eq_left h, ite_eq_right (by omega)]\n    rfl\n  · rw [ite_eq_right h, ite_eq_left (by omega)]\n    rfl\n\nend Contribution\n",
+  "theorem": "Contribution.uvarint_decode_encode_wrap",
+  "dependencies": []
+}
