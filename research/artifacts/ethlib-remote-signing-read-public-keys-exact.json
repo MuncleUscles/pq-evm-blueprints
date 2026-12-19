@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.RemoteSigningApi.Response"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus.RemoteSigningApi EthLib.Consensus.BeaconApi\n  EthLib.Cryptography.Bls\n\n/-- The remote-signing public-keys reader accepts a JSON document exactly\nwhen the document is an array whose every entry decodes, in order, to the\ncorresponding listed key: no other document shape is accepted, and no entry\nis skipped, reordered, or read as a different key. -/\ntheorem readPublicKeys_eq_ok_iff {document : Lean.Json}\n    {keys : List BLSPubkey} :\n    readPublicKeys document = .ok keys ↔\n      ∃ entries : Array Lean.Json, document = .arr entries ∧\n        keys.length = entries.toList.length ∧\n        ∀ i (hi : i < entries.toList.length) (hk : i < keys.length),\n          ofApiJson BLSPubkey entries.toList[i] = .ok keys[i] := by\n  constructor\n  · intro h\n    cases document with\n    | arr entries =>\n      simp only [readPublicKeys] at h\n      obtain ⟨hlen, heach⟩ := EthLib.Base.mapM_eq_ok_iff.mp h\n      exact ⟨entries, rfl, hlen, fun i hi hk => heach i hi⟩\n    | null => simp [readPublicKeys] at h\n    | bool b => simp [readPublicKeys] at h\n    | num n => simp [readPublicKeys] at h\n    | str s => simp [readPublicKeys] at h\n    | obj o => simp [readPublicKeys] at h\n  · rintro ⟨entries, rfl, hlen, heach⟩\n    simp only [readPublicKeys]\n    exact EthLib.Base.mapM_eq_ok_iff.mpr\n      ⟨hlen, fun i hi => heach i hi (hlen ▸ hi)⟩\n\nend Contribution\n",
+  "theorem": "Contribution.readPublicKeys_eq_ok_iff",
+  "dependencies": []
+}
