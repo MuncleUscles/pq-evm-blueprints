@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ execution defect: readRequests still calls both EIP-8483 registration predeploys and emits types 5 and 6 (EthLib@102cfcdc)",
+  "claim": "EIP-8530 (Removed Features) says plainly: 'Execution requests no longer carry EIP-8483 registrations, since registrations only take effect at the fork.' EthLib's consensus layer implements that removal -- processParentPqRegistrations runs only below PQ, its module doc says 'From PQ the PQ registrations no longer run, as EIP-8530 removes them', and upgradeToPq drops both registration fields -- but the execution layer never got it. SystemContract records only a first fork (since), systemContracts filters on since <= fork, and both registration predeploys have since := .hegota, so there is no way for a contract to leave the schedule. Over pinned EthLib@102cfcdc I check both consequences at readRequests, the function a block runs after its withdrawals. (1) requestContracts .pq is exactly types 1 to 6, registration predeploys included, and .provisional is the same. (2) For every PQ environment and body whose four earlier request contracts hold STOP, no code at the validator predeploy makes readRequests return .error (.systemContractEmpty validator), and no code at the builder predeploy does the same after the validator call: a PQ block is invalid for lacking contracts no PQ rule should call. (3) With returning code at both predeploys, readRequests succeeds and emits exactly [5 ++ v, 6 ++ b] with v 140 bytes and b 104 bytes, EthLib's own validator and builder record sizes. (4) Concrete environments and bodies close the invalid and emitting cases, so the preconditions are not vacuous. The calls also use empty calldata forever, so EthLib never takes EIP-8483's inhibitor path either, the one 'reserved for the future fork that consumes the registered material, which can use it to stop accepting registrations'. This is an active wrong rule, not a missing one: the removal is one sentence, half of EthLib already implements it, and the other half invalidates otherwise fine blocks and puts registration lists into the requests hash that the consensus layer then drops.",
+  "novelty": "I scanned every PR title in pq-evm-blueprints (4,387) and verified-ethereum (3,828), plus both research trees, on 2026-12-20. No title mentions requestContracts, readRequests, systemContractEmpty or checkedSystemCall, and nobody claims the execution side of the removal. The consensus side is well covered, which is why I claim none of it: merged #557 shows the first PQ block discards the last Heze payload's registrations, and closed #3148 classifies the registration stage as returning the state unchanged from PQ. Neither looks at the execution layer. On that side, merged #374 and closed #982 add the two predeploys from Hegota and prove types 1 to 6 from Hegota onward, closed #529 proves fork monotonicity of system contracts as a positive law, and EthLib's own requestContracts_types_of_hegota states types 1 to 6 for .hegota <= fork, PQ included, without flagging it. Monotonicity is exactly the bug: EIP-8530 is the first fork that removes a request type, and a since-only schedule cannot express it. The fix needs an end fork (or a PQ guard) in systemContracts, which no prior statement implies. Upstream pq head 246adf33 still has since := .hegota and the same filter, and no open upstream PR touches it.",
+  "prior_art": [
+    {
+      "reference": "EIP-8530 at 94433ac718cc93de3a0cc1ce674c019ccd4d1d5f, #removed-features and #key-migration",
+      "relationship": "The normative sentence: 'Execution requests no longer carry EIP-8483 registrations, since registrations only take effect at the fork.' Validators that registered adopt their XMSS key at the fork and the rest exit, so a registration read after the fork can have no effect."
+    },
+    {
+      "reference": "EIP-8483 at 03b1c726e1f3c8a2a3ad3a9793e7253c110bb811, #execution-layer, system call and inhibitor",
+      "relationship": "The system call applies 'at the end of processing any execution block where this EIP is active', and empty code makes blocks invalid only 'once this EIP is active'. A call with calldata disables the queue; that path is 'reserved for the future fork that consumes the registered material'. EthLib calls with empty calldata at every later fork, so it neither stops nor disables."
+    },
+    {
+      "reference": "pq-evm-blueprints #557 (merged) and #3148 (closed)",
+      "relationship": "Consensus side, not reclaimed here: #557 proves the first PQ block discards the last Heze payload's registrations so their validators exit, and #3148 classifies processParentPqRegistrations as unchanged from PQ. Together they show what happens to a type 5 or 6 list a PQ block emits -- nothing."
+    },
+    {
+      "reference": "pq-evm-blueprints #374 (merged), #982 and #529 (closed); EthLib requestContracts_types_of_hegota",
+      "relationship": "These add or characterize the predeploys from Hegota and prove ascending types and fork monotonicity. None tests the schedule against EIP-8530's removal, runs readRequests at PQ, or gives the invalid-block and emitted-list witnesses."
+    }
+  ],
+  "research_direction": "EthLib conformance of the PQ fork: execution-layer defect at readRequests, where the EIP-8483 registration calls outlive EIP-8530's removal.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared SystemContracts.lean and Blocks/SystemCall.lean at EthLib@102cfcdc with EIP-8530 at 94433ac7 and EIP-8483 at 03b1c726, then read the consensus side (ParentPayload.lean, UpgradePq.lean) to confirm the removal is implemented there. Complete PR title and research-tree scans of both tracks on 2026-12-20, plus the closest PRs (#557, #3148, #374, #982, #529, #1260) read in full; an earlier inventory had also floated the last-Heze-payload drop, and the scan showed #557 already owns it, so I dropped that half entirely. Upstream EthLib pq head 246adf33 checked the same day: since := .hegota and the since <= fork filter are unchanged, and the four open upstream PRs do not touch system contracts. The proof runs the real system calls through EthLib's own systemCall_of_spec rather than kernel-reducing the EVM, which gets stuck on the empty-code Keccak hash; the concrete bodies pick code hashes apart from that hash instead. Compiled locally with Lean 4.36.0 against the pin, axioms propext, Classical.choice and Quot.sound, no sorry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-execution-registration-predeploys.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-pq-execution-registration-predeploys.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfc4d9326c3bcc69985c438cce3c14656fcf7114a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the mismatch by reading the execution system-contract schedule against EIP-8530's removed-features sentence and the consensus implementation, built the concrete bodies and wrote the Lean proof, with automated tooling assistance."
+  },
+  "limitations": "Two readings deserve a straight answer. First, Fork.lean says EthLib 'holds only some of its [PQ] rules, and a rule it lacks still reads PQ as Heze'. That covers rules EthLib lacks. Here the consensus half of this exact rule exists, with a module doc citing EIP-8530, while the execution half actively rejects blocks and emits lists; calling that a scope boundary would also excuse any cross-layer disagreement in a draft fork. Second, EIP-8530's Execution Requests section says 'the existing system contracts and request formats are unchanged'. Its rationale explains the point -- keeping formats avoids changing the contracts for deposits and legacy requests -- and unchanged code is not an unchanged call schedule, since the removed-features sentence would be false if every PQ block still dequeued registrations. If the intended design really is to keep calling and let the consensus layer ignore the lists, then the empty-code invalidity is still wrong and the EIP needs the sentence fixed; either way EthLib and the EIP disagree. The emitting witness uses small RETURN stubs, not the real 1,297-byte predeploy bytecode, so it proves the schedule, the checked call and the typed emission rather than a queued record's contents; the real contract returns queued records on the same empty-calldata call. The four earlier contracts hold STOP, which isolates the registration calls. I state this at readRequests, not at a whole block transition. PQ is a draft and nothing deployed is affected. Local verification is native Lean against the pin, not the hosted six-checker run."
+}
