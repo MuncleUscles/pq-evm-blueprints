@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Curve25519 has 8l points, its twist 4l'; X25519 outputs zeros exactly on the 14 small-order inputs; public keys collide iff scalars are equal or sum to 8l",
+  "claim": "Theorem X25519SmallOrderIff.x25519_zero_output_iff_small_order over EthLib@102cfcdc (no own definition in the statement). Objects: EthLib's X25519 (RFC 7748 §5: clamp, 255-step ladder over Fin p, inversion z^(p-2)), publicKey (X25519 at u = 9), the u-coordinate codec, and the Mathlib curves of the proofs: curve25519 (v^2 = u^3 + 486662 u^2 + u over ZMod p, p = 2^255 - 19) and its quadratic twist curve25519Twist. Let l = 2^252 + 27742317777372353535851937790883648493 and l' = 2^253 - 55484635554744707071703875581767296995. (1) Nat.card curve25519.Point = 8 l. (2) Nat.card curve25519Twist.Point = 4 l'. (3) l and l' are prime. (4) For every key and 32-byte u: x25519 key u = encodeUCoordinate 0 iff the decoded u is 0, 1, -1, orderEightU1 or orderEightU2 (upstream proves only the direction from right to left); that is, exactly the 14 small-order byte strings, for every key. (5) For all keys: publicKey key = publicKey key' iff the clamped scalars are equal or sum to 8 l. (6) Two keys with different clamped scalars and one public key exist (k1 = 2^254 + 8a, k1 + 8, below). Proof: (a) points inject into Option (F_p x Bool) by (x, parity of y): at most 2p + 1 points. (b) An order-8 point on the curve and an order-4 point on the twist (u = -1; 2Q != 0 as 486662^2 - 4 is a non-residue) give 8 | #E, 4 | #E'. (c) The kernel evaluates EthLib's x25519 at u = 9 for clamped k1 = 2^254 + 8a, k2 = k1 + 8, a = (l - 2^252 - 1)/2, and finds equal nonzero outputs; by the upstream ladder theorem k1 G = +-k2 G, and + would give 8G = 0, so (k1 + k2) G = 8 l G = 0 with 8G != 0 and l | #E. Likewise on the twist at u = 2 with k1 + k2 = 8 l'. (d) 8l | #E <= 2p + 1 < 16 l; 4l' | #E' <= 2p + 1 < 12 l', and #E' = 8 l' is impossible: a Sylow subgroup of order 8 lies in the 8-torsion, which has at most five codes. (e) For (4): x25519 key u encodes u([k]P) for P on the curve or the twist (upstream); u([k]P) = 0 gives [2k]P = 0, and k = 8j with 0 < j < 2^252 < l, l', so the order of P divides 8. (f) For (5): 8G has order l; u(jH) = u(j'H) for H = 8G and j, j' in [2^251, 2^252) gives j = j' or j + j' = l. Primality: a 24-certificate Pratt tree (upstream Pratt.prime_of_lucas).",
+  "novelty": "The pinned SOUNDNESS.md (X25519 section) states: 'No theorem counts the points of the curve or of the twist.' and 'No theorem shows that an all-zero output comes only from an input of small order.' Upstream EthLib proves the ladder theorem on the curve and on the twist (#6082), the torsion points (#6170) and the zero output on small-order inputs (#5999); none gives a group order, and the converse needs one. Upstream counts the points of the cofactor-1 curves secp256k1, P-256 and alt_bn128 by the same elementary route (ShortWeierstrass.card_point_le / card_point_eq: at most 2p + 1 points, a point of order n with 2p + 1 < 3n, no root of the cubic), from a generator whose order is checked by the kernel. That lemma covers short Weierstrass curves with cofactor 1 only. New here: (1) #E(F_p) = 8l and #E'(F_p) = 4l' for the Montgomery curve and its twist (a2 = 486662, cofactors 8 and 4): the upper bound for curves with a1 = a3 = 0 and any a2, a point of order divisible by l obtained from a kernel-evaluated X25519 x-collision rather than from a scalar multiplication in the group, the 2-parts from the upstream torsion points, and a Sylow argument that rules out #E' = 8l'; (2) the exact characterization of the all-zero output of X25519 for every key, which is the contributory-behaviour check of RFC 7748 §6.1 and the zero-secret rejection that EthLib's X25519 docstring leaves to protocols (Noise XX of libp2p, used by Ethereum's consensus networking); (3) the exact collision law of X25519 public keys (equal clamped scalars, or scalars summing to 8l), with explicit colliding keys; upstream has key agreement symmetry (#2227) but no injectivity statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/X25519/Torsion.lean",
+      "relationship": "Upstream x25519_eq_encodeUCoordinate_zero_of_mem (the direction from right to left of part 4, used), eight_smul_eq_zero_iff_uCoord_mem, eight_smul_eq_zero_iff_twistUCoord_mem, four_smul_eq_zero_of_eight_smul_eq_zero_twist, addOrderOf_eq_eight_of_uCoord_mem, exists_twistUCoord_eq_neg_one (used)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/X25519/Twist.lean",
+      "relationship": "x25519_eq_curve_or_twist, exists_uCoord_eq_of_isSquare, exists_twistUCoord_eq_of_not_isSquare (used)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/X25519/Ladder.lean",
+      "relationship": "x25519_encodeUCoordinate(_twist) (the ladder computes u([k]P)), decodeScalar lemmas (used)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md",
+      "relationship": "X25519 section: the two open statements that parts 1-2 and part 4 settle."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6170",
+      "relationship": "Merged upstream: characterize the points of small order. One direction, no count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1515",
+      "relationship": "Closed: X25519 codec frontier (clamp fibre 32, u-coordinate fibres); also #2706 (closed, ladder laws). No group order, no zero-output converse."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/ShortWeierstrass.lean",
+      "relationship": "Upstream card_point_le / card_point_eq: the same counting route for cofactor-1 short Weierstrass curves (secp256k1, P-256, alt_bn128). Not applicable here (Montgomery a2 != 0, cofactors 8 and 4); not used."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc7748",
+      "relationship": "RFC 7748 §4.1 states the orders 8l and 4l' and §6.1 the all-zero check; part 1-2 and 4 are their Lean proofs over EthLib's implementation."
+    }
+  ],
+  "research_direction": "Group orders of the curves under EthLib's cryptography and exact characterizations of degenerate outputs",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read the X25519 section of the pinned EthLib@102cfcdc SOUNDNESS.md and the X25519 proof modules; checked BP PR titles (3,697) and ethereum/EthLib PRs for x25519 and curve25519 for duplicates."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x25519-zero-output-iff-small-order.json",
+    "reproduce": "pnp check research/submissions/x25519-zero-output-iff-small-order.json --lean. Locally: verify_open (pnp.fun 49f86aba, policy ce21d03b, image dac57edd45b1, EthLib@102cfcdc) pass, production_verified, statement_hash e2e6611c70000cc2973b5bfd099b1ccfdc7b8917ee028a9a461d8ac81ad6437b, bundle 3fa1826576d67917fe24b39592774c22d717318fb4cbdaabce6a1adb60ee7034; theorem X25519SmallOrderIff.x25519_zero_output_iff_small_order; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the two open statements of the X25519 section, designed the certificate route without Hasse's theorem, and proved the counts, the converse and the public-key collision law."
+  },
+  "limitations": "(1) The counts are about Mathlib's Weierstrass group of the two curves that EthLib's proofs use; they are linked to the bytes of x25519 only through the upstream ladder theorems. (2) Four kernel evaluations of x25519 (two per curve) and 24 Pratt certificates are checked by decide +kernel (no native code). (3) Part 4 is about the specification's x25519, not about any compiled implementation; constant time is out of scope, as upstream states. (4) No hardness of Diffie-Hellman is stated or assumed; the third open statement of that section stays open."
+}
