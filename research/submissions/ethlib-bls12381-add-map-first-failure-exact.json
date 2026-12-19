@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-2537 BLS12-381 ADD and MAP precompile first-failure exact: length masks gas, both paddings before decode, no subgroup check on ADD",
+  "claim": "For every byte list and gas amount, with no extra hypotheses, BlsAddMapExact.result classifies the four complete EIP-2537 BLS12-381 precompile entry points bls12G1Add (0x0b), bls12G2Add (0x0d), bls12MapFpToG1 (0x10) and bls12MapFp2ToG2 (0x11) in the pinned EthLib exactly, as one equation per entry. A wrong input length (256, 512, 64 and 128 bytes respectively) reports invalidInputLength at every gas, masking the gas check; at the exact length, gas below the exact EIP-2537 price (375, 600, 5500 and 23800) reports outOfGas naming that price, masking every content defect. At or above the price each entry is exactly its staged computation in bind order: for ADD both point paddings are unpadded before either point is decoded, so a bad second padding masks a first point that would fail field-element or on-curve decoding, and decoding uses bytesToG1/bytesToG2 with the subgroup flag false; for MAP_FP2_TO_G2 both field-element paddings are checked before either field element is read. This is the subgroup dichotomy of EIP-2537 made exact at the entry points: ADD accepts on-curve points outside the prime-order subgroup because it decodes with the subgroup flag false, unlike the MSM and pairing entries, which must perform the subgroup check.",
+  "novelty": "Three-gate search on 2026-12-19: bls12G2Add, bls12MapFpToG1 and bls12MapFp2ToG2 have zero matches in the live bricks index (787-794 indexed, query and symbol), zero hits among 835 credited submission slugs, and zero open or merged PR hits; bls12G1Add has only the closed pairing PR #1051 mentioning it. The open PR #2746 covers only the multi-pair entries G1MSM, G2MSM and pairing (0x0c, 0x0e, 0x0f), leaving the four single-input entries classified here uncovered. The closed PR #1462 attempted the same four entries but stopped proof-invalid with an estimated rendered statement of about 65360 bytes, before merit review; this statement is compact (raw statement about 1.3 KB). Zero custom definitions in the statement; the root statement references only pinned EthLib declarations.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2746 (open)",
+      "relationship": "Exact classification of the EIP-2537 G1MSM, G2MSM and pairing entries. It does not classify G1ADD, G2ADD, MAP_FP_TO_G1 or MAP_FP2_TO_G2."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1462 (closed)",
+      "relationship": "Attempted the same four entries but stopped proof-invalid before merit review with an estimated rendered statement of about 65360 bytes; this compact statement avoids that bloat."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1051 (closed)",
+      "relationship": "First-error masking for the pairing entry 0x0f only. It does not classify the ADD or MAP entries."
+    }
+  ],
+  "research_direction": "EthLib execution precompiles: exact first-failure specifications of the pinned EIP-2537 BLS12-381 ADD and MAP entry points",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Evm/Precompiles/Bls12381/G1.lean",
+        "title": "EthLib BLS12-381 G1 precompiles (pinned source)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Supplies bls12G1Add and bls12MapFpToG1 being classified.",
+        "priority_evidence": "Pinned at 102cfcdc in Policy v7 before this proof; three-gate search 2026-12-19 (835 credited slugs, 787-794 bricks, GitHub open+merged PR search) found no open or merged coverage of these entries."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Evm/Precompiles/Bls12381/G2.lean",
+        "title": "EthLib BLS12-381 G2 precompiles (pinned source)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Supplies bls12G2Add and bls12MapFp2ToG2 being classified.",
+        "priority_evidence": "Pinned at 102cfcdc in Policy v7 before this proof."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2537",
+        "title": "EIP-2537: Precompile for BLS12-381 curve operations",
+        "authors": [
+          "EIP-2537 authors"
+        ],
+        "relationship": "Normative source: input lengths, gas schedule (375, 600, 5500, 23800), field-element padding and encoding checks, and the rule that MSM and pairing must perform subgroup checks while ADD does not.",
+        "priority_evidence": "EIP-2537 is the normative specification the pinned EthLib precompile code implements."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9380",
+        "title": "RFC 9380: Hashing to Elliptic Curves",
+        "authors": [
+          "RFC 9380 authors"
+        ],
+        "relationship": "Normative source for the map-to-curve algorithms behind MAP_FP_TO_G1 and MAP_FP2_TO_G2, including the notASquare error case.",
+        "priority_evidence": "RFC 9380 is cited by EIP-2537 for the two map precompiles."
+      }
+    ],
+    "discovery_basis": "Searched credited slugs (835), bricks index (787-794, query+symbol) and GitHub open+merged PR search for bls12G1Add/bls12G2Add/bls12MapFpToG1/bls12MapFp2ToG2 on 2026-12-19; zero bricks and credited hits, zero PRs for G2ADD and both MAP entries, only closed #1051 mentioning G1ADD and closed proof-invalid #1462 for the same four entries, distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bls12381-add-map-first-failure-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-bls12381-add-map-first-failure-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB9ad71895bd22E280C43d15171D4E4A336a45e2b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target by three-gate competition search, stated and proved the exact classification in Lean 4.36.0 against the pinned EthLib imports, verified locally with lean --trust=0 (exit 0, axioms propext/Classical.choice/Quot.sound only)."
+  },
+  "limitations": "Exact specification of the four single-input EIP-2537 ADD and MAP entry points only: it does not classify the MSM or pairing entries, prove the map-to-curve algorithms land in the subgroup, or prove group laws. No milestone statement is claimed."
+}
