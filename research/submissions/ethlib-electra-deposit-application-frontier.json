@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "kind": "lemma",
+  "problem": "pq-evm-blueprints",
+  "title": "Exact EthLib deposit-application frontier: Electra queueing trichotomy, immediate top-up law, overflow and Heze no-op",
+  "claim": "Over the pinned EthLib (ethereum/EthLib@102cfcdc, Lean 4.36.0), deposit application is classified exactly, with the root theorem stated over pinned EthLib declarations only (applyDepositElectra, applyPendingDeposit, addPendingDeposit, addValidatorToRegistry, increaseBalance, getBalance, depositSignatureAccepted, depositExtras, checkDepositExtras, depositRegistryKey). (1) Electra known key: a deposit whose registry key already occurs is queued verbatim, applyDepositElectra equals liftAccessor (addPendingDeposit state electra deposit), with no signature consulted and no balance credited. (2) Electra new key: an invalid deposit signature leaves the state unchanged; a valid one creates the validator and queues the amount, and every successful outcome appends balance 0, records the deposit registry key at the first new registry position, and pushes the deposit onto the pending queue. (3) Pre-Electra known key: application is exactly the checked top-up at the first matching position; on success the balance there increases by the amount, and the outcome is the arithmetic overflow error exactly when the old balance plus the amount reaches 2^64. (4) Pre-Electra new key: from Heze a BLS-credential deposit to a new key is a no-op (EIP-8365), as is any new-key deposit whose signature is not accepted; an accepted deposit runs the extras check and then registers the validator with the deposit extras; from PQ every deposit signature is accepted without a check. Machine checked locally with Lean 4.36.0, exit code 0 under --trust=0, no sorry/native_decide/bv_decide, axioms only propext, Classical.choice and Quot.sound; canonical pp.all rendering of the root statement measured locally at 22,471 bytes. Platform six-checker verification remains the admission gate.",
+  "novelty": "EthLib states no application-time deposit frontier: its deposit lemmas concern epoch processing of the pending queue and registry bookkeeping, and no credited result classifies applyDepositElectra or applyPendingDeposit themselves. The new content is the joint exact classification across the Electra boundary: Electra queues a known key's amount without touching balances and creates a zero-balance validator for a valid new key before queueing, while pre-Electra application credits the first matching validator immediately with overflow exactly at 2^64, and Heze turns a BLS-credential new-key deposit into a no-op. Neighbours classify other stages: credited #474/#1249/#1316/#3406 pending-deposit epoch processing, #564 the PQ registration increment, #781 processDeposit index consumption, open #2351 the Electra epoch transition, #1257 a churn wait, closed #3258 top-up refusal alone. Credited #4003 classifies EIP-6110 depositRequests intake (logs parse iff every log valid, 192 bytes each, first error wins) and stops at producing requests, not applying a deposit to the beacon state. Open #4262 classifies only the addPendingDeposit capacity boundary (success iff fork at/past Glamsterdam or queue below PENDING_DEPOSITS_LIMIT, failure exactly listFull), with no registry-key trichotomy, creation census, top-up overflow law or Heze no-op; that boundary is not classified here. Open #4116 (effective-balance saturation), credited #3854/#3955 (signature gate/domain) and #1270 (builder requests) classify amounts, signatures and the builder registry. None states the application trichotomy, zero-balance creation census, or queueing-vs-immediate-credit dichotomy proved here. Three-gate dedup rechecked 2026-12-19 23:03 CST: the three core names have no evidence-title or code hits.",
+  "limitations": "The theorem classifies deposit application itself (applyDepositElectra and applyPendingDeposit) for an arbitrary state, deposit data and fork, with the pending-deposit slot at the genesis slot as applyDepositElectra constructs it. The Electra creation census assumes the state's balances and validators arrays have equal length, the standing invariant of every reachable beacon state, which the EthLib state type does not enforce. It does not re-derive signature validity, Merkle deposit-proof verification, epoch processing of the pending queue, churn limits, or validator activation; the Heze no-op is stated through the first withdrawal-credential byte, exactly as EthLib tests it.",
+  "research_direction": "Exact application-time frontier of EthLib deposits across the Electra boundary: queueing, creation, top-up and no-op outcomes",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "Pinned EthLib definitions characterized here: applyDepositElectra, applyPendingDeposit, depositSignatureAccepted, depositExtras, checkDepositExtras, addValidatorToRegistry and getValidatorFromDeposit."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Mutators.lean",
+      "relationship": "Pinned EthLib addPendingDeposit, increaseBalance, getBalance and appendWithinLimit definitions whose exact effects the top-up law and queueing census use."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/474",
+      "relationship": "Credited classification of when a pending deposit fails from PQ, with epoch pending processing. It classifies epoch-time failure of queued deposits, not the application-time trichotomy or the Electra queueing value proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2351",
+      "relationship": "Open exact classification of the Electra pending-deposits epoch transition (processPendingDeposits). It classifies epoch processing of the queue, not deposit application."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3258",
+      "relationship": "Closed top-up-refused classification. It treated refusal of a top-up alone and was not credited; this submission proves the full application frontier on both sides of Electra, including creation census and the Heze no-op."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/781",
+      "relationship": "Credited processDeposit index consumption at the Merkle/index layer. It does not classify the state transition that credits or queues the deposit amount."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4003",
+      "relationship": "Credited EIP-6110 depositRequests intake: EL deposit logs parse successfully iff every log is valid, 192 bytes each, first error wins. It classifies producing deposit requests from logs, not applying a deposit to the beacon state; the Electra queueing value, zero-balance creation census, pre-Electra top-up overflow law and Heze no-op proved here are downstream of intake and not stated there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4262",
+      "relationship": "Open capacity frontier of addPendingDeposit alone: success iff the fork is at or past Glamsterdam or the pending queue is below PENDING_DEPOSITS_LIMIT, failure exactly listFull. It classifies the queue-append capacity boundary, not deposit application: no registry-key trichotomy across applyDepositElectra and applyPendingDeposit, no validator-creation census, no top-up overflow law and no Heze no-op; conversely the capacity boundary is not classified here."
+    }
+  ],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-electra-deposit-application-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-electra-deposit-application-frontier.json --lean for the pinned isolated six-checker verification; selected theorem DepositApplyFrontier.result. Locally verified with Lean 4.36.0 (lake env lean --trust=0, exit code 0) against EthLib@102cfcdc module EthLib.Consensus.Transition.Operations; #print axioms gives only propext, Classical.choice, Quot.sound; root-statement pp.all measured 22,471 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6Ec81A108BB9244F7e972d354502E70BD7d25EA2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The contributor directed the research objective (maximize credited ethpq results) and authorized autonomous target selection and execution. Muse (Meta AI) performed the frontier survey, target selection, Lean proof development and local verification. The proof is original; upstream EthLib definitions and lemmas are credited in provenance."
+  },
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Selected after a three-gate deduplication check (credited slugs and evidence ledger, bricks index, open and merged PR titles and theorem names, rechecked 2026-12-19) found EthLib deposit content concentrated on epoch processing of the pending queue, with no exact classification of applyDepositElectra or applyPendingDeposit. The frontier was derived by unfolding both application functions on the registry-key lookup, lifting the append laws for the registry, balances and pending queue, and reading the top-up through the checked balance addition; the root theorem is stated over baseline declarations only, with the Heze credential test written through the first credential byte of the pending queue form.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Transition/Operations.lean",
+        "title": "EthLib deposit operations (applyDepositElectra, applyPendingDeposit, depositSignatureAccepted, depositExtras)",
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "relationship": "Pinned application functions whose exact outcomes, creation census and no-op cases are proved here.",
+        "priority_evidence": "Wave 2 pinned EthLib commit 102cfcdc predates this proof; inspected 2026-12-19."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Mutators.lean",
+        "title": "EthLib state mutators (addPendingDeposit, increaseBalance, getBalance, appendWithinLimit)",
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "relationship": "Pinned queue-append and balance-update definitions behind the queueing census and the top-up overflow law.",
+        "priority_evidence": "Wave 2 pinned EthLib commit 102cfcdc predates this proof; inspected 2026-12-19."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7251",
+        "title": "EIP-7251 Increase the MAX_EFFECTIVE_BALANCE (Electra deposit queueing)",
+        "authors": [
+          "EIP-7251 authors"
+        ],
+        "relationship": "Normative source for Electra deposit queueing and zero-balance validator creation classified here.",
+        "priority_evidence": "EIP-7251 published before this proof; inspected 2026-12-19."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8365",
+        "title": "EIP-8365 Heze deposit processing (BLS-credential new-key no-op)",
+        "authors": [
+          "EIP-8365 authors"
+        ],
+        "relationship": "Normative source for the Heze no-op outcome for BLS-credential deposits to new keys.",
+        "priority_evidence": "EIP-8365 published before this proof; inspected 2026-12-19."
+      }
+    ]
+  }
+}
