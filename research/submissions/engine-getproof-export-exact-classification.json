@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib eth_getProof export verifier entry (eth_trie_verify_account_proof)",
+  "claim": "For EthLib at the pinned revision, EngineGetProofExportExact.result classifies the C-ABI eth_trie_verify_account_proof entry (verifyAccountProofExport / verifyAccountProofOf, EthLib/Engine/Exports/GetProof.lean) exactly: the top-level verifier API checking an eth_getProof answer against a state root, not a helper. Gates run in order. First the root must be exactly 32 bytes; any other size is error code 0 with message 'bad root size: <size>, expected 32', before the answer is read. Then the answer's JSON (PyValue.toJson) is read by accountProofOfJson as the seven-field AccountProof object (address, accountProof, balance, codeHash, nonce, storageHash, storageProof); a non-dict answer reads as 'answer: not an object', and any read failure keeps its reason unchanged at code 0. Then the whole-answer verifier runs under Keccak-256 against the 32 root bytes; its failure keeps the AccountProofError code (account 501, accountEncoding 502, accountMismatch 503, slot 504, slotEncoding 505, slotMismatch 506, absentSlotProof 507, hence never 0) with message 'answer does not hold: ' followed by the one-line error repr, while unread arguments have code 0 and their reason as message. Success and error are characterized by exact iff statements over these three stages: an absent account returns none, a present account returns some of the slot outcomes mapped in order, set to true and absent to false, a length-preserving injective map. At the Python boundary the arguments must be a tuple: a non-tuple, a tuple with fewer or more than two items, or a non-bytes root are code-0 errors with the stated messages; for the two-item (bytes, answer) tuple an inner error passes through unchanged, none crosses as PyValue.none, and some booleans cross as a PyValue list of true/false values. No claim is made about the internal first-failure order of the whole-answer verifier or the trie proof check itself.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query verifyAccountProofExport verifyAccountProofOf accountProofOfJson exactBytes pyExport AccountProofError toResult UnreadArgument) across the six track research artifacts and submissions and local proofs found verifyAccountProofExport 0 hits, verifyAccountProofOf 0 and accountProofOfJson 0, disclosed here with the adjacent hits: AccountProofError 2 (local account-proof-verifier-entry-exact-classification, classifying verifyAccount/verifySlot/verifySlots, and the credited gap-accountproof-first-failure, the whole-answer eth_getProof first-failure diagnostic), pyExport 11 and toResult 15 (other C-ABI export classifications such as engine-getblobs-export, for disjoint entries), exactBytes 1 (era1-history) and UnreadArgument 1 (el-state-transition-export). Local trie-proof-verifier-entry covers verifyProof/getProof. None of these classifies this export layer: the 32-byte root gate before JSON reading, the code-0 read-failure pass-through, the 501-507 verifier error codes with the 'answer does not hold' context, the absent/present slot-boolean mapping, or the Python tuple boundary of eth_trie_verify_account_proof, so no credited conclusion is repeated.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Engine/Exports/GetProof.lean",
+      "relationship": "Defines verifyAccountProofExport and verifyAccountProofOf at the pinned revision (accountProofOfJson from Execution/Rpc/Proof.lean, AccountProof.verify and AccountProofError.code from Execution/State/AccountProof.lean, pyExport/toResult/UnreadArgument from Base/Exports); the present result is their exact export-layer classification."
+    }
+  ],
+  "research_direction": "EthLib EL top-level verifier API: eth_getProof answer checked against a state root at the C-ABI export - root size, JSON read, error codes, absent/present sl...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Engine/Exports/GetProof.lean",
+        "title": "EthLib eth_getProof export verifier definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines verifyAccountProofExport (eth_trie_verify_account_proof) and verifyAccountProofOf at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/engine-getproof-export-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/engine-getproof-export-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact export-layer classification of EthLib verifyAccountProofExport/verifyAccountProofOf: 32-byte root gate first at code 0 before the answer is read, JSON read failure reason pass-through at code 0 with the seven AccountProof keys and non-object reading, Keccak whole-answer verifier failure keeping AccountProofError codes 501-507 (never 0) under the 'answer does not hold' context, exact success/error iff characterizations over the three stages, absent-to-none and present slot outcomes mapped set-to-true/absent-to-false length-preservingly and injectively, and the Python tuple boundary (non-tuple, arity and non-bytes root code-0 errors; inner error unchanged; none and boolean list crossings).",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned export layer only: the JSON field readers inside accountProofOfJson are taken at their gate position (only the seven keys, the non-object reading and the code-0 reason pass-through are classified), and AccountProof.verify is taken at its gate position, so neither the whole-answer first-failure order nor trie-proof soundness/completeness is reproved. It does not prove that a passing answer is the canonical eth_getProof response of any node."
+}
