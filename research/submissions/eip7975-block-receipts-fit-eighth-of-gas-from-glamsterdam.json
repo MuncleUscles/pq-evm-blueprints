@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Glamsterdam, the wire receipts of every valid block without frame transactions pass EIP-7975's checks, totalling at most gas used / 8 (EthLib@102cfcdc)",
+  "claim": "RcptBound.receipts_of_stateTransitionWith, over ethereum/EthLib at the commit the track pins (102cfcdc), with no definition of its own in the statement. For every block that passes stateTransitionWith (default verifiers) at a fork from Glamsterdam on, before Hegota or with no frame transaction, the eth/69 wire forms of its receipts (WireReceipt.ofConsensus, Execution/Network/Receipts.lean L60-103) each encode, and their sizes satisfy:\n(1) 8 times their sum is at most the gas used in the block header;\n(2) checkPartialReceipts (L226-239, EIP-7975) passes against the gas limits of the transactions and the block gas limit: no more receipts than transactions, each receipt at most its transaction's gas limit over 8, the total at most the block gas limit over 8;\n(3) from eth/70, a node that holds the first of these receipts keeps every part that a server holding the block's list answers by the rule (receiveReceiptsPart_held_of_servesReceipts, Proofs/Network/Receipts.lean L883, with its premise discharged).\n\nThe wire forms are WireReceipt.ofConsensus of the body's receipts, and upstream's map_toConsensus_of_stateTransitionWith shows that the filterMap drops none, so the bound covers every receipt. SOUNDNESS.md (L4643) states that no theorem derives that premise from the transition of the block. The total is the hard part: from Glamsterdam the block counts as execution gas max(gas limit - gas left - state gas, floor) (transactionBlockGas, Execution/Transactions/Settlement.lean L297), and the proof shows that this count pays 8 gas per byte of every receipt, so a node never drops an honest part of a valid block's receipts. SOUNDNESS.md notes that before London the total can fail for a valid block, since refunds lower the gas the block counts.",
+  "novelty": "New:\n1. The block total of EIP-7975 for valid blocks, a law tying stateTransitionWith, processTransaction under the meter of EIP-8037, the receipt encoding and checkPartialReceipts. No credited record or upstream theorem bounds the log bytes of a block by the gas it counts.\n2. A transaction-level law: from Glamsterdam, 8 times the log bytes plus 12000 is at most the execution gas the transaction adds to its block plus 1464.\n3. receiveReceiptsPart_held_of_servesReceipts for the receipts of every such valid block, with no premise on their sizes left.\n\nReused: upstream's log potential (LogPrice.processMessage_logs) and processMessageCall_stateGasUsed_nonneg, used unchanged; upstream private lemmas copied (the Spends meter relation, first-frame logs, freshSlots_buyGas). The wire-receipt size bound is ported from upstream master after the pin (commit d39bfac5), which proves the per-receipt bound only. #571 (misaka-eth) proved the per-receipt bound for frame receipts at the earlier pin.",
+  "limitations": "Frame transactions of EIP-8141 are excluded from Hegota: a block holding one is not covered, and its receipts would need EthLib's frame loop bounded by the gas it counts (EthLib also gives a frame transaction gas limit 0 in Transaction.gas, the list this record passes to the check). The block runs with the chain's own proof verifiers (stateTransitionWith's default). Only the eth/69 and later wire form is covered, not the eth/68 typed receipts. Part (3) covers parts that continue a held prefix with one list per answer, as the upstream theorem does.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Network/Receipts.lean#L226",
+      "relationship": "checkPartialReceipts (L226-239) and WireReceipt (L60-103): the checks and wire forms this record is about, used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Network/Receipts.lean#L883",
+      "relationship": "receiveReceiptsPart_held_of_servesReceipts assumes that the block's complete list passes checkPartialReceipts; part (3) discharges that premise for valid blocks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Transactions/Settlement.lean#L297",
+      "relationship": "transactionBlockGas: the execution gas the block counts from Glamsterdam, the quantity that pays for the receipt bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Call/LogsPaid.lean#L426",
+      "relationship": "LogPrice.processMessage_logs (with LogPrice.eight, Proofs/Evm/Call/LogWeight.lean L167) and processTransaction_weightOf (Proofs/Transactions/LogsPaid.lean L162): the log potential, used unchanged; upstream bounds the log bytes by the gas limit only."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Transactions/StateGasUsed.lean#L252",
+      "relationship": "processMessageCall_stateGasUsed_nonneg and the Spends relation of Proofs/Transactions/StateGas.lean: the meter facts used (the latter copied, being private)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/commit/d39bfac57513ba643c3141b50062c4c977b2cefe",
+      "relationship": "Upstream after the pin, on master: the per-receipt bound and a checkPartialReceipts theorem that keeps the block total as a premise. Its wire-receipt size lemmas are ported here; the total is new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/571",
+      "relationship": "Credited (misaka-eth): each EIP-8141 frame receipt is at most its transaction's gas limit over 8, at EthLib 7e6e4b91; its block total covers a block holding that transaction alone. This record covers blocks of regular transactions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/711",
+      "relationship": "Credited (using-system): admission of the last part of multipart receipts on eth/70; #703 binds execution receipts to wire receipts. Neither bounds sizes."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "IV-H (EthLib#5604): execution-layer networking from Glamsterdam, receipt sizes of valid blocks against the gas EIP-8037 counts",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "ethereum/EthLib, pq branch at 102cfcdc",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the block transition, the meter of EIP-8037, the receipts and checkPartialReceipts, and proves the log potential and the state gas bound used here.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the statements of this bundle are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/commit/d39bfac57513ba643c3141b50062c4c977b2cefe",
+        "title": "proof(network): bound each wire receipt of a valid block (#6183)",
+        "authors": [
+          "Caspar Schwarz-Schilling"
+        ],
+        "relationship": "The wire-receipt size lemmas, ported.",
+        "priority_evidence": "Upstream commit after the pin; its per-receipt result is credited to it, not claimed."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/571",
+        "title": "Credited: frame receipts within EIP-7975's per-receipt bound",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "The per-receipt bound for frame receipts.",
+        "priority_evidence": "Merged on the research branch before this work."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md names the premise as underived. Reading the meter of EIP-8037 showed that its gas held already excludes state gas, so upstream's log potential bounds the log bytes by the execution gas the block counts."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7975-block-receipts-fit-eighth-of-gas-from-glamsterdam.json",
+    "reproduce": "Run pnp check research/submissions/eip7975-block-receipts-fit-eighth-of-gas-from-glamsterdam.json --lean (Policy v7, EthLib@102cfcdc). The axioms of RcptBound.receipts_of_stateTransitionWith are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement, the transaction- and block-level gas laws and their proofs, and the submission, written with Claude Opus 5.5. The log potential, the state gas bound and the block lemmas are upstream's (EthLib contributors); the wire-receipt size lemmas are ported from upstream commit d39bfac5.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
