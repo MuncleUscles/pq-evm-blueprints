@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A replayed full-exit withdrawal request is an exact no-op at every fork from Electra",
+  "claim": "Over ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96, FullExitWithdrawalRequestReplayFrontier.result proves exact replay protection for full-exit withdrawal requests at the top-level consensus request transition. For every preset, fork from Electra, config with positive MIN_VALIDATOR_WITHDRAWABILITY_DELAY, beacon state, successor state and withdrawal request of amount zero, if processWithdrawalRequest succeeds on the state and leaves the successor, then replaying the same request on the successor succeeds and returns the successor unchanged. This covers both requests the first run ignores and an accepted full exit that starts the validator exiting.",
+  "novelty": "Upstream EthLib classifies a single withdrawal request: it does nothing, exits an accepted validator, or runs a partial withdrawal. Neither that classification nor the credited single-step normal form says what a second run on the successor does. The new step replays every guard on the successor. An ignored request leaves the state unchanged, so its replay is the same run. An accepted full exit assigns the validator an exit epoch in the exit churn, and that epoch is below FAR_FUTURE_EPOCH because adding the positive withdrawability delay to it succeeded in checked arithmetic, so canRequestWithdrawal refuses the replay and the request is ignored, even though the pending-partial-withdrawal limit guard, the registry lookup and the credential check all pass again exactly as before. Hence a full exit is never initiated twice by replaying the same EIP-7002 request, and the exit churn is untouched by a replay. Partial requests are excluded: a nonzero amount may withdraw again, so the amount-zero hypothesis is sharp.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Consensus/Transition/Requests.lean (processWithdrawalRequest, canRequestWithdrawal), EthLib/Consensus/Proofs/Transition/Requests.lean (WithdrawalAccepted, canRequestWithdrawal_eq_ok_true_iff), EthLib/Consensus/Proofs/Mutators.lean (initiateValidatorExit_ok)",
+      "relationship": "Pinned upstream definitions and theorems proved about: a withdrawal request is ignored unless the validator is located, its execution credentials name the source address and canRequestWithdrawal passes, an accepted amount-zero request with no pending balance starts the exit through initiateValidatorExit, and starting an exit assigns the churn exit epoch with the withdrawability delay added in checked arithmetic."
+    },
+    {
+      "reference": "EIP-7002 withdrawal requests (amount zero requests a full exit)",
+      "relationship": "Normative source of the full-exit amount, the source-address credential check and the exit-epoch freshness condition whose failure stops a replay."
+    }
+  ],
+  "research_direction": "IV-G EthLib consensus layer: full-exit withdrawal request replay protection at processWithdrawalRequest",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "EthLib withdrawal request transition and acceptance lemmas",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about: processWithdrawalRequest ignores a request that fails a condition, starts a full exit for an accepted amount-zero request with no pending partial withdrawal, and otherwise runs a partial withdrawal.",
+        "priority_evidence": "Pinned commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the claim and prior art; duplicate search over credited and open pq-evm-blueprints records for processWithdrawalRequest and withdrawal request replay found a single-step normal form and other request types' replay results, but no replay of a successful full-exit withdrawal request on its own successor."
+      }
+    ],
+    "discovery_basis": "Duplicate search over credited and open pq-evm-blueprints records for processWithdrawalRequest, withdrawal request replay and full exit request found a credited single-step normal form and replay results for other request types, but no replay of a successful amount-zero full-exit withdrawal request on its own successor. The successor replay was then analysed by re-running every guard: an ignored request leaves the state unchanged, while an accepted full exit assigns a churn exit epoch below FAR_FUTURE_EPOCH because adding the positive withdrawability delay succeeded in checked arithmetic, so canRequestWithdrawal refuses the replay."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/full-exit-withdrawal-request-replay-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/full-exit-withdrawal-request-replay-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof that a full-exit withdrawal request replayed on its own successor is an exact no-op, over pinned EthLib."
+  },
+  "limitations": "This is about replaying the same amount-zero withdrawal request immediately on the successor state its own run leaves, with the same config, and it assumes a positive MIN_VALIDATOR_WITHDRAWABILITY_DELAY, as on mainnet. It does not cover partial requests with a nonzero amount, which may withdraw again on replay, a different request, replay after intervening transitions that change the registry or the epoch, or a zero-delay config in which a churn epoch of FAR_FUTURE_EPOCH could pass the freshness check again. It says nothing about commits after the pinned revision."
+}
