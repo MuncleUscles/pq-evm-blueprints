@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Block parameter writer/reader exact frontier: numbers in [2^252, 2^256) read back as hashes",
+  "claim": "Over pinned EthLib Execution.Rpc blockParamJson and blockNumberOrTagOrHash (the execution JSON-RPC block parameter, EIP-1898): for every parameter p, the reader reads back the writer's JSON exactly when p is not a block number in the window [2^252, 2^256); tags and EIP-1898 hash objects always read back, and a number reads back iff it is below 2^252 or at least 2^256. Inside the window the writer's bare quantity string has exactly 64 hex digits, so the hash-first reader returns a hash h with requireCanonical false whose dataJson text is that same quantity string; concretely the number 2^252 does not read back as a number. The writer therefore needs the EIP-1898 blockNumber object form in this window to name a number unambiguously.",
+  "novelty": "Upstream EthLib proves a number reads back below 2^252 and that a bare 64-digit string reads as a hash, but no card or theorem gives the exact writer/reader frontier over all block parameters. This completes it: the failure window is exactly [2^252, 2^256), every number in it reads back as a hash with the identical text, and numbers at or above 2^256 read back again.",
+  "prior_art": [
+    {
+      "reference": "EIP-1898: Add defaultBlock parameter to all JSON-RPC methods, specification.",
+      "relationship": "Normative source of the blockHash/blockNumber object forms that disambiguate a hash from a number; the EIP states no writer/reader frontier for the bare quantity string."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdc Execution.Rpc.BlockParam blockParamJson and blockNumberOrTagOrHash, with Execution.Proofs.Rpc.BlockParam.",
+      "relationship": "The pinned writer and hash-first reader classified here; upstream proves read-back below 2^252 and for tags and hash objects, without the exact failure window or the hash witness inside it."
+    }
+  ],
+  "research_direction": "Execution JSON-RPC API soundness over pinned EthLib definitions, with EIP-1898 block parameters.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1898",
+        "title": "EIP-1898: Add defaultBlock parameter to all JSON-RPC methods",
+        "relationship": "Normative source of the object forms holding a block hash or a block number, which the bare quantity string of a 64-digit number fails to distinguish from a hash.",
+        "priority_evidence": "EIP-1898 specification defines the blockHash and blockNumber objects for naming a block in JSON-RPC methods.",
+        "authors": [
+          "Dan Finlay"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched 818 credited submission slugs and 778 artifact slugs on the research branch (blockparam 0 matches, 1898 0), the local bricks index (0 matches), and open PR titles (blockNumberOrTagOrHash 0 matches; block parameter only unrelated method cards): no card classifies the block parameter writer/reader frontier."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-blockparam-number-hash-window-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, imports [EthLib.Execution.Proofs.Rpc.BlockParam]: timeout 180 lake env lean --trust=0 on the bundle source exits 0; #print axioms Contribution.result gives exactly [propext, Classical.choice, Quot.sound]; no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after slug, bricks and PR-title collision searches; stated and proved the exact read-back frontier, the hash witness in the failure window and the concrete 2^252 counterexample over pinned EthLib; verified locally with lean --trust=0 and axiom audit."
+  },
+  "limitations": "Classifies the writer/reader pair for block parameters only: it does not prove how a node resolves a parameter to a block, canonicality checks, or other JSON-RPC methods. Block numbers in the failure window are far beyond any real chain height; the defect is in the unbounded Nat writer, which should use the EIP-1898 object form there."
+}
