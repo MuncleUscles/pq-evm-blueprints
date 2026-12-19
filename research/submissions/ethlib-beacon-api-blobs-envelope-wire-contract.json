@@ -1,0 +1,74 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "pi",
+      "model": "gpt-6.3-astra"
+    },
+    "contributions": "Developed the Lean proofs of indexed and first-match retrieval, SSZ encoder loop and size threshold, source and codec result partitions and two distinct JSON readback criteria.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE"
+  },
+  "claim": "BeaconBlockRetrieval.blocks_blobs_envelopes_iff gives exact success and error contracts for nine typed operations and characterizes five supporting definitions, with requestedBlobs and blockBlobs characterized on count-matched inputs. The result covers arbitrary presets and forks in EthLib.Consensus.BeaconApi.Blocks. Background: SOUNDNESS.md:10120-10126,10143-10145,10149-10155 (blob selection, signed and cached envelopes; only payloadEnvelopeOf_before_gloas on 10145, and the cache rules at 10151 and 10153); JSON version and readback at 9919,9927-9936. After count matching, blobsSsz succeeds exactly below 32768 retained blobs, returning their concatenated bytes of length 131072 times the count. At or above the cutoff it gives the encoding 500. The selected count cannot exceed the preset limit, ruling out the separate over-count branch. blockCommitments is empty before Deneb, reads the body until Gloas and reads the bid thereafter. blobHashes pairs blobs with commitment hashes by index. With matching counts, blobsOf returns all blobs without a filter, or the first occurrence of each distinct requested hash present, in block order. blobsResponse returns the corresponding flag-free hex array. A count mismatch gives the same specific 500 on all three paths. For payloadEnvelopeOf the result is the supplied signed value exactly from Gloas with a same-fork store entry and two successful equal message roots. The result is envelopeNotFound (404) before Gloas, on a missing or wrong-fork entry, or on unequal computed roots. From Gloas, if the same-fork entry exists but either root computation fails, the result is the root-specific 500. cachedEnvelopeOf returns the unsigned cached value exactly from Gloas with the requested slot and block root, otherwise the same 404. payloadEnvelopeResponse, payloadEnvelopeSsz, cachedEnvelopeResponse and cachedEnvelopeSsz propagate these precise errors and add only the corresponding codec failure on a hit. For nonzero logs-bloom width, decoding the JSON data recovers exactly each entry hit. Reading the whole emitted JSON with readVersioned recovers it iff additionally the fork is Glamsterdam and the requested version is Gloas. Later forks including PQ emit no version.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-beacon-api-blobs-envelope-wire-contract.json",
+    "kind": "formal",
+    "reproduce": "Run pnp check research/submissions/ethlib-beacon-api-blobs-envelope-wire-contract.json --lean under the pinned Policy v7 verifier."
+  },
+  "kind": "lemma",
+  "limitations": "A characterization of the typed EthLib functions, not a defect claim or proof of transport behavior. It does not check signatures, blob validity or a node's cache policy. Envelope encoding outcomes are stated using the pinned codecs; only the JSON readback clauses require nonzero logs-bloom width. The offset threshold is parametric and does not assert that deployed presets can supply 32768 blobs. No claim about changing the upstream coverage registry.",
+  "novelty": "#2168 characterizes the typed blobsSsz endpoint up to apiSszOr500, and #3179 covers the corresponding export. Here the commitment bound and selection sublist rule out the conditional over-count 500, and the proof computes the exact response bytes, byte length and strict success cutoff. Induction over encodeElementsOnto gives the retained blobs' concatenation, so the independent SSZ offset check rejects exactly when the retained count reaches or exceeds 32768 (32768 times 131072 bytes is 2^32). This yields the full success and error partition without assuming the encoder succeeds. Selection, the count gate and the JSON array overlap #4109 and #2928. For envelopes, the proof connects the store and cache conditions of #2222 to decoding the actual responses, rather than classifying a separately supplied document as in #2130 and #2390. With nonzero logs-bloom width, a PQ hit yields readable data but no version under which readVersioned can recover it. The selection, envelope cases and generic decoder rules are not claimed as new in isolation.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Consensus/Proofs/BeaconApi/Blocks.lean",
+      "relationship": "Uses the pinned sublist, requested hash order, first-occurrence and raw envelope results. Those results do not compute SSZ concatenation and the offset cutoff or classify versioned readback for these endpoints."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdc EthLib/Consensus/Proofs/BeaconApi/Encoding.lean:44,52,155,316,375 and EthLib/Consensus/Proofs/Containers/Bid.lean:33,38",
+      "relationship": "Provides generic JSON totality, inversion and lawful envelope instances used to relate raw and versioned decoding to the actual store and cache conditions."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdc EthLib/Serialization/Proofs/Ssz/Typed/Collections.lean:126,154",
+      "relationship": "encodeElementsOnto_eq and encodeFixedElements_eq relate typed encoding to generic serialization. Here the loop is evaluated for blobs to derive the concrete concatenation, byte length and strict cutoff at the endpoint."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdc EthLib/Consensus/Proofs/ConsensusVersion.lean:51",
+      "relationship": "Fork.consensusVersion?_isSome_iff bounds version availability to Phase 0 through Glamsterdam. Combining the envelope fork gate with the exact version mapping gives the Glamsterdam/Gloas readback condition for both sources."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4109",
+      "relationship": "Overlaps on first occurrence, selection bounds and the raw count gate. Here selection is also related to the preset limit and the SSZ byte bound."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2168 (closed), #2928 and #3179 (closed)",
+      "relationship": "#2168 covers all seven blob-side definitions here. Its typed blobsSsz result (artifact lines 227-242) describes the over-count branch conditionally and stops at apiSszOr500. #2928 covers the blobsResponse hex array and mismatch error in the JSON export. #3179 covers the blobsSsz export through apiSszOr500. Here the over-count branch is proved unreachable, and the encoder yields the retained blobs' concatenation of length 131072 times their count exactly when that count is below 32768."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2130 (open) and #2390 (closed)",
+      "relationship": "#2130 covers generic envelope and versioned-read errors; #2390 classifies readVersioned success and fault ordering. Here the document must be emitted by the signed or cached endpoint, tying successful decoding to the original lookup, fork and requested version."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2222 (closed), #2802, #3206 and #3248",
+      "relationship": "Related envelope classifications and export work. The distinction here is the bidirectional decoder contract for the typed endpoints, including absence of a readable version after Gloas, alongside the full raw and codec error partition."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the pinned endpoint definitions, proof modules, SOUNDNESS.md, coverage list and codec implementation. Compared the scope with related research PR descriptions. Proofs developed directly over the pinned library, without importing other submissions.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum"
+        ],
+        "priority_evidence": "EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96, SOUNDNESS.md Beacon API block answers.",
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/BeaconApi/Blocks.lean#L215-L421",
+        "relationship": "Pinned CC0-1.0 definitions and associated proof modules, including the underlying typed SSZ collections and JSON codec. No protocol definitions are replaced.",
+        "title": "EthLib Beacon API blobs and envelope answers"
+      }
+    ]
+  },
+  "research_direction": "IV-G: SOUNDNESS.md Beacon API block retrieval contracts across fork changes, SSZ size checks and JSON version selection.",
+  "schema_version": 3,
+  "title": "Beacon API block retrieval: exact blob bytes and 2^15 cutoff, signed and cached envelope results and versioned readback"
+}
