@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib PeerDAS validatePartialDataColumnSidecar empty-bitmap early-accept bypass of column bounds, bitmap length, and replay checks",
+  "claim": "Over pinned Wave 2 ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 (EthLib.Consensus.Gossip.Sidecar), theorem EthLibPeerdasSidecarDefects.result (0 self-defs, baselineOnlyStatement: true, 8,509 B canonical statement < 20,000 B, 25,770 B bundle <= 32,768 B, ethlibLint: true, axioms [Classical.choice, Quot.sound, propext]) proves that validatePartialDataColumnSidecar (Sidecar.lean:409-435) has an early-return defect when a Fulu partial data column sidecar carries one valid header (headers.size = 1) and an all-false cell bitmap (cellsPresentBitmap.bits.count true = 0): line 433 returns .ok (.accept, headers) before invoking partialCellsOutcome (Sidecar.lean:383-404), thereby bypassing all three cell-stage checks simultaneously. Specifically, the witness exhibits a concrete Fulu Store, header, group ID, proposer validator, and PartialDataColumnSidecar whose columnIndex = Preset.minimal.NUMBER_OF_COLUMNS (128 >= 128, out of column range) and whose cellsPresentBitmap has 4 false bits while header.kzgCommitments has 1 commitment (4 != 1, violating bitmap-length equality), yet universally for every SignatureChecks accepting the proposer's header signature and every KZG TrustedSetup, validatePartialDataColumnSidecar returns .ok (.accept, headers1) on the first delivery and .ok (.accept, headers2) again on an immediate replay with headers1 (no replay/duplicate rejection).",
+  "novelty": "Audited merged records and open PRs on MuncleUscles/pq-evm-blueprints and upstream ethereum/EthLib (including open/closed PRs and issues) through Wave 2 pin 102cfcdc on 2026-12-18. No open or merged PR on pq-evm-blueprints or ethereum/EthLib covers the validatePartialDataColumnSidecar empty-bitmap early-accept bypass of columnIndex bounds, bitmap-vs-commitments length matching, and replay deduplication in EthLib/Consensus/Gossip/Sidecar.lean.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Sidecar.lean",
+      "relationship": "Defines partialCountsOutcome (lines 331-339), partialHeaderOutcome (lines 344-378), partialCellsOutcome (lines 383-404, where columnIndex < NUMBER_OF_COLUMNS and cellsPresentBitmap.bits.size == commitments.data.size are checked), and validatePartialDataColumnSidecar (lines 409-435, whose early return at line 433 skips partialCellsOutcome whenever cellsPresentBitmap.bits.count true == 0)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/DataAvailability/Column.lean",
+      "relationship": "Defines PartialDataColumnSidecar, PartialDataColumnHeader, PartialDataColumnGroupID, and verifyPartialDataColumnHeaderInclusionProof used by validatePartialDataColumnSidecar."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7594",
+      "relationship": "PeerDAS data availability sampling specification defining NUMBER_OF_COLUMNS bounds and KZG commitment-to-cell correspondence violated by accepting out-of-range columnIndex and mismatched bitmap size."
+    }
+  ],
+  "research_direction": "EthLib PeerDAS consensus gossip validation audit (partial data column sidecar control flow).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Sidecar.lean",
+        "title": "EthLib Consensus.Gossip.Sidecar at pinned Wave 2 commit 102cfcdc",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines validatePartialDataColumnSidecar (lines 409-435) and partialCellsOutcome (lines 383-404) whose early-return bypass is proved here.",
+        "priority_evidence": "Pinned Wave 2 EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      }
+    ],
+    "discovery_basis": "Control-flow and invariant audit of EthLib/Consensus/Gossip/Sidecar.lean at Wave 2 pin EthLib@102cfcdc."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-peerdas-partial-sidecar-gossip-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-peerdas-partial-sidecar-gossip-defects.json --lean on Wave 2 Policy v7 (EthLib@102cfcdc). Locally verified with Lean 4.36.0 --trust=0 -DwarningAsError=true (5.78s, 0 self-defs, baselineOnlyStatement: true, ethlibLint: true, 8,509 B canonical statement, 25,770 B bundle, bundle_hash 409b9f9b402e117169929ba94801b9b18aca4d98ed6e7e2961c9833325c9b3a5, statement_hash 7c89e4b6248dd0a43b9e1225e96120190845057f94054365ee798a3a2c06ff4b, axioms [Classical.choice, Quot.sound, propext]), IntakeProbe (34 EthLib target decls, 0/1 parts fallen), and all 6 independent kernel checkers (leanchecker 25.70s, leanchecker-paranoid 31.21s, lean4lean 39.77s, nanoda_bin 10.39s, con-leche --jobs=2 30.53s, con-ron --jobs=2 32.00s; total 290.64s)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified and formally proved the validatePartialDataColumnSidecar empty-bitmap early-accept defect in EthLib.Consensus.Gossip.Sidecar at pinned Wave 2 EthLib@102cfcdc, showing simultaneous bypass of columnIndex < NUMBER_OF_COLUMNS, cellsPresentBitmap length equality, and replay deduplication."
+  },
+  "limitations": "Proves the early-accept bypass on Preset.minimal and Config.mainnet at Fork.fusaka universally over all SignatureChecks accepting the proposer header signature and all KZG TrustedSetup values at pinned Wave 2 EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96. Does not alter upstream EthLib code."
+}
