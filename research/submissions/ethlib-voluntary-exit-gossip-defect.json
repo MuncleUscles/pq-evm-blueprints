@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Cross-function mismatch: voluntary-exit gossip IGNORE vs transition REJECT for an already-initiated exit (EthLib@102cfcdc)",
+  "claim": "A single-existential Lean theorem with zero self-definitions in the statement, checked against the pinned EthLib@102cfcdc: for a never-seen voluntary exit whose validator has exitEpoch != FAR_FUTURE_EPOCH but is still active at the current epoch, EthLib.Consensus.Gossip.Operations.validateVoluntaryExit returns .ok (.ignore \"validator has already initiated exit\") while EthLib.Consensus.Transition.Operations.processVoluntaryExit returns .error (.exitAlreadyInitiated index). The two top-level entry points disagree on the same signed exit under valid caller preconditions. The witness (seen, signed, time) is built locally in the proof body; store and state are quantified with their computation preconditions.",
+  "novelty": "Open upstream issue ethereum/EthLib#6305 identifies this gossip-vs-spec mismatch and supplies the spec clause: gossip validation should REJECT when any process_voluntary_exit condition fails, but EthLib demotes the already-initiated condition to IGNORE, so a spec-invalid exit is not penalized. Prior PR #2192 attempted the same root defect but failed Lean checking (variable shadowing / argument order, unsolved goal). This record uses a distinct single-existential formulation with a locally built witness and named hypotheses, adapted to the rotated EthLib@102cfcdc API. No credited or open pq-evm-blueprints record characterizes validateVoluntaryExit on this path.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib#6305: Consensus.Gossip.Operations validateVoluntaryExit ignores an already-initiated exit the spec rejects",
+      "relationship": "Open upstream bug that supplies the concrete witness shape and the spec clause; this record proves the mismatch in pinned EthLib."
+    },
+    {
+      "reference": "EthLib.Consensus.Gossip.Operations.validateVoluntaryExit (pinned EthLib@102cfcdc)",
+      "relationship": "The gossip entry point under test."
+    },
+    {
+      "reference": "EthLib.Consensus.Transition.Operations.processVoluntaryExit (pinned EthLib@102cfcdc)",
+      "relationship": "The block-transition entry point that rejects the same exit."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2192: EthLib validateVoluntaryExit already-initiated defect (closed after proof/bundle check failure)",
+      "relationship": "Same root defect, but that submission failed Lean checking because argument order/variable shadowing left an unsolved goal (`¬sorry () = FAR_FUTURE_EPOCH`) and treated state witnesses as propositions. This record uses a single existential theorem with a locally built concrete witness and named hypotheses, avoiding that failure."
+    }
+  ],
+  "research_direction": "IV-H EthLib exemplar-driven bug hunting: generalize a concrete gossip-versus-transition mismatch into a checked counterexample over pinned EthLib.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/6305",
+        "title": "EthLib#6305",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Open upstream bug identifying the mismatch and the witness conditions.",
+        "priority_evidence": "Exact pinned code path and spec clause."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "Pinned EthLib@102cfcdc",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Source of validateVoluntaryExit and processVoluntaryExit.",
+        "priority_evidence": "Exact commit pinned by the current Policy v7 objective."
+      }
+    ],
+    "discovery_basis": "Read the December 18 EthPQ changelog and refreshed policy/protocol pins. Adapted the earlier EthLib@7e6e4b91 claim to the rotated EthLib@102cfcdc top-level signatures; the bundle passes static envelope validation and native Lean 4.36 compilation on the pinned source."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-voluntary-exit-gossip-defect.json",
+    "reproduce": "Hosted six-checker verification via a signed claim on the exact PR revision. Preflight on the tracked source: `lake build EthLib.Consensus.Proofs.Gossip.Operations` then `lean` on the assembled bundle (EXIT 0, 2026-12-19); static `pnp check` returns syntax-pass with no substantive warnings."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xDC66E46c68fa005D6fa1d75637453dBedF048471",
+    "contributions": "Identified the open EthLib#6305 gossip-versus-transition mismatch against the current pinned source, wrote a zero-self-definition single-existential Lean theorem with a local witness, and confirmed it compiles under native Lean 4.36.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "workbuddy",
+      "model": "claude-opus-6"
+    }
+  },
+  "limitations": "The theorem quantifies store and state behind their input-computation preconditions; it is a general cross-function law rather than a single concrete evaluated input. Hosted six-checker verification has not run locally because the pinned Policy v7 verification image is not available locally; the worker runs it authoritatively on submission. No live-network impact is claimed; the divergence affects peer scoring for an already-invalid exit. If the jury treats the IGNORE as documented intended behavior, this submission may be rejected."
+}
