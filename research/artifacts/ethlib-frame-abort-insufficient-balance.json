@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Proofs.Transactions.FrameCodes",
+    "EthLib.Execution.Proofs.Transactions.FrameNoAccount",
+    "EthLib.Execution.Proofs.Transactions.FrameOverflow",
+    "EthLib.Execution.Proofs.Transactions.StateAborts"
+  ],
+  "source": "-- EIP-8141 frame transactions: on a code-complete block whose nonces fit,\n-- with the nonce manager ready and supply room, the only abort a checked\n-- frame transaction can produce is an insufficient balance. Missing code,\n-- a missing account and a balance overflow are all ruled out, and every\n-- abort is a state error, of which insufficient balance is the last kind.\n\nnamespace FrameAbortIsolation\n\nopen EthLib.Base EthLib.Execution EthLib.Execution.Evm\nopen EthLib.Execution.FrameTransactions EthLib.Execution.State\nopen EthLib.Execution.Transactions\n\ntheorem frame_transaction_abort_only_insufficient_balance {fork : Fork}\n    (hfork : .glamsterdam ≤ fork)\n    {blockEnv : BlockEnvironment fork} {chainId : UInt64} {used : BlockGas}\n    {block : BlockState} {tx : FrameTransaction} {included : FrameIncluded fork}\n    {precompiles : Address → Option Address} {e : EvmError}\n    (available : HasCodes (TransactionState.ofBlock block))\n    (hfit : block.NoncesFit) (hwords : blockEnv.WordsFit)\n    (ready : tx.nonceKeys = [] ∨ HasNonceOrCode (TransactionState.ofBlock block) NONCE_MANAGER)\n    (room : SupplyRoom fork included.state.supply)\n    (hcheck : checkFrameInclusion chainId blockEnv used (.ofBlock block) tx = .ok included)\n    (h : processFrameTransaction fork blockEnv included.validation (included.env tx)\n      included.fees (baseFeeOf blockEnv) (blobGasPriceOf blockEnv) included.state\n      precompiles = .error (.aborted e)) :\n    ∃ address, e = .state (.insufficientBalance address) := by\n  obtain ⟨error, rfl⟩ :=\n    processFrameTransaction_eq_error hfit hwords hcheck h\n  cases error with\n  | noAccount address =>\n    exact absurd h (processFrameTransaction_ne_noAccount\n      (Nat.le_trans (by decide) hfork) ready hcheck address)\n  | missingCode codeHash =>\n    exact absurd h (processFrameTransaction_ne_missingCode available hcheck codeHash)\n  | insufficientBalance address => exact ⟨address, rfl⟩\n  | balanceOverflow address =>\n    exact absurd h (processFrameTransaction_ne_balanceOverflow hfork room address)\n\nend FrameAbortIsolation\n",
+  "theorem": "FrameAbortIsolation.frame_transaction_abort_only_insufficient_balance",
+  "dependencies": []
+}
