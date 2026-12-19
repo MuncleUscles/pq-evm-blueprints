@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Which messages does a gossipsub RPC deliver and return across all its IWANTs?",
+  "claim": "WantReplies.receiveRpc_replies computes the delivered list, entire message cache, ordered answers and per-peer answer counts of EthLib receiveRpc from the initial state and RPC. Apply the graylist and explicit peer rules. For publications on joined topics, the initial seen cache and, for positive lifetime, every earlier joined-topic occurrence of the same ID decide whether validation can deliver it. Insert delivered messages in order. When the sender qualifies for gossip, decode the IDs and remove repeats within each IWANT, then concatenate in order. At each position return the cached message to the sender exactly when present and the old count plus the number of earlier occurrences of that ID is below the retransmission limit. For each cached ID the sender count increases by the smaller of its remaining allowance and its occurrence count. Other IDs and all other peers retain their counts. The result needs no initial invariants or assumptions on validators, IDs, scores, limits or number of requests.",
+  "novelty": "The closest single-IWANT membership result assumes one request. The upstream quota theorem gives an existential list of answered IDs. The new formula determines the actual sequence from inputs alone, including answers to publications in the same RPC. A prefix argument characterizes the seen cache across validation outcomes and relates deliveries to cache writes. A second prefix argument replaces the evolving answer counters with occurrence ranks, proving the exact list and the saturated increments simultaneously. The proof carries both through the score gates, subscription changes, GRAFT, PRUNE, IHAVE and IDONTWANT.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Router.lean#L1598-L1614",
+      "relationship": "receiveRpc_answer_mem covers membership for an RPC containing a single IWANT. This theorem handles any number and computes order, multiplicity and cache contents."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Router.lean#L2170-L2199",
+      "relationship": "receiveRpc_answered proves a bound and accounts for answer counts with an existential list. Here the initial state and input determine each count and reply."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2661",
+      "relationship": "Closest Blueprints entry. It gives the processing stages and the one-ID answerId rule. This proof eliminates the router folds to obtain the response sequence across all requests."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2726",
+      "relationship": "Covers the export layer around the router. This theorem starts with a typed RPC and computes the output of its internal passes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1802",
+      "relationship": "Describes the two caches and individual operations. This result tracks which messages reach the cache during the RPC and how they affect replies."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6791",
+      "relationship": "Studies scoring and IWANT promise erasure after disconnection. It does not determine answers to incoming IWANTs."
+    }
+  ],
+  "research_direction": "IV-H • EthLib SOUNDNESS.md, the gossipsub router on a received RPC. Extend the answer and spam-limit properties to an exact sequence and count law.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md#L3978-L4069",
+        "title": "Gossipsub delivery and IWANT rules",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Describes the intended message processing order, the two score gates and existing single-request result.",
+        "priority_evidence": "Included at EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96, the pinned Blueprints baseline."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Gossip/Router.lean#L220-L554",
+        "title": "Publication, cache insertion, quotas and public RPC processing",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines receiveMessage, answerId, receiveIWant and receiveRpc, including the distinction between recording an ID and delivering a message.",
+        "priority_evidence": "Included at EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96, the pinned Blueprints baseline."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Router.lean#L20-L100",
+        "title": "Router fold and count lemmas",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Reuses foldl_inv, countOf_setCount_self and countOf_setCount_ne, as well as the graylist and other-peer theorems in the same file.",
+        "priority_evidence": "Included at EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96, the pinned Blueprints baseline."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Proofs/Gossip/Cache.lean#L304-L317",
+        "title": "Seen-cache insertion semantics",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Uses contains_insert_eq for an exact description of every prefix, including the zero lifetime case.",
+        "priority_evidence": "Included at EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96, the pinned Blueprints baseline."
+      }
+    ],
+    "discovery_basis": "Reviewed the pinned router and cache definitions and proofs, SOUNDNESS.md, the research tree, open Blueprints and EthLib work, and the live brick index for receiveRpc and receiveIWant. Compared the entry point and answer facts above. I found no equivalent input-only ordered reply formula."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-iwant-replies.json",
+    "reproduce": "Run pnp check research/submissions/gossip-iwant-replies.json --lean using the pinned Blueprints v7 verifier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "Developed the two prefix proofs, count arithmetic, cache and delivery invariants, and full receiveRpc theorem using Codex. Uses the credited upstream lemmas directly. No proof source was copied from another submission."
+  },
+  "limitations": "The result concerns one typed EthLib RPC. The client provides the peer standing, validation and message-ID functions. The theorem does not identify a defect, prescribe those choices, decode an entire wire RPC, model network delivery or claim that deployed clients have identical behavior."
+}
