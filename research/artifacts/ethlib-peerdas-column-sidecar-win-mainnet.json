@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.DataAvailability.DataColumnRandomOracle"
+  ],
+  "source": "namespace PeerDasColumnSidecarWinMainnet\n\nopen EthLib.Consensus EthLib.Base EthLib.Serialization.Ssz.RandomOracle\nopen OracleComp OracleSpec ENNReal\nopen EthLib.Cryptography.Merkle.RandomOracle (experimentWith)\nopen EthLib.Serialization.Ssz (depthFor depthFor_pow)\n\ntheorem sidecar_win_probability_le_mainnet {fork : Fork}\n    (beforeGloas : fork < .glamsterdam)\n    (adversary : OracleComp (unifSpec + HashOracle)\n      (DataColumnSidecar Preset.mainnet fork × DataColumnSidecar Preset.mainnet fork))\n    {q : Nat} (hq : IsQueryBoundP adversary (fun t => t.isRight = true) q) :\n    Pr{let z ← (simulateQ HashOracle.romImpl\n      (experimentWith (extractColumnHeaders queryHash Preset.mainnet fork)\n        (Prod.map (·.partialHeader beforeGloas) (·.partialHeader beforeGloas) <$>\n          adversary))).run ∅}[ColumnWins z.1] ≤\n      (q + 16392 : Nat) * (((q + 16392 : Nat) : ℝ≥0∞) / 2 ^ 256) := by\n  have count : 2 * (Preset.mainnet.MAX_BLOB_COMMITMENTS_PER_BLOCK.toNat +\n      2 ^ depthFor Preset.mainnet.MAX_BLOB_COMMITMENTS_PER_BLOCK.toNat) +\n      2 * Preset.mainnet.KZG_COMMITMENTS_INCLUSION_PROOF_DEPTH.toNat = 16392 := by\n    rw [show Preset.mainnet.MAX_BLOB_COMMITMENTS_PER_BLOCK.toNat = 2 ^ 12 from rfl,\n      depthFor_pow]\n    rfl\n  have bound := prEvent_columnWins_le_of_sidecars Preset.mainnet beforeGloas adversary hq\n  rwa [Nat.add_assoc, count] at bound\n\nend PeerDasColumnSidecarWinMainnet\n",
+  "theorem": "PeerDasColumnSidecarWinMainnet.sidecar_win_probability_le_mainnet",
+  "dependencies": []
+}
