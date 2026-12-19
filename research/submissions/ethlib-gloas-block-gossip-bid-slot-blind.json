@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Gloas block gossip is bid-slot blind while transition must reject: exact invariance (formal)",
+  "claim": "Bug-hunt cross-entry characterization over pinned EthLib@102cfcdc validateGloasBeaconBlock, validateBeaconBlock, checkExecutionPayloadBid and processExecutionPayloadBid: for any preset, glamsterdam-or-later fork, config, checks, seen cache, store, payload statuses and two signed blocks with the same slot, proposer and parent root whose bids agree on parent block hash, parent block root and blob-commitment count, and whose proposer signature check answers the same for both blocks, (1) validateGloasBeaconBlock gives exactly the same outcome for both blocks - gossip reads only those three bid fields, not bid slot, value, fee recipient, gas limit, RANDAO mix, builder, execution payment or block hash; (2) the top-level validateBeaconBlock also gives the same outcome; (3) if the first block is accepted then the second is accepted too, even when its bid is for a slot other than the block slot, yet at a state of the block slot that bid, once builder checks pass and commitments fit the blob schedule, makes checkExecutionPayloadBid fail with exactly bidWrongSlot; (4) under the same conditions processExecutionPayloadBid fails with exactly the same error. BuilderApi bid validation, bid gossip and transition all check the bid slot; block gossip alone does not, so it can accept and forward a block transition must reject.",
+  "novelty": "Fresh three-gate refresh before submission (credited slugs/artifacts, bricks, open, merged and closed-unmerged PRs by function name and statement, plus ethereum/EthLib open PRs and issues): validateGloasBeaconBlock, bidWrongSlot, checkExecutionPayloadBid and the slug have zero hits. Open #3732 is a different bid field (executionPayment not recorded) with a different transition consequence; open #3664/#3665 are head-versus-parent proposer checks; closed #2062 is a gate-order tree without cross-block invariance or bidWrongSlot. The signature hypothesis is stated explicitly: it holds when the proposer signs both blocks, and no concrete signature witness is claimed. What is new is the exact three-field read set of block gossip coupled to the transition's mandatory bidWrongSlot rejection.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3732",
+      "relationship": "Open: executionPayment gossip/transition split. Different bid field and consequence (payment not recorded); it does not state bid-slot invariance or bidWrongSlot."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3664",
+      "relationship": "Open: sidecar/block gossip head-versus-parent proposer defect. Different root cause and read set; no bid-slot invariance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2062",
+      "relationship": "Closed unmerged: Gloas block gate-order classification on an older pin. A gate tree, not cross-block invariance coupled to transition bidWrongSlot."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2938",
+      "relationship": "Open: processExecutionPayloadBid transition-stage classification. It does not state that block gossip is blind to the bid slot or forwards must-reject blocks."
+    }
+  ],
+  "research_direction": "EthLib bug-hunt: Gloas block gossip bid-slot blindness versus transition bidWrongSlot rejection",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Gossip/Block.lean",
+        "title": "EthLib Consensus Gossip Block at pinned blueprints revision",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Defines validateGloasBeaconBlock and validateBeaconBlock, the pinned gossip entries anchoring the root; upstream does not state the bid-slot invariance.",
+        "priority_evidence": "Pinned EthLib 102cfcdc per pq-evm-blueprints Policy v7 libraries; module closure compiled locally."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Transition/Payload.lean",
+        "title": "EthLib Consensus Transition Payload at pinned blueprints revision",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Defines checkExecutionPayloadBid and processExecutionPayloadBid with the bidWrongSlot error used in the cross-entry consequence.",
+        "priority_evidence": "Same pinned EthLib revision; compiled in the same closure."
+      }
+    ],
+    "discovery_basis": "The 2026-12-17 blueprints spotlight prioritizes EthLib exemplar bug-hunting. Comparing which entries check the bid slot - BuilderApi validation, bid gossip and transition do, block gossip does not - gives an exact three-field read-set invariance for gossip coupled to a mandatory transition rejection, and three-gate dedup including EthLib open PRs and issues is zero."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gloas-block-gossip-bid-slot-blind.json",
+    "reproduce": "Lean 4.36.0; pinned EthLib@102cfcdc EthLib.Consensus.Gossip.Block plus EthLib.Consensus.Transition.Payload closure on LEAN_PATH, lean --threads=1 --trust=0 on bundle imports plus source exits 0; axioms propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source has no import lines and no custom definitions; root header about 3.7k B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6041FE09842361cA35dA0031820BD257DFBDe7C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof prepared by a Muse agent for sritybissas903-art: refreshed credited, bricks, open, merged, closed and EthLib upstream collision checks, identified the bid-slot check asymmetry across gossip and transition entries, proved the exact gossip invariance with mandatory bidWrongSlot rejection, and verified against pinned EthLib@102cfcdc."
+  },
+  "limitations": "The proposer signature check is a hypothesis that both blocks answer the same, as when the proposer signs both; no concrete signature witness is constructed. Whether gossip omitting the bid-slot check is by design is a specification question this result does not settle; it proves the exact read set and the cross-entry consequence. No claim about builder signature, timing or balance checks beyond the stated builder-check and blob-schedule conditions."
+}
