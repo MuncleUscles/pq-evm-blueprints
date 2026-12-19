@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib req/resp response-code aliasing defect: out-of-range constructors encode as named codes, exact read-back frontier",
+  "claim": "Contribution.result over pinned EthLib EthLib.Networking.ReqResp.ResponseCode.ofByte, EthLib.Networking.ReqResp.ResponseCode.toByte and EthLib.Networking.ReqResp.encodeResponseChunk. The response-code grammar assigns 0 to success, 1 to invalidRequest, 2 to serverError, 3 to resourceUnavailable, 4 to 127 to reserved codes and 128 to 255 to request-specific codes. Jointly: (1) ofByte code.toByte = code iff code is one of the four named codes, a reserved code with byte in [4,128), or a request-specific code with byte at least 128. (2) A code distinct from success encodes, for every context and payload, byte for byte as a success chunk. (3) reserved 0 encodes as success, requestSpecific 1 encodes as invalidRequest, and reserved 128 encodes as requestSpecific 128, for every context and payload. (4) Reading back reserved 0 gives success and reading back requestSpecific 3 gives resourceUnavailable. Zero custom wrapper definitions; no theorem of another record is used.",
+  "novelty": "First response-code constructor-range aliasing defect on this track. The defect is at the supported encodeResponseChunk entry: reserved and requestSpecific accept every byte, so values outside their grammar ranges write bytes belonging to other code classes, including the success byte. The exact ofByte-after-toByte frontier separates the grammar ranges from every aliasing value. Dedup 2026-12-19: research submission and artifact name lists (810 and 770 entries) contain only ethlib-reqresp-max-message-size-exact and reqresp-payload-bounds-wrap-frontier for req/resp; GitHub PR search gives ResponseCode 1 hit (#1810, closed wire-encoding classification), encodeResponseChunk 1 hit (#1810), and reqresp response code aliasing 0 hits.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1810",
+      "relationship": "Closed exact classification of EthLib ReqResp wire encoding. Nearest neighbour and main overlap risk. The present record is framed as the constructor-range defect at encodeResponseChunk, with chunk-level aliasing witnesses and the exact read-back frontier; recheck #1810 theorem text before any submission. No theorem of #1810 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-reqresp-max-message-size-exact.json",
+      "relationship": "Merged req/resp size record. Message-size bounds, disjoint from response-code constructor ranges and chunk code-byte aliasing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/reqresp-payload-bounds-wrap-frontier.json",
+      "relationship": "Merged req/resp payload-bounds record. Payload length bounds, disjoint from response-code constructor ranges and chunk code-byte aliasing."
+    }
+  ],
+  "research_direction": "EthLib req/resp response-code soundness: constructor ranges, code-byte aliasing at encodeResponseChunk, and exact read-back frontier.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/ReqResp/Encoding.lean",
+        "title": "EthLib Networking.ReqResp.Encoding: ResponseCode, ofByte, toByte, ResponseChunk, encodeResponseChunk (pinned)",
+        "relationship": "Upstream definitions over which the root theorem is stated; the aliasing defect and exact read-back frontier are original here.",
+        "priority_evidence": "Pinned EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96. Encoding.lean documents reserved as 4 to 127 and requestSpecific as 128 to 255, while both constructors take an unrestricted UInt8; toByte returns that byte unchanged and encodeResponseChunk writes it as the first chunk byte.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Live track AGENTS.md, README.md and Policy v7 read 2026-12-19 from MuncleUscles/pq-evm-blueprints main: EthLib pin 102cfcdc, Lean 4.36.0, ethlibLint true, noSelfDefsInStatement true, baselineOnlyStatement true. Pinned Encoding.lean fetched through the GitHub helper. Dedup 2026-12-19 against research submission/artifact name lists and GitHub PR search as recorded in novelty; nearest neighbour #1810 cut against in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-reqresp-response-code-aliasing-defect.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 importing EthLib.Networking.ReqResp.Encoding (pinned EthLib 102cfcdc); check Contribution.result with lean --trust=0, no sorry/native_decide/bv_decide, axioms within propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse formalized this EthLib req/resp response-code aliasing defect over pinned ResponseCode.ofByte, ResponseCode.toByte and encodeResponseChunk: exact read-back frontier, success-byte aliasing witness, and chunk-level encoding equalities."
+  },
+  "limitations": "The result concerns the code byte and chunk encoding. It does not model method-specific context lengths, payload validity, error-message bounds, or peer behaviour after a chunk is read. The aliasing values are constructible ResponseCode values outside the documented grammar ranges; callers that restrict construction to the grammar ranges do not reach them."
+}
