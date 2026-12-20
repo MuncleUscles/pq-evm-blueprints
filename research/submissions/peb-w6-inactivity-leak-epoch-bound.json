@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Stalled inactivity leaks: exact preset deadlines and strict target quorum at every concrete epoch boundary",
+  "claim": "Contribution.result extends ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, SOUNDNESS.md:5909-5940. For mainnet and minimal, at every fixed fork from Altair, let R be the requested Gwei target rounded down to a multiple of 10^9 and F = R + 10^9. The imported leakEpochs bound from starting balance B is exactly isqrt(K * max(0, B + 250000001 - F) / F) + 2 with integer division, K = 100663296 at Altair and 33554432 from Bellatrix. Checked ETH examples: 32 to 16 in at most 9504 epochs at Altair or 5488 at Bellatrix, 32 to 8 in 9312 at Bellatrix, and 2048 to 16 in 63320 at Pectra. On an initially leaking, invariant state, take n successful epoch-ending advanceSlot steps separated by QuietStep closures for each monitored absentee. A final registry within its limit and a final finalized epoch no greater than the initial one suffice: every prefix t has advanced exactly t epochs, retained the initial finalized epoch and stayed in the leak. Each monitored validator is present with effective balance at most R and hence at most its own arbitrary target at every prefix at or beyond its individual deadline, under the stated starting band, no-credit, eligibility and missed-target conditions. For a successful current-epoch getUnslashedParticipatingIndices target read, only active nonparticipants must be monitored and past their deadlines. If twice the sum of their rounded caps is strictly below the participants' stake, or below the protected starting credits of a subset of those participants, then three times participating effective stake strictly exceeds twice active effective stake. Whenever getTotalActiveBalance succeeds the corresponding getTotalBalance also succeeds and satisfies the strict inequality with the protocol floors. A successful epoch-ending advanceSlot from this prefix sets the current justified epoch to the prefix epoch.",
+  "novelty": "The pinned development already builds traces: SOUNDNESS.md:5926-5938 describes effectiveBalance_le_of_leakRun and twoThirds_of_leakRun. The former needs leakage and nonadvance at every step; the latter permits a stop disjunct, arbitrary voter lists and a common aligned threshold. Here only the endpoints are compared. Induction through intervening blocks and interior slots proves exact epoch progress, preserves Invariant and the checkpoint, and transports the registry bound backwards. This removes the stop alternative and supplies alignment at each eligibility test, so arbitrary Gwei targets can be rounded without strengthening the missed-vote hypothesis. Deadlines use each actual initial balance, not a global maximum. Instead of charging a list length times a single threshold, the proof sums heterogeneous caps on the active set minus the actual current target set, so exits and newly participating validators cost nothing. The strict margin can come from a protected subset's initial stake, not necessarily from every voter, and implies both the raw and checked inequalities and justification across the slot cache. This is not a homogeneous trace model or a claim that the original sequence-to-run construction was missing.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5909-L5940",
+      "relationship": "Lines 5911-5918 distinguish the sequence bounds from persistence. Lines 5926-5940 describe the concrete one-validator run and the non-strict stake disjunction, including the compounding switch conditions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakBound.lean#L118-L125",
+      "relationship": "Defines leakEpochs using the square root and a rounding correction. The proof derives the common exact closed form for both presets and checks four deadlines by bounding the radicands between consecutive squares."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakEpoch.lean#L43-L100",
+      "relationship": "The slot persistence disjunction and isInInactivityLeak_of_slot_le are composed through all intermediate stretches after ruling out advances by checkpoint monotonicity."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakRun.lean#L35-L268",
+      "relationship": "Reuses effectiveBalance_le_of_leakRun for each prefix and each absentee. The distinct statement twoThirds_of_leakRun at lines 430-527 gives a non-strict disjunction with a common starting bound and threshold."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakStake.lean#L35-L112",
+      "relationship": "The active-stake estimate and twoThirds_of_effectiveBalance_le charge the whole absent list and allow inactive voters. The new argument uses the actual participant set and sums individual caps on its active complement."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5974-L5981",
+      "relationship": "Documents effectiveBalance_ge_of_voterRun and twoThirds_of_leakRun_start. The optional starting-credit certificate invokes the former only for a subset of the observed target participants."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/FfgTwoEpochs.lean#L126-L148",
+      "relationship": "The current-target justification lemma consumes a non-strict stake comparison. The new bridge supplies the counted set after caching and the epoch lower bound directly from the leak."
+    },
+    {
+      "reference": "research/submissions/ethlib-inactivity-leak-ejection-restoration-frontier.json",
+      "relationship": "That result characterizes first hitting times for prescribed traces with a homogeneous offline group removed at ejection. Here heterogeneous deadlines bound a concrete registry and the active set is read, not stipulated at ejection."
+    }
+  ],
+  "research_direction": "IV-G consensus: quantitative inactivity-leak recovery and justification on concrete beacon-state runs",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakRun.lean",
+        "title": "Concrete absentee runs and the inactivity-leak bound",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Provides the concrete run theorem, the QuietStep interface and the connection to the abstract leak bound. The proof instantiates it at individual prefix lengths and rounded caps.",
+        "priority_evidence": "Present in pinned ethereum/EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/Invariants.lean",
+        "title": "Beacon state frames and invariants across slots and blocks",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "frame_processBlock and advanceSlot_invariant supply the local facts used to derive the endpoint-to-prefix clock and alignment properties.",
+        "priority_evidence": "Present in pinned ethereum/EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakVoterRun.lean#L49-L152",
+        "title": "Effective balance lower bound for a protected voter",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Used to certify an aggregate lower bound from per-voter starting balances, capped and rounded in the pinned transition.",
+        "priority_evidence": "Present in pinned ethereum/EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ],
+    "discovery_basis": "Compared the explicit hypotheses of the trace, slot, concrete run and voter lemmas against SOUNDNESS.md:5909-5940 and 5974-5981. Checkpoint monotonicity plus the interior-slot frame lets one finality comparison supply every leak hypothesis. Preserved alignment then permits rounding the threshold before applying the bound and charging only active misses."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-w6-inactivity-leak-epoch-bound.json",
+    "reproduce": "Run pnp check research/submissions/peb-w6-inactivity-leak-epoch-bound.json --lean with the pinned Policy v7 image for ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c and Lean 4.36.0. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proofs of the endpoint clock, preset formula and square certificates, unaligned threshold transport, heterogeneous active-complement stake estimate, checked strict quorum and next-slot justification. Imported state transitions and local balance, invariant and justification results are due to ethereum/EthLib contributors (CC0-1.0)."
+  },
+  "limitations": "These are exact evaluations of sufficient upper bounds, not minimal hitting times, executions of a particular chain, or exit dates. One fixed fork from Altair is used, with matching mainnet or minimal config and preset. The theorem assumes an initial invariant and leak, a nonempty monitored set, a final registry within limit, successful boundary slots and intervening QuietStep paths per absentee. Initial band or cap, no matching pending deposits or incoming consolidations, and eligibility with missed target while above the requested threshold are required. In particular, a target below ejection need not be attainable if eligibility ends early. Strict quorum cannot follow from stalled finality alone: the target read must succeed, all active misses must be covered and due, and a strict stake margin must be supplied directly or via the stated VoterStep, unslashed, voting and consolidation conditions. Equality at two thirds does not suffice here. No existence of such a long stalled run, vote delivery, cross-fork persistence, or two-epoch finalization as discussed at SOUNDNESS.md:5941 is claimed."
+}
