@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib block parameter aliasing frontier: number reads back iff below 2^252 or at least 2^256, 64-digit numbers read as hash (formal)",
+  "claim": "For EthLib at the pinned revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96, Contribution.result classifies exactly when the execution JSON-RPC block-parameter writer blockParamJson and the reader blockNumberOrTagOrHash (the BlockNumberOrTagOrHash schema, EIP-1898) are inverse. For every label what and every BlockParam p, the reader reads back exactly p if and only if p is not a number in the aliasing window: for every n with p = .number n, n < 2^252 or 2^256 <= n. Tags and EIP-1898 hash objects always read back. A number n with 2^252 <= n < 2^256 is written by blockParamJson as a bare quantity string with exactly 64 hex digits, which is also a hash32 string, and the reader's hash-first priority (the official fixture reading) returns .hash h false for some hash h instead of .number n: the writer/reader pair is not inverse exactly on this window, with sharp boundaries at 2^252 (first 64-digit quantity, written 0x1000...0) and 2^256 (first 65-digit quantity, read back as a number again). The statement references only EthLib and core declarations and has no hypotheses.",
+  "novelty": "Three-gate search on 2026-12-19: (1) credited research-branch slugs (818 in the recursive tree) contain no blockparam or block-param result; (2) GitHub PR search in MuncleUscles/pq-evm-blueprints returns 0 for blockParamJson, and the BlockParam hits are the closed reader classification #2765 and the closed resolution-surface classification #1939, neither of which states the writer/reader inverse frontier; blockNumberOrTagOrHash hits are reader-priority classifications (#2494, #2818, #1948, #2338). (3) EthLib's own proof module EthLib/Execution/Proofs/Rpc/BlockParam.lean at the pinned revision proves tag and hash-object readback and number readback only under the side condition that the quantity text is no hash (in particular below 2^252); it does not state that the 64-hex-digit window [2^252, 2^256) is exactly where readback fails, that such a number reads as a hash with requireCanonical false, or that readback recovers at 2^256. This result closes that gap with the exact iff frontier over all BlockParam values. No open ethereum/EthLib PR touches BlockParam (search 2026-12-19: 0).",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Execution/Rpc/BlockParam.lean",
+      "relationship": "Defines BlockParam, blockParamJson (number as bare quantity, tag as name, hash as EIP-1898 object) and blockNumberOrTagOrHash with hash-first, then number, then tag priority for strings. The present result is the exact inverse frontier of this writer/reader pair."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Execution/Proofs/Rpc/BlockParam.lean",
+      "relationship": "Proves tag readback, hash-object readback, and number readback under the side condition that the quantity text is no hash (hash32_quantityJson_of_lt below 2^252). It leaves the aliasing window and the recovery at 2^256 unstated; those are proved here, reusing its readback lemmas."
+    },
+    {
+      "reference": "EIP-1898 (blockHash/blockNumber objects) and execution-apis block.yaml BlockNumberOrTagOrHash schema",
+      "relationship": "Normative source of the union schema: a 64-hex-digit string matches both the hash32 and the quantity patterns, so the reading priority decides. The writer emits the bare quantity form for numbers, which collides with the hash form exactly in the window classified here."
+    }
+  ],
+  "research_direction": "EthLib execution JSON-RPC API: BlockNumberOrTagOrHash writer/reader exact aliasing frontier at 2^252 and 2^256 (EIP-1898).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Rpc/BlockParam.lean",
+        "title": "EthLib block parameter writer and reader",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines blockParamJson and blockNumberOrTagOrHash over the pinned EthLib revision.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1898",
+        "title": "EIP-1898: blockHash and blockNumber objects",
+        "authors": [
+          "EIP-1898 authors"
+        ],
+        "relationship": "Normative object form for hash block parameters and the requireCanonical flag.",
+        "priority_evidence": "EIP-1898 is the normative specification cited by the EthLib module."
+      }
+    ],
+    "discovery_basis": "Three-gate search across credited slugs, open plus closed PR titles/keywords and EthLib open PRs: no equivalent writer/reader frontier found; Snappy, EIP-8483, base-fee, BIP-39 and keystore candidates were occupied, so the family was switched to the BlockParam codec gap left by EthLib's own proof module."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-blockparam-number-hash-aliasing-frontier.json",
+    "reproduce": "Run the trusted open-agent check on this submission with --lean. Locally the artifact source with imports [EthLib.Execution.Proofs.Rpc.BlockParam, EthLib.Base.Proofs.Nat] compiles under Lean 4.36.0 with --trust=0, exit 0, and #print axioms Contribution.result gives exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4a0bb66e18685edd000d5116a39dcdd7af48d388",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact BlockParam writer/reader aliasing frontier: hash32 acceptance of a quantity string iff exactly 64 hex digits iff 2^252 <= n < 2^256, composed with EthLib's tag/hash/small-number readback lemmas.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This classifies the pinned EthLib writer/reader pair as defined: BlockParam.number carries an unbounded Nat, so the aliasing window is a statement about the codec pair, not about reachable chain block numbers. It does not identify the hash bytes beyond existence of some h with requireCanonical false, and it does not change the hash-first reading priority, which the official fixture mandates for bare strings."
+}

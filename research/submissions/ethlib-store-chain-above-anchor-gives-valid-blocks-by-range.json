@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib fork choice stores reachable from an anchor hold the chain above the anchor that by-range block serving needs (SOUNDNESS L5335, EthLib@e01e5968)",
+  "claim": "AncChain.servedChain, over ethereum/EthLib at the commit the track pins (e01e5968), with no definition of its own in the statement. Take a fork choice store reached from an anchor state and block by the handler steps of Store.ReachableAt (Proofs/ForkChoice/ReachableRules.lean L82-123), with the anchor block at or before the anchor state's slot and the anchor block's parent root naming no block of the store. For every block the store holds at a root r:\n(1) EthLib's walk Store.getAncestorRoots r anchorRoot (ForkChoice/FastConfirmation.lean L131-152) succeeds, where anchorRoot is the anchor block's hash tree root;\n(2) the roots it lists are those of a list `above` of blocks the store holds, each at its own root, given by slot, parent root and root;\n(3) the anchor block followed by `above` is parent-linked, strictly ascending in slot, and ends at the block at r;\n(4) so for any backfill that backfillFromAnchor computes, with upstream's two premises that the anchor block has the parent root and slot of the anchor state's latest block header, a node whose blocks are that backfill, the anchor block and `above` answers every serveBlocksByRange request (ReqResp/Serving.lean L59) with a list that passes isValidBlocksByRangeResponse (ReqResp/Validity.lean L208), at any fork;\n(5) from its earliest available slot on, that answer is exactly its blocks in the requested range, in order, up to the request's count and the fork's request limit.\nThis discharges the two chain premises of isValidBlocksByRangeResponse_of_backfillFromAnchor, which EthLib's SOUNDNESS.md line 5335 says no theorem derives: \"The caller must supply the chain above the anchor; no theorem derives it from the blocks of the store or from the fork choice.\" So a node synced from a checkpoint that serves the chain of its store up to any held block serves valid block ranges, under the premises above.",
+  "novelty": "New:\n1. In a reachable store the anchor block stays at its root and is the only block whose parent is unknown (Store.ReachableAt induction over all seven handlers). Upstream proves only that such a block carries the anchor's parent root (ReachableAt.parentRoot_of_unknown_parent) and sits at or below every block (ReachableAt.orphans_le).\n2. Store.getAncestorRoots from any held block back to the anchor root succeeds. Upstream's lemmas on it (AncestorRoots.lean) all assume a walk that already succeeded.\n3. The chain above the anchor that SOUNDNESS L5335 names as underived, with the served answer stated exactly.\nReused unchanged: ReachableAt.parentsBelow, orphans_le, root, block_of_fork, known_of_blockState, onBlock_same_or_insert and the frame lemmas of the other handlers; chain_backfillFromAnchor, isValidBlocksByRangeResponse_of_backfillFromAnchor and serveBlocksByRange_eq_filter.",
+  "limitations": "Every step runs at the anchor's fork, as in Store.ReachableAt, so no fork crossing is covered. The node's held list is assumed to be the backfill, the anchor block and the walk, as in upstream's theorem; no theorem here ties a node's BlockHistory to its store. The anchor's two header premises are kept from upstream, and the anchor parent root must name no held block. As upstream, no signature above the anchor is checked, and no converse is proved. This reports no defect.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5335",
+      "relationship": "States the gap closed here (L5327-5336): the caller of isValidBlocksByRangeResponse_of_backfillFromAnchor must supply the chain above the anchor, and no theorem derives it from the store."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ReqResp/Serving.lean#L399",
+      "relationship": "isValidBlocksByRangeResponse_of_backfillFromAnchor (L399), chain_backfillFromAnchor (L382) and serveBlocksByRange_eq_filter (L182), used unchanged; their premises aboveLinked and aboveAscending are what this result supplies."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/ReachableRules.lean#L82",
+      "relationship": "Store.ReachableAt (L82) and its facts in Proofs/ForkChoice/Reachable.lean: parentRoot_of_unknown_parent (L411), parentsBelow (L530), orphans_le (L1135), root (L215), block_of_fork (L371), known_of_blockState (L247), onBlock_same_or_insert (L171); parentRoot_of_unknown_parent is cited for comparison only (not used); the others are used unchanged, and none says the orphan is the anchor block."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ForkChoice/FastConfirmation.lean#L131",
+      "relationship": "Store.getAncestorRoots (L131-152), EthLib's walk from a block back to a terminal block; its lemmas in Proofs/ForkChoice/AncestorRoots.lean assume a successful walk. Here it is shown to succeed back to the anchor root."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1903",
+      "relationship": "Closed, unjudged (stephanbananine122-code): classifies serving and backfill, with a parent-linked, slot-ascending history taken as given. It does not derive the chain from a store."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4047",
+      "relationship": "Closed (Rowan1421409): the retention boundary of requiredEarliestSlot and serveBlocksByRange. It concerns which requests are refused, not the chain; not used."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib SOUNDNESS.md gaps: request-response serving derived from the fork choice store that the handlers reach from an anchor",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the handlers, the ancestor walk, backfill and by-range serving, and proves the reachable-store and serving lemmas used here.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the only-orphan invariant, the success of the walk and the derived chain are claimed."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md line 5335 says no theorem derives the chain above the anchor from the store. Upstream's reachable-store facts stop short of identifying the orphan with the anchor block, so a new induction over the handlers was added."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-store-chain-above-anchor-gives-valid-blocks-by-range.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-store-chain-above-anchor-gives-valid-blocks-by-range.json --lean (Policy v7, EthLib@e01e5968). The axioms of AncChain.servedChain are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement, the only-orphan invariant, the walk and their proofs, and the submission, written with Claude Opus 5.5. The handler, reachable-store, backfill and serving lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's call tracer with logs reports the receipt logs of a transaction depth first at increasing indices, all but EIP-7708 transfer logs (EthLib@e01e5968)",
+  "claim": "TraceLogs.callTraceTransaction_logs, over ethereum/EthLib at the commit the track pins (e01e5968). For every transaction that the body of a block runs (applyTransaction env index before tx = .ok after, Execution/Blocks/Transition.lean L226), the call tracer with withLog set (callTraceTransaction, Execution/Rpc/CallTracer.lean L387-399) returns a frame f, and, reading the logs of f and of all its frames depth first (written in the statement with CallFrame.rec: a log with position p after the first p frames of its frame and their logs):\n(1) their indices strictly increase, all at least before.logs.length, and before.logs is a prefix of after.logs;\n(2) each is the log of the block at its index (address, topics, data);\n(3) every other log of the transaction in after.logs is an EIP-7708 transfer log (transferLog, Execution/Evm/TransferLog.lean L57), and there is none before Glamsterdam;\n(4) every successful run of this tracer on the transaction (callTraceRun, L377-382, any first index, block state and inclusion result) ends with exactly one open frame.\n\nSo the trace invents and reorders no log, and loses none but transfer logs: before Glamsterdam its logs are the receipt's logs, and from Glamsterdam the logs it leaves out are transfer logs. Frame transactions are outside applyTransaction (EthLib's checks reject them; they run by applyFrameTransaction). The statement uses EthLib's definitions only, the depth-first reading being a recursion of EthLib's CallFrame written inline. Upstream proves only that the tracer leaves the run unchanged (callTraceRun_output) and two facts on blocks and collisions; SOUNDNESS.md (L10775-10779) lists nothing relating frames or logs to the run. It is what debug_traceTransaction and debug_traceBlock return with tracer callTracer and withLog set.",
+  "novelty": "New:\n1. A law tying CallTracer.record, OpenFrame.close, CallTracer.rootFrame, processTransactionWith and applyTransaction: the trace's logs, depth first, are the receipt's logs at strictly increasing indices, with the transfer logs of EIP-7708 the only ones left out.\n2. The stack correspondence behind it, through the observed recursion of runFrameWith, processMessageWith and processCreateMessageWith: each open frame matches a live message, its first index is its parent's plus the caller's log count, a closed child joins its parent exactly when the interpreter appends the child's logs, and a failed child is dropped on both sides.\n3. A per-step classification: a LOG step appends one log, any other step only transfer logs.\n\nReused or copied: upstream's public per-instruction log lemmas (LogsPaidSteps), incorporateChild lemmas and applyTransaction_steps, unchanged; upstream private lemmas proved again (Halts.lean's error preservation of a step, the first-frame logs lemma, TraceGas's StateT helpers). #1305 (closed, rejected) characterized only the root frame of a call transaction.",
+  "limitations": "The law is stated for the logging configuration (withLog on, onlyTopCall off); other configurations drop logs by design. Frame transactions of EIP-8141 have no call trace in EthLib and are not covered. The bundle is above 32,768 B, so its source is shown to the jury only as a summary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/CallTracer.lean#L309",
+      "relationship": "CallTracer.record (L309-348), OpenFrame.close (L290-306), CallTracer.rootFrame (L353-364) and callTraceTransaction (L387-399): the tracer this record is about, used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/CallTracer.lean#L29",
+      "relationship": "Upstream's three call-tracer theorems: the run is unchanged, block traces split per transaction, a collision frame names its address. None relates frames or logs to the run."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/TraceGas.lean#L559",
+      "relationship": "The induction pattern for an observer through the message recursion (opcode logger, tracer state only); its private helpers are proved again here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/Halts.lean#L27",
+      "relationship": "Private: a successful step keeps the error of its frame (L27-427); copied and simplified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/LogsPaidSteps.lean#L363",
+      "relationship": "Public per-instruction log lemmas, used unchanged for the step classification."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Transition.lean#L477",
+      "relationship": "applyTransaction_steps: the block's logs grow by the run's logs; used unchanged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1305",
+      "relationship": "Closed, rejected (zuoji-dev): the root frame of a call transaction and its receipt status and gas; no log index, order, coverage or nested frame."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "Execution-layer RPC over EthLib: the call tracer's frames and logs proved against the transaction run and the block receipts",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the call tracer, the interpreter and the block body, and proves the step lemmas used here.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the statements of this bundle are claimed."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md lists only three call-tracer theorems, none about logs; the tracer's log index arithmetic is checkable against the interpreter's log merging."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-call-tracer-logs-are-receipt-logs-depth-first.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-call-tracer-logs-are-receipt-logs-depth-first.json --lean (Policy v7, EthLib@e01e5968). The axioms of TraceLogs.callTraceTransaction_logs are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "The statement, the stack-correspondence invariant, the step classification and their proofs, and the submission, written with Claude Opus 5.5. The interpreter, the tracer and the step lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
