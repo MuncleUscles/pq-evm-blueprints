@@ -1,0 +1,42 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib CALLCODE never fails with writeInStaticContext, in any frame, for any value",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.callStep_callcode_ne_writeInStaticContext proves that at every fork, under every gas meter, and from every frame evm whether static or not, EthLib's callStep .callcode evm is never Except.error EvmError.writeInStaticContext, for any value the CALLCODE operands carry. This holds unconditionally, with no hypothesis on the frame's static flag or the value, in contrast to CALL: callStep_eq_error_iff names the writeInStaticContext failure as occurring only when the popped call's kind equals .call, so the result follows by discharging that branch (kind = .callcode never equals .call) and the two remaining error branches (impureInstruction, outOfGas), which name a different error.",
+  "novelty": "EthLib's own callValue_halts_of_isStatic (EthLib/Execution/Proofs/Evm/Logic/Static.lean) proves that a static frame's CALL step with a nonzero value halts with an error, following EIP-214's text that lists 'CALL with a value' among the instructions a static frame forbids. CALLCODE also pops a value (Instructions.lean's sendsValue is true for both CALL and CALLCODE), and EthLib's finishCallUsing/callStepUsing write the static-value guard as `kind = .call ∧ evm.message.isStatic ∧ call.value ≠ 0`, naming CALL alone. No existing theorem states, for CALLCODE specifically, which side of that asymmetry holds: whether EthLib treats it the same as CALL (a library bug, since CALLCODE's value never leaves the current account, so EIP-214 does not restrict it) or genuinely exempts it, as the guard's own `kind = .call` conjunct suggests. callStep_callcode_ne_writeInStaticContext settles this by direct proof from callStep_eq_error_iff: CALLCODE is exempt, confirming the pinned EthLib source matches the Yellow Paper's CALL-only restriction rather than a broader bug, and giving the first usable theorem about a static CALLCODE's outcome.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Proofs/Evm/Call/Instructions.lean (callStep, callStep_eq, callStep_eq_error_iff, finishCallUsing, callStepUsing, callStep_of_static_value, callStep_of_static_value_of_glamsterdam), EthLib/Execution/Proofs/Evm/Logic/Static.lean (callValue_halts_of_isStatic), EthLib/Execution/Evm/Call/Instructions.lean (CallKind.sendsValue, finishCallUsing's kind = .call guard), EthLib/Execution/Evm/Errors.lean (EvmError.aborts)",
+      "relationship": "Pinned upstream definitions and lemmas proved about; callStep_eq_error_iff is the exhaustive classification this theorem specializes to CALLCODE, and callValue_halts_of_isStatic is the CALL-side theorem this result shows does not extend to CALLCODE."
+    }
+  ],
+  "research_direction": "EVM execution semantics: the static-context write guard and which call-family instructions it reaches",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib EVM call-family step and its static-context guard",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about: callStep, callStep_eq_error_iff's exhaustive case split on how a call step can fail, and finishCallUsing's static-value guard, which is written to name only kind = .call.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim and prior art; duplicate search over credited and open pq-evm-blueprints records for CALLCODE static, callcode writeInStaticContext, CALLCODE isStatic and callStep_callcode found no credited or open record proving this; the nearest hits (PR 2516, closed, on callMessage's child-frame construction, and PR 2531, on call-context algebra) classify different facts about the call family and do not state this one."
+      }
+    ],
+    "discovery_basis": "A screened SOUNDNESS.md gap proposed that EthLib's CALLCODE might wrongly bypass the static-value guard CALL enforces; reading finishCallUsing, callStepUsing and callStep_eq_error_iff directly at the pin showed the guard is written to name kind = .call only, matching EIP-214's own text (which restricts CALL alone, since CALLCODE's value transfer never leaves the current account), so the provable and true direction is the converse of the proposed gap: CALLCODE is exempt, not buggy. A duplicate search over credited and open pq-evm-blueprints records for the relevant terms found nothing stating either direction."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-callcode-exempt-static-write.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-callcode-exempt-static-write.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof, from EthLib's own exhaustive call-step error classification, that CALLCODE is exempt from the static-context write guard that CALL alone is subject to, settling an open question about the pinned source's asymmetry between the two instructions."
+  },
+  "limitations": "This states only that callStep .callcode never itself returns the writeInStaticContext error; it says nothing about whether a CALLCODE's child frame may later fail for other reasons, nor about any other instruction's static-context guard, nor about commits after the pinned revision."
+}
