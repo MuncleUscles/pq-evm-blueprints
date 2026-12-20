@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "PQ lookahead: both Beacon answers issue committee 16 at a 16-committee fork; exact assignment and rejection boundary",
+  "research_direction": "IV-G: consensus duty and committee API agreement with the attestation fork at the PQ boundary",
+  "claim": "PqLookahead.committeeCountBoundary proves a cross-caller discrepancy in ethereum/EthLib@e01e5968. Rule: the duty's committees_at_slot and committee_index describe the slot assigned, not the slot queried from. EIP-8530, Networking, reduces the maximum from 64 to 16. EthLib's own checkAttestationCommittees specifies that the count follows the attestation fork even when the state fork differs. But for the permitted next epoch, committeePositions, getCommitteeAssignment, epochCommittees and attesterDuties use the pre-PQ state's count. Both public answers can therefore return an index that cannot name a committee of that PQ slot.\n\nFor every pre-PQ state within its registry limit with next epoch E = PQ_FORK_EPOCH, both checked counts succeed. With no rotation, put q = floor(floor(active / slots) / target) and clamp each cap from below at one. Counts differ exactly when those caps differ and q exceeds the smaller. With a rotation they differ exactly when entry floor(E/8) mod length differs from the old count. The proof relates both ranges to the actual rows and duties. Under the stated slot, seed, shuffle, registry, product and dependent-root bounds, at every slot of E and every i >= PQ count, i < old count iff a single validator, committee and assignment realize i through both successful API envelopes. No PQ aggregate naming i passes. The walk returns committeeIndexOutOfRange at i first; with a legal payload vote this is the exact committee check error for a first set bit i. Beyond the bit width no such aggregate exists and honest construction returns indexOutOfRange.\n\nClosed witnesses: mainnet preset, 69,632 active, Heze epoch 600000, PQ epoch 600001, slot 19200032. With the mainnet count parameters both APIs issue index 16 of 17, the PQ count is 16 and the walk rejects (16,16); bit 16 does not exist. With the checked test cap 8 on the same state, index 8 of 17 is issued, is encodable, and checkAttestationCommittees returns committeeIndexOutOfRange 8 8. The actual unscheduled Config.mainnet count functions also give 17 and 16 on this input.",
+  "novelty": "The numerical mainnet threshold is prior work (#1074). The new step is to prove that every surplus position is populated and returned at the allowed lookahead, not merely that the counts can differ. A nonzero index below the old count forces enough active validators for every cut to be nonempty. A member of that cut must be found, and uniqueness pins the result back to the specified slot and index. The two endpoint successes, including the dependent root, share this member and committee. The same index is then tested against the attestation fork, separating an unrepresentable committee from an encodable but refused one. The construction uses the actual shuffle existence and size theorems, not a supplied permutation, hypothetical assignment or assumed successful API read.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Consensus/Proofs/Accessors.lean:945-1032,1133-1199,1574-1643,2319-2347",
+      "relationship": "Count regimes, checked reads, shuffle and committee existence and sizes. They do not show the range of duties issued across the change of rules."
+    },
+    {
+      "reference": "EthLib@e01e5968, Consensus/Proofs/HonestValidator.lean:489-740,912-969 and Proofs/BeaconApi/{Committees.lean:55-119,Duties.lean:128-172,337-345}",
+      "relationship": "Soundness, uniqueness, existence and membership use the state count. I compose these facts to force actual lookahead duties and both responses for each surplus index."
+    },
+    {
+      "reference": "EthLib@e01e5968, Consensus/Proofs/Transition/Operations.lean:496-560 and Proofs/{HonestAggregation.lean:687,HonestProposer.lean:432}",
+      "relationship": "A checked aggregate names only in-range indices, and bits have a width. I relate these necessities and the first failure to actual pre-fork answers."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1074, committee-count-regimes-exact; #3817, committee-count-checked-overflow-frontier",
+      "relationship": "The first proves the 69,632 mainnet arithmetic threshold; the second isolates overflow. Neither constructs a duty or a cross-fork endpoint disagreement."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3584, committee-assignment-closed-form; research/submissions/beacon-committee-exact.json",
+      "relationship": "Search inversion and individual committee cuts are related, but neither addresses which fork supplies the count on an admitted next-epoch request."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1604, #1953 and #3307",
+      "relationship": "Endpoint gates, duties dispatch and committee walk classification are separate questions. This connects successful returned values to the bound at their target epoch."
+    },
+    {
+      "reference": "EthLib@e01e5968, Consensus/ForkChoice/Head.lean:263-268, ForkChoice/FastConfirmation.lean:155-167; SOUNDNESS.md:10982-10997,11077-11082,12173",
+      "relationship": "These fork-choice readers pass a rules fork explicitly. The documented Beacon guarantees discuss the query window and same-state answers, not agreement with a PQ attestation at the requested slot."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "title": "EthLib consensus accessors, duties, committees, aggregation and transition checks",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus",
+        "relationship": "Accessors.lean:344-375,417-437; HonestValidator.lean:188-235; BeaconApi/Duties.lean:158-168,186-215,380-389; BeaconApi/Committees.lean:62-107; Transition/Operations.lean:170-229; Containers/Attestation.lean:41-71; HonestAggregation.lean:259-303 define the rules and callers. Config.consensusForkAtEpoch is the schedule lookup.",
+        "priority_evidence": "Pinned CC0-1.0 library. All data types, accessors, endpoint implementations and validation functions are imported unchanged."
+      },
+      {
+        "title": "EIP-8530, Post-Quantum Consensus Signatures, Networking",
+        "authors": [
+          "Justin Traglia",
+          "Mikhail Kalinin",
+          "Kevaundray Wedderburn",
+          "Potuz"
+        ],
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#networking",
+        "relationship": "The maximum number of attestation committees per slot is reduced from 64 to 16. This is the mainnet limit, not the separate cap-8 test configuration.",
+        "priority_evidence": "The normative fork change predates the proof. The lookahead comparison is against the pinned Lean implementations."
+      }
+    ],
+    "discovery_basis": "Compared the specified lookahead and validation callers and their proof modules at the pin, searched local submissions and open track PRs, and checked upstream committee PRs and issues. No matching cross-caller result found in those searches."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-committee-count-fork-mismatch.json",
+    "reproduce": "With the e01e5968 Policy v7 image and pnp.fun@fb01d2c8 run pnp check research/submissions/pq-committee-count-fork-mismatch.json --lean. The single exported theorem includes both witnesses."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "pi"
+    },
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted Lean proof of the count criterion, population and assignment of surplus committees, both endpoint witnesses and the representation versus validation distinction. The contributor supplied the cross-fork comparison; the imported results are due to EthLib contributors."
+  },
+  "limitations": "Config.mainnet leaves Heze and PQ at FAR_FUTURE_EPOCH. The witnesses schedule them explicitly and use the mainnet preset, first retaining its count parameters, then lowering only the cap to 8. Minimal with its default empty rotation and equal caps cannot diverge. The constructed state is a typed, bounded API input with synthetic registry keys, not a proof of a chain from genesis or of key validity. The comparison fixes the state and reads it under two rule forks, as checkAttestationCommittees permits. It does not assert preservation of activity across migration, full block processing, signatures or a live network effect. A later out-of-range bit prevents success but earlier faults may mask its error. In the saturated mainnet case the (16,16) error is at the list walk, not a claim that a 16-bit vector can name index 16."
+}
