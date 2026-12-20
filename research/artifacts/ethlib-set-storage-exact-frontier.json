@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.State.Tracker"
+  ],
+  "source": "namespace SetStorageFrontier\n\nopen EthLib.Execution.State\n\ntheorem result (tx : TransactionState) (address : EthLib.Base.Address)\n    (key : EthLib.Base.Bytes32) (value : EthLib.Base.U256) :\n    (tx.setStorage address key value).map\n        (fun tx' => (tx'.getStorage address key,\n          tx'.getStorageOriginal address key)) =\n        .ok (value, tx.getStorageOriginal address key) ↔\n      (tx.getAccountOptional address).isSome = true := by\n  cases h : tx.getAccountOptional address with\n  | none =>\n    simp only [TransactionState.setStorage, h, Option.isNone_none, ite_true,\n      Option.isSome_none, Bool.false_eq_true, iff_false]\n    exact fun heq => by cases heq\n  | some account =>\n    have hcurrent :\n        ∀ tx' : TransactionState,\n          tx' = { tx.recordAccountRead address with\n            storageWrites := tx.storageWrites.insert address\n              ((tx.storageWrites.getD address ∅).insert key value) } →\n          tx'.getStorage address key = value ∧\n            tx'.getStorageOriginal address key =\n              tx.getStorageOriginal address key := by\n      intro tx' htx'\n      subst htx'\n      constructor\n      · simp [TransactionState.getStorage, StorageMap.slot]\n      · rfl\n    simp only [TransactionState.setStorage, h, Option.isNone_some,\n      Option.isSome_some, iff_true]\n    obtain ⟨h1, h2⟩ := hcurrent _ rfl\n    exact congrArg Except.ok (Prod.ext h1 h2)\n\nend SetStorageFrontier\n",
+  "theorem": "SetStorageFrontier.result",
+  "dependencies": []
+}
