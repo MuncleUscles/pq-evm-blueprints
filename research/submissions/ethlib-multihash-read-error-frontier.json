@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib multihash read error exact: a varint failure in the code or the size, or a size that disagrees with the digest that follows it",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.result proves the exact frontier of both errors of Multihash.read. The multihash reader first reads the code as an unsigned varint, then the digest size as an unsigned varint, then takes the rest of the bytes as the digest and checks its length against the decoded size. read bytes = .error (.varint e) iff Uvarint.decode bytes = .error e, or Uvarint.decode bytes succeeds with (code, rest) and Uvarint.decode rest = .error e: the varint error always names whichever of the two varints actually failed, with the codes own varint checked first. read bytes = .error (.length size actual) iff both varints decode, the digest-size varint reads size, and that size disagrees with the length of the bytes that are actually left: actual is exactly that remaining length. Together with the existing read_eq_ok_iff these two theorems classify every possible outcome of read.",
+  "novelty": "Upstream EthLib proves read_eq_ok_iff: the reader succeeds exactly on a code and a digest size below 2^63, as unsigned varints, followed by a digest of exactly that size. It states nothing about which error read reports when that fails. The new result completes the classification: it shows the varint error is reported for whichever of the two sequential varint reads actually fails (never spuriously blaming the second when the first already failed), and that the length error is reported if and only if both varints already decoded and only the final length check failed, carrying the decoded size and the true remaining length unchanged into the error payload.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Encoding/Multihash.lean (read, MultihashError), EthLib/Networking/Encoding/Uvarint.lean (decode, UvarintError), EthLib/Networking/Proofs/Encoding/Multihash.lean (read_eq_ok_iff)",
+      "relationship": "Pinned upstream definitions proved about, and the existing ok-side round-trip theorem that the new result complements on the error side."
+    },
+    {
+      "reference": "https://github.com/multiformats/multihash (multihash format: a varint code, a varint digest size, then the digest)",
+      "relationship": "Normative source of the multihash layout that read implements and that the new result classifies the refusals of."
+    }
+  ],
+  "research_direction": "IV-H EthLib networking layer: exact error frontier of the multihash reader",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib multihash reader and its round-trip proof",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about: read sequences two Uvarint.decode calls then a length check against the remaining bytes, and read_eq_ok_iff already characterizes the success side.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim and prior art; duplicate search over credited and open pq-evm-blueprints records for multihash, Multihash and MultihashError found no credited or open record classifying the error side of read; the closest open records (peer ID and multiaddr text frontiers) cite read only as a dependency, not as their own subject."
+      }
+    ],
+    "discovery_basis": "Duplicate search over credited and open pq-evm-blueprints records for multihash, Multihash, MultihashError and Multihash.read; grep of the merged research/submissions tree for multihash found no entry; no credited record states which error Multihash.read returns."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-multihash-read-error-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-multihash-read-error-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof of the exact varint and length error frontier of the EthLib multihash reader over pinned EthLib, completing the classification that the existing ok-side theorem leaves open."
+  },
+  "limitations": "This covers both constructors of MultihashError for Multihash.read as a pure function of its own two Uvarint.decode calls; it does not restate what makes a given byte sequence actually decode or fail Uvarint.decode itself, and it says nothing about commits after the pinned revision."
+}
