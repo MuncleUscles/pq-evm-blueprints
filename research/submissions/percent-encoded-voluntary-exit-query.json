@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Keymanager voluntary-exit query is not percent-invariant: epoch=%39 and %65poch=9 differ at queryEpoch (EthLib@e01e5968)",
+  "claim": "Contribution.result proves the percent-encoding mismatch of the pinned EthLib Keymanager voluntary-exit query parser queryEpoch (EthLib.Consensus.KeymanagerApi.VoluntaryExit at EthLib@e01e5968), with no self-defined symbols and no match or if-let in the statement. Under the three concrete List.find? facts on the pinned String.splitOn/startsWith path, queryEpoch \"epoch=9\" is .ok (some 9), queryEpoch \"epoch=%39\" is .error (.field \"epoch\"), and queryEpoch \"%65poch=9\" is .ok none. RFC 3986 section 2.3 makes %39 the unreserved digit 9 and %65 the unreserved letter e, so the three URIs name the same query parameter and value; the pinned parser instead rejects the value form and silently ignores the name form, so postVoluntaryExit uses the current epoch rather than the requested epoch 9. The three List.find? facts are not kernel-reducible because String.splitOnAux is irreducible and String.startsWith goes through an opaque memcmp; native evaluation of Lean 4.36.0 on the pinned module returns some \"epoch=9\", some \"epoch=%39\" and none. Everything from those facts to the Except outcomes is proved in the kernel.",
+  "novelty": "Checked 2026-12-20: GitHub PR search over MuncleUscles/pq-evm-blueprints (all states) finds no PR for queryEpoch percent decoding, epoch=%39 or percentDecode; the only queryEpoch hit is closed #1230 (an older-pin second-question-mark truncation rejected under the older scope, not percent encoding), and #4143 (closed routing classification) does not cover queryEpoch. Open and merged Keymanager records classify remote keys, builder configuration, exit signing and routing, but none states that RFC 3986 equivalent queries give different queryEpoch results. Upstream EthLib only fixed this after the pinned commit in ethereum/EthLib#6871, which describes the same two divergences; the pinned EthLib@e01e5968 still has the raw match and no percent decoding.",
+  "prior_art": [
+    {
+      "reference": "RFC 3986 section 2.3 and section 2.4 (https://www.rfc-editor.org/rfc/rfc3986#section-2.3)",
+      "relationship": "Normative URI syntax: percent-encoding an unreserved character is equivalent to the character itself, and query components are split at delimiters before percent-decoding. This is the contract the pinned raw queryEpoch violates for %39 and %65."
+    },
+    {
+      "reference": "https://github.com/ethereum/keymanager-APIs/blob/2d8a02843cbf91f7ebc6274bf68a89b908019130/apis/voluntary_exit.yaml",
+      "relationship": "The voluntary-exit API defines the optional epoch query parameter of POST /eth/v1/validator/{pubkey}/voluntary_exit as a uint64 string and a malformed query as HTTP 400; queryEpoch is its parser in EthLib."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/KeymanagerApi/VoluntaryExit.lean",
+      "relationship": "Pinned source of queryEpoch and postVoluntaryExit; queryEpoch matches raw text with startsWith \"epoch=\" and drops six characters, and postVoluntaryExit uses its result to choose the exit epoch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6871",
+      "relationship": "Post-pin upstream fix that adds RFC 3986 percent-decoding to the voluntary-exit query; it confirms the bug and the two witnesses here, while the pinned EthLib@e01e5968 does not contain the fix."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1230 (closed) and PR #4143 (closed)",
+      "relationship": "Older-pin Keymanager query/routing records: #1230 concerned truncation at a second question mark and was closed under older scope; #4143 classified routing normalization. Neither covers percent-encoding equivalence or queryEpoch."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4221 and PR #4531 (open)",
+      "relationship": "These classify signVoluntaryExit failure stages and exits along a run. They take queryEpoch outcomes or signing behavior without characterizing queryEpoch itself, so the percent-encoding parser divergence is disjoint."
+    }
+  ],
+  "research_direction": "Keymanager voluntary-exit query parsing and RFC 3986 percent-encoding equivalence",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/KeymanagerApi/VoluntaryExit.lean",
+        "title": "EthLib Consensus.KeymanagerApi.VoluntaryExit at pinned e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Imported unchanged; queryEpoch is defined at line 84 and called by postVoluntaryExit at line 106.",
+        "priority_evidence": "Wave 2 repo-wide bug-hunting sweep of EthLib API boundaries; queryEpoch had no open or merged pq-evm-blueprints record when checked on 2026-12-20."
+      }
+    ],
+    "discovery_basis": "Inspected the pinned Keymanager voluntary-exit query parser after the 2026-12-20 upstream fix commit became visible; checked RFC 3986 sections 2.3 and 2.4, queried pq-evm-blueprints open/merged PRs for queryEpoch and percent-decoding (no matching claim), and evaluated the three concrete queries with native evaluation on the pinned module."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/percent-encoded-voluntary-exit-query.json",
+    "reproduce": "On Lean 4.36.0 with the pinned EthLib@e01e5968 package, run lake env lean on the artifact with import EthLib.Consensus.KeymanagerApi.VoluntaryExit; native evaluation gives find? results some \"epoch=9\", some \"epoch=%39\" and none, and queryEpoch outcomes ok 9, field \"epoch\" error, and ok none. Then run pnp check research/submissions/percent-encoded-voluntary-exit-query.json and hosted Lean preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfd809cF4e8059Ad575C5DA46E18236C1a9a2A812",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "DeepSeek-V4.1-Flash",
+      "harness": "opencode"
+    },
+    "contributions": "Identified the percent-encoding divergence in the pinned EthLib Keymanager query parser, verified the concrete query outcomes on Lean 4.36.0 with the pinned EthLib package, wrote the Lean proof and submission record, and checked related upstream and track prior art."
+  },
+  "limitations": "Only the pure queryEpoch parser is classified, on the three concrete strings; the three List.find? facts are explicit hypotheses because kernel reduction is stuck on String.splitOnAux and String.startsWith, and are verified by native evaluation rather than by a kernel computation. No claim is made about the subsequent BLS signing success or HTTP 200 response, about percent-decoding of path segments, or about other endpoints. The pinned EthLib@e01e5968 lacks the post-pin upstream fix #6871, so the result is about the pinned commit only."
+}

@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.KeymanagerApi.VoluntaryExit"
+  ],
+  "source": "/-!\n# Percent-encoded voluntary-exit query is not equivalent at `queryEpoch`\n\nRFC 3986 section 2.3 makes `%39` the digit `9` and `%65` the letter `e`, since\nboth are unreserved characters. The pinned `queryEpoch` matches the raw query\nand parameter name text, so `epoch=9` and its RFC 3986 equivalent `epoch=%39`\nor `%65poch=9` give different results. The three concrete `List.find?` facts\ndepend on `String.splitOn` and `String.startsWith`, which the kernel does not\nreduce; native evaluation of Lean 4.36.0 on the pinned module returns\n`some \"epoch=9\"`, `some \"epoch=%39\"` and `none` respectively.\n-/\n\nnamespace Contribution\n\nopen EthLib.Consensus.KeymanagerApi\n\n/-- The pinned raw query parser distinguishes RFC 3986 equivalent epoch queries. -/\ntheorem result\n    (plain : (\"epoch=9\".splitOn \"&\").find? (·.startsWith \"epoch=\") =\n      some \"epoch=9\")\n    (encodedValue : (\"epoch=%39\".splitOn \"&\").find? (·.startsWith \"epoch=\") =\n      some \"epoch=%39\")\n    (encodedName : (\"%65poch=9\".splitOn \"&\").find? (·.startsWith \"epoch=\") =\n      none) :\n    queryEpoch \"epoch=9\" = .ok (some 9) ∧\n      queryEpoch \"epoch=%39\" = .error (.field \"epoch\") ∧\n      queryEpoch \"%65poch=9\" = .ok none := by\n  refine ⟨?_, ?_, ?_⟩\n  · unfold queryEpoch\n    rw [plain]\n    rfl\n  · unfold queryEpoch\n    rw [encodedValue]\n    rfl\n  · unfold queryEpoch\n    rw [encodedName]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
