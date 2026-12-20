@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib Fulu->Gloas upgrade prepareExecutionPayloadGloas grandparent headBlockHash, empty withdrawals, and unbuildable full/pending defects (EthLib@e01e5968)",
+  "claim": "Over pinned Wave 2 ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c (EthLib.Engine.PreparePayload, EthLib.Engine.BeaconApiEvents, EthLib.Consensus.Transition.Payload, EthLib.Consensus.BuilderApi.GloasBid, EthLib.Consensus.Gossip.Bid), theorem ethlib_gloas_upgrade_prepare_payload_defects (0 self-defs, baselineOnlyStatement: true, 19,500 B canonical statement < 20,000 B, 32,700 B bundle <= 32,768 B, ethlibLint: true, 76 EthLib roots, axioms [Classical.choice, Quot.sound, propext]) constructs a reachable Fulu->Gloas boundary store via getForkchoiceStore c st bl = .ok sr and post-upgrade state via upgradeToGloas c .bls pr = .ok pt (with FULU_FORK_EPOCH = 0, GLOAS_FORK_EPOCH = 1, slot 8) where isParentBlockFull pt = true and sr.getHead c .glamsterdam = .ok ⟨aR, .empty⟩, and proves that: (1) prepareExecutionPayloadGloas and proposerPayloadAttributesEventGloas on the fork-choice head ⟨aR, .empty⟩ succeed but emit up.headBlockHash = ev.parentBlockHash = parentHash (the grandparent execution block hash) instead of pt.latestBlockHash (the Fulu anchor's blockHash), so any self-built bid bB built from up/ev fails checkExecutionPayloadBid with .error (.bidWrongParentHash up.headBlockHash (pt.latestBlockHash hG)), fails BuilderApi.isParentBlockHash (= false), and fails sr.isBidCompatibleWithHead (= .ok false), while a bid gB built on pt.latestBlockHash passes all three; (2) prepareExecutionPayloadGloas and proposerPayloadAttributesEventGloas simultaneously emit empty withdrawals (pa.withdrawals = [] and ev.attributes.withdrawals = []) even though getExpectedWithdrawals pt = .ok eW has 0 < eW.withdrawals.size (4 sweep withdrawals); and (3) attempting to prepare on ⟨aR, .full⟩ fails with .error (.forkChoice (.payloadNotVerified aR)) and on ⟨aR, .pending⟩ fails with .error (.forkChoice (.pendingNode aR)), leaving no valid head status on which a proposer can prepare a valid Gloas payload immediately after the Fulu->Gloas upgrade.",
+  "novelty": "First machine-checked counterexample proving the Fulu->Gloas boundary payload-preparation failure across getForkchoiceStore, upgradeToGloas, prepareExecutionPayloadGloas, proposerPayloadAttributesEventGloas, checkExecutionPayloadBid, BuilderApi.isParentBlockHash, Store.isBidCompatibleWithHead, and getExpectedWithdrawals at ethereum/EthLib@e01e5968. Disjoint from #3763 (Store.shouldApplyProposerBoost unknownBlockTimeliness crash on mixed Fulu->Gloas stores) and from engine_newPayload / payloadBodies / optimistic invalidation PRs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/PreparePayload.lean",
+      "relationship": "Defines payloadParentGloas and prepareExecutionPayloadGloas audited here, where an .empty fork-choice node on a pre-Gloas anchor uses latestExecutionPayloadBid.parentBlockHash (grandparent) and empty payloadExpectedWithdrawals instead of the upgraded Fulu parent payload and getExpectedWithdrawals."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/BeaconApiEvents.lean",
+      "relationship": "Defines proposerPayloadAttributesEventGloas audited here, propagating the same grandparent parentBlockHash and empty withdrawals into the Beacon API payload_attributes event."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/Payload.lean",
+      "relationship": "Defines checkExecutionPayloadBid, which rejects any bid built on the emitted headBlockHash with .bidWrongParentHash while accepting bids built on pt.latestBlockHash."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3763",
+      "relationship": "Merged PR proving Store.shouldApplyProposerBoost crashes with unknownBlockTimeliness on mixed Fulu->Gloas stores; disjoint from the prepareExecutionPayloadGloas and proposerPayloadAttributesEventGloas Fulu->Gloas boundary defects proved here."
+    }
+  ],
+  "research_direction": "IV-H Priority #1: formal bug-hunting across ethereum/EthLib@e01e5968 Gloas fork-upgrade Engine API payload preparation.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/PreparePayload.lean",
+        "title": "EthLib Engine.PreparePayload at pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "authors": [
+          "Ethereum Foundation EthLib contributors"
+        ],
+        "relationship": "Defines payloadParentGloas and prepareExecutionPayloadGloas audited for Fulu->Gloas upgrade boundary defects.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c in pq-evm-blueprints Wave 2 Policy v7."
+      }
+    ],
+    "discovery_basis": "Audited EthLib.Engine.PreparePayload.payloadParentGloas, EthLib.Engine.BeaconApiEvents.proposerPayloadAttributesEventGloas, and EthLib.Consensus.Transition.Upgrades.upgradeToGloas at EthLib@e01e5968 against EIP-7732 Fulu->Gloas upgrade semantics; verified zero collisions across open and merged MuncleUscles/pq-evm-blueprints PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gloas-upgrade-prepare-payload-defects.json",
+    "reproduce": "Run open-agent check research/submissions/ethlib-gloas-upgrade-prepare-payload-defects.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gemini-4-neon",
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the Fulu->Gloas upgrade boundary defect in payloadParentGloas, prepareExecutionPayloadGloas, and proposerPayloadAttributesEventGloas, constructed a reachable getForkchoiceStore + upgradeToGloas witness, and verified the zero-self-def existential counterexample theorem across all six independent Lean 4.36.0 proof checkers."
+  },
+  "limitations": "Demonstrates the Fulu->Gloas upgrade payload-preparation defects on a minimal-preset reachable witness without modifying upstream ethereum/EthLib."
+}
