@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PeerDAS sampling terminates for every mainnet node and custody count at sufficient fuel",
+  "claim": "Contribution.result closes the sufficient-fuel question in EthLib@e01e59681b SOUNDNESS.md:2236-2237. For every mainnet node ID and every k <= 128, put s = max(8,k). There is a least fuel t <= 2^256 - (128 - s). Every budget at least t returns the same list of s distinct columns. Every smaller budget returns outOfFuel with the exact number of groups found and the requested s. For s < 128, t >= s and the scan at t has exactly s groups. In particular k = 64 succeeds by 2^256 - 64. At node ID 0, k = 4 and k = 8 both have t = 8. At k = 128 every ID has t = 0. No hypothesis about successful hashing or sampling is needed.\n\nMore generally, take any config and preset, N custody groups, s = samplingSize(k), and d the number of distinct groups seen in one full ID cycle starting at zero. From any starting ID some budget succeeds iff s = N or (s < N and s <= d). In that case the same exact threshold contract holds with bound 2^256 - (d - s), column count s * floor(C/N), and membership characterized by the selected groups and the column residue below N * floor(C/N). For every N dividing 128 and s <= N the contract holds unconditionally with N in place of d. Below the all-groups shortcut, lowering k to j saves at least s - samplingSize(j) steps from the least successful budget and yields a subset of the columns. The stable sample contains every successful custody result, even at different fuel. If SAMPLES_PER_SLOT < N, custody already succeeds at t with k * floor(C/N) distinct columns.",
+  "novelty": "The missing step is existence, not another characterization of a successful run. The pinned search iff and the earlier fuel-frontier proofs leave open whether the finite hash image contains enough groups. A table of 128 node IDs, one per mainnet group, is checked in Lean against the pinned groupOfId itself. Reduction modulo a divisor transfers the certificate to every N dividing 128. Modular subtraction puts each witness inside a full cycle from every starting ID; duplicate-free scan inclusion then gives a node-independent cardinality criterion. A scan grows by at most one group per step, so a surplus of d - s groups saves that many steps off the cycle bound. The same inequality at the first success gives a quantitative gap between the thresholds for different sampling sizes. The proof does not assume a random oracle, injectivity, or a successful search at another node. The upstream length, distinctness, group-column and subset lemmas and earlier conditional threshold results are not claimed as new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L2228-L2244",
+      "relationship": "Lines 2234-2237 distinguish conditional column counts from unconditional success for the 128-group shortcut. Lines 2239-2244 explain the strict condition on the sample floor in the same-fuel custody conclusion. This is a proof of liveness at sufficient fuel, not a defect claim."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DataAvailability/Sampling.lean#L48-L190",
+      "relationship": "Reuses the successful-run properties and scan-length iff. getSamplingColumns_mainnet_all at line 117 needs no scan. The new proof certifies sufficient fuel for the other counts using the actual hash-based search."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DataAvailability/Custody.lean#L305-L446",
+      "relationship": "Uses custodyScan, prefix, concatenation and the sorted-prefix characterization. Saturation after one cycle does not by itself give success. The proof supplies a checked image lower bound and transfers it across scan starts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/763",
+      "relationship": "The resumable fuel contract proves that a full-cycle cutoff preserves the result, including errors. It explicitly does not claim liveness. No proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/766",
+      "relationship": "The custody search frontier gives least fuel conditional on eventual success and exact failures. The mainnet result here discharges eventual success uniformly and bounds the least fuel. No proof dependency."
+    }
+  ],
+  "research_direction": "IV-C PeerDAS: deterministic sampling liveness, EIP-7594 custody groups and EthLib SOUNDNESS.md:2237",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/DataAvailability/Custody.lean#L65-L107",
+        "title": "EthLib custody selection",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "CC0-1.0. Supplies the groupOfId computation on the little-endian node ID, modular increment and all-groups branch. All witness evaluations use this imported implementation.",
+        "priority_evidence": "Pinned EthLib revision e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/DataAvailability/Sampling.lean#L28-L41",
+        "title": "EthLib sampling size and columns",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "CC0-1.0. The conclusion is about this getSamplingColumns, with the imported config, preset and custody definitions and proofs.",
+        "priority_evidence": "Pinned EthLib revision e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ],
+    "discovery_basis": "Read the named soundness gap and compared the two earlier custody fuel submissions. Enumerated small node IDs in increasing order to collect the first example for each group. These inputs are witnesses, not assumptions: Lean checks their images in blocks of eight and independently checks the eight-step scan at zero."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peerdas-sampling-columns-general.json",
+    "reproduce": "Run pnp check research/submissions/peerdas-sampling-columns-general.json --lean with the pinned Policy v7 image for EthLib@e01e59681b and Lean 4.36.0. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original coverage certificate, full-cycle transfer and fuel bounds, threshold and column contract and mainnet instantiations over the pinned EthLib sampler. The imported protocol definitions and successful-run lemmas are by the EthLib contributors."
+  },
+  "limitations": "The cycle-based upper bound is finite but astronomical. It is not claimed optimal or practical and does not guarantee success at a client budget such as 2^16 for arbitrary IDs. The exact per-node threshold is characterized, not numerically evaluated for all IDs. For group counts not dividing 128 the theorem gives the exact global image criterion rather than assuming full coverage. This concerns deterministic selection, not column retrieval, network availability, or probabilities."
+}
