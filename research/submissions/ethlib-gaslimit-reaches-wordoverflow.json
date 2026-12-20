@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's gas-limit growth rule has no ceiling: a valid chain reaches GASLIMIT's wordOverflow bound",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, checkGasLimit (Section 4.4.4's rule bounding a block's gas limit by its parent's, EthLib/Execution/Fees/GasLimit.lean) admits unbounded growth: Contribution.exists_gasLimit_sequence_reaching_wordOverflow exhibits a Nat sequence f starting at the rule's own LIMIT_MINIMUM, with checkGasLimit (f (n+1)) (f n) = true at every step, that reaches some term f n of 2^256 or more. At that term, the GASLIMIT opcode's step (EthLib.Execution.Evm.readNumber, read through evm.message.blockEnv.gasLimit) no longer pushes it as a word: once a block's gas limit equals f n, after paying the opcode's price it throws EvmError.wordOverflow, exactly as readNumber's own case split does for any value of 2^256 or more.",
+  "novelty": "checkGasLimit only bounds how fast a block's gas limit may move from its parent's (a relative growth-rate rule, at most roughly 1/1024 up or down each block, Yellow Paper Section 4.4.4); it imposes no absolute ceiling, and the field itself is an unbounded Nat. EthLib's own readNumber (EthLib/Execution/Evm/Step.lean), which the GASLIMIT opcode uses to read evm.message.blockEnv.gasLimit, is written to abort with wordOverflow once that value reaches 2^256 or more -- the comment at GASLIMIT's dispatch entry even remarks the value 'has no bound'. No existing theorem connects these two facts: that the growth rule's lack of a ceiling actually lets a valid chain of blocks reach the threshold at which GASLIMIT's own step aborts. The nearest prior art (the unmerged #3599/#3158 reachable-interval frontier) states only a weak p + 3k <= hi k p lower bound on the single-step-maximal sequence after k blocks and does not connect to wordOverflow or to readNumber at all; the nearest merged/closed opcode-classification record (#1480, unmerged) classifies readNumber's generic success/failure conditions but never asks whether GASLIMIT's own argument, the block's gas limit, can actually reach the overflow threshold under the header rule that governs it. This result settles that question: yes, and gives an explicit, self-contained witness chain and the exact EVM-level consequence.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3599 and #3158 (open/closed, unmerged, on EthLib@7e6e4b91), 'Exact EIP-1559 gas-limit reachable-interval frontier': GasLimitReach.result gives the exact k-step reachable interval [lo k p, hi k p] for checkGasLimit, with p + 3k <= hi k p as a weak lower bound, and distinguishes prior art toward-target optimality, #2016's one-step interval, #2521's doubling/halving time, and #1012's dead-parent taxonomy.",
+      "relationship": "Nearest prior art on checkGasLimit's growth dynamics; states the k-step envelope and its optimality but not that the envelope passes 2^256, nor any connection to the GASLIMIT opcode or wordOverflow."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1480 (closed, unmerged), 'Exact environment read-frame opcode classification for EthLib': EnvReadframeExact.result classifies readNumber's generic success/failure conditions (outOfGas, then wordOverflow, then stackOverflow) for every readNumber-based opcode including GASLIMIT.",
+      "relationship": "Classifies readNumber's generic behavior at a given input value; does not address whether GASLIMIT's actual argument (the block's gas limit, governed by checkGasLimit) can reach the wordOverflow threshold."
+    }
+  ],
+  "research_direction": "EVM execution semantics: whether header validity's gas-limit growth rule reaches an opcode's own overflow bound",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib's gas-limit header rule and the GASLIMIT opcode's overflow bound",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about: checkGasLimit, LIMIT_MINIMUM, LIMIT_ADJUSTMENT_FACTOR (EthLib/Execution/Fees/GasLimit.lean), and readNumber together with the GASLIMIT dispatch entry (EthLib/Execution/Evm/Step.lean, EthLib/Execution/Evm/Instructions/EnvironmentData.lean).",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim and prior art; duplicate search over credited and open pq-evm-blueprints records for gas limit unbounded growth, checkGasLimit no ceiling, gasLimit reaches wordOverflow, GASLIMIT opcode overflow and LIMIT_ADJUSTMENT_FACTOR found no record proving this connection; the nearest hits (#3599/#3158 on the k-step envelope, #1480 on the generic readNumber classification) each address only one side of it."
+      }
+    ],
+    "discovery_basis": "A screening pass over the gas-limit growth rule noted that checkGasLimit bounds only the rate of change between a block and its parent, never an absolute value, while EthLib's own readNumber helper (used by GASLIMIT) aborts once its argument reaches 2^256. Reading both definitions directly confirmed neither existing theorem connects them: the k-step envelope PRs state only a weak linear lower bound without instantiating it, and the opcode-classification PR never asks whether the gas limit itself can reach the threshold. This result closes that gap with an explicit growing sequence and the direct EVM-level consequence."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gaslimit-reaches-wordoverflow.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-gaslimit-reaches-wordoverflow.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof that EthLib's gas-limit header rule admits unbounded growth and that a valid chain built from it reaches the exact value at which the GASLIMIT opcode's own step aborts with wordOverflow."
+  },
+  "limitations": "This gives one explicit witness chain (the fastest single-step-admissible growth from the rule's own minimum); it does not characterize every chain that reaches the threshold, nor address whether such growth is economically or socially plausible for real validators, nor any other readNumber-based opcode's argument."
+}
