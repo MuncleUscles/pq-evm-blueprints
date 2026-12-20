@@ -1,0 +1,46 @@
+{
+  "attribution": {
+    "contributions": "Original Lean proof of the exact replay dichotomy for the consensus execution payload step, over pinned EthLib.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc"
+  },
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, ExecutionPayloadReplayFrontier.result proves the exact effect of replaying the consensus execution payload step processExecutionPayload on its own successor, at every fork from Bellatrix to before Glamsterdam. A successful first run records exactly the header of the block payload as the latest execution payload header, after the execution layer accepts the new-payload request built from the state and body, with the payload carrying the current-epoch RANDAO mix. Running the same step again on the successor then has an exact dichotomy. When the parent-hash gate is armed, from Capella or once the recorded header is nonempty, and the payload parent hash differs from its own block hash, the replay fails exactly with wrongPayloadParentHash of the parent hash against the payload block hash, because the gate now reads the recorded header. In every other case the replay is an exact no-op returning the successor, because the RANDAO mix, slot time, blob limit and execution layer request are all read from fields the first run kept.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/execution-payload-replay-frontier.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/execution-payload-replay-frontier.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "This is about replaying processExecutionPayload itself on its own successor with the same config, execution engine and block body, at forks from Bellatrix to before Glamsterdam. It does not cover replaying a whole block or the block execution dispatch, where withdrawals would run again, a different body or engine answer on the second run, the Gloas parent payload step, or whether the execution layer answer is correct for a concrete payload. It says nothing about commits after the pinned revision.",
+  "novelty": "Upstream EthLib and the open classifications describe one run of processExecutionPayload: its gate order, the request it builds and the header it records. Neither composes the step with itself on its successor. The new step is that composition. The first run records the payload header as the latest payload header and keeps the fields the later checks read, so on replay the parent-hash gate compares the payload parent hash against the payload's own block hash recorded in that header, while the RANDAO mix, slot time, blob limit and the execution layer request are read from unchanged fields and the same engine answer is reused. Hence an armed gate with a payload that does not extend itself rejects the replay with the exact wrong-parent-hash error, and every other replay, including a pre-Capella empty recorded header and a self-extending payload, is an exact no-op rather than a second acceptance with a changed state.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Consensus/Transition/Execution.lean (processExecutionPayload, BeaconBlockBody.newPayloadRequest, isMergeTransitionComplete, maxBlobsPerBlock), EthLib/Consensus/Containers/Execution.lean (ExecutionPayload.header)",
+      "relationship": "Pinned upstream definitions proved about: the payload step checks the parent hash against the latest payload header when armed, then the RANDAO mix, slot time and blob limit, asks the execution layer about the built request, and records the payload header, whose block hash field is the payload block hash."
+    },
+    {
+      "reference": "EIP-3675 execution payload in the beacon block; EIP-4399 prevRandao; EIP-4788 parent beacon block root; EIP-7685 execution requests",
+      "relationship": "Normative sources of the payload parent-hash, RANDAO, timestamp, blob and execution layer acceptance checks that the replay dichotomy composes."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Duplicate search over credited and open pq-evm-blueprints records for processExecutionPayload, wrongPayloadParentHash and execution payload replay found single-run classifications of the payload step and its dispatch but no composition of the step with itself on its successor; an anonymous GitHub search of open pull requests for execution payload replay likewise found none. The composition was then analysed by locating every field the first run changes: only the latest execution payload header, whose block hash is the payload block hash, so the replay parent-hash gate is decided by whether the payload extends itself, while every later check reads unchanged fields and reuses the same execution layer answer.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim and prior art; duplicate search over credited and open pq-evm-blueprints records for processExecutionPayload and execution payload replay found single-run gate classifications but no replay composition on the successor state.",
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "relationship": "Pinned upstream definitions proved about: processExecutionPayload arms its parent-hash gate from Capella or once the latest header is nonempty, checks RANDAO mix, slot time and blob limit, asks the execution layer, and records the payload header.",
+        "title": "EthLib consensus execution payload transition"
+      }
+    ]
+  },
+  "research_direction": "IV-G EthLib consensus transition: execution payload step replay dichotomy at processExecutionPayload, Bellatrix to before Glamsterdam",
+  "schema_version": 3,
+  "title": "Replaying the execution payload step fails exactly on a non-self-extending payload once the parent-hash gate is armed, and is otherwise an exact no-op"
+}
