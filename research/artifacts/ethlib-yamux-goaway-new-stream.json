@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Networking.Libp2p.YamuxSession"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Networking.Libp2p.Yamux\n\ntheorem yamux_goaway_new_stream :\n    ∀ code : UInt32, ∀ data : ByteArray, data.size ≤ initialWindow →\n      ∃ s1 s2 : Session,\n        receive { isClient := true }\n            { kind := .goAway, flags := 0, streamId := 0, length := code,\n              data := .empty } = .ok (s1, []) ∧\n        s1.goneAway = true ∧\n        receive s1\n            { kind := .data, flags := syn, streamId := 2,\n              length := UInt32.ofNat data.size, data } = .ok (s2, []) ∧\n        (s2.find? 2).isSome = true ∧\n        s2.goneAway = true := by\n  intro code data hdata\n  have h32 : data.size < 2 ^ 32 := by\n    have h := hdata; unfold initialWindow at h; omega\n  have hlen : (UInt32.ofNat data.size).toNat = data.size :=\n    UInt32.toNat_ofNat_of_lt' h32\n  refine ⟨{ isClient := true, goneAway := true },\n    { isClient := true,\n      streams := ({} : Std.TreeMap UInt32 Stream).insert 2\n        { localOpened := false, recvWindow := initialWindow - data.size },\n      remoteMax := 2, backlog := 1, goneAway := true },\n    ?_, rfl, ?_, ?_, rfl⟩\n  · simp [receive, step, reply, Session.refuses, Frame.hasFlag, syn, pure, Except.pure, bind, Except.bind]\n  · simp [receive, step, reply, Session.refuses, Frame.hasFlag, syn, ack, rst, fin,\n      Session.find?, Session.ownsId, Session.mark, Stream.apply, Session.put,\n      Stream.pending, Stream.finished, hlen, maxAckBacklog, Nat.not_lt.mpr hdata,\n      pure, Except.pure, bind, Except.bind]\n  · simp [Session.find?]\n\n\nend Contribution",
+  "theorem": "Contribution.yamux_goaway_new_stream",
+  "dependencies": []
+}
