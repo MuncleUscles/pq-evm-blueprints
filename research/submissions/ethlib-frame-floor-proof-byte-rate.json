@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib's calldata floor never applies EIP-8141's lower rate for protocol-verifier proof bytes",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.calldataFloor_charges_leanSphincs_proof_bytes_at_the_standard_rate exhibits two concrete frame transactions, each one proof-mode frame aimed at LEANSPHINCS_VERIFIER, whose data differs by one filler byte (10 vs 11 bytes), and computes by rfl that frameIntrinsicGas's calldataFloor rises by exactly 64 between them -- the ordinary EIP-7976 standard-token floor rate (TX_DATA_TOKEN_FLOOR * TX_DATA_TOKEN_STANDARD = 16 * 4). EIP-8141's own Gas Accounting section prices this exact case differently: for a proof frame whose target is a protocol verifier (frame.mode == PROOF and frame.target in {SECP256K1_VERIFIER, LEANSPHINCS_VERIFIER}), the bytes of the frame past its claim are priced at PROOF_FLOOR_GAS_PER_BYTE = 48 gas per byte, not the standard 64, because (the EIP's own Rationale says) such bytes 'price work, not bytes'. EthLib's frameContentBytes and calldataFloor (EthLib/Execution/Transactions/FrameGas.lean) never read frame.mode or frame.target at all, so every byte of every frame, proof-verifier-aimed or not, is charged the full 64. The witness here shows this directly and concretely: EthLib charges 64, never 48, for a proof byte aimed at a protocol verifier.",
+  "novelty": "No existing theorem compares EthLib's calldataFloor computation against EIP-8141's own protocol-verifier proof-byte rate. The nearest records (closed #531, 'IV-H: exact EIP-8141 gas difference between leanSPHINCS carriers', and the unenrolled/closed #3198, 'frame floor headroom from Hegota') both compute exact numeric values of EthLib's current calldataFloor for leanSPHINCS proof frames (#531's 499,931-gas figure for a 7804-byte claim+proof) and treat that flat 64-gas-per-byte computation as simply correct, citing it to EIP-7976 alone; neither compares it against EIP-8141's own PROOF_FLOOR_GAS_PER_BYTE = 48 carve-out for exactly this case, so neither notices the divergence. Fetched EIP-8141's Gas Accounting and Rationale sections directly (raw.githubusercontent.com/ethereum/EIPs/master/EIPS/eip-8141.md) to confirm the exact formula and constant (frame_floor_gas: FLOOR_GAS_PER_BYTE * (len(rlp(frame)) - proof_bytes) + PROOF_FLOOR_GAS_PER_BYTE * proof_bytes, with proof_bytes counted only when frame.mode == PROOF and frame.target is a recognized protocol verifier). At the real leanSPHINCS signature length (LEANSPHINCS_SIGNATURE_LENGTH = 6772 bytes, EthLib/Execution/Evm/ProtocolVerifiers.lean), this flat-rate bug overcharges the calldata floor by 16 gas per signature byte, 108,352 gas in total, for every admitted leanSPHINCS proof frame whose floor binds -- the chain's only native post-quantum authorization path for EIP-8141, per #531's own framing of why the floor matters.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#531 (closed, unenrolled), 'IV-H: exact EIP-8141 gas difference between leanSPHINCS carriers': computes v.intrinsic.calldataFloor's exact value for a leanSPHINCS proof frame (7804 priced bytes) as FRAME_TX_INTRINSIC_COST + 499,931 * k under EthLib's current flat 64-gas-per-byte rule, citing EIP-7976 for that rate.",
+      "relationship": "Computes the exact numeric output of the very formula this submission shows diverges from EIP-8141's protocol-verifier proof-byte rate; does not compare against that rate or notice the divergence."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3198 (closed), 'EIP-8141 frame floor headroom from Hegota: floor exceeds intrinsic execution gas by at least 48 gas per priced byte and binds the reservation within the gap'.",
+      "relationship": "Its '48 gas per priced byte' is the floor-rate-minus-intrinsic-rate headroom (64 - 16 = 48) for an ordinary priced byte, a different and unrelated use of the number 48 from EIP-8141's PROOF_FLOOR_GAS_PER_BYTE constant; does not address protocol-verifier proof bytes."
+    }
+  ],
+  "research_direction": "Execution-layer gas accounting: whether EthLib's frame-transaction calldata floor matches EIP-8141's own protocol-verifier proof-byte rate",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction, Gas Accounting section",
+        "authors": [
+          "ethereum/EIPs contributors"
+        ],
+        "relationship": "Cited normative spec: defines frame_floor_gas with PROOF_FLOOR_GAS_PER_BYTE = 48 for proof bytes of a proof frame aimed at a protocol verifier, versus FLOOR_GAS_PER_BYTE = 64 otherwise; this submission's claim is that EthLib's calldataFloor never applies the lower rate.",
+        "priority_evidence": "Fetched directly from raw.githubusercontent.com/ethereum/EIPs/master/EIPS/eip-8141.md; the Gas Accounting and Rationale sections were read verbatim before this submission was drafted."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Transactions/FrameGas.lean (frameContentBytes, frameIntrinsicGas, calldataFloor), EthLib/Execution/Evm/ProtocolVerifiers.lean (SECP256K1_VERIFIER, LEANSPHINCS_VERIFIER, LEANSPHINCS_SIGNATURE_LENGTH), EthLib/Execution/FrameTransactions/Types.lean (Frame.claim, Frame.proof, claimLength)",
+        "title": "EthLib's frame-transaction gas computation and its protocol-verifier addresses",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned upstream code proved about: its calldataFloor computation never reads frame.mode or frame.target, confirmed both by direct source reading and by the decidable witness this submission proves by rfl.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim and prior art; duplicate search over pq-evm-blueprints records for the proof-byte floor rate found no record comparing EthLib's calldataFloor to EIP-8141's protocol-verifier proof-byte rate; the nearest hits (#531, #3198) each compute or discuss a related number without making this comparison."
+      }
+    ],
+    "discovery_basis": "Following a lead to hunt for execution-layer gas-accounting defects, read EthLib's FrameGas.lean calldataFloor computation and found it computed purely from total RLP byte length with no reference to frame.mode or frame.target. Fetched EIP-8141's own Gas Accounting text to check this against the real specification and found its frame_floor_gas formula gives a lower, explicit PROOF_FLOOR_GAS_PER_BYTE = 48 rate for exactly the case EthLib's code never special-cases: a proof frame's bytes past its claim, when the frame targets a recognized protocol verifier. Checked both directly related rival submissions (#531, #3198) and confirmed neither compares EthLib's computation to this spec rate, so the divergence is unclaimed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-frame-floor-proof-byte-rate.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-frame-floor-proof-byte-rate.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: identified, by reading EthLib's frame-transaction gas code against EIP-8141's own Gas Accounting text, that EthLib's calldataFloor never applies the spec's lower protocol-verifier proof-byte rate, and proved the gap by an explicit, decidable rfl witness."
+  },
+  "limitations": "This proves the gap concretely with small filler data for a decidable rfl witness, not for the real 6772-byte leanSPHINCS signature length (which is economically the significant instance, cited in the novelty and claim fields from direct computation, but not separately re-verified by rfl at that size); it does not address whether any other EthLib gas computation has a similar omission, nor propose a fix."
+}
