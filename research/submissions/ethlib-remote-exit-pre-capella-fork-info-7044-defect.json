@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib remote-signer EIP-7044 defect: pre-Capella fork info signs a Deneb-epoch exit under the Bellatrix version, not Capella",
+  "claim": "Defect in the pinned EthLib remote-signing voluntary-exit fork-version choice exitForkVersion (EthLib@e01e5968, EthLib.Consensus.RemoteSigningApi.SigningRoot), the function requestDomain uses to pick the fork version whose domain a remote signer signs a voluntary exit under. EIP-7044 locks that domain on CAPELLA_FORK_VERSION for exits from Deneb on, so a pre-signed exit stays valid across upgrades; EthLib's own comment says the signer applies EIP-7044 so the root is the one the chain checks. Proved: the Capella lock fires exactly when the fork-info epoch is at least DENEB_FORK_EPOCH, and otherwise the version is whatever the two fork-info versions give at the exit epoch, with no reference to the exit epoch crossing Deneb. Hence for every config, fork info and exit epoch at or after DENEB_FORK_EPOCH whose fork info began before Deneb and at or before the exit epoch, the signer selects the fork info's current version, not Capella. Concrete mainnet witness: fork info (previous Altair, current Bellatrix, epoch BELLATRIX_FORK_EPOCH=144896) and exit epoch DENEB_FORK_EPOCH=269568, which is also after CAPELLA_FORK_EPOCH=194048, selects BELLATRIX_FORK_VERSION, which is not CAPELLA_FORK_VERSION; the same request with Capella fork info selects Capella, so the boundary is the era of the fork info, not the epoch of the exit. A validator pre-signing a Deneb-era exit through a signer whose fork info is still pre-Capella therefore gets a Bellatrix-domain signature that the Deneb-and-later chain, checking the Capella domain, will not accept. The root statement is anchored to the pinned upstream declarations exitForkVersion, ForkVersions.versionAt and Config.mainnet, and references no candidate-defined definition.",
+  "novelty": "First defect statement for exitForkVersion itself: the EIP-7044 Capella lock is keyed on the fork-info epoch instead of the exit epoch, with a concrete mainnet Bellatrix fork-info witness at the Deneb epoch and the Capella fork-info contrast in one statement. Remote-signing domain censuses classify request kinds and domain types; the wrong-chain signer result is about genesisValidatorsRoot comparison in the sign endpoint; keymanager voluntary-exit results sign from a beacon state, whose fork is known, not from caller-supplied fork info. None states that a pre-Capella fork info makes a Deneb-epoch exit sign under Bellatrix.",
+  "prior_art": [
+    {
+      "reference": "Open PR #4287 EthLib remote signer wrong-chain counterexample",
+      "relationship": "The sign endpoint never compares forkInfo genesisValidatorsRoot with the held slashing-protection root; a chain-identity gate in Endpoints, not the EIP-7044 fork-version choice in SigningRoot proved here."
+    },
+    {
+      "reference": "Closed PR #2279 remote-signing domain census exact (verification stopped, not merit-judged)",
+      "relationship": "A census of 18 request kinds, 15 domain types and collision pairs whose statement hit checker limits; it does not isolate the pre-Capella fork-info witness or the fork-info-era versus exit-epoch boundary proved here."
+    },
+    {
+      "reference": "Open PR #4531 Keymanager exits along a run; closed PR #4221 signVoluntaryExit first-failure frontier",
+      "relationship": "Keymanager signing from a beacon state of known fork and its error precedence; no caller-supplied fork info and no exitForkVersion defect."
+    },
+    {
+      "reference": "Closed PR #4232 e2hs takeTriples maximal-prefix exact (this contributor, merit-rejected)",
+      "relationship": "Execution-history record splitting; disclosed as the displaced candidate on this track, unrelated family."
+    }
+  ],
+  "research_direction": "Consensus remote signing and EIP-7044: fork-version and domain selection defects at signer entry points.",
+  "provenance": {
+    "discovery_basis": "Scanned 2026-12-21: credited research-branch submissions (934 slugs) contain no exitForkVersion or remote-exit-7044 slug; GitHub PR search on this track exitForkVersion=0, voluntary-exit domain hits are processVoluntaryExit/keymanager/replay surfaces disclosed in prior_art. Pinned SigningRoot.lean at EthLib@e01e5968 read directly; exitForkVersion condition and Config.mainnet fork epochs/versions verified against the pinned files. The earlier takeTriples candidate was merit-rejected as routine, so this is a new defect family chosen after that rescan.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-remote-exit-pre-capella-fork-info-7044-defect.json",
+    "kind": "formal",
+    "reproduce": "Compile the artifact source (imports EthLib.Consensus.RemoteSigningApi.SigningRoot from EthLib@e01e5968) with Lean 4.36.0 using lean --trust=0; Contribution.result must check with axioms propext and Quot.sound only. Locally verified in assembled form with the pinned ForkVersions, ForkInfo, Config.mainnet fork fields and exitForkVersion mirrored exactly, exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "contributions": "Produced by an AI coding agent (Muse) run by the contributor: family selection after collision rescan, Lean proof, and submission packaging.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x7Ef151d4c23674e6f003Ea280be99f7454d21928"
+  },
+  "limitations": "Fork-version selection only: it does not prove the resulting domains differ as byte strings (that would need a hash-collision argument), does not classify the sign endpoint, slashing-protection policy or BLS signing, and the witness is a pre-Capella fork info signing a Deneb-epoch exit, the pre-signed-exit case EIP-7044 exists for. Fork info from Capella on selects Capella for a Deneb-epoch exit, as the contrast component states."
+}
