@@ -1,0 +1,102 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7975 for mixed blocks with a gas margin on each ordinary and frame receipt",
+  "claim": "From Glamsterdam, consider any successful EthLib stateTransitionWith using the standard observer and root function, with arbitrary verifier configuration and seal flag. The eth/69 receipt list encodes successfully, with exactly one size and one gas budget per transaction in the same order. Each budget pairs a limit with a guaranteed margin. For an ordinary transaction the limit is its gas field and the margin is 10040 gas. For a frame transaction the limit is the validated standardGasLimit. Its margin is 8600 plus 99 per frame plus 4536 per frame paying a transfer surcharge.\n\nEight times each actual RLP size plus that margin fits its limit. Eight times the sum of sizes plus all the margins fits the execution gas counted by the block, hence the header gas used. The sizes pass checkPartialReceipts against the block gas limit and the above transaction limits. Every prefix passes as well. From eth/70 a receiver holding a correctly sized prefix therefore keeps a correctly sized flagged part served by the list rule for the first requested block.\n\nThe proof also gives receipts_of_applyTransactions directly for the transaction processor at the block transaction count bound, with no assumptions on headers or roots.",
+  "novelty": "Blueprints #4088 excludes frame transactions. #571 bounds one frame transaction by the sum of its limits. Summing those limits need not fit a block, because unused reservations return to the block. I prove the stronger charge on each kept log against the execution gas actually consumed by its frame. The allowance in EthLib’s public factor-eight estimate would charge a transfer at every frame. I retain the message-specific credit through entry, prove that it requires a paid transfer on a validated frame, and propagate the resulting invariant through refunds, batch rollback and skip.\n\nThe wire encoding then fits the intrinsic charge plus actual frame usage before the calldata floor. This yields both the standard anchor and execution bounds even when the floor changes their order. A fold over both transaction paths aligns actual encoded sizes, limits and margins without an all-regular assumption. It derives the missing complete-list premise in SOUNDNESS.md and applies EthLib’s partial-receipt rule.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4088",
+      "relationship": "I adapted its regular-transaction meter argument and wire-encoding lemmas. The mixed execution fold, budget pairs and frame payment theorem replace its all-regular hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/571",
+      "relationship": "I adapted its transfer attribution and RLP accounting. Its frame limit bound cannot be summed as actual block consumption. Here each frame pays with its reported execution gas."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5082-L5092",
+      "relationship": "Identifies the complete-list EIP-7975 check assumed by the receipt serving theorems."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/LogsPaid.lean#L37-L450",
+      "relationship": "The public eight-price bound forgets the transfer condition. I ported the private message-specific induction into the bundle and instantiated it for frame calls."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/FrameGasBound.lean#L42-L269",
+      "relationship": "I adapted the checkpoint induction to the payment relation and reused the public gas limit and settlement identities for the final execution charge."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/BodyGas.lean#L651-L696",
+      "relationship": "I adapted the transaction weight argument to the successful fold before header checks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1176",
+      "relationship": "A receipt can stay within its frame limits without those limits measuring the price of the logs it retains. The new invariant follows retained log bytes against used gas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/711",
+      "relationship": "This work supplies the full-list size premise from execution and specializes EthLib’s held-part rule for the first requested block."
+    }
+  ],
+  "research_direction": "IV-H • EthLib SOUNDNESS.md, execution-layer receipt sizes and partial receipt admission for mixed blocks.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4088",
+        "title": "The non-frame EIP-7975 block bound",
+        "relationship": "I adapted its regular-transaction meter argument and wire-encoding lemmas. The mixed execution fold, budget pairs and frame payment theorem replace its all-regular hypothesis.",
+        "authors": [
+          "pyggie"
+        ],
+        "priority_evidence": "Credited Blueprints record pr-4088-1dc1f96ccbba-eef9563da8fa."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/571",
+        "title": "Per-frame transaction receipt bound from the standard gas limit",
+        "relationship": "I adapted its transfer attribution and RLP accounting. Its frame limit bound cannot be summed as actual block consumption. Here each frame pays with its reported execution gas.",
+        "authors": [
+          "misaka-eth"
+        ],
+        "priority_evidence": "Credited Blueprints record pr-571-30f6542cd66f-266ee7917623."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/LogsPaid.lean#L37-L450",
+        "title": "The message log potential",
+        "relationship": "The public eight-price bound forgets the transfer condition. I ported the private message-specific induction into the bundle and instantiated it for frame calls.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c is the pinned baseline."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/FrameGasBound.lean#L42-L269",
+        "title": "Receipt loop and gas caps",
+        "relationship": "I adapted the checkpoint induction to the payment relation and reused the public gas limit and settlement identities for the final execution charge.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c is the pinned baseline."
+      }
+    ],
+    "discovery_basis": "Compared the pinned SOUNDNESS.md gap with the EthLib proof modules, open submissions and the credited receipt records. I tried pnp snap on #4088 and #571. Both original sources failed to compile on the current pin, including changes to the transaction type, receipt conversion, EVM steps and frame validation. This standalone port credits the reused arguments above. The scan covers the project and upstream material, not all literature."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mixed-receipt-gas.json",
+    "reproduce": "Run pnp check research/submissions/mixed-receipt-gas.json --lean under the pinned Blueprints policy with EthLib at e01e5968."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "Using Codex, developed the actual frame charge, propagated it through rollback and state refunds, derived the per-transaction margins, and proved the mixed fold, checked-block and honest-part results. Adapted the pinned EthLib and prior submission arguments credited in provenance."
+  },
+  "limitations": "This is a theorem about the pinned EthLib model and successful runs from Glamsterdam. Frame inclusion requires Hegotá or later. It does not assert reachability for every fork, optimality of the margins or behavior of deployed clients. The limit for a frame transaction is its checked standardGasLimit, since Transaction.gas gives zero for that constructor. The result supplies these limits to the receive rule and makes no claim about clients using different inputs. The partial-response conclusion assumes a stored list, a correctly sized held prefix and a correctly sized served part. It does not authenticate the server, infer a root or establish a transport size bound."
+}
