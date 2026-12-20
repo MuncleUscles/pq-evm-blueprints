@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib secp256k1 scalar reader aliasing: Fn.ofBytes? accepts every leading-zero padding, so one scalar has infinitely many encodings (formal)",
+  "claim": "Theorem Contribution.secp256k1_scalar_reader_aliasing, zero custom definitions over pinned EthLib@e01e5968: for every count k and every byte list, EthLib.Cryptography.Secp256k1.Fn.ofBytes? of k leading zero bytes prepended to the list equals Fn.ofBytes? of the list itself. The pinned docstring for Fn.ofBytes? says a larger value is rejected rather than reduced so each scalar has one encoding, but the reader imposes no length at all: the empty list and every all-zero list read as the zero scalar, and every accepted scalar is accepted at every longer length by zero-padding. This is the opposite discipline from EthLib's own SEC 1 coordinate reader Sec1.fieldOfBytes?, which accepts exactly the 32-octet form of SEC 1 v2 section 2.3.6 and rejects every other length, so within one encoding module coordinates are canonical fixed-length while scalars, the private keys and signature integers r and s, are not.",
+  "novelty": "Collision check 2026-12-21 against open, credited and all-state Blueprints records: Fn.ofBytes and secretOfBytes searches return no record, and the credited+open corpus has no Fn.ofBytes? hit; nearest work is the credited fixed-length big-endian injectivity lemma, the credited 64-byte ECDSA signature encoding fiber, and the closed DER signature fiber #1565, none the secp256k1 scalar reader's length discipline. This is not a single-function decode table: it is the cross-function inconsistency between the scalar reader, its own one-encoding docstring, and the fixed-length SEC 1 coordinate reader beside it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Secp256k1/Encoding.lean",
+      "relationship": "Pinned EthLib Fn.ofBytes? scalar reader and sec1 coordinate parameters proved about."
+    },
+    {
+      "reference": "https://www.secg.org/sec1-v2.pdf",
+      "relationship": "SEC 1 v2 sections 2.3.5 and 2.3.6: a field element converts to and from an octet string of the fixed length mlen, 32 octets for secp256k1."
+    }
+  ],
+  "research_direction": "EthLib secp256k1 Fn.ofBytes scalar reader aliasing",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Secp256k1/Encoding.lean",
+        "title": "Pinned source",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned EthLib Fn.ofBytes? scalar reader and sec1 coordinate parameters proved about.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c predates this submission; read 2026-12-21."
+      },
+      {
+        "reference": "https://www.secg.org/sec1-v2.pdf",
+        "title": "Pinned source",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "SEC 1 v2 sections 2.3.5 and 2.3.6: a field element converts to and from an octet string of the fixed length mlen, 32 octets for secp256k1.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c predates this submission; read 2026-12-21."
+      }
+    ],
+    "discovery_basis": "Cross-function audit of the pinned EthLib secp256k1 encoding module: the scalar reader Fn.ofBytes? has no length check while the SEC 1 coordinate reader beside it is fixed-length, against its own one-encoding docstring; collision-checked 2026-12-21 against open, credited and all-state records."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-secp256k1-scalar-reader-aliasing.json",
+    "reproduce": "pnp check research/submissions/ethlib-secp256k1-scalar-reader-aliasing.json --lean with track-pinned tools (EthLib@e01e5968). Imports: EthLib.Cryptography.Secp256k1.Encoding. Selected theorem Contribution.secp256k1_scalar_reader_aliasing. Local Lean 4.36.0 compile against EthLib@e01e5968: exit 0, axioms propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Chose the target by auditing EthLib signing-key encoding against the SEC 1 fixed-length discipline it cites, designed the exact statement, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The statement is for the pinned EthLib scalar reader over arbitrary byte lists and arbitrary zero-padding counts. It does not claim the one in-tree consumer secretOfBytes is exploitable, since that wrapper already fixes 32 bytes, nor that values at or above the group order are accepted, since they are rejected at every length; the defect is that Fn.ofBytes? itself, the general scalar reader whose docstring promises one encoding per scalar, certifies infinitely many encodings per scalar including the empty encoding of the zero key that signing rejects, so any consumer importing, deduplicating or fingerprinting keys through it gets no canonical form."
+}
