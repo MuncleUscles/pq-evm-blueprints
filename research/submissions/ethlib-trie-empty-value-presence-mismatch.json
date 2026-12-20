@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib trie empty value presence mismatch: proof verifier certifies present-empty, branch reads absent, builder refuses (formal)",
+  "claim": "For EthLib at pinned revision e01e5968, Contribution.result shows that an empty value means three different things across the EIP-1186 proof verifier and the trie builder, for every hash function, root, secured flag, key, proof, node and key k. First, if the root node decodes as a leaf holding the empty value at exactly the key path and resolves from the proof with nothing left over, verifyProof certifies the key present with value empty: the leaf arm of walk has no empty check. Second, a branch holding the empty value at the end of the path reads the key absent: the branch arm checks the value size explicitly. Third, the builder side forbids the state the verifier just certified: prepareData rejects a pair with empty value with emptyValue, setPairs treats an empty value as removal and returns no entries, and trieGet of an absent key reads empty. So the same absence is present-empty through a leaf, absent through a branch, and unbuildable through the builder, and a peer-supplied proof can certify a presence no root construction produces.",
+  "novelty": "GitHub search scoped to MuncleUscles/pq-evm-blueprints on 2026-12-21 returned total 2 for verifyProof (open #2711 trie export classification, closed #2167 verifier entry classification), total 0 for the exact slug, for verifyProof emptyValue, and for prepareData emptyValue. Patch grep: #2711 has emptyValue 0 and some .empty 0; #2167 has emptyValue 0, prepareData 1, some .empty 0, and classifies entry acceptance and binding, not empty-value presence; open #4160 and #2448 mention emptyValue in verifyRange and block-list roots, with verifyProof 0 in both patches. Merged #3958 (2026-12-19) is an exact prepare-data frontier covering the builder empty-value error, setPairs and trieGet readings on their own; patch grep found verifyProof 0, walk 0 and some .empty 0 in #3958, so it never compares the builder refusal with what the proof verifier certifies. The load-bearing statement here is that cross-mechanism disagreement. Upstream EthLib proofs state the leaf and branch walk arms separately; nothing states the verifier-versus-builder empty-value disagreement, that verifyProof can certify some empty for a state prepareData rejects, or the branch-versus-leaf presence contrast.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2167",
+      "relationship": "Closed unmerged exact classification of the state trie proof verifier entry: acceptance, first failure and binding. Patch grep on 2026-12-19 found emptyValue 0 and some .empty 0; it does not state that a leaf with empty value certifies presence while a branch with empty value reads absence, or that the builder rejects the certified state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2711",
+      "relationship": "Open exact classification of EL trie export entries. Patch grep found emptyValue 0 and some .empty 0; export entries, not proof presence semantics or the builder emptyValue refusal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3958",
+      "relationship": "Merged exact trie prepare-data frontier: empty-value error iff, key-path lengths, first-match lookup. Patch grep on 2026-12-21 found verifyProof 0, walk 0, some .empty 0; it characterises the builder side alone and does not state that verifyProof certifies present-empty for a leaf the builder refuses, or the leaf-versus-branch presence contrast."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Trie/Proof.lean",
+      "relationship": "Pinned verifyProof and walk: the leaf arm returns some value with no empty check, the branch arm returns none exactly when the value is empty. The builder side in Trie.Root (prepareData throws emptyValue, setPairs removes on empty, trieGet reads absent as empty) is never compared with the verifier presence reading upstream."
+    }
+  ],
+  "research_direction": "Verifier-versus-builder empty-value presence mismatch in the EthLib EIP-1186 trie proof and root builder",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched MuncleUscles/pq-evm-blueprints on 2026-12-21 via the GitHub API: exact slug total 0, verifyProof total 2 (open #2711, closed #2167), verifyProof emptyValue total 0, prepareData emptyValue total 0. Patch-grepped #2711, #2167, open #4160, open #2448 and merged #3958 for emptyValue, some .empty, verifyProof, walk, prepareData, setPairs and trieGet; #3958 covers the builder readings alone (verifyProof 0, walk 0); none states the leaf-present versus branch-absent versus builder-refuses disagreement. Derived it from the pinned definitions: walk leaf arm has no empty check, walk branch arm checks value.size = 0, prepareDataM throws emptyValue on size 0, setPairStep erases on empty, trieGet defaults absent to empty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-trie-empty-value-presence-mismatch.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-trie-empty-value-presence-mismatch.json --lean (Wave2 Policy v7 Lean 4.36 verifier), or pnp preflight on the pull request for the hosted 6-checker run. Locally verified with lean --trust=0 exit 0 against EthLib@e01e5968 module EthLib.Execution.Trie.Proof (13-module closure recompiled 2026-12-21, proof 5.3s); axioms are propext, Classical.choice and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the empty-value presence mismatch between the EthLib trie proof verifier and builder: a leaf with empty value at the key path makes verifyProof certify present-empty, a branch with empty value reads absent, and prepareData/setPairs/trieGet refuse, remove and default the same empty value."
+  },
+  "limitations": "The verifyProof clause assumes the root node decodes as the stated leaf, the key path equals the leaf path, and resolution consumes the proof exactly; it does not construct a concrete root hash or RLP encoding, and makes no claim about account or storage proof decoding above verifyProof. The builder clauses are the single-pair and empty-trie cases that pin the semantics; no claim about patricialize output shape for nonempty values."
+}
