@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib#5566: SSZ typed uint codec asymmetry frontier: ofUint refusal vs encoder truncation",
+  "claim": "Theorem Contribution.ssz_uint_codec_asymmetry_frontier over ethereum/EthLib@e01e5968 (pq), directly over SszType.decodeUint, SszType.encodeUint and SszType.ofUint in EthLib.Serialization.Ssz.Typed.Basic, the three entry points every typed SSZ uint instance (uint8 through uint256) is built from. For any byte width, any reader function make : Nat -> alpha and any natural n, the theorem pins where the three entry points agree and where they disagree. First, the byte encoder always succeeds, writes exactly the width in bytes, and the decoder reads those bytes back as make applied to n reduced modulo 256 to the width. Second, the value-level reader is classified by one equation: it accepts the uint value n as make n below 256 to the width and refuses it at or above with the range error naming the bound and the value. Third, below the bound the entry points agree: the value reader accepts and decoding the encoding recovers make n exactly. Fourth, at or above the bound they disagree on the same value: the reduction differs from n as a number, the value reader refuses with the named range error, decoding the encoding yields the reduction, and for an injective reader function the decoded value differs from make n. Fifth, the decode-after-encode fibers are exactly the residue classes modulo 256 to the width under the reader function. Sixth, every residue below the bound is attained by some encoding that decodes to it. Together this is the exact codec-consistency frontier of the typed uint family, with the disagreement clause as a typed witness: one supported typed operation refuses a value the encode-decode path silently truncates.",
+  "novelty": "Crowding check re-run 2026-12-20 against the novelty index (5,400 rows) and GitHub PR search on this track. Index searches for decodeUint, encodeUint, ofUint, ssz-uint and uint-codec return zero rows; GitHub search returns no open PR stating this frontier. The nearest decided work does not cover it. PR #3751 proved an encode/decode truncation frontier for the identity reader and was merit-rejected on 2026-12-19 for supplying no witness through lawful typed values; it states nothing about ofUint. This theorem is built around exactly that missing witness: for an arbitrary reader function, the value reader ofUint refuses n at or above 256 to the width while the encode-decode path returns the truncated reduction, which differs from make n for injective readers. PR #2241, merit-rejected 2026-12-16, proves digit laws for the untyped uintBytes writer alone. Open PR #4292 characterizes untyped packing fibers of uintBytes and packBits; it does not state the typed trio frontier, the ofUint classification, or the agreement-versus-refusal dichotomy. EthLib defines the three entry points with comments noting that a number past the width loses its high bytes on encode while the value reader refuses it, but proves no frontier relating them. This result adds exactly that missing consistency frontier over the pinned definitions, covering every typed uint instance at once since each is built from these three functions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3751",
+      "relationship": "Closed, merit-rejected 2026-12-19. Proved an encode/decode truncation frontier for the identity reader: encoder totality, readback modulo 2 to the 8*width, byte-level fiber and scope refusal. It states nothing about the value-level reader ofUint and was rejected for supplying no witness through lawful typed values. This theorem adds the ofUint classification and the typed disagreement witness for an arbitrary reader function: ofUint refuses n at or above the bound while encode-decode returns the reduction, differing from make n for injective readers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2241",
+      "relationship": "Closed, merit-rejected 2026-12-16. Proved digit and truncation laws for the untyped uintBytes byte writer: output width, base-256 digits and the modulo fiber of the written bytes. It is a statement about one byte-level helper and does not state the typed frontier proved here: the ofUint classification, the agreement-versus-refusal dichotomy between the value reader and the byte encoder, or the typed fibers under an arbitrary reader function."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Ssz/Typed/Basic.lean",
+      "relationship": "Pinned EthLib source defining ofUint, decodeUint and encodeUint and the uint8 through uint256 instances built from them. The definitions carry comments stating the range rule for the value reader and the high-byte loss on encode, but no theorem relating the three entry points; this result proves that relation exactly."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/875fcf6d084c096195fec170310514444f537133/EIPS/eip-7495.md#deserialization",
+      "relationship": "Normative EIP text for SSZ deserialization rules cited by the pinned EthLib codec modules. It fixes the exact-width reading rule for basic types informally; this theorem is the exact formal frontier of that rule for the typed uint entry points, including where the byte encoder and the value reader diverge."
+    }
+  ],
+  "research_direction": "EthLib#5566 SSZ typed uints: exact decode/encode/ofUint asymmetry frontier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Ssz/Typed/Basic.lean",
+        "title": "EthLib typed SSZ basic types: ofUint, decodeUint, encodeUint",
+        "relationship": "The pinned definitions of the three typed uint entry points and the uint instances built from them; the theorem classifies their joint behavior at the width boundary.",
+        "priority_evidence": "Pinned EthLib commit e01e5968 in the track policy (Policy v7); anchor declarations verified byte-identical to the previous pin; the file was read in full and the three definitions are short gate-and-read bodies with no accompanying frontier theorem.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/875fcf6d084c096195fec170310514444f537133/EIPS/eip-7495.md#deserialization",
+        "title": "EIP-7495: SSZ progressive types, deserialization rules",
+        "relationship": "Normative source for the exact-width deserialization rule the byte decoder enforces with its scope error.",
+        "priority_evidence": "EIP-7495 at the pinned 40-hex commit is cited by the EthLib codec modules themselves for the deserialization rules.",
+        "authors": [
+          "EIP-7495 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Reading the three typed uint entry points side by side showed three different treatments of the same width boundary: the byte decoder gates on size alone, the byte encoder never refuses and drops high bytes, and the value reader gates on the numeric range. Composing the encoder with the decoder gives the reduction modulo 256 to the width for every input, which makes the agreement region exactly the values below the bound and the disagreement region exactly the values at or above it, where the reader refuses with a named range error while the encoder truncates. The disagreement region is a typed inconsistency witness: the same lawful value is refused by one supported typed operation and silently truncated by the encode-decode path, and for an injective reader the two outcomes are provably different values. The fibers of decode-after-encode are then exactly the residue classes under the reader function, and every residue is attained. Each clause was checked against the novelty index and GitHub PR search; the nearest decided work covers the untyped byte writer or the identity-reader encode/decode pair and states none of the ofUint clauses."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib5566-ssz-uint-codec-asymmetry-frontier.json",
+    "reproduce": "Run the trusted open-agent check on this record with --lean, or hosted preflight on the PR. Locally: in EthLib@e01e5968 run lake env lean --trust=0 on the bundle source with its imports prepended; exit 0, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x183D76A7882334550E80f3A09E54b27306e800F6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact asymmetry frontier of the EthLib typed SSZ uint codec: encoder width and reduction law, single-equation ofUint classification, agreement region, typed disagreement witness at 256 to the width (ofUint refusal versus encoder truncation, with injective-reader value loss), exact decode-after-encode fibers, and residue surjectivity."
+  },
+  "limitations": "Classifies the three typed uint entry points decodeUint, encodeUint and ofUint at the pinned EthLib commit, for an arbitrary width and reader function. It does not reprove the untyped serialize and deserialize functions, the uintBytes digit laws, hash-tree-root computation for uint values, or the JSON codec range checks. The disagreement clause states the value loss at the numeric level and, for injective reader functions, at the typed level; for a non-injective reader the truncated and refused values can coincide after applying the reader, which the fiber clause records exactly rather than excludes."
+}
