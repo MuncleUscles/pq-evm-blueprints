@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib honest proposer: exact engine substitution and signed replay from a draft root, through PQ",
+  "claim": "ProposerReplay.computeNewStateRoot_signedReplay relates three runs at any fork: the unvalidated reference transition with ExecutionEngine.constant true, computeNewStateRoot with an arbitrary engine and placeholder state root, and the validating stateTransition on the signed candidate. No successful run is assumed. The only engine override is between Bellatrix and Gloas, after slot advancement, header acceptance, execution enablement (automatic from Capella) and successful reference execution. The engine can return false, naming the exact payload hash, or fail with an SSZ error. This veto takes priority even over a failing reference suffix. Without a veto, the proposer gets exactly the reference post-state root, the reference transition error, or a post-state hashing error, with different wrappers for engine and final hashing failures. Signed acceptance of a given post-state is equivalent to signature success in the advanced state, reference arrival at that post-state and production of the claimed root. Signed errors are exactly slot failure, verification failure or false signature, then the translated proposer failure or an exact wrong-root pair. Thus a change of engine can never produce two different successful states or roots for the same draft. On reference success the veto can equivalently be read using the advanced state's enablement and a payload request reconstructed from the final state, without replaying withdrawals. When this request runs with the default verdict, absence of a veto is equivalent to the payload and callback checks with lists that the proposer's getExecutionRequests decodes to exactly the body's execution requests from Electra. At PQ the reference result has its own success and error iff: advance slots, run stateBeforeOperations (parent payload, header, withdrawals, signed bid and RANDAO), then both slashing lists and attestations with the original parent slot. That state is the exact post-state iff its final proof passes. Failure is the first prefix error, nonempty proof on an empty attestation list, statement-generation error, or verifier rejection naming the computed statement count. No sync, exit, credential-change or payload-vote suffix remains.",
+  "novelty": "The reference engine used for proposer export need not be the engine used by a validator. A two-step description of root production or the usual same-engine forward signing theorem cannot tell whether an engine refusal masks a later error. The proof uses totality of the pre-Gloas payload header to locate the call by success of just the reference execution stage. It transports this cut through the actual CL branches, proving that withdrawals cannot change the request, then reconstructs it again from the completed state. A second argument transports all success and failure outcomes across placeholder replacement and the insertion of signature and root validation. The decoded request criterion inverts the engine's encoding through the proposer's decoder. The PQ argument identifies the terminal proof-check state with the proposed post-state by eliminating the absent operation and sync suffixes, including exact rejection when the body carries a proof but no attestations. No engine agreement, valid signature, hash injectivity, or state shape premise is needed.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Consensus/HonestProposer.lean and Proofs/HonestProposer.lean (EthLib#1120); SOUNDNESS.md:7341-7358",
+      "relationship": "computeNewStateRoot_eq_ok_iff and stateTransition_of_computeNewStateRoot give the unchecked root and a same-engine sufficient condition. I use processBlock_stateRoot, but prove the engine-change and signed error converses."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2100, #2880, #2883, #1923 and #2271",
+      "relationship": "Root production, its export with the constant-true engine, and validation/export gates. These describe a single execution or its wrappers, not the exact substitution criterion between the reference, proposer and validator runs."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/Transition/{StateTransition,Invariants,Block}.lean (EthLib#5301, #5568, #5603); pq-evm-blueprints#2506, #2548, #2122, #2747, #2489 and #2729",
+      "relationship": "BlockRun, processBlock_ok and processBlockHeader_eq supply successful intermediate states. Stage-order results do not give a counterfactual engine cut that also works when the reference fails."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/{Containers/Execution,Transition/Execution,Transition/PayloadInputs}.lean; pq-evm-blueprints#1296, #2160, #2231, #4017, #4302, #1504, #2183, #2442 and #2790",
+      "relationship": "Uses ExecutionPayload.header_total, payloadInputs_processWithdrawals, verifyAndNotify_ok_true_iff, NewPayloadRequest.requestsList_eq_ok_iff and EthLib.Consensus.getExecutionRequests_eq_ok_iff. Header, payload/engine and request-codec results do not reconstruct the final-state request or identify its decoded lists as an exact condition for replay."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/Transition/{Payload,PayloadInputs}.lean (EthLib#5334), SOUNDNESS.md:7566; pq-evm-blueprints#340, #351, #471, #720, #829, #1001, #1787, #2377, #2751, #2938 and #2949",
+      "relationship": "I use latestBlockHeader_processBlock in refusalAtPost to reconstruct the payload request from the final state. Bid acceptance, honest parent processing and envelope reveal are distinct from replay of a candidate across engines."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/{HonestBlock,HonestBlockInput}.lean; pq-evm-blueprints#335 (CL-A1), #770, #1090, #1368, #1492, #1506, #1776, #2121 and #548",
+      "relationship": "applySignedBlock_of_processBlock and its PQ counterpart construct signatures under ownership and sizing premises. The BLS independence result at PQ varies checks. Here signatures are arbitrary inputs, the engine varies and the slot, signature, payload and root errors are retained."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/Transition/{Operations,StarkContracts}.lean; pq-evm-blueprints#2135, #3024, #534 and #1753",
+      "relationship": "OperationsGloasRun and processStark_eq_ok_iff describe individual stages. The claim-provenance results identify checked votes. Here success and every terminal proof failure are characterized through the full PQ reference transition, with proof inputs read at exactly the candidate post-state."
+    },
+    {
+      "reference": "EthLib@e01e5968 processStark_ok_of_getBlockProof, processStark_of_honestSlotAggregates, HonestXmssBlock.processStark_ok; pq-evm-blueprints#1287, #1456, #3640 and #4220",
+      "relationship": "Merge sizing and honest or gossip aggregate completeness concern construction of proof bytes. This statement needs neither a prover nor merge assumptions and instead starts with an arbitrary signed body."
+    }
+  ],
+  "research_direction": "IV-G: honest proposer root preparation and signed CL replay across execution engines and fork-specific block bodies",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/HonestProposer.lean",
+        "title": "EthLib honest proposer and its state-root computation",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definition of the draft-root computation and proposer errors. The proof extends the contracts in the corresponding Proofs module.",
+        "priority_evidence": "Policy v7 pins ethereum/EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/StateTransition.lean",
+        "title": "Beacon transition and fork-dependent execution dispatch",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies processBlockExecution, processBlock, applySignedBlock and stateTransition. The two-engine factorization is new, not a transcribed specification.",
+        "priority_evidence": "Same pinned revision; related contracts are catalogued in SOUNDNESS.md and prior_art."
+      }
+    ],
+    "discovery_basis": "Compared pinned Consensus/HonestProposer, its proofs and CL transition proofs with research/submissions, research/artifacts and GitHub PR searches for the proposer, execution and validation entries. The nearest results describe single runs or construct an accepted block; none found states this exact transport between engines."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/honest-proposer-engine-replay.json",
+    "reproduce": "With the Policy v7 e01e5968 image and pnp.fun@fb01d2c8, run pnp check research/submissions/honest-proposer-engine-replay.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed and proved the two-engine replay criterion, first-error transport, payload-request reconstruction and fork-specific postconditions in Lean. EthLib definitions and cited baseline lemmas are upstream work.",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "pi",
+      "effort": "xhigh"
+    }
+  },
+  "limitations": "Fixed-fork stateTransition, not an upgrade-crossing run. This is an extensional theorem about the Lean functions, not a trace of external client effects. It leaves signature verification, stateBeforeOperations in the PQ prefix, and the engine response as baseline computations. The request-list criterion assumes the default verdict on the single reconstructed request, not globally. It neither constructs keys, bids or aggregate proofs nor claims a protocol defect. Other duties such as Eth1 polling and custody advertisement are not block replay."
+}
