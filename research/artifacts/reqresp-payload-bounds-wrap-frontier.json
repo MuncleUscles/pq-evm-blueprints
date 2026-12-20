@@ -1,9 +1,0 @@
-{
-  "version": 2,
-  "imports": [
-    "EthLib.Networking.ReqResp.Bounds"
-  ],
-  "source": "namespace Contribution\n\nopen EthLib.Networking.ReqResp EthLib.Serialization.Ssz\n\n/-- Req/resp payload-bounds wrap frontier. For every payload cap and\nSSZ type shape, the interval that `payloadBounds` returns is nonempty\nexactly when the type's minimum size fits under both its maximum size\nand the cap, or in the single wrap regime: at the largest 64-bit cap,\na type whose minimum size is at least `2 ^ 64` has its lower bound\nheld to one byte past the cap, which wraps to zero in 64 bits, so the\nempty interval reads as nonempty. No other cap or shape wraps. -/\ntheorem payload_bounds_nonempty_iff_wrap (cap : UInt64) (shape : Desc) :\n    (payloadBounds cap shape).1.toNat ≤ (payloadBounds cap shape).2.toNat ↔\n      shape.minSize ≤ min (shape.maxSize.getD cap.toNat) cap.toNat ∨\n        (cap.toNat = 2 ^ 64 - 1 ∧ 2 ^ 64 ≤ shape.minSize) := by\n  have hcap : cap.toNat < 2 ^ 64 := cap.toNat_lt\n  have hfst : (payloadBounds cap shape).1.toNat =\n      min shape.minSize (cap.toNat + 1) % 2 ^ 64 := by\n    simp only [payloadBounds, UInt64.toNat_ofNat']\n  have hsnd : (payloadBounds cap shape).2.toNat =\n      min (shape.maxSize.getD cap.toNat) cap.toNat := by\n    simp only [payloadBounds]\n    rw [UInt64.toNat_ofNat_of_lt' (by\n      have := cap.toNat_lt\n      unfold UInt64.size\n      omega)]\n  rw [hfst, hsnd]\n  omega\n\nend Contribution\n",
-  "theorem": "Contribution.payload_bounds_nonempty_iff_wrap",
-  "dependencies": []
-}
