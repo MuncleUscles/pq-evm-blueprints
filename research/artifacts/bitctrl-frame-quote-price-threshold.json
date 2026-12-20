@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Transactions.FrameFees"
+  ],
+  "dependencies": [],
+  "theorem": "BitCtrlFormal.frame_gas_price_threshold",
+  "source": "namespace BitCtrlFormal\n\nopen EthLib.Execution.FrameTransactions EthLib.Execution.Transactions\n\ntheorem frame_gas_price_threshold (tx : FrameTransaction) (maxGas baseFee blobBaseFee step : Nat)\n    (fees : FrameFees) (gasPositive : 0 < maxGas)\n    (accepted : frameFees tx maxGas baseFee blobBaseFee = .ok fees) :\n    baseFee + step ≤ fees.gasPrice ↔\n      step ≤ tx.fees.maxPriorityFeePerGas ∧\n        requiredMaxFee tx maxGas baseFee blobBaseFee + step * maxGas ≤ tx.fees.maxFee := by\n  let required := requiredMaxFee tx maxGas baseFee blobBaseFee\n  let bid := tx.fees.maxPriorityFeePerGas\n  by_cases underfunded : tx.fees.maxFee < required\n  · simp [frameFees, required, underfunded] at accepted\n  · have quoted : FrameFees.mk\n        (required + min (bid * maxGas) (tx.fees.maxFee - required))\n        (baseFee + min (bid * maxGas) (tx.fees.maxFee - required) / maxGas) = fees := by\n      simpa [frameFees, required, bid, underfunded] using accepted\n    rw [← quoted]\n    change baseFee + step ≤ baseFee + min (bid * maxGas) (tx.fees.maxFee - required) / maxGas ↔\n      step ≤ bid ∧ required + step * maxGas ≤ tx.fees.maxFee\n    rw [Nat.add_le_add_iff_left, Nat.le_div_iff_mul_le gasPositive]\n    constructor\n    · intro bound\n      have bidBound := Nat.le_trans bound (Nat.min_le_left (bid * maxGas) (tx.fees.maxFee - required))\n      have capBound := Nat.le_trans bound (Nat.min_le_right (bid * maxGas) (tx.fees.maxFee - required))\n      exact ⟨Nat.le_of_mul_le_mul_right bidBound gasPositive, by omega⟩\n    · rintro ⟨stepBid, stepCap⟩\n      have bidBound := Nat.mul_le_mul_right maxGas stepBid\n      have capBound : step * maxGas ≤ tx.fees.maxFee - required := by omega\n      omega\n\nend BitCtrlFormal\n"
+}
