@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EthLib gossip vote-state lookahead frontier: PQ keeps the voted state through the seed lookahead, advances only beyond it, overflow at 2^64",
+  "claim": "Over pinned EthLib Store.voteState, the state that attestation and aggregate gossip checks read for a vote: before PQ it is exactly blockStateAtEpoch, the voted block state advanced to the vote epoch. From PQ, when the store holds no state for the voted root the same fork-choice error returns unchanged, and when the held state is of another fork the result is again exactly blockStateAtEpoch. From PQ with a held state of the topic fork whose current epoch is e: if e plus MIN_SEED_LOOKAHEAD reaches 2^64 the result is exactly the arithmetic overflow error; otherwise, for every vote epoch at or below e plus MIN_SEED_LOOKAHEAD (mainnet lookahead 1, so through e+1) the held state itself returns unadvanced, and for every vote epoch strictly beyond e plus MIN_SEED_LOOKAHEAD the result is exactly processSlots to the first slot of the vote epoch, with start-slot arithmetic errors and transition errors mapped in that order. The lookahead boundary is sharp: e plus MIN_SEED_LOOKAHEAD is kept, one epoch later advances.",
+  "novelty": "Pinned anchor EthLib.Consensus.Store.voteState in EthLib.Consensus.Gossip.Attestation at ethereum/EthLib@e01e5968, the stateful gossip rule that decides which state committee and signature checks read at the PQ fork boundary. GitHub PR search 2026-12-21: voteState only in merged #4220 (uses voteState as a hypothesis for aggregate joining, does not classify it) and closed #3804 (head-state committee checks); votedBlockOutcome and voteTimeOutcome 0; research submissions list (941 records) has no vote-state record. No prior submission states the PQ lookahead dichotomy, the other-fork fallback, or the 2^64 overflow frontier of voteState.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4220 pq-onchain-aggregate-gossip-to-block (merged)",
+      "relationship": "PQ gossip-accepted aggregates join into a block attestation, taking Store.voteState as a hypothesis. This submission classifies voteState itself: when it keeps, advances, falls back or overflows."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3804 attestation and aggregate gossip head-state committee checks (closed, unmerged)",
+      "relationship": "Committee range and subnet checks read the head state. This submission is about the voted-block state selection and its PQ seed-lookahead boundary, not committee or subnet gates."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3105 exact forkchoice checkpoint state at epoch (closed, unmerged)",
+      "relationship": "Checkpoint state at an epoch. This submission states the gossip vote-state rule, including the PQ lookahead keep/advance dichotomy that checkpoint-state advancement does not have."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2009 exact beacon-attestation gossip validation (closed, unmerged)",
+      "relationship": "Whole attestation gossip gate order at an earlier pin. This submission isolates the vote-state selection frontier at EthLib@e01e5968 with its sharp lookahead and overflow boundaries."
+    }
+  ],
+  "research_direction": "Stateful consensus gossip over pinned EthLib: PQ fork-boundary vote-state selection and seed lookahead",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "GitHub search API 2026-12-21 blueprints PRs: voteState 2 (merged #4220 hypothesis use, closed #3804), votedBlockOutcome 0, voteTimeOutcome 0, forkedBlockState 0; research branch submissions tree 941 records scanned, no vote-state slug or claim; near PR prior_art checked (#4220, #3804, #3105, #2009).",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8530",
+        "title": "EIP-8530 Aggregation committees",
+        "relationship": "PQ fork context for the lookahead vote-state rule.",
+        "priority_evidence": "EthLib Gossip.Attestation cites EIP-7549 and the PQ lookahead rule in Store.voteState at the pinned commit.",
+        "authors": [
+          "Ethereum EIP contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Consensus/Gossip/Attestation.lean",
+        "title": "EthLib Consensus Gossip Attestation (pinned)",
+        "relationship": "Pinned definition Store.voteState quantified by the theorem.",
+        "priority_evidence": "Policy v7 pins EthLib at e01e5968; the module closure is 370 lake jobs.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossip-vote-state-lookahead-frontier.json",
+    "reproduce": "Local: EthLib@e01e5968 closure lake build EthLib.Consensus.Gossip.Attestation (370 jobs, flock serial), then lake env lean --trust=0 on the proof exits 0; #print axioms Contribution.result = propext, Classical.choice, Quot.sound. validateFullLeanBundle OK (policyVersion 7, ethlibLint); estimateBundleRisks recorded in the run log."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x065C68ad5d9265A53d6C6F41588B9571AAF8dE35",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the pinned EthLib gossip vote-state lookahead frontier, wrote the Lean proof over Store.voteState, verified it locally with Lean 4.36.0 --trust=0 against EthLib@e01e5968, and prepared this bundle with AI assistance."
+  },
+  "limitations": "Vote-state selection only; committee computation, signature verification, subnet routing and the contents of the advanced state are not stated."
+}
