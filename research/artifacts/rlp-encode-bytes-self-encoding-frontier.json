@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Serialization.Rlp.Encode"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Serialization.Rlp\n\n/-- RLP byte-string self-encoding frontier. For every byte string, the\nRLP encoding of the byte-string item is the byte string itself exactly\nwhen it is a single byte below `0x80`: that is the only prefix-free\ncase of `R_b` in Appendix B of the Yellow Paper. Every other byte\nstring either carries a nonempty length prefix, so its encoding is\nstrictly longer than itself, or has no encoding at all from `2^64`\nbytes on. -/\ntheorem encode_bytes_eq_ok_self_iff (data : ByteArray) :\n    encode (.bytes data) = .ok data ↔ isSingleLowByte data = true := by\n  show encodeBytes data = .ok data ↔ isSingleLowByte data = true\n  unfold encodeBytes\n  cases h : isSingleLowByte data with\n  | true => simp\n  | false =>\n    simp only [Bool.false_eq_true, iff_false]\n    cases hp : lengthPrefix .bytes data.size with\n    | error e =>\n      intro heq\n      cases heq\n    | ok pre =>\n      have hpre : 1 ≤ pre.size := by\n        unfold lengthPrefix at hp\n        by_cases h1 : data.size < 56\n        · rw [ite_eq_left h1] at hp\n          injection hp with hp'\n          rw [← hp']\n          unfold ByteArray.size\n          simp\n        · rw [ite_eq_right h1] at hp\n          by_cases h2 : data.size < 2 ^ 64\n          · rw [ite_eq_left h2] at hp\n            injection hp with hp'\n            rw [← hp', ByteArray.size_append]\n            unfold ByteArray.size\n            simp\n          · rw [ite_eq_right h2] at hp\n            cases hp\n      intro heq\n      injection heq with heq'\n      have hsize := congrArg ByteArray.size heq'\n      rw [ByteArray.size_append] at hsize\n      omega\n\nend Contribution\n",
+  "theorem": "Contribution.encode_bytes_eq_ok_self_iff",
+  "dependencies": []
+}
