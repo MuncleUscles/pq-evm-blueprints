@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Funded departure charges through Gloas: arbitrary run endpoints and a shorter balance replay by seed lookahead",
+  "claim": "For a run x to y from a genesis-reachable x ending before Heze, bound every departure charge with exit epoch at most high + 1, in sum, by the funded queue window. No upper bound on the epoch of y is required. The replay parameter read need only satisfy high <= read + 1 + MAX_SEED_LOOKAHEAD. Thus read = high recovers the full window and read = high - (MAX_SEED_LOOKAHEAD + 1) can omit late credits. The queue horizons and count term continue to use high. The displayed inequality adds scheduledExitCarry to both sides: it is the first summand of exitWindowWith, not extra capacity for new charges. The proof uses the Gloas churn flag whenever the endpoint is at or beyond Gloas, with GloasChurnOrder only for a crossing from before Electra. The theorem supplies the actual Run.balanceEvents replay with EventsBounded, and for every selected signed Gloas block locates its parent replay as a contiguous segment. Every such event has source excess, zero actual credits and zero funding credit, and its debit limit is zero or a validator's balance above the activation floor at that event's input. Deleting that segment from the accounting list leaves exitWindowWith exactly unchanged. A separate unconditional witness on the minimal preset runs processParentExecutionPayload and parentBalanceReplay on the same inputs: the validator switches from execution to compounding credentials, its balance falls by one Gwei, its pending deposit is one Gwei, and the sole excess event attains its one-Gwei debit limit.",
+  "novelty": "SOUNDNESS.md:5875-5883 describes a pre-Gloas restriction. The pinned implementation already provides total replay and a bounded-end flagged window. The unflagged arbitrary-end result is restricted to before Gloas and reads events through high + 1. Here the proof cuts at the slot leaving min(high, read + 1), uses genesis-derived registry indexability to exclude every suffix charge by seed lookahead, and transports both flagged rates along the replay prefix. This separates the last epoch of charge origination from the last charged exit epoch, including on windows crossing a fork. The parent result links the list returned by the actual run to the request-by-request prefix of each accepted block and proves exact invariance of the queue budget under deleting just that segment. The witness constructs a nonempty full parent with the correct SSZ root rather than assuming a successful switch or a replay.",
+  "research_direction": "IV-G: direct safety of beacon-chain runs, funded stake, departure queues and Gloas parent payload accounting",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c SOUNDNESS.md:5860-5893 and EthLib/Consensus/Proofs/DirectSafety/IntervalBounds.lean:675-822",
+      "relationship": "The text describes the funded window. The code already bounds flagged runs ending by high + 1 and cuts pre-Gloas runs at that epoch. This work reuses the bounded case and proves a shorter replay sufficient for unrestricted endpoints through Gloas."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Consensus/Proofs/DirectSafety/IntervalFunding.lean:245-346,1341-1502,2857-2972",
+      "relationship": "The replay and its success and event bounds are baseline results. In particular the parent stage emits one excess record per consolidation request for a full parent, not one aggregate event as the prose suggests."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Consensus/Proofs/Transition/DepartureQueue/Sites.lean:3181-3228 and EthLib/Consensus/Proofs/DirectSafety/SourceWindows.lean",
+      "relationship": "Provides the lower bound on exit epochs for indexable steps and monotonicity of stake and consolidation rates. The suffix exclusion and replay horizon argument use these facts without assuming a cap on any observed charge."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/IntervalBounds.lean",
+        "title": "Departure charges over a funded window",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "CC0-1.0. Imports the bounded-end flagged estimate and adapts the prefix comparison of the pre-Gloas theorem and sourceDrift_le_of_prefix to two distinct horizons.",
+        "priority_evidence": "Present at the pinned EthLib revision e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/IntervalFunding.lean",
+        "title": "Source bounds over a selected execution interval",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "CC0-1.0. Uses Step.balanceEvents_block_gloas and Run.balanceEvents_bounded_of_lt_hegota, both backed by gloasBlockBalanceReplay_result. The fold proofs adapt the pass decomposition of parentBalanceReplay_bounded and funding_block_events_gloas.",
+        "priority_evidence": "Present in EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Containers/Requests.lean#L126-L147",
+        "title": "Sizing the lists of execution requests",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "CC0-1.0. Adapts sized_empty to a singleton consolidation. The concrete state uses the field layout and initializers of Transition/Genesis.lean and Transition/Upgrade.lean, with a one-validator balance above the activation floor.",
+        "priority_evidence": "Present in EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ],
+    "discovery_basis": "Compared the documented restriction with the flagged bounded theorem and the indexability version of the departure lookahead lemma. A slot crossing gives a tighter cut than merely splitting at the last charged epoch."
+  },
+  "limitations": "Requires Genesis and a shared run, CapOrder, positive preset divisors, and ordered churn constants on a pre-Electra to Gloas crossing. Covers endpoints strictly before Heze. The rates use the actual funding credits of the selected replay; this is not an a priori bound independent of the run. Removing records is only an equality of funded windows, not permission to skip consensus processing. The concrete witness is for the Gloas parent-payload transition and its replay, not a genesis history or a complete signed block. No defect is alleged.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-funded-window.json",
+    "reproduce": "Run pnp check research/submissions/gloas-funded-window.json --lean with Policy v7, Lean 4.36.0 and EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c. Selected theorem: GloasFunding.funded_window_gloas."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the two-horizon cut, suffix exclusion, flagged window transport, parent segment and credit erasure proof, and full-parent compounding switch witness using the cited EthLib definitions and theorems."
+  }
+}
