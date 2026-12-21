@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PQ defect: block transition accepts a vacuous attestation naming no committee",
+  "claim": "Over pinned EthLib@e01e5968, checkAttestationCommittees never requires committeeBits to name a committee: with getCommitteeIndices committeeBits = [], aggregationBits size 0 and data.index < 2, the computed committee size is 0 and the check passes, and getAttestingIndices returns [] without reading a shuffle. Before PQ processAttestationAltair still stops this shape via the indexed-attestation signature check (empty indices are invalid), but from PQ that check is gone and getAttestationStatements is #[]. Contribution.result proves at fork .pq, under the ordinary preconditions a real attestation needs (recent target in slot epoch, inclusion delay, participation flags, total balance, proposer and balance, builder-payment position, body containing only this attestation, signing domain/root, fork-choice preconditions): (1) processAttestation accepts the vacuous attestation and returns the state exactly unchanged; (2) getAttestationStatements = .ok #[]; (3) processStark for that body succeeds iff checks.xmss.verifyAggregates #[] body proof = true, although the body is not in the empty-attestations branch; (4) Store.onAttestation at PQ rejects the same attestation with invalidIndexedAttestation because it explicitly requires at least one attester. So the block transition and fork choice disagree, and a vacuous attestation can piggyback on a block proof over zero statements for it. EIP-7549 process_attestation asserts len(committee_indices) > 0; that assert is missing.",
+  "novelty": "New is the missing nonempty-committee assert in checkAttestationCommittees and its PQ consequence across processAttestation, getAttestationStatements, processStark and Store.onAttestation. Duplication check 2026-12-21: no open pq-evm-blueprints PR mentions vacuous/empty attestation or empty committeeBits; closest credited process-attestation-gloas-pq-first-error encodes check order and never states the missing committee assert or empty-statement proof; credited ethlib-committee-attesters-exact and attesting-indices-per-committee characterize attester computation, not acceptance of an attestation naming no committee. Gossip aggregate validation and fork-choice onAttestation both reject empty participants/attesters; only the block path lacks the guard, and only from PQ does the missing signature check make it accept.",
+  "prior_art": [
+    {
+      "reference": "EIP-7549 committeeBits attestation format; EIP-8530 PQ attestation proofs",
+      "relationship": "Normative: an Electra attestation names its committees in committeeBits and process_attestation asserts at least one committee index; from PQ signatures are shown by the block proof over attestation statements."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited process-attestation-gloas-pq-first-error",
+      "relationship": "Closest credited record: first-error order in processAttestation; does not state empty committeeBits acceptance or zero statements."
+    },
+    {
+      "reference": "EthLib Store.onAttestation PQ branch and gossip aggregate validation",
+      "relationship": "Both explicitly reject empty attesters/participants, showing the intended guard the block transition misses."
+    }
+  ],
+  "research_direction": "EthLib PQ block transition: vacuous attestation with no committee accepted as no-op, zero proof statements, fork-choice rejects",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/Operations.lean",
+        "title": "EthLib attestation transition and processStark",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines checkAttestationCommittees without a nonempty-committee requirement, processAttestationAltair PQ branch without signature check, and processStark guarding only empty attestations list.",
+        "priority_evidence": "Pinned EthLib revision e01e5968; duplication check 2026-12-21 found no open PR or credited record stating this defect."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "EthLib fork-choice onAttestation",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "PQ branch explicitly rejects empty attesters, the cross-handler discrepancy.",
+        "priority_evidence": "Same pinned revision."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7549",
+        "title": "EIP-7549 committeeBits",
+        "authors": [
+          "Ethereum contributors"
+        ],
+        "relationship": "Normative committeeBits format; process_attestation asserts committee_indices nonempty.",
+        "priority_evidence": "EIP-7549 consensus-layer specification."
+      }
+    ],
+    "discovery_basis": "Audited PQ attestation path in pinned EthLib: committee check, attesting indices, statements, block proof and fork-choice handler. Anti-duplicate search 2026-12-21 across open PRs and credited submissions found no equivalent."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-vacuous-attestation-accepted.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7). Local: compiled clean -DwarningAsError=true and --trust=0 against EthLib@e01e5968 imports EthLib.Consensus.Transition.Operations and EthLib.Consensus.ForkChoice.Handlers; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x40d5957EfB3bC183a9789a4A73002eF98acc3753",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: EthLib PQ attestation defect audit, duplication check, proof derivation and local compile verification."
+  },
+  "limitations": "Scope is pinned definitions at fork .pq under the stated ordinary preconditions (each is a check processAttestation/onAttestation actually performs); the defect conclusions are derived, not assumed. The bundle does not construct a concrete reachable PQ state/block through the upgrade, and does not claim verifyAggregates over zero statements accepts any particular proof; it proves processStark reduces to exactly that check for a body whose only attestation is vacuous, while fork choice rejects it."
+}
