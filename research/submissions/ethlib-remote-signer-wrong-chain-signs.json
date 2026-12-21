@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib remote signer signs for the wrong chain: sign and eip3076Policy never compare forkInfo genesisValidatorsRoot with the held record root (formal)",
+  "claim": "For EthLib at the pinned revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96, RemoteSignerWrongChain.result proves the remote-signing sign endpoint (EthLib/Consensus/RemoteSigningApi/Endpoints.lean: sign, protectAndSign, eip3076Policy) has no chain check. Concrete counterexample: held slashing-protection record genesisValidatorsRoot 0x00..00 with no entries, attestation request forkInfo.genesisValidatorsRoot 0x11..11, source/target epoch 0; eip3076Policy returns .ok and records exactly one entry under the held (wrong) root. General step: for any preset, state, attestation request whose fork root differs from state.slashingProtection.genesisValidatorsRoot, once the ordinary gates pass (request parses, identifier names a held key, signing root computes, no client-root mismatch, policy accepts, BLS signing succeeds), sign preset config eip3076Policy returns (.signed signature, state with the updated record) and status 200. No gate compares the two chain roots, so the signer signs for another chain and pollutes the held record under the wrong root; a later legitimate same-epoch vote on the held chain can be refused as slashable and the cross-chain signature is valid on the other chain. Executed supporting check (not part of the theorem): full sign endpoint on the concrete request with a real BLS key returned status=200, recordedEntries=1, heldRootByte=0, reqRootByte=17.",
+  "novelty": "Refreshed 2026-12-19: GitHub search_issues over MuncleUscles/pq-evm-blueprints returned total_count 0 for 'wrong chain', 'genesisValidatorsRoot', 'forkInfo', 'remote signer chain', the slug, 'remote signing', 'slashing protection' and 'eip3076Policy' (scope limit: that search appears to cover issues, not PR bodies, since it also misses the author's own remote-signing PR #3774); title scan of the 100 most recent PRs (#4182-#4281, 2026-12-19) found no wrong-chain / remote-signer / genesisValidatorsRoot title. Disclosure: the author has a separate open submission PR #3774 (remote-signing exports exact classification, different claim); one-open-submission discipline means it must be closed or resolved before this is submitted.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Consensus/RemoteSigningApi/Endpoints.lean",
+      "relationship": "Defines sign, protectAndSign and eip3076Policy at the pinned revision; none compares request forkInfo.genesisValidatorsRoot with state.slashingProtection.genesisValidatorsRoot."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Consensus/SlashingProtection.lean",
+      "relationship": "Interchange record carries genesisValidatorsRoot and checkAttestation/recordAttestation; recording preserves the held root regardless of the request chain."
+    }
+  ],
+  "research_direction": "EthLib consensus Remote Signing API: chain identity (genesisValidatorsRoot) checking in the sign endpoint and EIP-3076 policy.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/RemoteSigningApi",
+        "title": "EthLib Remote Signing API endpoint definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines sign/protectAndSign/eip3076Policy at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      }
+    ],
+    "discovery_basis": "Repo-wide bug-hunting target over EthLib HEAD announced 2026-12-18; static trace of sign/protectAndSign/eip3076Policy found no chain-root comparison, then executed counterexample in Lean (status 200, entry recorded under held root), then formalized as concrete policy counterexample plus general sign step."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-remote-signer-wrong-chain-signs.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-remote-signer-wrong-chain-signs.json --lean. Local: Lean 4.36.0 against EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 oleans, exit 0, axioms [propext, Classical.choice, Quot.sound], 13 new constants, zero outside RemoteSignerWrongChain namespace."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x06bC65E6B18F6874Cb01B55B5c2473682b66E4DC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof: concrete wrong-chain policy counterexample (held root 0x00..00, request fork root 0x11..11, policy accepts and records under held root) plus general sign-endpoint step returning .signed/status 200 with no chain-root check; proof-local replicas keep all new declarations inside the bundle namespace.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Theorem is concrete at the policy layer and general-conditional at the sign layer: JSON parsing, identifier/key match, signing-root computation and BLS signing success are hypotheses of the general step (kernel reduction of BLS signing gets stuck, so no unconditional concrete status-200 proof is claimed); the concrete full-endpoint status 200 was verified by execution (#eval), not by the theorem. Attestation requests only in the statement; block/blockV2 share the same unchecked policy path but are not formalized here."
+}
