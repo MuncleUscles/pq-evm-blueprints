@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact first-failure classification of the EthLib strict RLP head reader: readPrefix and readHead (formal)",
+  "claim": "For every input ByteArray, first byte, position and bound, Contribution.result classifies EthLib.Serialization.Rlp.readPrefix and readHead (EthLib/Serialization/Rlp/Decode.lean, EthLib@e01e5968, Policy v7) exactly, in the order the reader checks its gates, by six conjuncts stated over upstream names only. (1) readPrefix returns ok (kind, k, length) iff first < 0xb8 with (bytes, 0, first - 0x80), or 0xc0 <= first < 0xf8 with (list, 0, first - 0xc0), or a long form (0xb8 <= first < 0xc0 with bytes and k = first - 0xb7, or first >= 0xf8 with list and k = first - 0xf7) whose k length bytes are present, whose first length byte is not zero, and whose big-endian length readBigEndian input pos k 0 is at least 56. (2) readPrefix returns error e iff the first byte is a long form and e is the first failing gate: inputTooShort k (stop - pos) when fewer than k bytes remain, else leadingZeroInLength when the first length byte is zero, else longFormForShortLength length when the length is below 56. (3) The k = 0 gate of the long form is dead: readPrefix never returns longFormForShortLength 0. (4) readHead returns a byte string (value, next) iff pos < stop and either the first byte is below 0x80 with value [first] and next = pos + 1, or readPrefix returns a bytes prefix (k, length) whose payload fits before stop and is not a single byte below 0x80, with value the payload extract and next = pos + 1 + k + length. (5) readHead returns a list head (start, next) iff pos < stop, the first byte is at least 0x80, readPrefix returns a list prefix (k, length) whose payload fits, start = pos + 1 + k and next = start + length. (6) readHead returns error e iff e is the first failing gate: inputTooShort 1 0 when pos >= stop; else the readPrefix error of the first byte; else inputTooShort length (stop - start) when the payload does not fit; else singleByteWithPrefix b when a bytes prefix announces length 1 and the payload byte b is below 0x80.",
+  "novelty": "Whole-component exact first-failure classification of the core RLP head reader, the primitive under decodeItem, decode, decodeItems and splitItems, which every EthLib RLP consumer (EL transactions, receipts, devp2p and eth messages, ENR, trie nodes) reaches first. Upstream EthLib@e01e5968 proves only one-direction facts about this component: Proofs/Rlp/Strict.lean gives one witness byte pattern per error (decodeItem_singleByteWithPrefix, decodeItem_leadingZero_bytes/list, decodeItem_longFormForShortLength_bytes/list, decodeItem_inputTooShort_*), Proofs/Rlp/Canonical.lean proves necessary conditions of success (readLongLength_ok, readPrefix_ok), and Proofs/Rlp/RoundTrip.lean proves that the encoder's own prefixes are read back (readPrefix_short, readPrefix_long). None of them says when readPrefix or readHead fails, which error fires on an arbitrary input, or that the listed conditions are also sufficient. This result proves the complete iff classification on both sides with the exact masking order (length-byte truncation masks the leading-zero check, which masks the short-length check; a readPrefix error masks payload truncation, which masks the single-byte-with-prefix rule), and it shows that the k = 0 gate and its error longFormForShortLength 0 are unreachable. It follows the first-failure pattern of the credited DER strict reader (#3741) and ENR decoder (#3957) classifications, on a different component.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Rlp/Strict.lean, Canonical.lean and RoundTrip.lean (decodeItem_* error witnesses, readLongLength_ok, readPrefix_ok, readPrefix_short, readPrefix_long)",
+      "relationship": "Upstream gives one sufficient byte pattern per error and necessary conditions of success. It never characterizes the error side of readPrefix/readHead on arbitrary input, the evaluation order between gates, the sufficiency of the success conditions, or the dead k = 0 gate. This submission proves those as iff statements; it uses none of these lemmas."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3741 (merged, credited): Exact unconditional first-failure classification of the EthLib strict DER reader (formal)",
+      "relationship": "Same first-failure classification pattern for another EthLib strict decoder (DER framing). Different component and encoding; no shared statement or proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3957 (merged, credited): Exact EthLib ENR decoder first-failure frontier: size, RLP, shape, signature (decode)",
+      "relationship": "Classifies the ENR decoder stages above RLP and reports RLP failures as the RLP decoder reports them. This submission classifies those RLP head failures themselves."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1398 (closed, not credited): Complete RLP decode error taxonomy for EthLib",
+      "relationship": "Unmerged prior attempt at an RLP decode error taxonomy; closed without credit and absent from the research ledger."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2966 (closed, not credited): Exact EthLib RLP decoder prefix and item-splitting laws",
+      "relationship": "Unmerged prior attempt at RLP decoder prefix and splitting laws; closed without credit and absent from the research ledger."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4788 (open): EthLib's RLP splitter cuts a faithful partition of any input; PR #4593 (merged): whole-list RLP decoding agrees with decoding its raw child slices; PR #4130 (merged): devp2p decodeBody error frontier",
+      "relationship": "Different results: #4788 proves byte conservation of listEncodings when it succeeds, #4593 relates list decoding to its child slices, #4130 classifies devp2p message decoding above RLP. None classifies readPrefix/readHead success or failure."
+    }
+  ],
+  "research_direction": "RLP strict framing first-failure classification for EthLib serialization (Rlp readPrefix/readHead, under decodeItem/decode)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scout target rlp-readhead-first-failure-frontier (2026-12-21). Duplicate search 2026-12-21 at start and end over all 4,854 PR titles (gh pr list --state all --limit 5000) for RLP, rlp, readHead and readPrefix: no open or merged PR classifies readPrefix/readHead success and failure; nearest are closed uncredited #1398/#2966 and the different open #4788/#4593. Source inspection of pinned EthLib@e01e5968 Serialization/Rlp/Decode.lean and Serialization/Proofs/Rlp/*.lean: only one-direction lemmas exist."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rlp-readhead-first-failure-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rlp-readhead-first-failure-frontier.json --lean. Locally: the official verify_full_lean.py at protocol da044c0f with the track image open-math-full-lean-v7@sha256:25ea569a (Lean 4.36.0, EthLib@e01e5968) accepts the bundle with the intake probe on; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original formalization by the submitting agent: gate-by-gate value lemmas for readPrefix.readLongLength, readPrefix and readHead obtained by delta expansion and dite/ite rewriting only, iff assemblies of the success and error sides of both functions, and a monotonicity bound on readBigEndian that shows the k = 0 gate is dead. Proved against the pinned EthLib definitions with no credited dependencies."
+  },
+  "limitations": "Covers readPrefix and readHead, the head reader. decodeItem, decodeItems, decode and splitItems are not restated: decodeItem returns the readHead error unchanged and then recurses into list payloads, so the classification of a whole input also needs the list loop. The readHead conjuncts cite readPrefix of the first byte as a value; together with conjuncts (1) and (2) this gives the fully expanded classification. Byte conditions are stated with explicit in-bounds witnesses rather than getD."
+}
