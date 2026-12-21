@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact first-failure classification of EthLib light-client update validation: validateLightClientUpdate (formal)",
+  "claim": "For every config, SignatureChecks, LightClientStore, LightClientUpdate, currentSlot, genesisValidatorsRoot and error e, Contribution.result classifies EthLib.Consensus.LightClient.Sync.validateLightClientUpdate (EthLib/Consensus/LightClient/Sync.lean, EthLib@7e6e4b91, Policy v7) exactly on the error side, in source evaluation order and over upstream names only. validateLightClientUpdate returns .error e iff e is the first failing gate: (1) pre-Altair fork => .forkNotSpecified fork; (2) too few participants => .tooFewParticipants count MIN_SYNC_COMMITTEE_PARTICIPANTS; (3) attested-header check: an error propagated unchanged from isValidLightClientHeader, or .invalidHeader attestedHeader.beacon.slot when it returns ok false; (4) slot order violation => .slotsOutOfOrder current signature attested finalized; (5) unknown signature period, with the nextKnown flag set by store.isNextSyncCommitteeKnown (known-next allows storePeriod or storePeriod+1, unknown-next allows only storePeriod) => .unknownSignaturePeriod signaturePeriod storePeriod nextKnown; (6) irrelevant update => .irrelevantUpdate attestedSlot store.finalizedHeader.beacon.slot; (7) validateFinality error propagated unchanged when earlier gates pass; (8) missing committee branch but non-empty nextSyncCommittee => .unexpectedNextSyncCommittee aggregatePubkey; (9) conflicting next sync committee when attested period equals store period and store knows next => .conflictingNextSyncCommittee store aggregate pubkeys; (10) validateNextSyncCommitteeBranch error propagated unchanged when earlier gates pass; (11) syncCommitteeSigningRoot error propagated unchanged when earlier gates pass; (12) aggregate signature check false => .invalidSignature signingRoot. The success side is upstream EthLib.Consensus.validateLightClientUpdate_eq_ok_iff (EthLib/Consensus/Proofs/LightClient/Sync.lean:965).",
+  "novelty": "Whole-function first-failure error classification for the core light-client update validator, the gate every store update must pass before processLightClientUpdate applies it. Upstream EthLib@7e6e4b91 proves only the success side (validateLightClientUpdate_eq_ok_iff, Proofs/LightClient/Sync.lean:965), which characterizes when validation returns ok () but does not say which LightClientError fires on an arbitrary failing input or that earlier gates mask later ones. This result proves the complete error-side iff with exact evaluation order and exact error payloads, including the two-branch signature-period gate, the propagated-error cases for isValidLightClientHeader/validateFinality/validateNextSyncCommitteeBranch/syncCommitteeSigningRoot, and the invalidSignature case carrying the computed signingRoot. It follows the same first-failure pattern as credited DER (#3741) and ENR decoder (#3957) classifications, on a different EthLib component (consensus light-client sync).",
+  "prior_art": [
+    {
+      "reference": "EthLib@7e6e4b91 EthLib/Consensus/Proofs/LightClient/Sync.lean:965 validateLightClientUpdate_eq_ok_iff",
+      "relationship": "Upstream gives the success-side iff (ok ()). It does not classify which error is returned on failure, the masking order between gates, or the propagated sub-validator errors. This submission proves the complementary error-side iff; it cites but does not re-prove the ok-iff."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3741 (merged, credited): Exact unconditional first-failure classification of the EthLib strict DER reader (formal)",
+      "relationship": "Same first-failure classification pattern for a different EthLib strict decoder (DER framing). Different component and error type; no shared statement or proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3957 (merged, credited): Exact EthLib ENR decoder first-failure frontier: size, RLP, shape, signature (decode)",
+      "relationship": "Same first-failure/frontier pattern for the ENR decoder. Different component; no shared statement or proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1879 (open, not verified/judged; verification stopped on 32KB rendered-statement limit 2026-12-15): Exact light client sync validation error precedence",
+      "relationship": "Prior attempt at the same target by another author. #1879 was never judged on merit and is not credited; its verification stopped at the 32KB rendered-statement limit. This submission is an independent, smaller error-side classification (sub-validator errors propagated by name, no macro/simp style) built to satisfy the size limit; it does not copy #1879's proof or statement."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #2249 (merged, credited): Exact classification of EthLib light-client next sync committee branch verification",
+      "relationship": "Classifies validateNextSyncCommitteeBranch, a sub-validator called by validateLightClientUpdate. Different function; this submission treats it as a propagated-error gate and does not restate its internal classification."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3740 (merged, credited): CL light client finality check exact frontier",
+      "relationship": "Classifies validateFinality, a sub-validator called by validateLightClientUpdate. Different function; this submission treats it as a propagated-error gate."
+    }
+  ],
+  "research_direction": "Exact first-failure error classification of EthLib light-client validateLightClientUpdate (CL sync, EthLib#5566).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib light-client sync definitions (validateLightClientUpdate)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines validateLightClientUpdate and its gate order at the pinned revision; Proofs/LightClient/Sync.lean gives the upstream ok-iff.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1879",
+        "title": "Exact light client sync validation error precedence (open, unverified)",
+        "authors": [
+          "olujimi4660113-arch"
+        ],
+        "relationship": "Prior open attempt at the same target; verification stopped on 32KB rendered-statement limit (2026-12-15), not judged on merit. Used only to confirm gate order; no proof or statement copied.",
+        "priority_evidence": "Open PR #1879 state/head checked 2026-12-21 (head 70152029e231)."
+      }
+    ],
+    "discovery_basis": "Searched all PRs (gh pr list --state all --limit 6000) for light client/validateLightClientUpdate/sync committee and inspected merged #2249/#3740/#4147 and upstream Proofs/LightClient/Sync.lean; no merged or verified-passed open PR classifies validateLightClientUpdate errors."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/lc-update-validation-first-failure.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/lc-update-validation-first-failure.json --lean. Locally: factory/probe-item.sh pq-evm-blueprints lc-update-validation-first-failure (official verify_full_lean.py at the live protocol pin, open-math-full-lean-v7@sha256:25ea569a, Lean 4.36.0, EthLib@7e6e4b91) with intake probe on; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original formalization by the submitting agent: exact error-side first-failure classification of EthLib.Consensus.LightClient.Sync.validateLightClientUpdate, proved by case analysis over the gate order with propagated sub-validator errors named (validateFinality, validateNextSyncCommitteeBranch, syncCommitteeSigningRoot) and no dependency on credited bundles. Cites upstream validateLightClientUpdate_eq_ok_iff for the success side."
+  },
+  "limitations": "Classifies validateLightClientUpdate only; it does not restate the internal first-failure frontiers of validateFinality, validateNextSyncCommitteeBranch, isValidLightClientHeader, or syncCommitteeSigningRoot (those are propagated as error values). It does not prove the success side (covered upstream) and does not classify processLightClientUpdate/applyLightClientUpdate failures beyond the validation gate."
+}
