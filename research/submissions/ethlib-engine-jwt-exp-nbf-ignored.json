@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib Engine JWT accepts an expired, not-yet-valid token: exp = 0 and nbf = 2000000 ignored at clock 1000000 (formal)",
+  "claim": "For every 32-byte Engine secret and every clock within 60 seconds of 1000000, there is a correctly HS256-signed compact Engine JWT whose claims object, as read by the pinned EthLib.Engine.Jwt.objectFields, carries nbf = 2000000, iat = 1000000 and exp = 0, and which EthLib.Engine.Jwt.acceptsToken accepts at that clock. The token is therefore accepted almost a million seconds after its exp NumericDate and almost a million seconds before its nbf NumericDate: the Engine JWT gate reads iat alone and never checks exp or nbf, contrary to RFC 7519 sections 4.1.4 and 4.1.5, under which a JWT must not be accepted on or after exp or before nbf.",
+  "novelty": "First defect witness for the exp/nbf claims at the pinned EthLib Engine JWT entry point: a validly signed token with fresh iat but exp in 1970 and nbf a million seconds in the future is accepted by acceptsToken at every clock in the iat window, with the claims fields read back by objectFields inside the theorem so the ignored claims are kernel-visible.",
+  "prior_art": [
+    {
+      "reference": "engine-jwt acceptance frontier (merged #4277): acceptsToken iff secret size, three parts, exact tag, issuedAt accepts, iat in window",
+      "relationship": "That frontier characterizes acceptance in terms of issuedAt, which reads iat alone. This counterexample names the concrete exp/nbf values inside an accepted token and the RFC 7519 clauses they violate; no exp or nbf value appears there."
+    },
+    {
+      "reference": "engine-jwt-numeric-date-window-frontier (merged #3903): issuedAtWithinWindow scaled inequalities",
+      "relationship": "Window arithmetic for iat only. This result is about the unchecked exp and nbf claims at the top-level acceptsToken gate."
+    },
+    {
+      "reference": "SOUNDNESS.md Engine API authentication section",
+      "relationship": "Documents the 60-second iat window and HS256 tag; it does not state that exp/nbf are ignored. This theorem proves that omission as a runnable witness."
+    }
+  ],
+  "research_direction": "EthLib repo-wide bug-hunt: Engine API JWT authentication entry point against RFC 7519 claim validation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Fresh checks 2026-12-21: own open blueprints PRs 0 (cap headroom 1); GitHub search in MuncleUscles/pq-evm-blueprints for Jwt/acceptsToken found only closed items, the merged #4277 acceptance frontier and #3903 window frontier, neither mentioning exp/nbf; ethereum/EthLib open PRs/issues contain no JWT exp/nbf item; credited slugs and bricks index have no jwt exp entry. Code read at the policy pin EthLib@e01e5968: EthLib/Engine/Jwt/Basic.lean issuedAt looks up only the iat field and acceptsToken checks only the iat window."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-engine-jwt-exp-nbf-ignored.json",
+    "reproduce": "Formal Lean over EthLib@e01e5968: imports EthLib.Engine.Proofs.Jwt. The witness claims object {iat:1000000, exp:0, nbf:2000000} is built with the pinned JSON writer and base64url encoder, signed with the pinned Jwt.signature under an arbitrary 32-byte secret, and accepted by the pinned acceptsToken at every clock in [999940, 1000060]; objectFields readback of the three claims is part of the root statement. RFC 7519 section 4.1.4 (exp) and section 4.1.5 (nbf) require rejection outside those bounds."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8cf472572d66dC33d2B729cF46589b3286bD3B24",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the exp/nbf omission by reading the pinned Engine JWT gate against RFC 7519, ran the duplicate checks, and wrote the existential-witness proof, with AI agent assistance."
+  },
+  "limitations": "The witness uses one concrete claims object and clocks near its iat; it shows acceptance despite exp/nbf, not a forgery: the token is correctly signed with the secret. Whether the Engine profile intends to forbid exp/nbf claims outright is a specification question; under RFC 7519 claim processing the accepted token must be rejected."
+}
