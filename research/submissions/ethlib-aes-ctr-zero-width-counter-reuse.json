@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib AES-CTR zero-width counter: ctr with m=0 reuses the initial counter block for every block, so one keystream encrypts them all (formal)",
+  "claim": "Theorem Contribution.aes_ctr_zero_width_counter_reuse, zero custom definitions over pinned EthLib@e01e5968: for every forward cipher, every initial counter block T and every two 16-byte blocks a and b, EthLib.Cryptography.Aes.ctr ciph 0 T (a ++ b) is exactly (a xor ciph T) ++ (b xor ciph T), the same keystream block ciph T for both blocks. The counter width m is an unrestricted Nat in Aes.inc and Aes.ctr: the pinned docstring notes Appendix B.1 of NIST SP 800-38A asks m <= 128 and a larger m acts as 128, but no lower bound is enforced, and at m=0 the incrementing function is the identity on every counter block. SP 800-38A section 6.5 CTR is defined over a sequence of unique counter blocks and EthLib's own module docstring states the mode is secure only if no counter block repeats under one key; here the counter repeats within one message, so the xor of the two ciphertext blocks is the xor of the plaintext blocks.",
+  "novelty": "Collision check 2026-12-21 against open, credited and all-state Blueprints records: AES-CTR counter, Aes.inc and keystream-reuse searches return no record, and the credited+open corpus has no Aes.ctr/Aes.inc hit; nearest work is generic credited counting/committee items with no AES counter content. This is not a single-function decode table: it is the cross-function inconsistency between Aes.inc (identity at width zero), Aes.ctr (accepting that width for a whole message) and the unique-counter requirement of SP 800-38A section 6.5 that the module itself cites.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Aes/Ctr.lean",
+      "relationship": "Pinned EthLib Aes.inc and Aes.ctr proved about, with the SP 800-38A section 6.5 unique-counter docstring."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.SP.800-38A",
+      "relationship": "NIST SP 800-38A section 6.5 CTR mode over unique counter blocks and Appendix B.1 standard incrementing function."
+    }
+  ],
+  "research_direction": "EthLib AES-CTR zero counter width keystream reuse",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Aes/Ctr.lean",
+        "title": "Pinned source",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned EthLib Aes.inc and Aes.ctr proved about, with the SP 800-38A section 6.5 unique-counter docstring.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c predates this submission; read 2026-12-21."
+      },
+      {
+        "reference": "https://doi.org/10.6028/NIST.SP.800-38A",
+        "title": "Pinned source",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "NIST SP 800-38A section 6.5 CTR mode over unique counter blocks and Appendix B.1 standard incrementing function.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c predates this submission; read 2026-12-21."
+      }
+    ],
+    "discovery_basis": "Cross-function audit of the pinned EthLib AES-CTR module: Aes.inc is the identity at counter width zero and Aes.ctr accepts that width for a whole message, against the SP 800-38A section 6.5 unique-counter requirement the module cites; collision-checked 2026-12-21 against open, credited and all-state records."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-aes-ctr-zero-width-counter-reuse.json",
+    "reproduce": "pnp check research/submissions/ethlib-aes-ctr-zero-width-counter-reuse.json --lean with track-pinned tools (EthLib@e01e5968). Imports: EthLib.Cryptography.Aes.Ctr, EthLib.Base.Proofs.ByteOrder. Selected theorem Contribution.aes_ctr_zero_width_counter_reuse. Local Lean 4.36.0 compile against EthLib@e01e5968: exit 0, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Chose the target by auditing EthLib AES-CTR counter-width handling against SP 800-38A section 6.5 and Appendix B.1, designed the exact statement, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The statement is for the pinned EthLib Aes.ctr at counter width m=0 over two full blocks, for arbitrary cipher function and initial counter. It does not claim any in-tree caller passes m=0 (the ECIES and keystore callers pass 128), nor that widths 1 to 128 are defective; the defect is that the public ctr/inc API accepts the degenerate width at all, silently turning CTR into a repeating-keystream xor, where a width above the Appendix B.1 bound is instead clamped to 128 behaviour. Any consumer deriving m from configuration or negotiation gets no rejection at the one width that destroys counter uniqueness inside a message."
+}
