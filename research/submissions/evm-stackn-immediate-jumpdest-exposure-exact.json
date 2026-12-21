@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8024 StackN immediate byte exposed to jump-destination scan: next byte starts an opcode iff not PUSH data (formal)",
+  "claim": "For EthLib at the pinned commit, stackn_immediate_jumpdest_exposure_exact proves with no extra hypotheses, for every code and every opcode position pc with pc+1 in the code: (1) pc+1 is itself an opcode position exactly when the byte at pc is not a PUSH1..PUSH32 opcode (0x60..0x7f), so only PUSH data hides the next byte from the valid-jump-destination scan; (2) when the byte at pc is DUPN (0xe6), SWAPN (0xe7) or EXCHANGE (0xe8) and pc+1 is a valid jump destination, the EIP-8024 immediate byte at pc+1 is 0x5b and both decodeSingle and decodePair reject it, so the StackN instruction halts on its immediate while a jump to that same byte is valid.",
+  "novelty": "Upstream EthLib proves the jump-destination scan characterization and the two EIP-8024 decoder round-trips separately, and credited StackN work gives the step normal forms and decoder images. No prior record states the joint exposure frontier: the exact iff for the next byte to start an opcode (PUSH data is the only hiding case), composed with the consequence that a valid JUMPDEST immediately after a StackN opcode is necessarily an immediate byte both decoders reject. The boundary-step lemma for opcode positions is new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Execution/Proofs/Evm/Machine/JumpDest.lean",
+      "relationship": "Upstream isValidJumpDest_iff, nextOpcode_eq and BoundaryFrom characterize destinations and the scan step separately; no next-byte exposure iff and no StackN composition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Execution/Evm/Instructions/StackN.lean",
+      "relationship": "Defines decodeSingle, decodePair and immediateByte for EIP-8024 and notes in a comment that a JUMPDEST after these opcodes stays a valid destination; the joint exact statement is not proved there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2408",
+      "relationship": "Closed: EIP-8024 stack reach frontier (decoder images, top-236 reach, exchangeItems success); does not state next-byte opcode exposure or the jumpdest-immediate rejection composition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2452",
+      "relationship": "Closed: jumpdest segment boundary overshoot algebra under concatenation; different interface (exit overshoot state and counts), not the per-opcode next-byte exposure iff with StackN decoders."
+    }
+  ],
+  "research_direction": "Exact EVM bytecode refinement at the EIP-8024 StackN immediate byte versus the valid-jump-destination scan in EthLib.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8024",
+        "title": "EIP-8024: Backward compatible SWAPN, DUPN, EXCHANGE",
+        "relationship": "Normative specification of the immediate-byte encodings decodeSingle and decodePair implement.",
+        "priority_evidence": "Normative EIP; EthLib cites it in Execution/Evm/Instructions/StackN.lean.",
+        "authors": [
+          "EIP-8024 authors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Execution/Evm/Machine/JumpDest.lean",
+        "title": "EthLib Execution/Evm/Machine/JumpDest.lean at the pinned commit",
+        "relationship": "Defines nextOpcode, opcodePositions and validJumpDestinations; PUSH data is skipped, every other byte takes one position.",
+        "priority_evidence": "Pinned EthLib; file blob identical at the current pin and the local checkout used for compilation.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Direction-pool B scan 2026-12-21: EVM refinement candidates signextend, exponentBytes, delegation, stackWords, sstore, mcopy, messageCallGas and PeerDAS custody/sampling were all occupied by open or closed records; the joint StackN-immediate versus jump-destination exposure law returned no hits under immediateByte jumpdest, dupn jumpdest or EIP-8024 jump destination searches, no credited slug with jumpdest or exposure, and no upstream EthLib open PR touching StackN or JumpDest."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-stackn-immediate-jumpdest-exposure-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/evm-stackn-immediate-jumpdest-exposure-exact.json --lean. Locally verified with Lean 4.36.0 lean --trust=0 exit 0 against the pinned EthLib definitions (JumpDest, StackN and Proofs JumpDest file blobs identical at the current pin), axioms propext, Classical.choice and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E80A00d477c835aCD918B49B170F5e9De055b56",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the missing terminal guard asymmetry by sibling sweep at the new pin, derived the exact success iff and first-failure classification for initializePtcWindow, and proved it in Lean over the pinned EthLib declarations with no custom wrappers."
+  },
+  "limitations": "The statement is about the scan and the decoders only: it does not execute DUPN, SWAPN or EXCHANGE, does not price gas, and says nothing about stack depth or fork activation. The exposure iff needs pc to be an opcode position and pc+1 inside the code; bytes inside PUSH data are covered only through the hiding direction."
+}
