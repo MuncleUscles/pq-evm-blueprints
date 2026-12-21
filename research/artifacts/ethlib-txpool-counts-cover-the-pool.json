@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Rpc.TxPool"
+  ],
+  "source": "namespace PoolSplitCounts\n\nopen EthLib EthLib.Base EthLib.Execution EthLib.Execution.Rpc\n\n/-- Splitting a list by one test, and by a second test that the first refines, counts it whole. -/\nprivate theorem split_count {α : Type} (p q : α → Bool) :\n    (l : List α) → (refines : ∀ a, p a = true → q a = true) →\n      (l.filter p).length + (l.filter fun a => q a && !p a).length = (l.filter q).length\n  | [], _ => by simp\n  | a :: rest, refines => by\n    have step := split_count p q rest refines\n    by_cases hp : p a = true\n    · have hq : q a = true := refines a hp\n      simp [hp, hq]\n      omega\n    · simp only [Bool.not_eq_true] at hp\n      by_cases hq : q a = true\n      · simp [hp, hq]\n        omega\n      · simp only [Bool.not_eq_true] at hq\n        simp [hp, hq]\n        omega\n\n/-- The two counts `txpool_status` serves add up to every transaction still includable.\n\nSo the pool view of a node drops none of them and counts none of them twice. -/\ntheorem result (v : ChainView) (pool : List PoolTransaction) :\n    (v.poolSplitAtHead pool).pending.length + (v.poolSplitAtHead pool).queued.length =\n      ((keepFirst pool).filter fun t => (v.head.account t.sender).nonce ≤ t.nonce).length := by\n  have refines : ∀ t : PoolTransaction,\n      isPending pool (fun a => (v.head.account a).nonce) t = true →\n        decide ((v.head.account t.sender).nonce ≤ t.nonce) = true := fun t ht =>\n    (Bool.and_eq_true _ _).mp ht |>.1\n  exact split_count (isPending pool fun a => (v.head.account a).nonce)\n    (fun t => decide ((v.head.account t.sender).nonce ≤ t.nonce)) (keepFirst pool) refines\n\nend PoolSplitCounts\n",
+  "theorem": "PoolSplitCounts.result",
+  "dependencies": []
+}
