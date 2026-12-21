@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Networking.Gossip.Router"
+  ],
+  "source": "-- Gossip partial-message score events: exact frontier.\n--\n-- Over pinned ethereum/EthLib@e01e5968\n-- (EthLib/Networking/Gossip/Router.lean): the partial message of an\n-- RPC names the unrequestedPartial score event exactly when the\n-- sender advertised the extension in its first RPC, the extension\n-- carries partial data, and its topic is in neither the partial\n-- requests nor the partial grace list of this node. A late\n-- Extensions control message names the extensionsAfterFirst event\n-- exactly when the sender already had a first RPC recorded and the\n-- late RPC carries extensions.\n--\n-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nnamespace Contribution\n\nopen EthLib.Networking.Gossip\n\ntheorem result (c : ClientChoices) (advertised : Bool) (src : PeerId)\n    (x : PartialMessagesExtension) (ext : Option ControlExtensions)\n    (known : List (PeerId × Option ControlExtensions)) :\n    (partialEvents c advertised src (some x) =\n        [(src, .unrequestedPartial)] ↔\n      advertised = true ∧ x.partialMessage.isSome = true ∧\n        (x.topic?.any fun t =>\n          t ∈ c.partialRequests || t ∈ c.partialGrace) = false) ∧\n    ((receiveExtensions src ext known).2 =\n        [(src, .extensionsAfterFirst)] ↔\n      known.lookup src ≠ none ∧ ext.isSome = true) := by\n  constructor\n  · simp [partialEvents, Bool.and_eq_true]\n  · unfold receiveExtensions\n    cases known.lookup src with\n    | none => simp\n    | some e => cases ext <;> simp\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
