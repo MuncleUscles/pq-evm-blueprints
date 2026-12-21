@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Bls.KeyDerivation"
+  ],
+  "source": "namespace PathComposition\n\nopen EthLib EthLib.Cryptography.Bls EthLib.Cryptography.Bls.KeyDerivation\n\n/-- Following a path of child indices is following its first part, then the rest. -/\nprivate theorem walk : (parent : Signatures.SecretKey) → (front back : List UInt32) →\n    deriveChildPath parent (front ++ back) =\n      deriveChildPath parent front >>= fun mid => deriveChildPath mid back\n  | _, [], _ => rfl\n  | parent, index :: rest, back => by\n    show (deriveChildSk parent index >>= fun child => deriveChildPath child (rest ++ back)) =\n      ((deriveChildSk parent index >>= fun child => deriveChildPath child rest) >>=\n        fun mid => deriveChildPath mid back)\n    cases step : deriveChildSk parent index with\n    | error e => rfl\n    | ok next => exact walk next rest back\n\n/-- A key derived along a path is the key derived along any first part of it, carried on.\n\nSo a wallet that keeps the key of a prefix and derives the rest from it lands on the same key as\none that derives the whole path from the seed. -/\ntheorem result (seed : ByteArray) (front back : List UInt32) :\n    derivePath seed (front ++ back) =\n      derivePath seed front >>= fun mid => deriveChildPath mid back := by\n  show (deriveMasterSk seed >>= fun master => deriveChildPath master (front ++ back)) =\n    ((deriveMasterSk seed >>= fun master => deriveChildPath master front) >>=\n      fun mid => deriveChildPath mid back)\n  cases master : deriveMasterSk seed with\n  | error e => rfl\n  | ok key => exact walk key front back\n\nend PathComposition\n",
+  "theorem": "PathComposition.result",
+  "dependencies": []
+}
