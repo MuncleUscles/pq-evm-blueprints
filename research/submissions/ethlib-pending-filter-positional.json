@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib pending-transaction filters report by position, so a pruned pool log hides every arrival a node has seen since the last poll",
+  "claim": "Over pinned EthLib@e01e5968, PendingFilterPositional.result settles what eth_getFilterChanges reports for a pending-transaction filter, in both directions at once. For an arrival log that only grows, the poll reports exactly the hashes appended since the last poll, which is the soundness a caller expects and which no theorem in the pinned library states. For an arrival log of no greater length than at the last poll, the poll reports nothing at all, whatever the log now holds, because the bookkeeping is a count rather than a mark on each hash: a hash that arrived after the last poll is not reported, and once that poll records the shorter count the first part applies at the new count, so only hashes appended after it are ever reported and the arrival is lost for good. EthLib neither requires nor documents that the arrival log a node supplies is append-only, while a node that bounds the memory of its pool prunes it, so the second part is the behaviour of a real client rather than an edge case.",
+  "novelty": "Searched 2026-12-21 over all pq-evm-blueprints artifacts and submissions for FilterChanges, getFilterChanges, newPendingTransactionFilter, InstalledFilter and arrivalCount: no submission touches the filter layer. Upstream, Proofs/Rpc/FilterChanges.lean is thorough about log filters, with soundness and completeness of the removed and the added logs, freshness of identifiers, uninstall and the no-op poll, but about arrivals it proves one fact only, that a filter polled at the view and arrivals of its last poll reports nothing. Neither direction of the positional behaviour is stated anywhere.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Execution/Rpc/FilterChanges.lean",
+      "relationship": "InstalledFilter.report and FilterTable.poll, whose arrival bookkeeping is a count."
+    },
+    {
+      "reference": "EthLib@e01e5968 Proofs/Rpc/FilterChanges.lean",
+      "relationship": "report_atLastPoll, the one upstream fact about arrivals, and the log-filter soundness beside it."
+    },
+    {
+      "reference": "Ethereum JSON-RPC eth_newPendingTransactionFilter",
+      "relationship": "The consumer: the filter whose polls are meant to report the transactions seen since the last poll."
+    }
+  ],
+  "research_direction": "EthLib JSON-RPC filters: whether a pending-transaction filter can drop an arrival",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A pending-transaction filter keeps a count, not a cursor on the hashes, and a node that bounds its pool prunes the log the count indexes into. Asked what the method reports then, and whether the library says anywhere that it reports the new arrivals at all."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pending-filter-positional.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem PendingFilterPositional.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The statement is about what a filter reports at a given arrival log, not about how a node builds the log: EthLib takes it as a parameter, so this bounds the method and does not assert that any particular client prunes. It says nothing about log filters or block filters, whose bookkeeping is the chain view rather than a count, and nothing about the order of the hashes within a report."
+}

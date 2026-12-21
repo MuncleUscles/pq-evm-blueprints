@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Proofs.Rpc.FilterChanges"
+  ],
+  "source": "namespace PendingFilterPositional\n\nopen EthLib EthLib.Base EthLib.Execution EthLib.Execution.Rpc\nopen EthLib.Serialization.JsonRpc\n\n/-- A pending-transaction filter reports by position, so appends reach it and a prune hides all.\n\nThe first part is the soundness a caller expects: an arrival log that only grows reports exactly\nthe hashes that arrived since the last poll. The second is what the same bookkeeping does to a log\nthat was pruned to no greater length: the report is empty whatever the log now holds, so a hash\nthat arrived is not reported at all. -/\ntheorem result (v : ChainView) (seen extra : List Hash32) :\n    (InstalledFilter.mk .transactions v seen.length).report v (seen ++ extra) =\n        .ok (listJson hash32Json extra) ∧\n      ∀ pruned : List Hash32, pruned.length ≤ seen.length →\n        (InstalledFilter.mk .transactions v seen.length).report v pruned =\n          .ok (listJson hash32Json []) := by\n  constructor\n  · show Except.ok (listJson hash32Json ((seen ++ extra).drop seen.length)) = _\n    rw [List.drop_left]\n  · intro pruned short\n    show Except.ok (listJson hash32Json (pruned.drop seen.length)) = _\n    rw [List.drop_eq_nil_of_le short]\n\nend PendingFilterPositional\n",
+  "theorem": "PendingFilterPositional.result",
+  "dependencies": []
+}
