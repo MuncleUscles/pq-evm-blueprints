@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact operational outcome of the EIP-8141 FRAMEDATACOPY (0xb2) EVM step over EthLib",
+  "claim": "Contribution.result gives the complete operational semantics of the EIP-8141 FRAMEDATACOPY (0xb2) instruction step frameCopy OPCODE_FRAMEDATACOPY_BASE FrameTxEnv.frameData in EthLib@e01e5968. For every Fork, every Meter with a GasMeter Meter instance, every state evm and state after, if evm.stack.val = start :: offset :: size :: index :: rest (start on top, then offset, size and index), let ranges := [(start, size)], growth := extendMemory evm.memory.size ranges, and cost := OPCODE_FRAMEDATACOPY_BASE + OPCODE_COPY_PER_WORD * wordCount size.toNat (3 + 3 * ceil(size / 32) bytes), then frameCopy OPCODE_FRAMEDATACOPY_BASE FrameTxEnv.frameData evm = .ok after iff there exist gas : Meter, view : FrameView and data : ByteArray such that: (a) GasMeter.charge evm.gas (cost + growth.cost) = .ok gas; (b) evm.message.txEnv.frame = some view; (c) FrameTxEnv.frameData view index = some data; (d) after.stack.val = rest; (e) after.gas = gas; (f) after.memory = memoryWrite (memoryExtend evm.memory growth.expandBy) start.toNat (bufferBytes data offset.toNat size.toNat); (g) after.pc = evm.pc + 1; and (h) after agrees with evm on running, message, state, substate, output, code, validJumpDestinations, returnData and error. Each condition is necessary and sufficient. The step pops four words in order start (memOffset), offset (dataOffset), size (length) and index (frameIndex), charges the CALLDATACOPY price of size bytes plus the memory growth cost of the single range (start, size), expands memory even before the data source is checked, requires the message to carry a parsed frame view and a readable data source for the indexed frame, copies bufferBytes data offset size (reading zero past the end of the data) into memory at start, and advances pc by one while retaining every other context field. This upgrades the one-way upstream invariants (SameContext, Moves 4 0, FailsByTables 4 0, ChargeRules, Pays, size mod 32) into an exact iff success law with observable memory, gas, stack and post-state.",
+  "novelty": "EthLib@e01e5968 proves only coarse one-way facts about frameCopy: frameCopy_sameContext preserves message, state, substate and code; frameCopy_moves gives Moves 4 0 base; fourWordCopy_fails gives FailsByTables 4 0 on error; fourWordCopy_keeps obeys every ChargeRules relation; frameCopy_pays gives Pays base; size_frameStep_mod and size_memoryWrite_chargeGasAndMemory_mod keep 32-byte memory alignment; frameCopy_stateFree is a noninterference property; frameCopy_bridge is a state-gas meter reachability bridge; and Execution/Proofs/Evm/Logic/Wp.lean dispatches framedatacopy to Ends evm Q (frameCopy ...). None states the four popped words, the exact 3 + 3 * ceil(size / 32) plus memory-growth charge, the expanded memory contents, zero padding, the frame-view and readable-frame-data requirements, or the full post-state. The live pq-evm-blueprints index snapshot (2960 entries, 2026-12-21 04:53 UTC) and the 851 open PR titles (2026-12-20 snapshot) contain no FRAMEDATACOPY step characterization: PR #138 is an EIPAA forward-compatibility account on FRAMEDATACOPY, open PR #4466 covers copyToMemory for CALLDATACOPY and CODECOPY, and open PR #4575 covers EXTCODECOPY. The sibling HASCLAIM (0xb4) outcome (PR #4726) is a different opcode and a pure memory read rather than a priced memory-expanding copy. The theorem is an iff law obtained by composing four popWord steps, chargeGasAndMemory_eq_ok_iff, available and the frameCopy tail, not a definition unfolding or conjunct wrapper.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Instructions/FrameData.lean: frameCopy_sameContext",
+      "relationship": "One-way context preservation for frameCopy. Our theorem fixes the full post-state including memory, stack, gas and pc; SameContext follows from it."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/OpTables/Memory.lean: frameCopy_moves; Execution/Proofs/Evm/OpTables/FailsMemory.lean: fourWordCopy_fails",
+      "relationship": "One-way stack-movement and first-failure table bounds. Our iff success law pins the actually popped words, the charge and the written memory instead of only movement or error tables."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Call/ChargeSteps.lean: fourWordCopy_keeps; Execution/Evm/Measure.lean: frameCopy_pays",
+      "relationship": "One-way measure and charge-rule invariants. Our theorem states the exact GasMeter.charge equality and exact gas after the step, strictly more information than Pays."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Logic/Wp.lean: framedatacopy dispatch to Ends evm Q (frameCopy ...)",
+      "relationship": "Weakest-precondition dispatch naming frameCopy for the opcode, with no description of its memory, value or availability effects. Our theorem supplies that exact step semantics."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Noninterference.lean: frameCopy_stateFree; Execution/Proofs/Evm/Logic/MeterReach.lean: frameCopy_bridge",
+      "relationship": "State-freedom and meter-reachability properties of frameCopy. They assert invariants about the step, not its operational outcome."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Instructions/FrameData.lean: size_frameStep_mod and Execution/Proofs/Evm/Step.lean: size_memoryWrite_chargeGasAndMemory_mod",
+      "relationship": "Memory-size alignment invariant (mod 32). Our theorem fixes the exact memory ByteArray after expansion and write, from which the alignment follows."
+    },
+    {
+      "reference": "EIP-8141 (pinned revision e20631d9bdb1971a07c4670519237f5477c8d6cf), FRAMEDATACOPY instruction 0xb2",
+      "relationship": "Normative specification of the four stack operands, CALLDATACOPY pricing, zero-padded copy from frame data and frame_data availability. The theorem makes this specification exact against EthLib's frameCopy definition."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4726: exact operational outcome of the HASCLAIM (0xb4) step",
+      "relationship": "Sibling characterization of a different EIP-8141 opcode at an earlier stack window (0xb4, memory read and claim own-data condition). Not a duplicate: FRAMEDATACOPY is 0xb2 with a priced memory-expanding write and the frame_data source rule."
+    }
+  ],
+  "research_direction": "Exact operational step laws for EIP-8141 frame-transaction instructions over pinned EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the live pq-evm-blueprints index (2960 entries, 2026-12-21 04:53 UTC) and the 851 open PR titles (2026-12-20 snapshot) for FRAMEDATACOPY, frameCopy, 0xb2, frame step and copy outcomes, then read EthLib@e01e5968 Execution/Evm/Instructions/FrameData.lean, Execution/Evm/FrameContext.lean, Execution/Proofs/Evm/Instructions/FrameData.lean, Execution/Proofs/Evm/OpTables/Memory.lean, Execution/Proofs/Evm/OpTables/FailsMemory.lean, Execution/Proofs/Evm/Call/ChargeSteps.lean, Execution/Evm/Measure.lean and Execution/Proofs/Evm/Logic/Wp.lean. Found that all existing frameCopy lemmas are one-way invariants or dispatches, and designed the exact iff outcome law against the normative FRAMEDATACOPY text at EIP-8141 revision e20631d9bdb1971a07c4670519237f5477c8d6cf. The proof extracts four popWord witnesses, applies chargeGasAndMemory_eq_ok_iff, available for the frame view and frame data, and rebuilds the step backward. The open-PR search was title-based and does not inspect all PR bodies; the live index snapshot is from the start of this session."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8141-framedatacopy-step-outcome.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip8141-framedatacopy-step-outcome.json --lean in the pinned pq-evm-blueprints Policy v7 environment, or prepend the artifact's four imports to its source and compile with lake env lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Formulated the exact operational iff law for EthLib's frameCopy under EIP-8141 FRAMEDATACOPY, built the four-pop intermediate frames e1..e4 and their popWord_of_cons lemmas, proved the forward witness extraction and the backward reconstruction from chargeGasAndMemory_eq_ok_iff and the available frame view and frame data, and verified in pinned Lean 4.36.0 that only propext, Classical.choice and Quot.sound are used."
+  },
+  "limitations": "The theorem assumes the stack already holds the four operand words (evm.stack.val = start :: offset :: size :: index :: rest), so stack underflow and earlier popWord failures lie outside this statement. It characterizes the step for an arbitrary GasMeter instance: the charge conjunct is stated as GasMeter.charge evm.gas (cost + growth.cost) = .ok gas rather than a concrete Nat balance, so it applies to any lawful or custom meter. The data source is expressed through the EthLib predicate FrameTxEnv.frameData view index = some data rather than expanding the proof-frame and in-bounds conditions inline. The theorem characterizes successful execution only (the error taxonomy is one-way upstream), does not analyze the memory price function, other frame instructions, or transaction-level reachability of the proof-frame gate. Novelty checking used the 2960-entry live index snapshot and open-PR titles, not full text of all open PRs."
+}
