@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib ChainConfig.File.read defect: empty-file merge rejects an Ordered base with a pre-Shapella time fork (formal)",
+  "claim": "ChainConfigFileReadEmptyMerge.result exhibits a concrete defect family in EthLib.Base.ChainConfig.File.read (ethereum/EthLib@e01e5968, imported directly; root statement references only pinned EthLib definitions, no self-definitions). For every s <= t there is a ChainConfig (activations [(paris, time s), (shapella, time t)], no blob schedules) that is ChainConfig.Ordered and passes ChainConfig.blockForksPrecedeTimeForks, the only activation gate configOfJson applies before the exported executionConfigOf merges a configuration file into the base, yet File.read config (Json.mkObj []) = Except.error File.Error.forksNotOrdered. Merging the empty file is a no-op by the documented contract (a fork the file does not time keeps the time of the base, EIP-7892), so the rejection is false: read reassembles activations as base block forks ++ named time forks (forkNames shapella..glamsterdam) ++ unnamed base time forks appended last, which moves paris after shapella and trips its own final Ordered check. The activation set is unchanged; only the assembly order is wrong. Lean 4.36.0, no sorry/native_decide/bv_decide.",
+  "novelty": "First defect record for the File.read assembly order. Open PR #3720 is a different root defect (an unordered config admitted by configOfJson lets a stale blob schedule govern; there the config is not Ordered and blob schedules are the mechanism). Here the base is Ordered, there are no blob schedules, and the failure is the empty merge itself. Open characterizations #3320 (read/write roundtrip iff Writable), #1834 (error precedence) and #2289 (named-fork gate exactness) describe behavior but none states that an Ordered, gate-passing base is rejected by merging {}. The witness family is exact in s <= t: the same base with paris by block merges fine, isolating the unnamed-time-fork append as the cause.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/ChainConfig/File.lean",
+      "relationship": "Pinned upstream File.read/forkNames/Error definitions imported by this bundle; the three-block activation assembly and final Ordered check are the defect site."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3720",
+      "relationship": "Open PR configOfJson unordered-config stale-blob-schedule defect. Different root cause and preconditions (unordered config, blob schedule mechanism); does not state the Ordered-base empty-merge rejection."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7892#execution-layer-configuration",
+      "relationship": "Normative execution-layer configuration file format File.read implements; a fork absent from the file keeps its base time, so an empty file must merge as a no-op."
+    }
+  ],
+  "research_direction": "Wave 2 bug-hunting: top-level EL configuration entry (executionConfigOf/File.read) spec-mismatch with concrete existential witness family",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Retry of PR #4564 (invalid 2026-12-21: isolated verifier syntax error - the witness structure-instance fields were indented shallower than the opening brace, so the Lean parser closed the instance before the activations field; not a merit rejection) and PR #3835 (invalid 2026-12-19, same indentation root). This revision aligns every witness field deeper than the opening brace and writes the deposit address as Vector.replicate 20 0, following the credited ethlib-configofjson-unordered-blob-schedule-defect artifact. The old error was reproduced verbatim locally with Lean 4.36.0 and the corrected theorem compiles clean against a stub carrying the real ChainConfig fields (chainId UInt64, depositContractAddress Vector UInt8 20, blobSchedules List BlobScheduleActivation); ChainConfig's four fields were re-checked against the official EthLib documentation for ethereum/EthLib@e01e5968. Bug hunt 2026-12-18 over EthLib@e01e5968 ChainConfig/File.lean read in full via GitHub API; witness family exact in s <= t. Duplicate check 2026-12-21 immediately before this PR: slug absent from research tree at f435dc1, open-PR searches for ChainConfig / forksNotOrdered found no same-root submission (closest #4700 is first-match fork lookup, a different root), and xallendx (PR #4171, same root, invalid syntax) has no open retry. Search is keyword-based and the landscape moves, so re-check immediately before PR.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/ChainConfig/File.lean",
+        "title": "Base.ChainConfig.File",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned defect site imported directly.",
+        "priority_evidence": "Public upstream repository at the EthLib commit pinned by Wave 2 Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/Exports/ChainConfig.lean",
+        "title": "Base.Exports.ChainConfig",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "configOfJson gate and exported executionConfigOf entry point that reaches File.read with this base.",
+        "priority_evidence": "Same pinned upstream commit."
+      }
+    ]
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-chainconfig-file-read-empty-merge-defect.json",
+    "kind": "formal",
+    "reproduce": "With pq-evm-blueprints config (EthLib@e01e5968, protocol da044c0f7b80e61da5d03305fd5391083ab82a94) run pnp format on both JSON files then pnp check research/submissions/ethlib-chainconfig-file-read-empty-merge-defect.json. Static check only; hosted Lean runs after the signed claim is submitted. Proof also compiled locally in a faithful transcription stub with the real ChainConfig fields (Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6dAC2c42183a51D6423F79e0c755CDa211247752",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect hunt, witness family, proof and record authored by Muse Spark (Meta AI) in the Muse harness for Zuhri. No other model route was used."
+  },
+  "limitations": "The witness uses a pre-Shapella fork (paris) activated by time, which the Activation.time doc comment describes as 'from Shapella on' but no gate enforces: configOfJson accepts it, Ordered accepts it, and executionConfigOf reaches File.read with it. If upstream intends time activation only from Shapella, the fix is to reject at the configuration gate; either way the current false forksNotOrdered on an empty merge of a gate-passing Ordered base is the inconsistency exhibited. This record does not claim any mainnet configuration is affected."
+}
