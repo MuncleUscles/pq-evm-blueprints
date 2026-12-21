@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact operational outcome of the EIP-8141 HASCLAIM (0xb4) EVM step over EthLib",
+  "claim": "Contribution.result gives the complete operational semantics of the EIP-8141 HASCLAIM (0xb4) EVM instruction step hasclaimStep in EthLib@e01e5968. For every Fork, every Meter with a GasMeter Meter instance, every state evm and state after, if evm.stack.val = verifier :: offset :: length :: rest (verifier on top), let ranges := if hasClaimReads length then [(offset, length)] else [] and growth := extendMemory evm.memory.size ranges. Then hasclaimStep evm = .ok after iff there exist gas : Meter and view : FrameView such that: (a) GasMeter.charge evm.gas (hasClaimCost length + growth.cost) = .ok gas; (b) evm.message.txEnv.frame = some view; (c) after.stack.val = (if hasClaimReads length && view.env.hasClaim verifier (memoryReadBytes (memoryExtend evm.memory growth.expandBy) offset.toNat length.toNat) then (1 : U256) else 0) :: rest; and (d) after.gas = gas, after.memory = memoryExtend evm.memory growth.expandBy, after.pc = evm.pc + 1, and after agrees with evm on running, message, state, substate, output, code, validJumpDestinations, returnData and error. Each condition is necessary and sufficient. The step pops verifier, offset and length; reads are enabled exactly when 66 <= length.toNat <= 130; the opcode charge is wordPrice 3 3 length.toNat = 3 + 3 * ceil(length/32) when reads are enabled and 3 otherwise; the memory growth cost of the single (offset, length) range is added when reads are enabled; the transaction environment must carry a parsed frame view (absent frame fails with .error .unavailable); the claim predicate is evaluated on the memory slice at offset after expansion; the pushed word is exactly 1 iff reads are enabled and hasClaim holds, otherwise 0; and advance increments pc by one while retaining all other context fields. This upgrades the existing upstream one-way invariants (SameContext, Moves 3 1, FailsByTables 3 1, ChargeRules, Pays, size mod 32) into an exact iff success law with observable pushed value, charge and post-state.",
+  "novelty": "EthLib@e01e5968 proves only coarse one-way facts about hasclaimStep: hasclaimStep_sameContext (preserves message, state, substate and code), hasclaimStep_moves (Moves 3 1 OPCODE_HASCLAIM), hasclaimStep_fails (FailsByTables 3 1 on error), hasclaimStep_keeps (obeys every ChargeRules), hasclaimStep_pays (Pays OPCODE_HASCLAIM) and size_hasclaimStep_mod (memory size stays 32-byte aligned). None states the pushed word, the exact accept/reject condition, the combined opcode-plus-memory charge, the frame-view requirement, or the complete post-state. The claim-level results in EthLib/Execution/Proofs/Transactions/HasClaim.lean (FrameTxEnv.hasClaim_eq_true_iff, provesClaim_eq_true_iff, processFrameTransaction_provesClaim) characterize claims and whole-frame inclusion, not the EVM instruction step. The 2857-entry evidence index and the 851 open PR titles (2026-12-20 snapshot) contain HASCLAIM results about specific verifiers, bytecode or claim sets (for example credited PRs 467, 544, 559, 695 and 3400), but no exact operational characterization of hasclaimStep. The theorem is an iff step law obtained by composing three popWord lemmas, the chargeGasAndMemory characterisation, memory expansion, frame availability and pushWord: it identifies the unique gas and view witnesses and yields both directions, rather than unfolding a definition or adding a conjunct wrapper.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Instructions/FrameData.lean: hasclaimStep_sameContext and size_hasclaimStep_mod",
+      "relationship": "One-way context preservation and 32-byte memory-alignment invariants. Our theorem gives the full iff outcome including the pushed value, gas and frame-existence condition; it implies these invariants as immediate consequences."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/OpTables/Memory.lean: hasclaimStep_moves; Execution/Proofs/Evm/OpTables/FailsMemory.lean: hasclaimStep_fails",
+      "relationship": "One-way table invariants for successful and failing executions (Moves 3 1 and FailsByTables 3 1). Our theorem is the exact success law listing charge, memory, frame and stack effects instead of only a movement/error-table bound."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Evm/Call/ChargeSteps.lean: hasclaimStep_keeps; Execution/Evm/Measure.lean: hasclaimStep_pays",
+      "relationship": "One-way measure-payment and charge-rule facts. Our theorem fixes the exact charge equality GasMeter.charge evm.gas (hasClaimCost length + growth.cost) = .ok gas and the exact post-state gas, which is strictly more information than Pays."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Transactions/HasClaim.lean: FrameTxEnv.hasClaim_eq_true_iff, provesClaim_eq_true_iff, processFrameTransaction_provesClaim",
+      "relationship": "Claim-level and transaction-level semantic characterizations of when a frame register claim holds and when a proof frame proves it. They do not describe the instruction step; our theorem characterizes the step that consumes that claim query, evaluates it on the expanded memory slice and pushes 0 or 1."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited PRs #467, #544, #559, #695 and #3400 (EIP-8141 HASCLAIM record results)",
+      "relationship": "Existing credited results cover HASCLAIM introspection sets, specific verifier/claim approval behavior and bytecode-level HASCLAIM contracts. None states a generic exact operational iff law for hasclaimStep over arbitrary meters and fork parameters."
+    },
+    {
+      "reference": "EIP-8141 (pinned revision 4cebdca7c381465dfe83f761be46786e8c63489c), HASCLAIM instruction 0xb4",
+      "relationship": "Normative specification of the three popped words, 66..130 byte read gate, 3 gas base plus 3 per word for reads, claim lookup in the frame environment and 0/1 push. The theorem makes this specification exact against EthLib's hasclaimStep definition."
+    }
+  ],
+  "research_direction": "Exact operational step semantics for EIP-8141 frame-transaction EVM instructions over pinned EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the pq-evm-blueprints evidence index (2857 entries) and the 851 open PR titles (snapshots of 2026-12-20) for HASCLAIM, hasclaimStep, claim verification and frame-step results, and read the upstream EthLib@e01e5968 definitions and proofs in Execution/Evm/Instructions/FrameData.lean, Execution/Proofs/Evm/Instructions/FrameData.lean, Execution/Proofs/Evm/OpTables/Memory.lean, Execution/Proofs/Evm/OpTables/FailsMemory.lean, Execution/Proofs/Evm/Call/ChargeSteps.lean, Execution/Evm/Measure.lean and Execution/Proofs/Transactions/HasClaim.lean. Found that all existing hasclaimStep lemmas are one-way SameContext/Moves/Fails/Keeps/Pays facts and that claim-level results stop at hasClaim/provesClaim. Designed the exact iff step characterization, proved it from popWord_of_cons, chargeGasAndMemory_eq_ok_iff, bind_ok_iff and a private pushWord_of_stack lemma, and kernel-checked it with only the allowed axioms. Open-PR search was title-based and does not inspect all 851 PR bodies; the evidence index snapshot is about one day old."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip8141-hasclaim-step-outcome.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-eip8141-hasclaim-step-outcome.json --lean in the pinned pq-evm-blueprints Policy v7 environment, or prepend the artifact's four imports to its source and compile with lake env lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Formulated the exact operational iff law for EthLib's hasclaimStep under EIP-8141 HASCLAIM, wrote the private pushWord_of_stack helper and the complete Lean 4.36.0 proof (forward extraction of the monadic witness and backward reconstruction), and checked that only propext, Classical.choice and Quot.sound are used."
+  },
+  "limitations": "The theorem assumes the stack already holds the three popped words (evm.stack.val = verifier :: offset :: length :: rest), so stack-underflow and earlier popWord failures are outside this statement. It characterizes the step wiring for an arbitrary GasMeter instance: the charge conjunct is stated as GasMeter.charge evm.gas (hasClaimCost length + growth.cost) = .ok gas rather than as a concrete Nat balance, so it applies to any lawful or custom meter type. It does not analyze the internal cryptographic semantics of hasClaim or the EIP-8141 protocol verifiers, nor other frame instructions (TXPARAM, FRAMEPARAM, APPROVE) or transaction-level validity. Novelty checking was limited to the 2026-12-20 evidence-index snapshot and open-PR titles, not full text of all 851 open PRs."
+}
