@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib fork choice drops every record of a removed block except the heaviest: its checkpoint state stays, and nothing ever removes it",
+  "claim": "Over pinned EthLib@e01e5968, CheckpointStatesSurviveRemoval.result proves an asymmetry in Store.removeBlocks. The function drops the block, its state, both timeliness flags, its unrealized justification, its payload, the two payload-committee votes and the votes cast for it, and its own docstring says it drops every record kept by block root. The store's checkpointStates map is keyed by a checkpoint, which is an epoch together with a block root, and it is not touched. So after a removal the store answers that the block is unknown and its post-state is gone, while still holding a full beacon state for a checkpoint at that same root. A beacon state is the heaviest object the store holds, since it carries the whole validator registry. Nothing else in the library removes an entry either: the only writers are the anchor, which starts the map with one entry, and storeTargetCheckpointState, which inserts the state of an attestation's target checkpoint and never deletes. Every other map of the store that is keyed by a root has its line in removeBlocks.",
+  "novelty": "Searched 2026-12-21 over all pq-evm-blueprints artifacts and submissions for checkpointStates and removeBlocks. Two submissions reach them, and neither states this. The nearest, the optimistic-invalidation bundle, builds a concrete store whose checkpointStates holds only the genesis entry and says nothing about what a removal leaves in it; its subject is that the unrealized checkpoints still point at removed blocks and a later tick promotes them. Upstream, the fork-choice proofs use checkpointStates only as a hypothesis about a state that is already stored, in HonestDuties, and prove nothing about removal.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Consensus/ForkChoice/Optimistic.lean",
+      "relationship": "removeBlocks, which lists every map it prunes, and its docstring."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/ForkChoice/Store.lean",
+      "relationship": "The Store and its checkpointStates field, and the anchor that seeds it."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/ForkChoice/Handlers.lean",
+      "relationship": "storeTargetCheckpointState, the only other writer, which inserts and never deletes."
+    },
+    {
+      "reference": "Ethereum consensus specs, fork choice",
+      "relationship": "store.checkpoint_states, whose growth the specification leaves to the client."
+    }
+  ],
+  "research_direction": "EthLib fork choice: which records of a block outlive the block",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A function that prunes a removed block's records lists nine maps and claims to cover every record kept by block root. Compared that list against the store's fields, and one map keyed by a root-bearing key is missing from it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-forkchoice-checkpoint-state-survives-removal.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem CheckpointStatesSurviveRemoval.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The statement is about one call of removeBlocks and the records around it: it does not count how many checkpoint states a node accumulates in practice, which depends on how many distinct targets its attestations carry, and it does not claim any client has run out of memory. It says nothing about whether holding the state is unsound for fork choice, only that the record survives the block and that no code path removes it."
+}
