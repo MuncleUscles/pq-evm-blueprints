@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "ECRECOVER Precompile (0x01) Exact Run Trichotomy: Out-of-Gas, Empty, and Address Are Exactly Determined by Gas, v, and Recovery",
+  "claim": "ecrecover (the Yellow Paper ECRECOVER precompile at 0x01) returns exactly one of three outcomes, each characterized by an iff: .error (.outOfGas GAS_ECRECOVER gas) exactly when gas < 3000; .ok ByteArray.empty exactly when gas covers 3000 and either v is not 27 or 28 or the ECDSA recovery does not yield an affine point; and .ok of a 32-byte address output (12 zero bytes followed by the recovered address) exactly when gas covers 3000, v is 27 or 28, and Ecdsa.recover yields an affine point. The recovery itself stays opaque: the proof never unfolds Ecdsa.recover, so it does not depend on ECDSA verification mathematics. This is the exact run specification of the oldest and most-called precompile entry, in the same trichotomy shape the track uses for precompile run entries.",
+  "novelty": "The closest prior work does not state this trichotomy. PR #2594 (closed, stage-1 failed, never merit-judged) is a multi-conjunct laws package: it states one-directional facts (output empty when v is neither 27 nor 28; a call at or above 3000 succeeds with the computation) but never the recovery-conditioned empty/address iff, and it never characterizes the 32-byte address output. PR #454 (open) is sign-to-address completeness in one direction only: given Ecdsa.sign produced (r, s, odd), outputSigner of the computed output is the signer; it says nothing about arbitrary inputs, the gas gate, or the empty case. PR #1271 (closed) is dispatch-level taxonomy over 0x01 + 0x100 and treats ecrecover as a black box. PR #4252 is the same trichotomy shape but for the P256VERIFY precompile 0x100, decided by the isValid boolean; this submission is the distinct 0x01 ECRECOVER entry, decided by the ECDSA recovery outcome (affine point vs infinity/error), a different entry point and a different deciding condition. No credited record characterizes the ecrecover run.",
+  "prior_art": [
+    {
+      "reference": "PR #2594 Exact EthLib ECRECOVER precompile laws (closed unmerged, stage-1 failed 2026-12-17)",
+      "relationship": "A laws package over the same precompile: price 3000, error code, word reads, one-directional empty-when-v-outside-{27,28}. It never states the recovery-conditioned empty iff or the address-output iff, and it was never verified or merit-judged."
+    },
+    {
+      "reference": "PR #454 ECDSA correctness: signing recovers the signer's address through ECRECOVER (open)",
+      "relationship": "One-directional completeness: if Ecdsa.sign produced the signature, outputSigner of the computed output is the signer. It does not characterize the run on arbitrary inputs, has no gas gate, and does not cover the empty case."
+    },
+    {
+      "reference": "PR #1271 EthLib ECRECOVER 0x01 + P256VERIFY 0x100 dispatch (closed)",
+      "relationship": "Dispatch-level price/gas-first taxonomy over both precompiles; ecrecover is wrapped as a black box and its run is not characterized."
+    },
+    {
+      "reference": "PR #4252 EIP-7951 P256VERIFY precompile exact run trichotomy (closed, merit-rejected 2026-12-20)",
+      "relationship": "Same trichotomy shape for a different precompile entry (0x100), decided by the P256Verify.isValid boolean. This submission is the 0x01 ECRECOVER entry, decided by the ECDSA recovery outcome; different entry point, different deciding condition, different pinned module."
+    },
+    {
+      "reference": "pr-382 proveWithProtocolVerifier_p256_of_sign (credited, 225 points)",
+      "relationship": "Completeness of the 0x81a2 protocol verifier, not the 0x01 precompile run; one-directional, and about a different entry point."
+    },
+    {
+      "reference": "EthLib.Execution.Evm.Precompiles.Ecrecover (pinned upstream module)",
+      "relationship": "The reused definitions (ecrecover, compute, output, word, GAS_ECRECOVER, Ecdsa.recover, address). Upstream defines the run; it proves no trichotomy about it."
+    }
+  ],
+  "research_direction": "IV-H execution layer: exact run trichotomy of the ECRECOVER precompile (0x01) entry point",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Execution/Evm/Precompiles/Ecrecover.lean.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Precompiles/Ecrecover.lean",
+        "relationship": "All precompile definitions, gas constant, word reads, and the output construction are from this pinned file; the exact run trichotomy theorem and its proof are original to this submission.",
+        "title": "EthLib Ecrecover precompile: ecrecover, compute, output, word, GAS_ECRECOVER"
+      },
+      {
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "priority_evidence": "PR #2594, closed unmerged 2026-12-17, stage-1 failed (live GitHub read 2026-12-21).",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2594",
+        "relationship": "Closest prior submission on the same precompile: a laws package with one-directional facts. It never states the recovery-conditioned empty iff or the address-output iff.",
+        "title": "PR #2594 Exact EthLib ECRECOVER precompile laws submission"
+      }
+    ],
+    "discovery_basis": "Searched the live ResearchV6 ledger (pnp list, 1639 entries), research-branch submission slugs (ecrecover-run-exact absent on both paths), and GitHub PRs (search ecrecover, 75 results; read #2594, #454, #1271, #1383, #2628 submissions in full) on 2026-12-21; no ECRECOVER run trichotomy exists. Closest are #2594 (laws package, stage-1 failed), #454 (sign completeness, one direction), #1271 (dispatch taxonomy), and #4252 (same shape for the 0x100 precompile)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ecrecover-run-exact.json",
+    "reproduce": "Run pnp check research/submissions/ecrecover-run-exact.json, then hosted pnp preflight on the PR for the Policy v7 six-checker verification. Locally the source compiles with lake env lean --trust=0 against EthLib@102cfcdc with Lean 4.36.0; the Ecrecover import closure is unchanged at the live pin e01e5968 except two unrelated additive edits; axioms are exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0BC19c965E2aC61ad775096dc8a50C2bAa78d68C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the unclaimed ECRECOVER run gap after ledger, research-slug, and open/closed-PR collision checks; repaired the draft proof (extracted the output case analysis into a small theorem, fixed the 32-byte address size argument, fixed three main-proof case errors); verified it compiles under lean --trust=0 with only the allowed axioms; prepared this submission. AI assistance was used for proof development and submission preparation."
+  },
+  "limitations": "Exact run trichotomy only: it does not prove ECDSA recovery mathematics (Ecdsa.recover is kept opaque), does not cover the EIP-8151 processMessage silencing or signer-code check, does not cover the 0x81a1 protocol verifier or any other precompile, and does not claim any particular signature verifies. No enrolled statement_hash milestone exists for the ECRECOVER run."
+}
