@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "contributions": "Identified the documented last-occurrence gap at the exported decodeRpc entry point, constructed the minimal 10-byte split-occurrence witness, verified the gossipsub field numbers and the protobuf merge rule against their sources, ran collision checks against open track PRs and upstream EthLib PRs/issues, and wrote the existential-witness Lean counterexample (decide proof, zero dependencies) and this record. AI-assisted research under the contributor's direction.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1"
+  },
+  "claim": "Defect counterexample at a supported public entry point: at the live pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib.Networking.Gossip.decodeRpc (exported to callers as eth_gossip_rpc_decode) reads the singular embedded-message field partial = 10 of a gossipsub RPC with lastMessage, which keeps only the last occurrence whole. The concrete 10-byte RPC 52 03 0a 01 74 52 03 12 01 67 carries two occurrences of field 10: the first PartialMessagesExtension sets only topicID = 74 ('t'), the second sets only groupID = 67 ('g'). EthLib returns a partial message with topicId empty and groupId = 67, silently dropping the topic. Protocol Buffers encoding rules state that parsers are expected to handle multiple instances of a non-repeated field, and that for embedded message fields the parser merges multiple instances of the same field, as if with Message::MergeFrom: singular scalar fields in the latter instance replace those in the former, singular embedded messages are merged, and repeated fields are concatenated. A conforming protobuf parser therefore returns topicID = 74 together with groupID = 67 for these bytes. Root cause: lastMessage in EthLib/Networking/Gossip/Rpc.lean is used for the partial field (and for control extensions), and its own comment notes protobuf would merge the occurrences field by field instead. The fix is to merge occurrences, for example by decoding the concatenation of the occurrence payloads. The Lean theorem is an existential-witness statement proved by decide on the concrete bytes at payload cap 10485760, with no dependencies.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-gossip-rpc-partial-protobuf-merge.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-gossip-rpc-partial-protobuf-merge.json --lean; the single theorem Contribution.result is proved by decide on the 10-byte witness against EthLib.Networking.Gossip.decodeRpc at the pinned EthLib commit."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the gossip RPC decoder entry point: the witness uses the partial-messages extension field, which belongs to gossipsub v1.3, a candidate recommendation whose partial-messages document is a working draft, and the consensus layer still fixes protocol ID /meshsub/1.1.0, so significance may be judged modest and the same lastMessage root also affects control extensions. The departure is documented in EthLib comments and SOUNDNESS.md as a deliberate choice, and an honest encoder normally emits one occurrence, so the defect bites split-occurrence senders and protobuf-conforming peers rather than ordinary traffic. The contribution is the concrete kernel-checked counterexample showing the exported decoder contradicts the protobuf merge contract that generated parsers in other gossipsub implementations follow, plus the root-cause localization in lastMessage and the concatenation fix. It does not provide the upstream fix.",
+  "novelty": "No open pq-evm-blueprints PR claims this root defect: a title scan of the 839 open research PRs for gossip/protobuf/partial/merge found no protobuf-merge or last-occurrence claim. The closest are #2842 (exact classification of gossip control submessage and partial-extension codecs: defaults, encoder field order, decode-of-encode round trip, wire-type refusal), #1619 (exact gossipsub RPC field reading and decode precedence) and #4639 (gossip partial score events and late extensions frontier). None states the normative protobuf merge violation or gives a split-occurrence counterexample; characterizations of the current reading do not flag that it contradicts the protobuf parser contract every other gossipsub implementation follows. Read-only upstream searches of ethereum/EthLib open issues and PRs for gossip protobuf partial merge and for decodeRpc returned no results, and none of the known rejected duplicate exemplars (#6386, #6390, #6399, #6588, #1344, #6339, #6587, #6589) concerns this. EthLib itself merges repeated control lists in Control.merge and merges repeated noise identity extensions by concatenation, so lastMessage is an internal inconsistency as well as a protobuf violation; SOUNDNESS.md documents that the readings differ from protobuf whenever the last occurrence leaves out a field an earlier one set. This submission closes that documented gap with the first concrete, kernel-checked counterexample at the exported entry point.",
+  "prior_art": [
+    {
+      "reference": "Protocol Buffers Documentation, Encoding, Last One Wins: https://protobuf-25-docs.github.io/programming-guides/encoding/",
+      "relationship": "Normative parser contract contradicted: for embedded message fields, the parser merges multiple instances of the same field as if with Message::MergeFrom, so topicID from the first occurrence must survive a second occurrence that sets only groupID."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Gossip/Rpc.lean (lastMessage, decodePartial, decodeRpc) and EthLib/Networking/Exports/Gossip.lean (eth_gossip_rpc_decode)",
+      "relationship": "Pinned definitions under test. decodeRpc is the exported public entry point, so this is not an internal helper called outside its domain; lastMessage keeps the last occurrence whole and its comment acknowledges protobuf would merge field by field."
+    },
+    {
+      "reference": "libp2p gossipsub schema as generated in https://libp2p.github.io/rust-libp2p/src/libp2p_gossipsub/generated/gossipsub.pb.rs.html and https://pkg.go.dev/github.com/libp2p/go-libp2p-pubsub/pb",
+      "relationship": "Schema fixing the field numbers used by the witness: RPC.partial is the optional embedded message at tag 10, PartialMessagesExtension carries topicID and groupID, and ControlExtensions.partialMessages is tag 10. Generated protobuf parsers in these implementations merge split occurrences."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2842 (gossip control submessage and partial-extension codecs), #1619 (gossipsub RPC field reading and decode precedence), #4639 (gossip partial score events frontier)",
+      "relationship": "Closest open track work by topic. #2842 classifies submessage codecs and round trips, #1619 classifies RPC reading precedence, #4639 states score-event frontiers. None claims the protobuf merge defect or a split-occurrence witness."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Found by auditing SOUNDNESS.md documented gaps against exported entry points at the live pin: the gossip RPC section states a singular message field that occurs twice keeps its last occurrence whole, where protobuf merges field by field. Constructed the minimal split-occurrence RPC (topicID in the first field-10 occurrence, groupID in the second) and checked the field numbers against the libp2p gossipsub schema. Collision checks: 839 open pq-evm-blueprints research PR titles scanned for gossip/protobuf/partial/merge (no merge claim; closest #2842, #1619, #4639, whose bodies were read); ethereum/EthLib open issues and PRs searched read-only for gossip protobuf partial merge and decodeRpc (no results). Search limits: title-level scan of track PRs plus body reads of the three closest, not full-text of every PR body; credited-record search by topic keywords only.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Protocol Buffers contributors"
+        ],
+        "priority_evidence": "The protobuf encoding guide long predates the pinned EthLib reader; EthLib's own lastMessage comment and SOUNDNESS.md cite this merge behaviour as the reading EthLib departs from.",
+        "reference": "https://protobuf-25-docs.github.io/programming-guides/encoding/",
+        "relationship": "Normative clause contradicted by the witness: embedded message fields merge across occurrences, while EthLib keeps only the last occurrence whole and drops topicID.",
+        "title": "Protocol Buffers Documentation: Encoding, Last One Wins"
+      },
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Live pq-evm-blueprints policy pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, verified in the local clone; the lastMessage comment states a repeated field keeps its last occurrence whole as a choice of EthLib, where protobuf would merge.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Rpc.lean",
+        "relationship": "Pinned source of lastMessage, decodePartial and decodeRpc under test; decodeRpc is exported as eth_gossip_rpc_decode.",
+        "title": "EthLib gossip RPC codec at the live pin"
+      }
+    ]
+  },
+  "research_direction": "EthLib spec-defect hunting: normative protobuf/gossipsub clauses vs exported entry points",
+  "schema_version": 3,
+  "title": "EthLib gossip RPC decoder drops earlier partial-message fields instead of merging protobuf occurrences"
+}
