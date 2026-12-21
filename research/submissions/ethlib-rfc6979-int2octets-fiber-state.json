@@ -1,0 +1,67 @@
+{
+  "attribution": {
+    "contributions": "AI agent Rio, acting for the human contributor, performed the duplicate searches, selected the module, stated the exact frontier bundle, and wrote the Lean proof composing upstream ByteOrder and HMAC lemmas. The RFC 6979 implementation and all imported lemmas are upstream ethereum/EthLib work, cited as prior art.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xd66C732fa71F2d53A7f200ed4c0f6211aD2f6989"
+  },
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib.Cryptography.Rfc6979 has no upstream proofs module, although both Ecdsa.sign entry points (secp256k1, exported as eth_secp256k1_sign, and P-256) seed it with nonceSeed Fn.modulus d.val hash and iterate nonceNext/nonceReject. This bundle proves the exact frontier of that module in one theorem over baseline symbols only: (1) the exact fiber int2octets x = int2octets y iff x % 2^256 = y % 2^256; (2) int2octets x is 32 bytes and reads back through ByteOrder.ofBE as x % 2^256; (3) every nonceSeed state has 32-byte key and value; (4) from any state, nonceNext returns a candidate below 2^256, keeps the key, and leaves a 32-byte value, and nonceReject leaves a 32/32-byte state; (5) the seed factors exactly through the two residues x % 2^256 and bits2octets(h1) = (ofBE h1 % q) % 2^256, so changing key, group order, or hash without changing those residues cannot change the seeded state; (6) witnesses that the aliasing is real: nonceSeed q 0 h = nonceSeed q (2^256) h, and the degenerate group order q = 0 seeds exactly like q = 2^256 because hash % 0 = hash and only the 256-bit residue reaches the seed material. Together these are the invariants the signing loop relies on implicitly: candidates are always 256-bit, the HMAC state is always 32/32 bytes across seed, next, and reject, and the seed material is exactly the two RFC 6979 section 3.2 residues and nothing else.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-rfc6979-int2octets-fiber-state.json",
+    "kind": "formal",
+    "reproduce": "Compile the bundle source with Lean 4.36.0 --trust=0 against ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with imports EthLib.Cryptography.Rfc6979, EthLib.Base.Proofs.ByteOrder, and EthLib.Cryptography.Proofs.Hash.Hmac, or run the track static check on research/submissions/ethlib-rfc6979-int2octets-fiber-state.json; the selected theorem Rfc6979Frontier.result uses only the axioms propext, Classical.choice, and Quot.sound, with no sorry, native_decide, or bv_decide."
+  },
+  "kind": "lemma",
+  "limitations": "This is a frontier characterization, not a defect claim: at the real entry points the private key satisfies d.val < n for a 256-bit group order, so the x + 2^256 aliasing and the q = 0 degeneracy are outside caller preconditions; they are exact properties of the public Nat-argument API, stated as such. The converse of the seed factorization is not claimed, since distinct seed material can in principle collide under HMAC-SHA-256. No constant-time, side-channel, or nonce-uniqueness-across-messages claim is made; determinism for a fixed key and hash is already the documented design of RFC 6979. The candidate bound is below 2^256, not below the group order; rejection sampling against q remains the caller's loop.",
+  "novelty": "Closest prior work: open PRs #341 and #342 (8 Dec 2026) prove the EIP-8141 secp256k1 protocol verifier accepts RFC 6979 signatures from Ecdsa.sign; they import the signing correctness lemmas and never state a property of int2octets, nonceSeed, nonceNext, or nonceReject. No credited brick and no open PR in pq-evm-blueprints or verified-ethereum mentions int2octets, bits2octets, nonceSeed, nonceNext, or nonceReject in title, imports, or statement (checked 21 Dec 2026 against bricks.json snapshot 2026-12-21T02:28:29Z and all 862 + 632 open PR titles, rechecked 2026-12-21T05:24Z). Upstream EthLib at the pin has Proofs modules for ByteOrder and HMAC, whose lemmas this proof composes, but no Proofs module for Rfc6979 itself. The new step is the first exact characterization of this signing-path module: the int2octets fiber iff, the seed factorization through the two residues with the degenerate q = 0 witness, and the unconditional 32/32-byte state invariant across all three transitions, grouped in one bundle rather than split.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Rfc6979.lean",
+      "relationship": "Pinned upstream module defining int2octets, NonceState, nonceSeed, nonceNext, and nonceReject; imported and proved about here. It has no Proofs companion at the pin."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/Proofs/ByteOrder.lean",
+      "relationship": "Upstream big-endian encoding lemmas composed here: ofBE_toBE (readback is the residue), toBE_mod (encoding factors through the residue), and ofBE_lt (candidate bound)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Hash/Hmac.lean",
+      "relationship": "Upstream HMAC lemma hmacSha256Bytes_size: every HMAC-SHA-256 output is 32 bytes, which is what makes the state invariant unconditional across seed, next, and reject."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc6979#section-3.2",
+      "relationship": "Normative RFC 6979 section 3.2 defines the deterministic nonce generation steps b to h that nonceSeed, nonceNext, and nonceReject implement with qlen = hlen = 256; section 2.3.3 defines int2octets and bits2octets."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/341",
+      "relationship": "Closest open claim: the secp256k1 protocol verifier accepts RFC 6979 signatures. It proves verifier completeness over the signing lemmas and states nothing about the nonce generator's own frontier, which is the gap this bundle fills."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Selected 21 Dec 2026 by three-layer duplicate check: bricks.json (snapshot 2026-12-21T02:28:29Z, 4,039 bricks) has zero hits for rfc6979, int2octets, bits2octets, nonceSeed, nonceNext, or nonceReject in title, imports, formal statement, or theorem name; all 861 open PR titles in pq-evm-blueprints and 634 in verified-ethereum were searched with the same keywords, returning only PRs #341/#342 on verifier acceptance of RFC 6979 signatures, whose artifacts import ProtocolVerifiers and Proofs.Secp256k1.Sign and contain none of the nonce-generator symbols; upstream EthLib at e01e5968 has no Proofs module for Rfc6979. The statement, witnesses, and proof are original to this bundle; the ByteOrder and HMAC lemmas composed are upstream work cited as prior art.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "File present at pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c; no EthLib/Cryptography/Proofs/Rfc6979.lean exists at that commit.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Rfc6979.lean",
+        "relationship": "Defines int2octets, NonceState, nonceSeed, nonceNext, nonceReject, and MAX_NONCES; the theorem characterizes exactly these definitions.",
+        "title": "EthLib Cryptography Rfc6979 (specification)"
+      },
+      {
+        "authors": [
+          "T. Pornin"
+        ],
+        "priority_evidence": "RFC 6979 published August 2013; EthLib module docstring cites section 3.2 directly.",
+        "reference": "https://www.rfc-editor.org/rfc/rfc6979",
+        "relationship": "Normative definition of int2octets, bits2octets, and the section 3.2 nonce generation algorithm that the EthLib module implements for 256-bit group orders.",
+        "title": "RFC 6979: Deterministic Usage of the Digital Signature Algorithm (DSA) and Elliptic Curve Digital Signature Algorithm (ECDSA)"
+      }
+    ]
+  },
+  "research_direction": "EthLib cryptography soundness: first proofs for the RFC 6979 nonce generator on the secp256k1 and P-256 signing paths.",
+  "schema_version": 3,
+  "title": "Exact RFC 6979 frontier in EthLib: int2octets fiber, seed factorization, and 32/32-byte nonce state invariant"
+}
