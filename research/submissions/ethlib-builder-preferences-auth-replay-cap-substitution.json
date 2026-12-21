@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib builder preferences: replayed proposer auth installs an arbitrary cap, first-write-wins locks out the genuine request (formal)",
+  "claim": "For every preferences store with no entry for a proposer key and slot, every configuration, signature checks, agreed data, current slot, known-proposer function and version header, and every builder preferences request that fails no check, and for every cap: there is a forged request carrying exactly the same signed authentication as the genuine request but with the chosen cap, which PreferencesStore.submit accepts and stores under that key and slot, after which submitting the genuine request leaves the store unchanged. The signed authentication covers the agreed data and the slot only, never the preferences, so anyone holding a copy of the proposer's signed auth for that slot can install an arbitrary execution-payment cap first, and the first-write-wins store then ignores the proposer's own preferences.",
+  "novelty": "First cap-substitution replay witness at the pinned EthLib Gloas builder preferences entry point: the same signed auth with an arbitrary substituted cap passes every check and is stored, and the genuine request afterwards cannot replace it. Prior first-write results characterize the store assuming the submitted preferences are the authenticated ones; here the preferences are shown to be unauthenticated.",
+  "prior_art": [
+    {
+      "reference": "ethlib-builder-preferences-first-write-soundness (merged #1589): acceptance iff, first-write-wins, cap immutability",
+      "relationship": "That result proves the first accepted preferences stay. This counterexample shows the first accepted preferences need not be the proposer's: the auth signature does not cover the preferences, so a replayed auth with a substituted cap is accepted first and then locks out the genuine request."
+    },
+    {
+      "reference": "SOUNDNESS.md builder preferences section: submit_of_accepted, submit_of_kept, bidHonorsPreferences_keep",
+      "relationship": "Those lemmas state that a kept cap cannot be replaced and binds bids. They do not state that the kept cap was authenticated; the container documentation notes the signature does not cover the preferences."
+    }
+  ],
+  "research_direction": "EthLib repo-wide bug-hunt: Gloas Builder API proposer-preferences authentication boundary",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Fresh checks 2026-12-21: own open blueprints PRs 1 (the in-judging JWT item, different family); GitHub search in MuncleUscles/pq-evm-blueprints for preferences cap / PreferencesStore found merged #1589 first-write soundness and closed #1342/#2004 classifications, none on auth replay or cap substitution; ethereum/EthLib open PRs/issues contain no preferences or BuilderRequestAuth item; credited slugs have no preferences cap-substitution entry. Code read at the policy pin EthLib@e01e5968: BuilderPreferencesRequest.auth signature does not cover preferences, preferencesFailures reads only the auth, PreferencesStore.submit keeps the first accepted entry per key and slot."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-builder-preferences-auth-replay-cap-substitution.json",
+    "reproduce": "Formal Lean over EthLib@e01e5968: imports EthLib.Consensus.Proofs.BuilderApi.RequestAuth. The forged request reuses the genuine signed auth verbatim with an arbitrary cap; preferencesFailures is definitionally unchanged because it reads only the auth, submit_of_accepted stores the forged cap, get_keep reads it back, and a second submit of the genuine request leaves the store unchanged because the slot is already kept."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8cf472572d66dC33d2B729cF46589b3286bD3B24",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the cap-substitution replay by reading the pinned Builder API preferences store against its authentication checks, ran the duplicate checks, and wrote the existential-witness proof, with AI agent assistance."
+  },
+  "limitations": "The witness assumes a genuine request that passes every check and a store with no entry yet for that key and slot, and an attacker who holds a copy of the signed auth for that slot (for example replayed across builder endpoints or captured in transit to one builder). It does not forge a signature. Whether the builder specification intends the auth to bind the preferences is the specification question the witness raises."
+}
