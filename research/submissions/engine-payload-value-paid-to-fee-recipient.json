@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "IV-H (EIP-1559, Engine API): the block value that engine_getPayload reports is paid to the fee recipient, over EthLib's own payload builder",
+  "claim": "Theorem `EoaSafe.payload_value_paid` (dependencies [], no definition in its statement; EthLib@e01e5968 names only: `EthLib.Engine.buildPayload`, `PayloadAttributes`, `BuiltPayload.blockValue`, `BuiltPayload.postState`, `BuildChoices.feeRecipient`, `BlockChain.account`, `recoverSender`, `recoverAuthority`, `EMPTY_CODE_HASH`, `TransactionState.ofBlock`). Take any payload that EthLib's `buildPayload chain attributes choices transactions` builds at a fork from Cancun on (it builds none from Hegota), whose fee recipient R signs none of the transactions (no `recoverSender fork tx = .ok R`) and none of their EIP-7702 authorizations, and holds no code and has a nonzero nonce on the chain. Then R's balance in the state after the payload is at least R's balance on the chain plus `built.blockValue`, the value `engine_getPayload` returns beside the payload (the sum over the receipts of gas used times the price above the base fee). Reading: whatever the transactions do (calls into R, EIP-7702 delegations of other accounts, SELFDESTRUCT, system calls, withdrawals and requests of the block), the value that a consensus client or MEV-boost compares against a builder's bid is a sound lower bound on what the proposer's fee recipient actually receives. Proof: per transaction, the fee recipient is safe through buyGas and the message (an EVM-wide induction over EthLib's run certificate RunBurns: steps at other accounts keep R, frames at R run empty code, value moves have senders other than R, creations never target R, no pending code), settleGas pays it exactly the priority fee (creditEther on the coinbase, paidBaseFee = baseFeeOf env), the Cancun deletions never touch it; over the body, an induction that adds each transaction's priority fee and matches EthLib's receipt-based priorityFees (cumulative gas differences); the DAO transfer, system calls, withdrawals, requests and rewards only credit it; buildPayload is unfolded to its runBody, state and value.",
+  "novelty": "Known in EthLib (7e6e4b91, 102cfcdc, e01e5968): Engine/Proofs/BuildPayload proves that a built block passes the state transition (stateTransition_of_buildPayload) and decomposes blockValue into the per-transaction priority fees of the runs (blockValue_of_buildPayload), and Settlement proves where each transaction's wei go. Credited: #1047/#714 (per-transaction fee lifecycle and settlement), #1537/#1804 (other Engine API surfaces). Rejected #1460 (priorityFees telescoping classification) and #2007 (CL block value classification). None relates the reported value to the fee recipient's balance. New here: the soundness of the payload value as a lower bound on the fee recipient's gain, for any transactions, over EthLib's own builder; it needs a whole-EVM invariant that no transaction it does not sign lowers its balance, plus the exact coinbase credit of each settlement. The per-transaction safety lemma is the same whole-EVM invariant as in our separate record on the balance safety of codeless accounts along chains; this artifact carries only that per-transaction part (not its chain-level theorem) and adds the exact settlement credit, the match with the Engine API's receipt-based value and the buildPayload unfolding, a different object. Corpus and PR search 2026-12-17 (blockValue / block value / getPayload / fee recipient): no record or open PR states this; open #2769 classifies the getPayload result export.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1047",
+      "relationship": "Credited fee lifecycle per transaction (refund, priority, burn). Here the priority-fee credit to the coinbase is summed over a built payload and compared with the value engine_getPayload reports."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/714",
+      "relationship": "Credited settlement escrow identity. Here only the coinbase credit of settleGas is used, exactly, per transaction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1460",
+      "relationship": "Rejected classification of priorityFees telescoping. This record does not classify the function; it proves the fee recipient receives at least its value."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1185",
+      "relationship": "Open (Lord-Bogdanoff): EIP-8141 refund and coinbase credits at every address, from Hegota. The frame-transaction neighbour of the coinbase credit used here; this record stops before Hegota, as buildPayload does."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1537",
+      "relationship": "Credited Engine API payload-bodies frontier. Another Engine surface; this record is about the payload value."
+    },
+    {
+      "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/shanghai.md#engine_getpayloadv2",
+      "relationship": "blockValue: the value of the payload to its fee recipient, which EthLib computes from the receipts."
+    }
+  ],
+  "research_direction": "IV-H / EthLib#5604: soundness of the EIP-1559 priority-fee value that the Engine API reports for a built payload",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib@7e6e4b91 Engine/BuildPayload and its proofs, Transactions/Settlement, Blocks/Transition and the RunBurns certificate; corpus and PR search 2026-12-17. Rebuilt 2026-12-19 for the pnp.fun 6789310b pin (EthLib@102cfcdc): SETCODEFROM became SETSELFDELEGATE (StepRules.selfDelegate), the _eq_ok lemmas became _steps runs (finishSelfdestruct, prepareFirstFrame, applyTransaction, checkInclusion), systemCall lost its created-set argument, the EIP-8253 reset moved to the provisional fork, and blockEnvironment gained two arguments. Before Hegota no frame transaction exists, so the EVM APPROVE case now uses upstream approveStep_ne_ok_of_plain; helper docstrings and redundant imports were dropped to keep the bundle under 64 KiB. Statement text unchanged. Rebuilt 2026-12-20 for the pnp.fun fb01d2c8 pin (EthLib@e01e5968): BuiltPayload.state was renamed BuiltPayload.postState (EthLib#6743), so the statement reads built.postState (new statement_hash, same meaning); EIP-8253 and its nonce bump are removed, BodyState.join/block/beginIndex became joinCall/blockState/beginBlockAccessIndex, SystemCallOutput.state became postState, the requests return RequestsOutput, blockEnvironment lost the fork argument, and a creation may adopt a pending code hash (third case of RunBurns.createKeep)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/engine-payload-value-paid-to-fee-recipient.json",
+    "reproduce": "pnp check research/submissions/engine-payload-value-paid-to-fee-recipient.json --lean. Locally: pnp check --lean (pnp.fun fb01d2c8, isolated image 25ea569a, EthLib@e01e5968, policy 6504cc88) passes, production_verified, all 6 kernel checkers, axioms propext/Classical.choice/Quot.sound only, statement_hash f5c83bdef66c84bdafe831c82a68d79813c0eb8accdd86a8a33bc5c28e8c0457, bundle 0cb7a19c5dd08fb13881f9229e7a0d6a84ce0743d94e0097358032c4d7bbe236."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent chose the statement and wrote and checked the Lean proof over EthLib's payload builder, transaction processing and interpreter. Specification: EIP-1559 and execution-apis authors and EthLib contributors."
+  },
+  "limitations": "(1) Forks from Cancun to before Hegota, which is where buildPayload builds. (2) The fee recipient must sign no transaction of the payload (a proposer who also sends transactions pays gas and value out of the same account) and must be an EOA with a nonce (no code, so no delegate drains it; nonce so no creation lands on it). (3) A lower bound only: direct transfers to the fee recipient (coinbase payments of searchers), withdrawals and SELFDESTRUCT credits add to its balance but not to blockValue, so the gain can exceed the value; no equality is claimed. (4) Payloads that buildPayload rejects say nothing."
+}
