@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-8037 state-gas reversibility frontier: refill restores the EthLib meter iff charge, spill, or reservoir is zero",
+  "claim": "For the pinned EthLib EIP-8037 state-gas meter (EthLib e01e5968, EthLib.Execution.Evm.StateGasMeter.chargeState and refill), refilling a state-gas charge of a that the meter can cover restores the exact meter, in every field, if and only if a = 0 or the meter's spill is 0 or its reservoir is 0. Otherwise the refill credits execution gas first, up to the spill, and shifts gas between the execution pool and the reservoir instead of undoing the charge.",
+  "novelty": "Upstream defines chargeState (reservoir first, then execution gas into spill) and refill (execution gas first, up to spill, then reservoir) but states no reversibility condition. The new step is the exact full-meter identity frontier with no hypotheses beyond coverability: the two pool orders cancel exactly only in the three named regimes. This is distinct from the credited gas-left restoration condition with an intervening net state-gas run (closed merged PR #1281), which tracks one field across an intervening run, and from split-charge composition (open PR #4331); here the whole meter, including reservoir, spill, baseline, committed and grant, is restored by an immediate refill, and the condition is on the meter before the charge.",
+  "prior_art": [
+    {
+      "reference": "EthLib Execution/Evm/Gas/StateGas.lean at e01e5968: StateGasMeter, chargeState, refill",
+      "relationship": "Upstream anchored interface; defines the reservoir-first charge and execution-gas-first refill. No reversibility condition."
+    },
+    {
+      "reference": "Merged PR #1281 EIP-8037 undoing a state creation need not restore its pools",
+      "relationship": "Exact condition for gas-left restoration after an intervening net state-gas run. Does not classify full-meter identity for an immediate refill by the pre-charge spill and reservoir."
+    },
+    {
+      "reference": "Open PR #4331 StateGasMeter sequential composition; closed PR #1727 StateGasMeter conservation laws",
+      "relationship": "Split charges/refills equal single sums, and pool conservation laws. Neither states when a refill exactly inverts a charge on the whole meter."
+    }
+  ],
+  "research_direction": "EthLib EIP-8037 Glamsterdam state-gas meter: exact reversibility frontier of chargeState followed by refill",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum contributors"
+        ],
+        "priority_evidence": "Policy v7 library pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c for pq-evm-blueprints; StateGasMeter, chargeState and refill declarations and bodies text-verified at the pin by contents API 2026-12-20, identical to the locally compiled EthLib-212d502f text.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Gas/StateGas.lean",
+        "relationship": "Pinned upstream anchored interface; defines chargeState drawing reservoir first then execution gas into spill, and refill crediting execution gas first up to spill then reservoir. No reversibility frontier.",
+        "title": "EthLib Execution/Evm/Gas/StateGas.lean at e01e5968: StateGasMeter chargeState refill"
+      },
+      {
+        "authors": [
+          "ethereum contributors"
+        ],
+        "priority_evidence": "EthLib StateGas.lean header cites EIP-8037 reservoir model and accounting for halts and reverts.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+        "relationship": "Normative source for the Glamsterdam state-gas reservoir model that EthLib implements; undoing a state creation refills the meter.",
+        "title": "EIP-8037: State Creation Gas Cost Increase"
+      }
+    ],
+    "discovery_basis": "Three-gate search 2026-12-20: research tree 1822 paths untruncated, slug grep refill 0, reversib 0, charge-state 0, chargestate 0 (stategas 2 paths = one credited slug eip8037-eip8141-stategas-reservoir-spill-and-frame-escrow, state-gas 2 paths = one slug, neither is refill reversibility); code search path:research 'chargeState refill' 0, 'refill chargeState' 0, 'stategas-refill' 0; GitHub issue/PR search in MuncleUscles/pq-evm-blueprints: 'StateGasMeter refill reversibility' 0, 'chargeState refill' closed #1290 (EIP-8141 FrameGasMeter pool isolation) and #1727 (conservation laws), 'refill restores meter state gas' closed #2525 and merged #1281 (gas-left restoration with intervening net run, distinguished). Pinned EthLib e01e59681bcd Execution/Evm/Gas/StateGas.lean text-verified by contents API 2026-12-20: StateGasMeter structure, chargeState and refill bodies identical to local EthLib-212d502f (diff only in start notation and enter/CallMeters). Anchored compile exit 0 against local EthLib-212d502f oleans, axioms propext and Quot.sound only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/stategas-refill-charge-reversibility-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/stategas-refill-charge-reversibility-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD56F4FF59aDc02f38B6C28fA769EDBbc23607D37",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the StateGasMeter reversibility family after the three-gate check showed refill/reversibility slugs and research code hits at zero, with the nearest prior work (merged #1281 gas-left condition with intervening net run, open #4331 split-charge composition, closed #1727 conservation laws) explicitly distinguished; formulated the single exact iff over upstream chargeState/refill with zero self-defined types or wrappers in the root statement; proved it by case analysis on which pool pays the charge. AI assistance used for search and drafting; machine-checked by the hosted verifier."
+  },
+  "limitations": "Immediate charge-then-refill of the same amount on one meter only: no claim about intervening charges, child-frame absorb/cancel, commit/restore rollbacks, or settlement totals. The charge must be coverable by reservoir plus execution gas; the out-of-gas case has no meter to refill."
+}
