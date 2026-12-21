@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Engine.Node"
+  ],
+  "source": "open EthLib.Engine EthLib.Execution.Blocks EthLib.Serialization\nopen EthLib.Cryptography.Hash.Keccak (keccak256)\n\nnamespace EmptyBodyExact\n\ntheorem result (b : RecentBlock) :\n    (commitsToEmptyBody b = true ↔\n      (transactionsRoot []).toOption = some b.header.transactionsRoot ∧\n      (withdrawalsRootOf (fork := b.fork) fun _ => []).toOption =\n        some (if h : .shapella ≤ b.fork then some (b.header.withdrawalsRoot h)\n          else none) ∧\n      ((Rlp.encode (ommersItem b.ommers)).toOption.map keccak256 =\n        some b.header.ommersHash)) ∧\n    (commitsToEmptyBody b = false ↔\n      (transactionsRoot []).toOption ≠ some b.header.transactionsRoot ∨\n      (withdrawalsRootOf (fork := b.fork) fun _ => []).toOption ≠\n        some (if h : .shapella ≤ b.fork then some (b.header.withdrawalsRoot h)\n          else none) ∨\n      ((Rlp.encode (ommersItem b.ommers)).toOption.map keccak256 ≠\n        some b.header.ommersHash)) := by\n  by_cases h1 : (transactionsRoot []).toOption = some b.header.transactionsRoot <;>\n    by_cases h2 : (withdrawalsRootOf (fork := b.fork) fun _ => []).toOption =\n      some (if h : .shapella ≤ b.fork then some (b.header.withdrawalsRoot h)\n        else none) <;>\n    cases hb : ((Rlp.encode (ommersItem b.ommers)).toOption.map keccak256 ==\n      some b.header.ommersHash) <;>\n    simp [commitsToEmptyBody, h1, h2, hb] <;>\n    first\n      | exact eq_of_beq hb\n      | exact fun h => Bool.noConfusion (hb.symm.trans (congrArg (· == some b.header.ommersHash) h |>.trans (beq_self_eq_true _)))\n\nend EmptyBodyExact\n",
+  "theorem": "EmptyBodyExact.result",
+  "dependencies": []
+}
