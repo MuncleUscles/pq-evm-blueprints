@@ -1,0 +1,50 @@
+{
+  "attribution": {
+    "contributions": "Found and proved a cross-function defect in EthLib yamux session handling: reply computes a Window Update RST for every refused new stream past the ACK backlog, checking only SYN, absence of RST and the backlog count, but receive pairs that reply with step inside Except, so when step rejects the same frame for an independent reason (stream 0, wrong parity, or a reused ID in the table or at or below its opener's mark) the whole receive is an error and the RST that reply promised is never delivered. The theorem states the reply law, the three error families with the reply law in force, and a concrete valid-frame witness at the backlog bound.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x94AF8e8a5c54168174C47e7b8e8F07065E675352"
+  },
+  "claim": "SELECTED THEOREM `YamuxReplyDefect.yamux_reply_rst_swallowed_by_receive`. Directly over imported EthLib `EthLib.Networking.Libp2p.YamuxSession` (ethereum/EthLib@102cfcdc): for every session and Data or Window Update frame that Session.refuses accepts (SYN set, RST unset, backlog at or past ackBacklog), reply is exactly the one Window Update RST frame for that stream ID; yet receive of the same frame is the error sessionStream when the stream ID is 0, wrongParity when the ID is out of the table and owned by this side, and reusedId when the ID is in the table or out of the table at or below its opener's mark, so in each case the RST computed by reply is discarded by the Except pairing in receive. A concrete witness (client session at backlog ackBacklog, valid Data frame with SYN on stream 1) has refuses true, reply the RST frame, and receive the wrongParity error.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-yamux-reply-rst-swallowed-by-receive.json",
+    "kind": "formal",
+    "reproduce": "Run `pnp check research/submissions/ethlib-yamux-reply-rst-swallowed-by-receive.json` and `pnp preflight PR_NUMBER --wait` on the pinned verifier; selected theorem is `YamuxReplyDefect.yamux_reply_rst_swallowed_by_receive`."
+  },
+  "kind": "lemma",
+  "limitations": "States the reply/receive divergence for refused frames that step rejects on stream-ID grounds (stream 0, wrong parity, reused ID). It does not claim the RST is owed for a frame that is invalid for other reasons such as an unexpected ACK or data past the window, does not change the backlog accounting, and does not state which reaction a caller should choose on the error path.",
+  "novelty": "No credited or open submission states that the backlog RST computed by EthLib Yamux.reply is discarded by Yamux.receive when step rejects the same refused frame on stream-ID grounds. The open yamux session classification states the reply law and that receive pairs step with reply, but does not state the divergence: that refuses checks neither parity, stream 0, nor reuse, while receive surfaces only the step error and drops the RST. This is a cross-function soundness defect between reply, refuses, step and receive, not a frame-field classification.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1822",
+      "relationship": "Open exact classification of the EthLib yamux session state machine: states that a session refuses a frame exactly when it carries SYN without RST at or past the ACK backlog, that reply is a window-update RST for a refused new stream, and that receive is step paired with reply. It does not state that the pairing discards the RST whenever step errors on the same frame, nor the stream-0, wrong-parity and reused-ID families where reply promises an RST that receive never delivers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4193",
+      "relationship": "Credited exact flow-control accounting for arbitrary Yamux DATA segmentation. It concerns window accounting of accepted data, not the backlog refusal path, reply, or the error behaviour of receive."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Libp2p/YamuxSession.lean",
+      "relationship": "Upstream EthLib session module directly imported here: defines Session.refuses, step, reply and receive. Its reply documentation promises a Window Update RST for a new stream past the ACK backlog, while receive returns the step error alone when step rejects the frame; no upstream theorem states this divergence."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Audited Session.refuses, step, reply and receive in EthLib Networking/Libp2p/YamuxSession.lean at the pinned commit. refuses tests only SYN, absence of RST and the backlog bound, so reply emits an RST for stream 0, wrong-parity and reused IDs as well; receive binds step before pairing the reply, so each such step error discards the RST. Collision-checked against credited research submissions and open pull requests on 2026-12-21; the open yamux session classification states the reply law but not this divergence, and no credited or open piece states it.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Pinned commit 102cfcdc on ethereum/EthLib.",
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Networking/Libp2p/YamuxSession.lean",
+        "relationship": "Directly imported upstream definitions (Session, Session.refuses, step, reply, receive, ackBacklog) whose cross-function divergence is proved.",
+        "title": "EthLib Networking Libp2p YamuxSession"
+      }
+    ]
+  },
+  "research_direction": "EthLib yamux reply/receive cross-function inconsistency",
+  "schema_version": 3,
+  "title": "EthLib yamux cross-function defect: reply's backlog RST branch is dead in receive for stream-0, wrong-parity and reused IDs"
+}
