@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib setAccountBalance exact frontier: balance always reads back, account deleted iff Paris and the result is empty (formal)",
+  "claim": "For EthLib at the pinned revision e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.result classifies exactly what TransactionState.setAccountBalance does at every fork, for every transaction state, address and amount, with no hypotheses. It always succeeds: some resulting state tx' is returned, the balance read back at the address is always exactly the amount set, and every other address reads back unchanged. The account itself survives as exactly the old account (the empty account if there was none) with its balance replaced by the amount, if and only if it is not the case that the fork is Paris or later, the amount is zero, and the old account has nonce zero and the empty code hash. In exactly that remaining case the account is deleted: the address reads back as no account at all, even though its balance still reads as the amount set (zero). So setting a balance can never fail and never leaves a different balance behind, but from Paris on (EIP-7523: no empty accounts after the Merge) zeroing the balance of an otherwise empty account removes the account instead of leaving an empty one, while before Paris, or whenever nonce or code is nonzero, or the amount is nonzero, the written account is exactly what reads back. The root statement references only EthLib and core declarations.",
+  "novelty": "Three-gate search on 2026-12-21: (1) credited research-branch slugs (952 submissions in the recursive tree) contain no set-account-balance result; the only balance-mutator slug is the consensus increaseBalance/decreaseBalance composition law over beacon validator balances, a different state and different functions. (2) GitHub PR search in MuncleUscles/pq-evm-blueprints returns 0 for setAccountBalance, open or closed; the neighbouring state-tracker readback results are for other writes (setStorage, storeCode, incrementNonce, adoptCode), the whole tracker classification, or the general modifyState empty-account frontier (#3264, credited as blueprints-paris-empty-account-frontier), which classifies an arbitrary account change f but does not state that this balance write always succeeds, that the balance always reads back as the amount set even in the deletion case, the survival iff in terms of amount, nonce and code hash, or that every other address is unchanged. (3) EthLib itself defines setAccountBalance as one modifyState call and states no readback law for it. This result closes that gap at the supported top-level state write used to set an account balance, with the exact fork boundary where the write deletes the account instead of leaving it empty.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/State/Tracker.lean",
+      "relationship": "Defines TransactionState.setAccountBalance as modifyState replacing the balance, and modifyState deleting a touched empty account from Paris on. The present result is the exact readback frontier of that write: always succeeds, balance always the amount set, account deleted iff Paris-or-later and the result is empty, other addresses unchanged."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3264 blueprints-paris-empty-account-frontier (credited)",
+      "relationship": "General modifyState frontier: an arbitrary account change deletes the account iff Paris-or-later and the changed account is empty. The present result is the balance-write frontier built on that step: unconditional success, balance always reading back as the amount set, survival iff not (Paris, zero amount, zero nonce, empty code hash), and every other address unchanged, none of which the general statement gives for setAccountBalance."
+    },
+    {
+      "reference": "EIP-7523 (empty accounts after the Merge) and EIP-161 (state clearing)",
+      "relationship": "Normative source of the Paris boundary: an empty account (nonce zero, balance zero, empty code hash) must not persist after the Merge, so zeroing such an account deletes it; before Paris it could remain."
+    },
+    {
+      "reference": "Yellow Paper section 4.1 (account state sigma)",
+      "relationship": "Defines the account tuple (nonce, balance, storage root, code hash) and the empty account; sigma[a] = empty reads as balance zero, which is why the balance still reads as the amount set in the deletion case."
+    }
+  ],
+  "research_direction": "EthLib execution state tracker: exact setAccountBalance readback frontier and Paris empty-account deletion boundary (EIP-7523).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/State/Tracker.lean",
+        "title": "EthLib execution state tracker",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines setAccountBalance, modifyState, getAccountOptional and getAccount over the pinned EthLib revision.",
+        "priority_evidence": "Pinned EthLib revision e01e59681bcd8bafc31f57d379922995829e2a2c named in the track policy; EIP-7523 is the normative specification cited by the EthLib modifyState documentation."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7523",
+        "title": "EIP-7523: Empty accounts after the Merge",
+        "authors": [
+          "Ethereum contributors"
+        ],
+        "relationship": "Normative Paris boundary for deleting an account that a balance write leaves empty.",
+        "priority_evidence": "Pinned EthLib revision e01e59681bcd8bafc31f57d379922995829e2a2c named in the track policy; EIP-7523 is cited in the EthLib source for the deletion step."
+      }
+    ],
+    "discovery_basis": "Three-gate search across credited slugs (952), open plus closed PR titles/keywords and the EthLib state tracker module: setAccountBalance returns 0 PRs, no credited slug covers the execution balance write, and EthLib states no readback law for it, while sibling writes (setStorage, incrementNonce, adoptCode, storeCode) each have their own exact frontier. The Paris deletion boundary is the non-obvious part: the balance always reads back, but the account does not always survive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-set-account-balance-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check on this submission with --lean. Locally the artifact source with imports [EthLib.Execution.State.Tracker] compiles under Lean 4.36.0 with --trust=0, exit 0, and #print axioms Contribution.result gives exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4A0Bb66E18685edd000d5116A39DcDd7af48D388",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact setAccountBalance frontier: setAccount readback at the written address and at every other address, the accountExistsAndIsEmpty test of the written account, and the modifyState Paris branch deciding survival versus deletion."
+  },
+  "limitations": "This classifies the pinned EthLib setAccountBalance write as defined, including its modifyState deletion step. It does not classify storage contents after deletion, gas, or any caller that sets balances (rewards, withdrawals, system calls); other addresses are shown unchanged only in their account readback."
+}
