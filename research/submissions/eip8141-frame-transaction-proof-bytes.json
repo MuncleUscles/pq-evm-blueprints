@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141: new proof bytes keeping each proof frame's length and claim leave a frame transaction's whole result unchanged under the memory-slice HASCLAIM",
+  "research_direction": "EIP-8141 proof-byte malleability after the HASCLAIM rewrite: carrying query-level invariance through execution when the claim is a memory slice",
+  "claim": "Over ethereum/EthLib @ e01e59681bcd8bafc31f57d379922995829e2a2c (no definitions in the statement, standard axioms only), selected theorem Contribution.frame_tx_of_proof_bytes: at Hegota, for a frame transaction environment whose frames are exactly a proof frame p, a VERIFY frame v and a SENDER frame s, replacing the data of every proof frame by data that keeps its length and its claim (upstream ProofDataKeepsClaim, upstream replaceProofData) leaves processFrameTransaction's whole output unchanged: the state, the payer, every receipt, the gas settlement and the logs. The hypotheses are: p resolves to a protocol verifier and the new bytes get the same verdict from proveProtocolInput on the same verifierInput budget; v has a target whose code hash is not the empty code hash, and for every run prepareFirstFrame succeeds and its first frame runs the 21-byte account PUSH2 0x2020; PUSH0; MSTORE; PUSH0; CALLDATALOAD; PUSH1 32; MSTORE; PUSH1 66; PUSH1 30; PUSH2 0x81a3; HASCLAIM; PUSH0; PUSH0; APPROVE with at least 64 gas, no protocol-verifier or precompile code address, and a fixed first calldata word; s carries fewer than 4 bytes of data (so the EIP-8141 default code does not run) and for every run prepareFirstFrame succeeds and its first frame has no code and is no precompile. A second theorem, Contribution.proof_bytes_not_vacuous, exhibits a concrete proof frame and new bytes satisfying ProofDataKeepsClaim with data f != f.data, so the replacement is not vacuous.",
+  "novelty": "The single hardest obstacle: proof bytes cannot affect execution even though HASCLAIM no longer takes a key and a message as words, but reads a claim out of memory and charges for it by its length. Upstream Execution/Proofs/Transactions/FrameWitness.lean proves invariance only at the query level and only for whole claims: provesClaim_replaceProofData, txParam_replaceProofData, frameParam_replaceProofData, frameData_replaceProofData, plus the static checks. It is the only file in the pinned tree that mentions replaceProofData, and the 3-argument hasClaim_replaceProofData of the previous pin is gone. Proofs/FrameTransactions/Claims.lean settles only how a claim prefix behaves. Nothing upstream says anything about executeFrame, runFrames or processFrameTransaction under replaceProofData. Closing that gap under the new HASCLAIM needs the slice itself pinned down: the account builds the 66-byte claim with two word-aligned MSTOREs whose growth of memory is paid for word by word, HASCLAIM's own growth supplies the zero message word, and the run therefore reads the transaction only through one hasClaim call on a slice that is a function of the calldata key alone, not of the frame view. That is what makes both runs carry the same slice term, so the query-level invariance applies. The new proof work is (a) step lemmas for MSTORE (on upstream mstoreStep_cons and memoryWrite_extend_end) and for the three-word HASCLAIM, with the growth of memory priced explicitly; (b) the whole run of the account over every APPROVE outcome (scope 0 revert, approved, refused, halted, aborted); (c) a congruence for processMessage from it, and for a message with no code; (d) per-frame congruences for the proof, VERIFY and SENDER frames; (e) an induction over the frame list; and (f) the lift to processFrameTransaction with the unused-gas sum over the zipped frames and receipts. No key step closes by a stock tactic alone.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#proof-frames",
+      "relationship": "Specifies proof frames, the claim a proof frame carries and the protocol verifiers whose verdict this result holds fixed, and (under #behavior) the frame loop, VERIFY frames and the default code of a SENDER frame, which this result follows through EthLib's processFrameTransaction."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Execution/Proofs/Transactions/FrameWitness.lean",
+      "relationship": "Proves that new proof bytes of the same length and claim keep the static checks, the inclusion result, the environment's frames and every instruction answer (HASCLAIM, TXPARAM, FRAMEPARAM, FRAMEDATALOAD, FRAMEDATACOPY). It carries none of that through execution; this result does, up to processFrameTransaction. replaceProofData, ProofDataKeepsClaim and hasClaim_replaceProofData are reused."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Execution/Proofs/Evm/Logic/Reach.lean, Execution/Proofs/Evm/Logic/Symbolic.lean, Execution/Proofs/Evm/Logic/Call.lean, Execution/Proofs/Evm/FrameApproval.lean",
+      "relationship": "The symbolic step machinery (Step, Step.of_code, runFrame_of_step_eq_next, runFrame_of_reaches, processMessage_unfold, runFrame_of_code_le) and attemptApproval_approved_payment are reused to run the verification code and the empty-code frame."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3400 (merged)",
+      "relationship": "The 38-byte HASCLAIM-and-APPROVE verification code and its instruction-by-instruction run. Its theorem is reused as the base of the run congruence here, with the three further approval outcomes (refused, halted, aborted) added."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1145 (closed, another contributor)",
+      "relationship": "Proves exact Hegota TXPARAM, FRAMEDATALOAD and FRAMEDATACOPY results and that proof-frame bytes are hidden while their length is not. It stays at the instruction level and makes no claim about executeFrame, runFrames or processFrameTransaction."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Execution/Evm/Instructions/FrameData.lean",
+      "relationship": "Defines the rewritten HASCLAIM: it pops a verifier, an offset and a length, reads a slice of 66 to 130 bytes out of memory, and charges 3 plus 3 per word of the slice besides the growth of memory. That rewrite is what this result has to work through."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c: Execution/Proofs/FrameTransactions/Claims.lean",
+      "relationship": "Proves how a claim prefix behaves under extraction and for the 66-byte word claim; it stops at the claim, and says nothing about a run that builds one in memory."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4253 (closed, this contributor)",
+      "relationship": "The earlier attempt at this result, on the previous pin (EthLib 102cfcdc): closed as superseded by the upstream HASCLAIM rewrite and not resubmitted. This submission is the rebuild on EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with a new 21-byte verify account and a statement about a quarter the size of that one."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "relationship": "Specification of frame transactions, proof frames, VERIFY frames and the frame loop.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked theorem and its proof are claimed.",
+        "authors": [
+          "Vitalik Buterin",
+          "lightclient",
+          "Felix Lange",
+          "Yoav Weiss",
+          "Alex Forshtat",
+          "Dror Tirosh",
+          "Shahaf Nacson",
+          "other EIP-8141 authors (Derek Chiang, Toni Wahrstätter, Stavros Vlachakis)"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "ethereum/EthLib pq branch at 102cfcdc",
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The definitions and upstream lemmas are credited to the EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3400",
+        "title": "pq-evm-blueprints#3400: the 38-byte hybrid-sunset verification code",
+        "relationship": "Reused base: its theorem and its bytecode, extended here with three further approval outcomes.",
+        "priority_evidence": "Merged on pq-evm-blueprints before this work; its statement is cited, not reclaimed.",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scanned upstream FrameWitness.lean for how far the proof-byte invariance is carried: every lemma there stops at validation, inclusion or a single instruction answer, and none mentions executeFrame, runFrames or processFrameTransaction. Searched PR titles and bodies on pq-evm-blueprints and verified-ethereum for replaceProofData, ProofDataKeepsClaim and proof bytes; found only pq-evm-blueprints#1145 (closed, by another contributor), which stays at the instruction level, and no open claim at the transaction level."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-frame-transaction-proof-bytes.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-frame-transaction-proof-bytes.json --lean against the pinned v7 image."
+  },
+  "dependencies": [],
+  "limitations": "The transaction shape is fixed to three frames in the order proof, VERIFY, SENDER; the top-level proof is not an induction over an arbitrary frame list, although the frame-loop congruence it uses is (runFrames over any list, given the per-frame congruence). The same verdict from the protocol verifier is a hypothesis, not a theorem: it is what a post-quantum verifier at 0x81a3 is assumed to give for malleated proof bytes with the same claim. The first-frame hypotheses assume that preparing the first frame succeeds for every run, so a transaction whose VERIFY or SENDER frame fails to prepare is out of scope. The claim slice is the 66-byte one with a 32-byte key and a zero message word; slices of other admissible lengths (up to 130 bytes) and claims built at other offsets are not covered, nor is a slice that HASCLAIM refuses to read. The non-vacuity theorem covers the proof-byte replacement, not a fully instantiated three-frame transaction. Hegota only, and this 21-byte account only.",
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "DaveDave-infosec with an AI research agent (Claude Code) found the statement and wrote and kernel-checked this proof against the pinned v7 image. Definitions and the upstream lemmas are by the ethereum/EthLib contributors; the 21-byte verify account and its symbolic run are this submission's own.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
