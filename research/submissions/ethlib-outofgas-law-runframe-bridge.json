@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The out-of-gas law #171 left a hypothesis now follows from EthLib real runFrame, for any runtime with a SpecG exact-cost spec, with a real 2-gas witness",
+  "claim": "Lean 4.36 theorem OutOfGasBridge.result (axioms propext, Classical.choice, Quot.sound), over pinned EthLib@e01e5968. PR 171 (acastellana, credited) studies W3B.VerifierBytecodeRefinement's 300,000-gas floor under an abstract, import-free out-of-gas law: for a runtime, if a run from state s with budget g succeeds using u gas, the run from s with any budget below u fails. #171 states this only as a hypothesis, left unproved for the deployed runtime, with the opcode scan supporting its plausibility (no GAS, CALL-family, CREATE or SSTORE in the 10,081 code bytes) explicitly not machine-checked. This result proves the law itself, against EthLib's real Evm.runFrame (the actual interpreter, not an abstract stand-in), conditioned on one hypothesis: that the runtime's run, from every calling configuration and every gas at or above a per-configuration cost, is captured by a SpecG derivation (EthLib's own monotone-in-gas Hoare-triple framework, already built from rules that never dispatch GAS, a call or a creation) reaching a normal halt that uses exactly that cost. Under that hypothesis, two instantiations of EthLib's own halted_of_specG lemma (at the two gas values in the law's statement) give the law directly: the first fixes a call's gas cost at g, the second shows any lower budget cannot also meet the fixed-cost halt, so it fails. This is exactly the fact a refinement proof for the runtime (the open half of #171's own result) would have to build anyway, since SpecG is the composition primitive such proofs already use. A second theorem, outOfGas_push0Stop, discharges that hypothesis concretely for a real two-opcode runtime (PUSH0 STOP, cost 2 gas), so the bridge is demonstrated on an actual, non-degenerate (nonzero-cost) runtime, not only in the abstract.",
+  "novelty": "Searched PR titles and bodies, and research/submissions and research/artifacts, for VerifierBytecodeRefinement, OutOfGas, out-of-gas, GasFloor, runFrame and halted_of_specG together with gas-floor or gas-law (2026-12-22): no PR or record proves the out-of-gas law against EthLib's real interpreter; #171 explicitly leaves it a hypothesis and the EVM abstract. New here: the concrete CallCfg/run/success/gasUsed instantiation that makes the law's statement well-typed against Evm.runFrame at all (GasFloor.lean is deliberately import-free and uninstantiated), the two-instantiation argument from halted_of_specG that discharges it conditionally, and a real, nonzero-cost witness runtime showing the hypothesis is non-vacuous and usable.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/171",
+      "relationship": "Names the out-of-gas law as a hypothesis and the EVM as abstract; the law's definition is restated here (OutOfGasBridge.OutOfGas, with the same name and shape) and proved against EthLib's real interpreter instead of assumed."
+    },
+    {
+      "reference": "EthLib/Execution/Proofs/Evm/Logic/LessGas.lean (pinned EthLib@e01e5968): halted_of_specG, SpecG, GasMono",
+      "relationship": "The pinned library's own gas-monotonicity machinery, built for straight-line, non-message steps; this result is the first to connect it to #171's abstract out-of-gas law rather than using it only for in-tree opcode-cost lemmas."
+    },
+    {
+      "reference": "EthLib/Execution/Evm/Call/MessageCall.lean: startFrame",
+      "relationship": "The real frame constructor this result's run function uses to begin a call on an arbitrary runtime, keeping the message, state and substate as the varying configuration."
+    },
+    {
+      "reference": "EthLib/Execution/Proofs/Evm/Logic/Stack.lean: push0G; EthLib/Execution/Proofs/Evm/Logic/Rules.lean: stopG",
+      "relationship": "The two per-opcode SpecG rule lemmas composed (via SpecG.seq) into the non-vacuous PUSH0 STOP witness."
+    }
+  ],
+  "research_direction": "EthLib execution soundness: load-bearing hypotheses that pinned or submitted theorems assume, and what, in the pinned tree itself, discharges them",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/171",
+        "title": "Under an out-of-gas law, W3B.VerifierBytecodeRefinement's 300,000-gas floor caps every accepting run (#171)",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "Source of the out-of-gas law restated and proved here.",
+        "priority_evidence": "PR #171 merged into pq-evm-blueprints on 2026-12-06, predating this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Logic/LessGas.lean",
+        "title": "LessGas.lean (pinned EthLib@e01e5968)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Source of halted_of_specG, the key lemma this result instantiates twice.",
+        "priority_evidence": "File at the pinned EthLib commit e01e5968, which predates and is fixed throughout this submission."
+      }
+    ],
+    "discovery_basis": "Read #171 in full, including its stated limitation that the out-of-gas law is a hypothesis and the opcode scan supporting it is not machine-checked. Searched EthLib for existing gas-monotonicity machinery and found LessGas.lean already proves, for the real interpreter, that a SpecG-derived exact-cost halt forces any lower starting gas below that cost to fail. Asked whether that already-proved fact, applied twice, gives exactly #171's abstract law, concretely instantiated against Evm.runFrame."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-outofgas-law-runframe-bridge.json",
+    "reproduce": "pnp check research/submissions/ethlib-outofgas-law-runframe-bridge.json --lean (six-kernel check). Locally: lean 4.36.0 on the bundle source against pinned EthLib@e01e5968; #print axioms OutOfGasBridge.result gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks. Builds on #171 (acastellana: the out-of-gas law, left abstract and as a hypothesis) and the pinned EthLib library (LessGas.lean, Stack.lean, Rules.lean, MessageCall.lean)."
+  },
+  "limitations": "This discharges the out-of-gas law conditionally, not for any specific deployed runtime such as verify8288Batch: it still requires, as a hypothesis, that the runtime admits a SpecG derivation to an exact-cost halt uniformly over every calling configuration and every sufficient gas, exactly the work a full refinement proof for that runtime would need to do anyway, and which this result does not attempt for verify8288Batch itself. The non-vacuous witness (PUSH0 STOP) is a two-opcode runtime chosen to show the bridge is usable on a real, nonzero-cost runtime, not a step toward verifying the WHIR verifier bytecode. The dummy child runner never answers a call in either derivation; a runtime that does dispatch GAS, a call or a creation is outside the scope of SpecG (and of this result) entirely, matching #171's own plausibility argument that the law holds only for a frame that neither reads the remaining gas nor forwards gas to a call."
+}
