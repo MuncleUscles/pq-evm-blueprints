@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's Poly1305: two different messages share given tags for at most 8max(k,k') values of r, Bernstein's bound",
+  "claim": "Theorem Poly1305ForgeryCount.poly1305_forgery_count over EthLib@102cfcdc (no own definition in the statement). Object: EthLib's Poly1305 accumulator poly1305Accumulator (Cryptography/ChaCha20Poly1305.lean, RFC 8439 §2.5.1: per started 16-byte chunk, n = chunk bytes then 0x01 little-endian, a := (a + n) r mod p, p = 2^130 - 5); the tag of RFC 8439 under a key with halves r and s is (acc r m + s) mod 2^128, written as 16 bytes (EthLib's poly1305). Statement: for all byte arrays m != m' of any lengths, k = ceil(|m|/16) and k' = ceil(|m'|/16) chunks, and all naturals s, t, t': the number of r < 2^124 with (acc r m + s) mod 2^128 = t and (acc r m' + s) mod 2^128 = t' is at most 8 max(k, k'). Every clamped r is below 2^124 (upstream clampR_lt), so for a uniformly random clamped r (2^106 values) the chance that an adversary who saw the tag t of m under one-time key (r, s) also names the tag t' of m' is at most 8 max(k, k') / 2^106 for every choice of (m, t, m', t'), Bernstein's constant. Proof: (1) (acc r m mod p) = P_m(r) in ZMod p with P_m = sum_{i<k} n_i X^(k-i) (foldl induction); (2) D = P_m - P_m' has a nonzero coefficient at some exponent j >= 1: if k != k', the leading chunk value n_0 >= 1 of the longer message (below p); if k = k' and |m| = |m'|, some chunk value differs (equal chunk values give equal 16-byte extracts by toLE_ofLE, and the extracts rebuild the message); if k = k' and |m| != |m'|, the last chunks have different sizes l != l' and n lies in [256^l, 2 256^l); all chunk values are below 2^129 < p, so the difference survives mod p; D has zero constant term and degree <= max(k, k'); (3) the two tag equations force acc r m - acc r m' to be congruent to t - t' mod 2^128 while lying in (-2^130, 2^130), so it is one of 8 integers c + 2^128 j, j in [-4, 3]; (4) for each of them D - C(value) is nonzero of degree <= max(k, k'), so it has at most max(k, k') roots, and r -> r mod p is injective below 2^124. p = 2^130 - 5 is prime by a 5-certificate Pratt tree (upstream Pratt.prime_of_lucas).",
+  "novelty": "The pinned SOUNDNESS.md says of the ChaCha20-Poly1305 proofs: 'These are statements about the definitions alone, not about their security.' and, for the Noise handshake that uses the AEAD, that they say 'nothing of the unforgeability of ChaCha20-Poly1305'. The AES-GCM side has universal-hash bounds on GHASH (Proofs/Aes/Universal.lean, prEvent_xorBlock_ghash_eq_le, m / 2^128); Poly1305 has no analogue at the pin. New here: the first universal-hash (forgery) bound for EthLib's Poly1305, with the constant 8 of the mod 2^128 truncation made exact (8 integer lifts), messages of any lengths (the 0x01 byte separates lengths: leading coefficient or last-chunk range), and the chunk injectivity proved on EthLib's own ByteArray chunking.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/ChaCha20Poly1305.lean",
+      "relationship": "Definitions of clampR, poly1305Accumulator and poly1305 (the object)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/ChaCha20Poly1305.lean",
+      "relationship": "Upstream clampR_lt (r < 2^124) and poly1305Accumulator_lt (acc < p), used; tag_eq_of_decrypt_eq_ok and the round trip are functional statements."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Cryptography/Proofs/Aes/Universal.lean",
+      "relationship": "Upstream GHASH universal bound (m / 2^128) for AES-GCM; this record is the Poly1305 counterpart."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/SOUNDNESS.md",
+      "relationship": "X25519 and ChaCha20-Poly1305 section: 'statements about the definitions alone, not about their security'; Noise section: nothing of unforgeability."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2793",
+      "relationship": "Open: exact ChaCha20 and Poly1305 laws (error codes, round structure, accumulator on the empty message). No universal or forgery bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1583",
+      "relationship": "Closed: ChaCha20-Poly1305 frontier (quarter-round bijection, error precedence, MAC-data size). No forgery bound."
+    },
+    {
+      "reference": "https://cr.yp.to/mac/poly1305-20050329.pdf",
+      "relationship": "Bernstein's Poly1305 paper: the 8 ceil(L/16)/2^106 differential bound; this record proves it over EthLib's definitions, as a count over r < 2^124."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc8439",
+      "relationship": "RFC 8439 §2.5 Poly1305 and §2.8 the AEAD MAC input."
+    }
+  ],
+  "research_direction": "Security bounds for the symmetric primitives under EthLib's networking (Noise XX / QUIC)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read the ChaCha20-Poly1305, AES-GCM and Noise sections of the pinned EthLib@102cfcdc SOUNDNESS.md and the GHASH universal bound; checked BP PR titles and ethereum/EthLib PRs for poly1305 for duplicates."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/poly1305-forgery-count-any-length.json",
+    "reproduce": "pnp check research/submissions/poly1305-forgery-count-any-length.json --lean. Locally: verify_open (pnp.fun 49f86aba, policy ce21d03b, image dac57edd45b1, EthLib@102cfcdc) pass, production_verified, statement_hash 1a13b92969192c3b09221565b1da64cbd661f941d3795cd3d04d25402a1a4f00, bundle c6c4f682918888ea3857101fb48186444d03d30b9bf7e56f61e43f63c942d510; theorem Poly1305ForgeryCount.poly1305_forgery_count; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the missing Poly1305 security bound and proved the differential count over EthLib's definitions for messages of any lengths."
+  },
+  "limitations": "(1) The count is over all r < 2^124; that the clamp has exactly 2^106 values (so the chance is 8 max(k, k') / 2^106 over a uniform clamped r) is the standard popcount of the RFC mask and is not proved here. (2) The statement is about the accumulator and the tag arithmetic, with s, t, t' as numbers; the byte-level tag is their 16-byte little-endian encoding by EthLib's definition of poly1305. (3) No bound on the full AEAD (ChaCha20 as a PRF) is stated."
+}
