@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The request-queue bound that twelve pinned theorems assume is preserved by the system call itself, so the builder exit queue never reads past its tail",
+  "claim": "Over pinned EthLib@e01e5968, QueueBound.result: from Glamsterdam, if the account at BUILDER_EXIT_CONTRACT_ADDRESS holds the EIP-8282 code CODE, the counters of its storage meet RequestQueue.Bounded, and the call data has fewer than 2^256 bytes, then the block's system call to it succeeds with no error AND the storage it leaves meets RequestQueue.Bounded again. Bounded (Execution/Proofs/Blocks/SystemCall/RequestQueue.lean L220) says the queue head at slot 2 is not past the tail at slot 3 and that the previous excess plus the count of the block is below 2^256. It is the hypothesis of twelve theorems of the pinned tree, across BuilderQueue, BuilderExits, DequeueStart and DequeueTail, and no theorem of the pinned tree concludes it: every result that the requests a system call returns are the queued records, and that its dequeue loop reads inside the queue, assumes it of the state it starts from. This closes that loop on the system-call path. Two facts come out of the proof. The head bound is preserved because the call writes head + min(tail - head, max), which is at most the tail, and resets both counters to 0 when it empties the queue. The count bound is restored with no hypothesis at all, because the call writes 0 to the count slot, so it holds of the storage after every system call whatever held before. Together with the genesis storage of the predeploy, where head and tail are both 0, a chain keeps the bound across every block's system call, so the dequeue loop of that contract never reads a record past its own tail.",
+  "novelty": "Searched 2026-12-22 over the research artifacts and submissions on origin/research and over the pull requests of MuncleUscles/pq-evm-blueprints for the request queues. Three results touch them: eip8483-registration-system-calls-return-the-queued-requests, which returns the records of the queued requests and states in its own limitations that the queue must have head at most tail and that the contract's own writes keep this, not proved there; eip7002-7251-request-fee-excess-clock-exact, which is about the fee and the excess clock and leaves the queue layout outside its statement; and the upstream bytecode refinements. None proves that a system call preserves Bounded, and no theorem of the pinned tree concludes Bounded in any form: grep over the Proofs tree finds it only in hypothesis position.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Blocks/SystemCall/RequestQueue.lean: Bounded, numDequeued, afterDequeue, setSlot, previousExcess",
+      "relationship": "The predicate this result supplies and the storage functions it is stated over. The pinned tree has Bounded as a hypothesis in twelve places and concludes it nowhere."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Blocks/SystemCall/BuilderExits.lean: systemCall_dequeue, spec_dequeue, CODE",
+      "relationship": "The entry-point theorem this result consumes. It gives the storage after the call as afterSystemCall of the storage before it, under the same hypothesis this result then re-establishes."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Blocks/SystemCall/BuilderQueue.lean: afterSystemCall, nextExcess, newExcess",
+      "relationship": "The write that the call performs, whose effect on the four counter slots this result bounds."
+    },
+    {
+      "reference": "research/submissions/eip8483-registration-system-calls-return-the-queued-requests.json",
+      "relationship": "A prior result whose own limitations name this gap: the queue must have head at most tail, the contract's own writes keep this, not proved there. This proves it for the system-call path."
+    }
+  ],
+  "research_direction": "EthLib execution soundness: load-bearing hypotheses that pinned theorems assume and no theorem concludes, and what re-establishes them at the entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A scan of the pinned library for Prop-valued definitions that appear in hypothesis position and in no conclusion ranked Bounded among the top of the execution tree, with twelve consumers and no producer."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-request-queue-bound-preserved.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem QueueBound.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "Only the system-call path is covered. A user call that enqueues a request writes tail + 1 and count + 1 (RequestQueue.afterAdd), and the count conjunct of Bounded is not preserved by that write at its boundary, so the add path needs a bound of its own and is not claimed here. Only the builder exit predeploy of EIP-8282 is instantiated; the private lemma is generic in the maximum, the target and the call data, so it applies verbatim to the withdrawal, consolidation and registration predeploys once their own system-call theorems are applied, but those instances are not in the statement. The result says nothing about the records the call returns, which the pinned theorems already give, and nothing about the genesis storage of the predeploy, which it only remarks on."
+}
