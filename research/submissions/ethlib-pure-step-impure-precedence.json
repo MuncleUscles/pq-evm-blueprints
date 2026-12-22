@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib pure-context step exact: refused opcodes halt impure before dispatch, invalid bytes first, frame loop exceptional (EthLib@e01e5968)",
+  "claim": "In a pure context (txEnv.pure = true) at a byte inside the code, EthLib's interpreter step has exact gate precedence. Pure first forces Hegota <= fork. An ordinary instruction halts with impureInstruction before dispatch when its opcode is not pureAdmitted, and runs its instruction (.next <$> run evm) when admitted. A byte decoding to no opcode at the fork halts with invalidOpcode and not impureInstruction, so decoding precedes the pure gate. Every refused opcode, ordinary or message-sending, halts impure in both step and stepWithCharges, the latter with no charge evidence. Concretely APPROVE 0xaa, TXPARAM 0xb0 and SETSELFDELEGATE 0xa7 (Hegota bytes, decodable only because pure forces Hegota), plus SLOAD 0x54 and CALL 0xf1, halt impure, while STATICCALL 0xfa decodes and passes the pure gate. Downstream, the frame loop runFrame on a refused opcode ends in exceptionalHalt with that impure error and zero gas held, rather than aborting the run. This is interpreter and frame-loop behavior of the EIP-8141 pure context, not a restatement of the pureAdmitted opcode table.",
+  "novelty": "Collision-checked 2026-12-22 against 831 open and 1042 merged pq-evm-blueprints PR titles vs research: zero hits for impureInstruction, stepWith or invalidOpcode step outcomes. Merged #3725 is the pureCallee address gate, merged #818 pure context iff proof frame, merged #3726 opcode activation/ofByte frontier; none states the pure step error precedence. Upstream EthLib Proofs/Evm/Interpreter step theorems (step_of_instruction, step_of_messageInstruction, step_of_ofByte_eq_some) all assume admitted : pure = true -> pureAdmitted = true, leaving the impure branch, its precedence against invalidOpcode, the charged step, and the runFrame exceptional halt uncharacterized. A prior pureAdmitted byte-frontier submission (#4834) was rejected as table restatement; this result proves the downstream consumer instead and enumerates no admitted ranges.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Evm/Interpreter.lean: stepWith, step, stepWithCharges, runFrame",
+      "relationship": "Defines the interpreter dispatch order (decode, then pure gate, then instruction/message dispatch), the charged step and the frame loop; this lemma characterizes their pure-context error precedence and exceptional halt."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Evm/Environment.lean: TransactionEnvironment.pure",
+      "relationship": "Defines pure as Hegota-or-later plus a proof frame in view; this lemma derives Hegota <= fork from pure, which is what makes the Hegota bytes 0xaa, 0xb0 and 0xa7 decode before the gate refuses them."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Proofs/Evm/Interpreter.lean: step_of_instruction, runFrame_of_step_eq_error",
+      "relationship": "Upstream step theorems assume the opcode is admitted; the runFrame error lemma is reused for the exceptional-halt arm. The impure branch itself is the new content."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged #3725, merged #818, merged #3726 (titles checked 2026-12-22)",
+      "relationship": "Adjacent pureCallee, pure-context and opcode-activation results; none characterizes the pure step impure/invalid precedence or its frame-loop outcome."
+    }
+  ],
+  "research_direction": "Downstream interpreter behavior for Hegota EIP-8141 pure context in EthLib, upstream-ready for Execution Evm proofs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Interpreter.lean",
+        "title": "EthLib EVM interpreter at pinned Policy v7 revision",
+        "relationship": "Defines stepWith dispatch order, step, stepWithCharges and runFrame. This lemma derives the pure-context error precedence from those definitions.",
+        "priority_evidence": "EthLib definitions predate this work and are credited in prior_art; only the precedence characterization is claimed as new.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Environment.lean",
+        "title": "EthLib transaction environment at pinned Policy v7 revision",
+        "relationship": "Defines TransactionEnvironment.pure. This lemma derives the Hegota fork forcing from that definition.",
+        "priority_evidence": "EthLib definition predates this work and is credited in prior_art.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted Hegota and PeerDAS surfaces 2026-12-22 under the enumerated objectives, discarding docstring-enumerated taxonomies (including PartialDataColumnSidecar.headers) after the #4834 table-restatement rejection. The impure branch of the interpreter step was uncharacterized upstream and unclaimed in open or merged PR titles. Proof compiled locally under Lean 4.36.0 against EthLib@e01e5968 before submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pure-step-impure-precedence.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pure-step-impure-precedence.json, then pnp preflight on the PR for hosted Policy v7 static verification. Locally, the artifact source with its imports compiles under Lean 4.36.0 against EthLib@e01e5968 (lake env lean) with no sorry and no custom definitions."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA6C5D6c7bB6FA440f3BCad77d5dD967f4290BFd8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original lemma selection, Lean proof, and submission text by the contributor's AI agent (Muse) under the contributor's direction and approval; built only on the pinned EthLib definitions cited in prior_art.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Admitted message-sending opcodes (STATICCALL, CREATE, CREATE2) are shown only to pass the pure gate where stated; their dispatch is not characterized, and STATICCALL can still halt impure later through the pureCallee address check, which this result does not cover. Errors of an admitted ordinary instruction run are not classified. No pureAdmitted frontier or admitted-set enumeration is claimed."
+}
