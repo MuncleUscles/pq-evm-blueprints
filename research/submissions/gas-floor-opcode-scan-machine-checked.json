@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PR171s gas-floor opcode scan, left not machine-checked, is machine-checked here, and its 10081/10134 split is independently confirmed",
+  "claim": "Lean 4.36.0 theorem gasFloor_128bit_code_no_gas_dynamic_opcode, no imports, no axioms (#print axioms: none). #171's out-of-gas-law bridge for W3B.VerifierBytecodeRefinement's 300,000-gas floor rests on the premise that a deployed runtime never reads its own remaining gas or forwards gas to a call or creation. #171 supports this for the 128-bit WHIR verifier (leanpcs-8288-128bit.evm-artifact.v1.json) with \"an opcode-parsed scan of the 10,081 code bytes\" finding no GAS, CALL, STATICCALL, DELEGATECALL, CALLCODE, CREATE, CREATE2 or SSTORE, and states in the same breath that \"this scan is not machine-checked.\" This result is that scan, machine-checked: a push-data-aware walk (PUSH1..PUSH32 skip their immediate bytes, so a byte that merely looks like one of those opcodes inside push data is never counted) over the literal runtimeHex bytes from the pinned artifact, decided true by `decide` with no axioms at all. A second, independent fact folds in for free: #171's own 10,081/10,134 split is itself confirmed here, not assumed, by the standard Solidity convention that a deployed runtime's final two bytes hold the big-endian byte length of its own CBOR metadata trailer -- those two bytes decode to 51, giving a 53-byte trailer (51 + 2) starting exactly at offset 10,081, which is the CBOR map-of-2 header byte (0xa2) in the real data. Scanning the full 10,134 bytes instead (i.e. not excluding the trailer) does find a false positive: byte 0xf1 (CALL) at offset 10,093, which is simply part of the trailer's IPFS multihash digest, not an opcode -- this is exactly the kind of mistake a careless or automated scan could make, and why the manual claim needed checking rather than trusting.",
+  "novelty": "Searched pq-evm-blueprints PR titles, bodies, research/submissions and research/artifacts for GasFloor, opcode scan, verifier-refinement-gas-floor, and the gas-dynamic opcode names together (GAS, CALL, STATICCALL, DELEGATECALL, CALLCODE, CREATE, SSTORE) (2026-12-23): no PR or record machine-checks #171's scan or its code/metadata boundary; #171 itself states the scan is manual (\"not machine-checked\") and gives the 10,081/10,134 split as a stated fact with no derivation. New here: the literal decision procedure over the pinned artifact's own runtimeHex bytes (no reliance on a manual read), the independent derivation of the 10,081-byte boundary from the metadata trailer's own self-declared length rather than from #171's prose, and the demonstration that scanning without excluding the trailer gives a false positive, which is itself evidence the unchecked version of this claim was worth checking.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/171",
+      "relationship": "States the scan informally and explicitly flags it as not machine-checked; this result performs exactly that check against the same artifact and the same opcode set."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/baselines/evm-leanpcs-verifier/artifacts/leanpcs-8288-128bit.evm-artifact.v1.json",
+      "relationship": "Source of the literal deployed bytecode scanned here, the same artifact #171 cites for the runtime and its 5,781,837-gas accepting run."
+    }
+  ],
+  "research_direction": "pq-evm-blueprints: load-bearing informal or stated-but-unchecked claims behind a merged node, and whether the real data backs them",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/171",
+        "title": "Under an out-of-gas law, W3B.VerifierBytecodeRefinement's 300,000-gas floor caps every accepting run, so it fails for verify8288Batch (5,781,837 gas)",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "Source of the scan claim and the 10,081/10,134 split checked here.",
+        "priority_evidence": "PR #171 merged into pq-evm-blueprints, predating this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/baselines/evm-leanpcs-verifier/artifacts/leanpcs-8288-128bit.evm-artifact.v1.json",
+        "title": "leanpcs-8288-128bit.evm-artifact.v1.json (runtimeHex)",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "Source of the literal bytes this result decides over.",
+        "priority_evidence": "Pinned artifact file committed to the repository, predating and fixed throughout this submission."
+      }
+    ],
+    "discovery_basis": "Read #171 in full, including its own statement that the opcode scan behind the out-of-gas law's plausibility is not machine-checked. Pulled the exact bytes it scanned from the pinned artifact, wrote a push-data-aware decision procedure for the same opcode set, and ran it. Separately verified the stated 10,081/10,134 code/metadata split against the bytes themselves, using the standard Solidity convention that a runtime's trailing CBOR metadata is self-length-prefixed in its last two bytes, rather than taking the split on faith; found it matches exactly, and found that skipping this check does produce one false-positive hit, inside the metadata's IPFS digest."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gas-floor-opcode-scan-machine-checked.json",
+    "reproduce": "pnp check research/submissions/gas-floor-opcode-scan-machine-checked.json --lean (six-kernel check). Locally: lean 4.36.0 on the bundle source, no imports; #print axioms gasFloor_128bit_code_no_gas_dynamic_opcode gives none."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, byte extraction from the pinned artifact, and duplicate and upstream checks. Builds on #171 (acastellana: the scan claim and the stated code/metadata split, both checked here) and the pinned leanpcs-8288-128bit.evm-artifact.v1.json artifact (runtimeHex)."
+  },
+  "limitations": "This checks only the opcode-set premise #171 names for one runtime (the 128-bit WHIR verifier); it does not prove the out-of-gas law itself (which also needs the law to hold for every state and gas budget, not just that the opcode in question is absent), and it does not address any other runtime #171 discusses (the V7 verifier at pr-125, or the M1_TOY verifyWhirOpeningPure). A push-data-aware linear scan is also not a full control-flow analysis: it correctly treats PUSH immediate bytes as data (which a naive byte scan would not), but it does not prove every scanned byte is actually reachable at runtime, only that none of the bytes in the 10,081-byte code region, read as an instruction stream under standard EVM PUSH-skip semantics, is one of the eight named gas-dynamic opcodes."
+}
