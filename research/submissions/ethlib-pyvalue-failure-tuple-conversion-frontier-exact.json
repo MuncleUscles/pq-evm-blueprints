@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib PyValue failure-tuple conversion exact frontier: data becomes an error iff it spells (failure, code, msg) with code below 2^32, at any depth (formal)",
+  "claim": "For pinned EthLib@e01e5968, the Python-boundary failure conversion EthLib.Exports.PyValue.withFailures (the map behind the eth_pyvalue_echo export) has an exact data-to-error frontier. A value becomes a failure under withFailures if and only if it already is a .failure, or it is exactly the tuple #[.str \"failure\", .int code, .str msg] with code < UInt32.size; no list, dict, other tuple, or leaf ever becomes a failure at the top level. That tuple converts to .failure (code.toUInt32, msg) below the sharp 2^32 boundary and stays a tuple at or above it, so an oversized code is immune while every in-range code is silently read as an error. The conversion is idempotent on every PyValue, recurses elementwise through lists, through dict values with keys unchanged, and through every tuple that is not an in-range failure tuple; hence a failure tuple nested at any depth inside lists and dict values converts, while the same tuple with code >= UInt32.size survives unchanged at any depth. Ordinary data that happens to spell (\"failure\", code, msg) therefore crosses the boundary as an error, and the classification above is the complete list of ways that can happen.",
+  "novelty": "PyValue conversion lawfulness and field lookup are known separately, but neither classifies withFailures. New here: the exact isFailure iff for the converted value, the sharp UInt32.size code boundary with oversized-code immunity, idempotence on all PyValue, and the elementwise recursion through lists, dict values (keys fixed) and non-failure tuples that makes the conversion act at any depth.",
+  "prior_art": [
+    {
+      "reference": "merged PR #4669 (EthLib PyValue lawful necessity frontier: Option never-none, Except never-failure, nested alias)",
+      "relationship": "Classifies which PyValue shapes lawful ToPy/FromPy conversions can produce. It does not mention withFailures, the failure tuple, its 2^32 code boundary, idempotence, or depth conversion."
+    },
+    {
+      "reference": "open PR #4840 (EthLib PyValue.field first-match frontier exact)",
+      "relationship": "Classifies dict field lookup, duplicate shadowing and append/prepend invariance. It does not state any withFailures conversion, failure-tuple recognition, or code boundary."
+    },
+    {
+      "reference": "closed PR #2293 (EthLib PyValue JSON lossy aliasing, incl. top-level echo frontier)",
+      "relationship": "Closed uncredited by its author with no claim or verdict. It states the top-level echo reading of one failure tuple below/above 2^32 as one part of a JSON-lossiness classification. It does not state the all-values isFailure iff for withFailures, idempotence on every PyValue, or the list/dict-value/non-failure-tuple recursion giving conversion at any depth, which are the frontier here."
+    },
+    {
+      "reference": "open PR #4686 (EthLib ExportError toResult collision frontier exact)",
+      "relationship": "Classifies when two ExportError values collide in toResult at a fixed context. That is the error-to-result direction; it does not cover data tuples being read as failures by withFailures or the echo export."
+    },
+    {
+      "reference": "EthLib/Base/Exports/Echo.lean and PyValueCore.lean at e01e5968 (withFailures, tupleWithFailures, isFailure)",
+      "relationship": "Defines the conversion and documents that an oversized code stays a tuple, but states no isFailure classification, no idempotence theorem, and no exact recursion/depth law."
+    }
+  ],
+  "research_direction": "EthLib bug-hunting / SOUNDNESS: exact data-to-error conversion frontier at the Python value boundary (objective 1).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib Base/Exports/Echo.lean at https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/Exports/Echo.lean : tupleWithFailures turns exactly the tuple (\"failure\", code, message) into a failure when code fits in 32 bits, withFailures recurses through lists, tuples and dict values, and pyValueEcho exposes the map at the C boundary. Three-gate dedup 2026-12-22: slug absent from research submissions/artifacts (404/404); pnp bricks (984 indexed) withFailures 0, pyValueEcho 0, tupleWithFailures 0; PR search withFailures 0, pyValueEcho 0, tupleWithFailures 0, slug 0, closest #4669/#4840/#4686 distinguished in prior_art. Sign-pre rescan 2026-12-22 also found closed uncredited #2293 (JSON lossy aliasing with top-level echo frontier); distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pyvalue-failure-tuple-conversion-frontier-exact.json",
+    "reproduce": "Assemble imports + source and run lean --trust=0 (Lean 4.36.0); #print axioms Contribution.result gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement, proof and sharpness witnesses authored for this submission."
+  },
+  "limitations": "Classifies PyValue.withFailures and the tuple/list/dict recursion behind the echo export; it does not classify the C converter, pyExport argument reading, PyValue JSON conversion, or field lookup."
+}
