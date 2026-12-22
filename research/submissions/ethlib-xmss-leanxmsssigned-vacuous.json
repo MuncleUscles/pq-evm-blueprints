@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's only leanXMSS signed relation makes its post-quantum soundness assumptions vacuous, against their own stated rule",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, two pinned files state rules that contradict each other. EthLib/Cryptography/Proofs/Xmss/Checks.lean, defining the soundness assumptions on the post-quantum signature checks, states the rule twice: of XMSSChecks.AggregateSoundOn, that 'to exclude forgeries, signed must record the messages each key actually signed', and 'a relation that only asks for some signature that verifies also holds for a forged one'; and of XMSSChecks.VerifySoundOn, that 'the relation must exclude forgeries' and 'a relation that some signature verifies holds for every accepted call, so it says nothing'. EthLib/Cryptography/Proofs/Xmss/LeanVM.lean:260 then defines LeanXmssSigned key message as exactly that: there exists a signature which verifies. It is the only signed relation the pinned tree supplies for leanXMSS, and it is used nowhere. Contribution.leanVM_claimSet_aggregateSoundOn_leanXmssSigned proves the consequence formally: for every check of aggregate proofs and every set of calls, without any soundness hypothesis whatsoever, ((XMSSChecks.leanVM verifyAggregates).claimSet).AggregateSoundOn calls LeanXmssSigned holds. The assumption is therefore satisfied by construction at this relation and constrains nothing, so a consumer that instantiates it there excludes no forgery -- precisely the failure the pinned comments warn against, at the only relation the repository offers.",
+  "novelty": "The vacuity is not visible from either file alone: the warning is in Checks.lean, the offending relation is in LeanVM.lean, and nothing links them. EthLib proves its assumptions have content only in the opposite direction, by refuting them for the check that accepts everything (not_aggregateSoundOn_acceptAll, not_verifySoundOn_acceptAll) -- that is, it shows a bad check fails a good relation, never that a bad relation passes every check. This is the second half, and the one that matters for a consumer: holding the relation fixed at the repository's own LeanXmssSigned, the assumption is discharged for free, for any aggregate check at all, including one that accepts every proof. A repository-wide grep finds LeanXmssSigned at exactly one line, its own definition, so no pinned theorem uses or examines it.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Cryptography/Proofs/Xmss/Checks.lean (pinned): the docstrings of XMSSChecks.AggregateSoundOn and XMSSChecks.VerifySoundOn, and the content proofs not_aggregateSoundOn_acceptAll, not_verifySoundOn_acceptAll, rejectAll_verifySoundOn.",
+      "relationship": "The rule that is contradicted, and the only pinned results about these assumptions. They refute an assumption for a bad check at a fixed relation; none of them holds the relation fixed at LeanXmssSigned and asks whether the assumption still says anything."
+    },
+    {
+      "reference": "EthLib/Cryptography/Proofs/Xmss/LeanVM.lean (pinned): LeanXmssSigned at line 260, and XMSSChecks.leanVM_verify.",
+      "relationship": "The relation this result is about, and the pinned equation that identifies the leanVM check's single-signature verification with leanXMSS verification, which the proof uses to turn an accepted signature into the witness the relation asks for."
+    },
+    {
+      "reference": "EthLib/Cryptography/Proofs/Xmss/ClaimSet.lean (pinned): verifyClaimSet, XMSSChecks.claimSet, claimSet_mergeSoundWith, claimSet_proveCompleteWith, verifyClaimSet_empty.",
+      "relationship": "The aggregate construction the statement is instantiated at. The pinned theorems about it concern the prover and one empty case; none says what an accepted proof implies about any relation."
+    }
+  ],
+  "research_direction": "The post-quantum signature path: which assumptions a safety argument over XMSS has to make that the BLS argument does not",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib's XMSS soundness assumptions and the leanXMSS signed relation",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions proved about: XMSSChecks.AggregateSoundOn and its docstring rule (EthLib/Cryptography/Proofs/Xmss/Checks.lean), LeanXmssSigned and XMSSChecks.leanVM_verify (EthLib/Cryptography/Proofs/Xmss/LeanVM.lean), verifyClaimSet and XMSSChecks.claimSet (EthLib/Cryptography/Proofs/Xmss/ClaimSet.lean).",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim. A repository-wide grep for LeanXmssSigned returns exactly one line, its definition at EthLib/Cryptography/Proofs/Xmss/LeanVM.lean:260, so nothing in the pinned tree uses or examines it; the contradicted rule is quoted verbatim from the docstrings of the two assumptions in Checks.lean."
+      }
+    ],
+    "discovery_basis": "Enumerated every Prop-valued definition in the pinned tree and counted its mentions repository-wide. LeanXmssSigned was the single definition with exactly one mention, its own. Reading it next to the docstrings of the assumptions it is evidently meant to instantiate showed it is the shape of relation those docstrings say says nothing, which made the vacuity statement the thing to prove."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-xmss-leanxmsssigned-vacuous.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-xmss-leanxmsssigned-vacuous.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof that the repository's own leanXMSS signed relation discharges its aggregate-soundness assumption unconditionally."
+  },
+  "limitations": "This says the assumption is vacuous at this relation, not that leanXMSS is forgeable: a relation recording what a signing oracle actually signed keeps the assumption meaningful, and a consumer should use one. It is stated for the claim-set aggregation over the leanVM checks, the construction the repository builds; the same argument applies to XMSSChecks.VerifySoundOn at LeanXmssSigned in one step, which is why the proof routes through the aggregate form, where it is not a one-step consequence. It does not propose a replacement relation."
+}
