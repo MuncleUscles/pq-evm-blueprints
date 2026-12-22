@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "W3A.KeccakScratchpad cell write order: a general last-write-wins law, the ascending schedule as its corollary, and a witness that order is not free",
+  "claim": "Wave3.Wallet.KeccakOrder.result, three clauses over the same big-endian writeWord model as pq-evm-blueprints#187 (merged): writeWord m a v writes byte (v / 256 ^ (a + 31 - i)) % 256 at address i when a <= i < a+32 and leaves every other byte alone. cellSeq m base nodes order writes a 32-byte word nodes k at address base + 16*k for each cell index k in the list order, in list order, so a later entry overwrites the 16 bytes it shares with an earlier one. (1) cellSeq_eq: for ANY write order (no assumption that it is ascending, a permutation, or of any particular length), the byte at i in cell t's window equals the byte from whichever of t and t-1 is written later in order -- the only two cell indices whose 32-byte window can reach a byte of cell t's 16-byte slot -- or the starting memory's byte if neither is written. (2) cellSeq_ascending_high: the deployed schedule (cells 0, 1, ..., n-1 written in ascending order, i.e. order = List.range n) is a corollary of (1): cell t holds the high 16 bytes of its own node t, for any t with a predecessor in range and any cell count n, generalising #187's root_cells (fixed at n = 8) to every n. (3) cellSeq_reversed_corrupts: a real, non-vacuous witness that the order assumption in (2) is not free -- writing cell t before its predecessor t-1 (reversing one adjacent pair from the deployed schedule) corrupts cell t's window to hold the LOW 16 bytes of node (t-1), not the HIGH 16 bytes of its own node t. Axioms: propext, Classical.choice, Quot.sound; no sorry.",
+  "novelty": "pq-evm-blueprints#187 (merged, big-endian W3A.KeccakScratchpad byte layout) proves the FORS cell layout only for the deployed ascending write order, and its own limitation (4) states this outright: \"Cells are assumed written in the deployed ascending order and the list length is assumed at most eight; a different write order is not covered.\" A repository-wide grep for KeccakScratchpad, cellWrite or any order-generalising theorem over #187's model finds nothing beyond #187 and #163 (the little-endian draft #187 replaced) and #8 (a separate EthLib refinement of the same wallet that does not touch write order either). This record supplies exactly the missing generalisation: a write-order-free composition law (cellSeq_eq), the ascending schedule recovered from it for every cell count rather than assumed for exactly eight (cellSeq_ascending_high), and a concrete demonstration that the assumption bites -- reversing one adjacent pair genuinely changes which node's which half ends up in a cell (cellSeq_reversed_corrupts). None of the three is a restatement of #187: #187's own proof is a direct induction over a FIXED ascending recursion (cellWrite) and never defines or reasons about an arbitrary order, a last-write-wins law, or what happens when the order is not ascending.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/187",
+      "relationship": "Merged. Proves the same byte-layout model (writeWord) and the FORS cell result for the deployed ascending order only; its own limitation (4) names the gap this record closes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/163",
+      "relationship": "Closed. The earlier little-endian draft #187 replaced; not about write order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/8",
+      "relationship": "Closed. A full EthLib refinement of the same wallet's Keccak scratchpad (exact hash, gas, no clobbering of disjoint ranges); works over EthLib.Execution.Evm directly rather than #187's standalone byte model, and does not address write order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f119668374212f8d956129e9148fc190a769e507/baselines/evm-leansphincs-wallet/src/wallet.yul",
+      "relationship": "verifySphincsC13, the Yul source both #187 and this record formalise the stores of; its own for-loop is what fixes the deployed order to ascending, which (2) recovers and (3) shows is load-bearing."
+    }
+  ],
+  "research_direction": "Wave 3 W3-A W3A.KeccakScratchpad: whether the FORS cell byte layout depends on the write order, and what happens when it is not the deployed one.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/187",
+        "title": "W3A.KeccakScratchpad: big-endian MSTORE byte layout (merged)",
+        "authors": [
+          "rizqhika29"
+        ],
+        "relationship": "Supplies the writeWord model and the cellWrite recursion this record generalises; its clause (4) is the limitation this record closes.",
+        "priority_evidence": "Merged into pq-evm-blueprints research on 2026-12-06, stating the ascending-order assumption as an open limitation of its own result."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f119668374212f8d956129e9148fc190a769e507/baselines/evm-leansphincs-wallet/src/wallet.yul",
+        "title": "LeanSphincsWallet Yul verifier, verifySphincsC13 (main@f1196683)",
+        "authors": [
+          "pq-evm-blueprints maintainers"
+        ],
+        "relationship": "The deployed for-loop whose order cellSeq_ascending_high recovers and cellSeq_reversed_corrupts shows is load-bearing.",
+        "priority_evidence": "Read at main@f1196683 on 2026-12-22; its loop body writes cells in ascending index order, matching the schedule generalised here."
+      }
+    ],
+    "discovery_basis": "Read PR #187's own stated limitations, picked clause (4) as the one with no follow-on PR anywhere in the repository (grepped by distinctive terms: KeccakScratchpad, cellWrite, write order), and built the write-order-free composition law it was missing, checking it against both the deployed ascending schedule and a reversed pair."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/w3a-keccak-scratchpad-write-order.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/w3a-keccak-scratchpad-write-order.json --lean. Locally: prepend imports Mathlib.Data.List.Basic and Mathlib.Tactic to the artifact source and compile with Lean 4.36.0 and the pinned Mathlib; #print axioms Wave3.Wallet.KeccakOrder.result gives propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: definitions, statements and proofs. Builds on #187 (rizqhika29: the byte-layout model and the ascending-order cell result) by generalising it to an arbitrary write order and exhibiting a concrete case where the order matters."
+  },
+  "limitations": "(1) This is still the memory layout, not keccak itself, exactly as #187: no permutation, no preimage resistance, no gas. (2) The composition law and its corollaries are about the 16-byte-stride, 32-byte-wide cell geometry of this one scratchpad; they do not generalise to arbitrary stride/width ratios without re-deriving which indices can cover a given byte (done here via cover_iff, specific to stride 16 / width 32). (3) cellSeq_reversed_corrupts demonstrates corruption for one adjacent transposition; it does not enumerate every possible disordering or classify which permutations happen to still produce the correct layout by coincidence (only the ascending one is claimed correct, by (2)). (4) H_msg assembly, the FORS header and the two isolation directions are #187's own results and are not restated or re-derived here."
+}
