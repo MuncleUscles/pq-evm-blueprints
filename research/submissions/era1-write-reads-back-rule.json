@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Era1: the exact rule under which written contents read back (SOUNDNESS L5683; open case of #4781)",
+  "claim": "Era1ReadBack.result, over ethereum/EthLib at the pinned commit e01e5968, with no definition of its own in the statement and no dependency. Take any contents era1 : Era1 (not necessarily read from a file) that the writer encodeEra1 turns into bytes out, with out.size < 2^63. Then decodeEra1 out = .ok { era1 with offsets := era1Offsets era1 } (the file reads back as the same contents with the writer's offsets) if and only if all of these hold:\n(R1) no record of era1.others has a type in ERA1_TYPES;\n(R2) accumulatorRoot era1.blocks = .ok era1.accumulator (which also bounds the blocks by MAX_ERA1_BLOCKS = 8192);\n(R3) for each block i < era1.blocks.length there are an RLP item, a difficulty d and a parent hash p such that: Rlp.decode of the header gives the item, and the body and the receipts each decode as one RLP item; Execution.Network.headerNumber item = .ok (era1.startingNumber + i), headerDifficulty item = .ok d and headerParent item = .ok p; for i > 0, p is the keccak256 of the header of block i - 1 and the total difficulty of block i is that of block i - 1 plus d; for i = 0 and a starting number of 0, the total difficulty of block 0 is d.\nSo (R1)-(R3) are a rule on the contents alone, stated over EthLib's own reader functions, under which the written bytes read back; it replaces the read-back that SOUNDNESS L5671 asks of a producer. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "SOUNDNESS.md L5681-5683: decodeEra1_encodeEra1 covers only contents the reader accepted; 'EthLib states no rule that makes such contents read back.' Credited #4781 (150 points) shows the negative side, that encodeEra1 writes contents the reader refuses, and leaves this open in its limitations. This record gives the missing rule as an exact iff. Necessity is mostly upstream: the public decodeEra1_others, _accumulator, _header, _number, _parent, _totalDifficulty and _totalDifficulty_zero (Era1.lean L391-480, from the private readBlocks_chain) state (R1)-(R3) piece by piece for an accepted file; chain_of_readBlocks restates them in the form of (R3) and adds that the body and receipts decode as RLP items. The new step is sufficiency: readBlock_blockTuple and readBlocks_of_chain show that blocks meeting (R3) read back through readBlocks from the records the writer makes of them (via the Snappy round trip decodeFrames_encodeFrames and U256.ofNat_ofLE_toLE), and readBack carries this to decodeEra1. Upstream's private counterparts (Era1Write.lean L53, L104) assume the blocks were already read from some records, so they cannot give decode success for contents never read. A search by conclusion over the EthLib Proofs tree at e01e5968 finds no other theorem concluding a successful era1 decode. Duplicates checked over all PRs up to #5215 and the research records: #4781 and #4451 are the only history-writer records; #1642, #2800 and #1743 concern the reader; none states when written contents read back.",
+  "limitations": "Era1 only. The e2hs and ere writers (decodeE2hs_encodeE2hs, decodeEre_encodeEre) have the same gap and are not covered. The premise out.size < 2^63 is upstream's (each offset must fit in 8 signed bytes); it is not derived from the contents, since era1.others is unbounded. The (if) direction reuses upstream's proof of decodeEra1_encodeEra1 (Era1Write.lean L197) almost verbatim, as the lemma readBack: that proof uses its hypothesis decoded only through five facts (the starting number below 2^64, (R1), the block bound, (R2), and readBlocks on the writer's records), and readBack takes those as premises. Its final step, which upstream closes with simp over the unfolded decodeEra1, is redone with rewrites and dsimp so that no matcher lemma is generated outside the bundle. The starting-number bound comes from upstream encodeEra1_ok_iff; the private upstream lemmas takeBlocks_stop, takeBlocks_flatMap, era1BlockRecords_type and readBlocks_cons_of are restated in the bundle (the first three with upstream's proofs). readBlocks_of_chain follows the induction of upstream's private readBlocks_blockTuple, with (R3) in place of its premise that the blocks were read. The (only if) direction uses the public decodeEra1_readBlocks, decodeEra1_others and decodeEra1_accumulator; its per-block facts follow, as chain_of_readBlocks, the proof of upstream's private readBlocks_chain, and except for the body and receipts facts they are already public as decodeEra1_header, decodeEra1_number, decodeEra1_parent, decodeEra1_totalDifficulty and decodeEra1_totalDifficulty_zero. The new mathematics is that (R1)-(R3) suffice for contents never read from a file, not the file layout and not their necessity. The rule is about reading back the same contents; it does not say which other files the reader accepts, and it says nothing about whether the contents are mainnet history. No EthLib theorem consumes the rule; its consumer is the producer of a file (SOUNDNESS L5671).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5683",
+      "relationship": "States the gap: decodeEra1_encodeEra1 and its e2hs/ere twins say nothing of contents that no file was read from, and EthLib states no rule that makes them read back. L5671 asks producers to read the written bytes back instead. This record gives that rule for era1."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/History/Era1Write.lean#L197",
+      "relationship": "decodeEra1_encodeEra1: contents that the reader read from a file read back after writing. Its proof is reused, with its five facts about the decoded file as premises (readBack); this record covers contents that were never read."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/History/Era1Write.lean#L158",
+      "relationship": "encodeEra1_ok_iff: when the writer succeeds. Used for the starting-number bound."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/History/Era1.lean#L466",
+      "relationship": "decodeEra1_readBlocks, decodeEra1_others (L480), decodeEra1_accumulator (L460), readBlocks_link (L149): public reader lemmas used for the (only if) direction and the readBlocks induction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/History/Era1.lean#L391",
+      "relationship": "decodeEra1_header, decodeEra1_number (L400), decodeEra1_parent (L410), decodeEra1_totalDifficulty (L421), decodeEra1_totalDifficulty_zero (L434), from the private readBlocks_chain (L205): the header facts of (R3) for an accepted file, i.e. most of the (only if) direction. Not called; chain_of_readBlocks follows readBlocks_chain."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/History/Era1.lean#L201",
+      "relationship": "readBlock and readBlocks, the reader's per-block and chain checks; rule (R3) is their exact characterization on the writer's records."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4781",
+      "relationship": "Credited (150): encodeEra1 writes contents the reader refuses (negative side). Its limitations leave open when written bytes read back, which this record settles. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4451",
+      "relationship": "Credited (225): the ere export rewrite of a decoded archive, i.e. contents read from a file, the upstream case. Different format; not used."
+    }
+  ],
+  "research_direction": "EthLib SOUNDNESS.md gaps: writer/reader rules for history files stated as exact iffs over EthLib's own definitions",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines encodeEra1, decodeEra1, readBlock and readBlocks and proves decodeEra1_encodeEra1, encodeEra1_ok_iff and the reader lemmas used here.",
+        "priority_evidence": "Those definitions, lemmas and the proof of decodeEra1_encodeEra1 are upstream's and predate this work. Only the rule, its readBlocks characterization, the iff and their proofs are claimed."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md L5683 states that no rule makes contents that no file was read from read back, and the credited #4781 names the same case as open."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/era1-write-reads-back-rule.json",
+    "reproduce": "Run pnp check research/submissions/era1-write-reads-back-rule.json --lean (Policy v7, EthLib@e01e5968). The axioms of Era1ReadBack.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The rule, its readBlocks characterization, the iff and their proofs, and the submission, written with Claude (Anthropic). The era1 definitions, the proof structure of decodeEra1_encodeEra1 reused in readBack, and the reader lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
