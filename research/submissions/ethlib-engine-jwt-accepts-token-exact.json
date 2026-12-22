@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The Engine API authentication gate's replay window is 120 seconds wide, for every token shape",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.acceptsToken_clock_diameter proves that if EthLib.Engine.Jwt.acceptsToken accepts one and the same token at two clocks, those clocks lie within 120 seconds of each other: acceptsToken secret token clock = true and acceptsToken secret token clock' = true imply clock' <= clock + 120 and clock <= clock' + 120. A token captured off the wire is therefore worthless to a replaying peer more than 120 seconds after the first clock that accepted it, whatever the token carries. The bound holds for every shape of issued-at claim the JSON reader admits, a non-integral or power-of-ten-scaled iat included, which is where it goes past the pinned window results: EthLib.Engine.Jwt.acceptsToken_build bounds the window only for the token EthLib's own builder emits, whose iat is a bare natural number with exponent zero. The companion Contribution.acceptsToken_of_window shows acceptance depends on the clock only through that window, so the set of clocks accepting a given token is exactly the window of its own iat, an interval the diameter bound then caps at 120 seconds.",
+  "novelty": "The pinned repository bounds the acceptance window only through acceptsToken_build and acceptsToken_build_of_size, both about the single canonical token build emits: its claims are claimsPart time, so its iat is the natural number time with exponent zero, and the window argument runs through issuedAtWithinWindow_nat_iff. A token arriving from another client implementation is not that token. Its iat may be scaled (mantissa with a non-zero exponent), which EthLib's reader accepts and which issuedAtWithinWindow handles in two separate branches with different arithmetic, and its claims and header may carry further members. Nothing pinned bounds the replay exposure for such a token, because nothing pinned gives acceptance for an arbitrary token at all: every pinned theorem about one runs in the acceptance-implies-condition direction (size_eq_of_authenticate, tag_of_authenticate, algorithm_eq_of_authenticate, crit_eq_none_of_authenticate, issuedAt_of_authenticate). The diameter bound needs the converse, so this artifact first proves the gate's three layers as equivalences (algorithm_eq_ok_iff, issuedAt_eq_ok_iff, authenticate_eq_ok_iff, assembled as acceptsToken_iff) and then derives the bound from them over both exponent branches of the pinned window characterizations.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Engine/Proofs/Jwt.lean (pinned): acceptsToken_build, acceptsToken_build_of_size, authenticate_build, build_eq_ok, issuedAtWithinWindow_nat_iff.",
+      "relationship": "The pinned window result, for EthLib's own built token alone: its iat is a natural number with exponent zero, and it gives acceptance inside the window rather than any bound on the clocks that accept a given token. It says nothing about a token from another implementation, nor about a scaled or non-integral iat."
+    },
+    {
+      "reference": "EthLib/Engine/Proofs/Jwt.lean (pinned): issuedAtWithinWindow_eq_true_iff_of_nonneg, issuedAtWithinWindow_eq_true_iff_of_neg.",
+      "relationship": "The pinned characterizations of the window for each sign of the exponent, used here as the inputs to the diameter bound. They characterize one clock against one time; they do not relate two clocks accepting the same token, which needs acceptance to pin the iat down to a single number first."
+    },
+    {
+      "reference": "EthLib/Engine/Proofs/Jwt.lean (pinned): size_eq_of_authenticate, exists_parts_of_authenticate, tag_of_authenticate, algorithm_eq_of_authenticate, crit_eq_none_of_authenticate, issuedAt_of_authenticate, exists_authenticate_of_acceptsToken, acceptsToken_eq_false_of_algorithm_ne.",
+      "relationship": "The pinned necessity and rejection lemmas. Their conjunction does not give the converse that the diameter bound needs, which is why the supporting equivalences are proved here; the corollary acceptsToken_eq_false_of_iat_not_num also supplies the iat rejection lemma that the pinned file has for alg and not for iat."
+    }
+  ],
+  "research_direction": "Engine API authentication: how long a captured authenticated-JSON-RPC token stays usable, for tokens of any shape rather than the reference builder's own",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib's Engine API JWT authentication and the theorems proved about it",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions proved about: EthLib.Engine.Jwt.acceptsToken, authenticate, issuedAt, algorithm, parts, signingInput and objectFields (EthLib/Engine/Jwt/Basic.lean) with Json.issuedAtWithinWindow (EthLib/Engine/Jwt/Json.lean); the pinned theorems of EthLib/Engine/Proofs/Jwt.lean are both the prior art and, for the two window characterizations, the inputs this result consumes.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim; a repository-wide grep for acceptsToken, authenticate, issuedAt and algorithm found theorems only in EthLib/Engine/Proofs/Jwt.lean, every one about an arbitrary token of the form X_of_authenticate or X_of_acceptsToken, with acceptance proved only for the builder's own token (acceptsToken_build); a grep for the iat claim found it nowhere outside that builder round-trip proof."
+      },
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/authentication.md",
+        "title": "Engine API authentication",
+        "authors": [
+          "ethereum/execution-apis contributors"
+        ],
+        "relationship": "The profile the pinned definitions implement: a 32-byte secret, HS256, and an iat within 60 seconds of the clock. The 60-second rule is what the 120-second diameter quantifies as replay exposure.",
+        "priority_evidence": "Commit 1ca0818569467cff85b7f41372f22e728d5daa14 of ethereum/execution-apis, the revision that EthLib/Engine/Jwt/Basic.lean's own module docstring cites for the Engine profile."
+      }
+    ],
+    "discovery_basis": "Screened the pinned Engine and Cryptography trees for unproven surfaces, then read EthLib/Engine/Jwt/Basic.lean against RFC 7515, RFC 7518, RFC 7519 and the Engine authentication profile, finding no defect. Reading EthLib/Engine/Proofs/Jwt.lean next showed acceptance for an arbitrary token is nowhere proved, so no replay bound exists for a token the reference builder did not emit; the diameter bound was then derived by proving the gate's layers as equivalences and feeding the pinned window characterizations in both exponent branches."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-engine-jwt-accepts-token-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-engine-jwt-accepts-token-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof that the Engine API gate's replay window is 120 seconds wide for a token of any shape, together with the acceptance equivalences it is derived from and the missing rejection lemma for claims with no iat number."
+  },
+  "limitations": "The bound is on the clocks that accept one fixed token, so it caps replay exposure, not forgery: it says nothing about producing a fresh accepted token without the secret, which needs an assumption on HMAC-SHA256 that the pinned repository does not state, and nothing about the constant-time comparison SOUNDNESS.md A3 records as unproven. Tightness is not claimed as a theorem: 120 seconds is the exact width the window rule allows, but exhibiting two clocks 120 seconds apart that accept one token would require computing a concrete HMAC tag inside the kernel."
+}
