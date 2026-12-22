@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Engine forkchoice response pairing gap: SYNCING/INVALID answers carrying a payload ID and VALID answers carrying a validation error decode as ok (formal)",
+  "claim": "Pairing-gap defect at the top-level Engine API response entry forkchoiceUpdatedResponseOfJson, the decoder a consensus client reads an engine_forkchoiceUpdated answer through. Step 9 of the method pairs the payload ID with the status: the ID names a build that has begun and is null otherwise, so SYNCING and INVALID answers carry no payload ID, and a VALID answer carries no validation error. The pinned decoder checks none of that pairing. For every validation error e and every payload ID id, it accepts the SYNCING answer with latestValidHash null, validation error e and payloadId id, and the INVALID answer with any latest valid hash, error e and payloadId id; and for every latest valid hash h and ID id it accepts the VALID answer that carries the validation error \"validation failed\" together with payloadId id. So a consensus client that trusts this decoder can be handed a payload ID for a build that never began, on a syncing or invalid head, and a validation error on a valid head, with no rejection at the wire boundary; the status/ID/error pairing of step 9 must be enforced by the caller, not by the decoder. Zero hypotheses, stated directly on the pinned declarations forkchoiceUpdatedResponseOfJson and forkchoiceUpdatedResponseJson.",
+  "novelty": "Fresh GitHub search 2026-12-22 on pq-evm-blueprints: forkchoiceUpdatedResponseOfJson 0 PRs (open+closed). Neighbouring surfaces are occupied and distinct: block parameter aliasing (#4185/#4188 closed), ForkId validation iff (#4628 closed), payload attributes entry (#1985 closed). Upstream EthLib Engine/Proofs/ForkchoiceUpdated.lean proves the decoder reads back every restricted response the writer writes (forkchoiceUpdatedResponseOfJson_json) and an acceptance iff in field terms (forkchoiceUpdatedResponseOfJson_eq_ok_iff); neither states the step-9 pairing consequence proved here, that SYNCING/INVALID answers carrying a payload ID and VALID answers carrying a validation error are accepted for all errors, IDs and hashes. The decoder's own doc comment records that it does not check the pairing; this is the first exact statement of that gap at the response entry.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints closed PRs #4185, #4188 (block parameter writer/reader aliasing frontier)",
+      "relationship": "Distinct result; they classify the execution JSON-RPC block parameter reader/writer, not the Engine API forkchoice response decoder or its status/ID/error pairing."
+    },
+    {
+      "reference": "pq-evm-blueprints closed PR #4628 (complete 3-branch EIP-2124/EIP-6122 ForkId validation iff)",
+      "relationship": "Distinct result; devp2p fork identifier admission, not Engine API response validation."
+    },
+    {
+      "reference": "EthLib upstream EthLib/Engine/Proofs/ForkchoiceUpdated.lean (forkchoiceUpdatedResponseOfJson_json, forkchoiceUpdatedResponseOfJson_eq_ok_iff) and EthLib/Engine/ForkchoiceUpdated.lean (forkchoiceUpdatedResponseOfJson doc comment: the decoder does not check the pairing of status, hash and ID that step 9 asks of a client)",
+      "relationship": "Roundtrip for restricted statuses and a field-level acceptance iff; no statement of the step-9-invalid pairing families. Used only as the pinned import surface."
+    }
+  ],
+  "research_direction": "SOUNDNESS rule characterization / defect witness: Engine API forkchoiceUpdated response decoder accepts step-9-invalid status/payloadId/validationError pairings",
+  "provenance": {
+    "discovery_basis": "2026-12-22 blueprints empty-slot scan (execution/API/wire-codec direction): function-name GitHub search across open+closed PRs; blockNumberOrTagOrHash and ForkId.validate found occupied (#4185/#4188, #4628) and dropped, forkchoiceUpdatedResponseOfJson zero hits with a documented step-9 pairing gap at the response entry.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-forkchoice-response-pairing-gap.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-forkchoice-response-pairing-gap.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection with fresh dedup (function-name search open+closed, upstream proof grep); exact acceptance families for the three step-9-invalid pairings over all validation errors, payload IDs and latest valid hashes; Lean formalization directly over pinned EthLib declarations with no custom definitions in the root statement."
+  },
+  "limitations": "Characterizes acceptance of the three step-9-invalid pairings by the response decoder at the pinned EthLib; it does not prove what a consensus client does with such an answer, and it does not classify every malformed response object."
+}
