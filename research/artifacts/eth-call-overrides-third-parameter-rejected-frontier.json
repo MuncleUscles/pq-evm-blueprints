@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Rpc.Methods"
+  ],
+  "source": "namespace Contribution\nopen EthLib.Execution.Rpc EthLib.Serialization.JsonRpc\n\n/-- Execution JSON-RPC state-overrides defect. The execution API gives\n`eth_call`, `eth_estimateGas` and `eth_createAccessList` an optional third\nparameter, the state override set, after the transaction and block\nparameters. EthLib's top-level dispatch `ChainView.call` instead reads the\nparameters after the transaction as at most one optional block parameter,\nso for every chain view, every decodable transaction request, every block\nparameter and every third parameter -- in particular an empty or nonempty\nstate override set -- all three methods fail with `-32602` invalid params,\n\"too many parameters\", before the block parameter or the overrides are\nread and before any call runs. -/\ntheorem eth_call_overrides_rejected (v : ChainView) (t b o : Lean.Json)\n    (h : ∃ tx, genericTransaction t = .ok tx) :\n    [v.call \"eth_call\" [t, b, o], v.call \"eth_estimateGas\" [t, b, o],\n        v.call \"eth_createAccessList\" [t, b, o]] =\n      [.error (.invalidParams \"too many parameters\"),\n        .error (.invalidParams \"too many parameters\"),\n        .error (.invalidParams \"too many parameters\")] := by\n  obtain ⟨tx, htx⟩ := h\n  simp [ChainView.call, ChainView.readParam, htx, ChainView.optionalBlock,\n    bind, Except.bind, Except.mapError]\nend Contribution\n",
+  "theorem": "Contribution.eth_call_overrides_rejected",
+  "dependencies": []
+}
