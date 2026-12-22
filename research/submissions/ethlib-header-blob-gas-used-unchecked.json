@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib validateHeader accepts blob gas used 1 and 7 blobs: EIP-4844 multiple and maximum header rules unchecked (formal)",
+  "claim": "For EthLib at pinned revision e01e5968, Contribution.result exhibits one Dencun parent header and two child headers that both pass the top-level header entry point EthLib.Execution.Blocks.validateHeader, although each violates a header rule of EIP-4844. The first child has blobGasUsed 1, which is not a multiple of GAS_PER_BLOB (2^17), although EIP-4844 defines blob_gas_used as GAS_PER_BLOB times the number of blobs and requires header validation to check that it is a multiple of GAS_PER_BLOB. The second child has blobGasUsed 7 * GAS_PER_BLOB, above the Dencun maximum of 6 * GAS_PER_BLOB (MAX_BLOBS_PER_BLOCK = 6 in the pinned blob schedule, target 3, max 6), although EIP-4844 requires header validation to check blob_gas_used <= MAX_BLOB_GAS_PER_BLOCK. Both children satisfy every check headerChecks actually performs (parent fork, genesis number, excess blob gas from the parent, gas used against the limit, gas-limit adjustment, base fee, timestamp, number, extra data, the Paris difficulty/nonce/ommers-hash values, and the parent hash), so the two EIP-4844 blob-gas-used rules are simply absent from header validation: validateHeader returns ok on a header whose blob gas used no blob count can produce, and on a header above the blob maximum.",
+  "novelty": "GitHub search on this track returned total 0 for MAX_BLOB_GAS_PER_BLOCK and for checkHeaderWithoutSeal, and total 2 for headerChecks (open #2296, closed #1007). Patch grep of the neighbouring open results #2296 (headerChecks classification), #2603 and #4855 (filled header blobGasUsed against the output sum) found 0 occurrences of GAS_PER_BLOB, 131072, multiple or divides; the blobGasUsed hits there are a parent-field readout (#2296) and a 64-bit truncation (#4855). The closed #1137 is transaction-level blob gas divisibility, not a header check. The research-branch tree (2,040 entries, 1,015 submissions, not truncated) has no slug mentioning blob-gas-used or validate-header; the only blob-gas slug is excess-blob-gas-lindley-frontier, about the excess, not the used value. Upstream EthLib at e01e5968 checks the excess blob gas in headerChecks and caps cumulative transaction blob gas at inclusion, but no header-level multiple or maximum check on blobGasUsed exists there.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2296",
+      "relationship": "Open headerChecks classification. Patch grep found blobGasUsed only as a parent-field readout and 0 occurrences of GAS_PER_BLOB, 131072, multiple or divides; it does not exhibit a validating header whose blob gas used breaks the EIP-4844 multiple or maximum rule."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4855",
+      "relationship": "Open result comparing a filled header blobGasUsed against the transaction output sum, with a 64-bit truncation reading. It concerns block filling/output agreement, not whether validateHeader itself accepts a non-multiple or over-maximum blob gas used; patch grep found no GAS_PER_BLOB multiple or maximum check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1137",
+      "relationship": "Closed transaction-level blob gas divisibility (GAS_PER_BLOB times the blob count of a transaction). It is about transaction blob gas accounting, not the header field, and does not state that header validation omits the multiple and maximum rules."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4844#header-extension",
+      "relationship": "Normative rule: blob_gas_used is GAS_PER_BLOB times the number of blobs, MAX_BLOB_GAS_PER_BLOCK is GAS_PER_BLOB times MAX_BLOBS_PER_BLOCK (6 at Dencun), and header validation must check the multiple and the maximum. The present result is the concrete EthLib counterexample at the top-level validateHeader entry point."
+    }
+  ],
+  "research_direction": "EIP-4844 header blob-gas-used rules missing from EthLib validateHeader: non-multiple and over-maximum witnesses validate",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read headerChecks/validateHeader in EthLib.Execution.Blocks.Validity at pinned e01e5968: the checks cover excess blob gas, base fee, gas limit, timestamp, number, extra data, Paris fields and parent hash, and never read the header blobGasUsed. Dedup on 2026-12-21: GitHub search MAX_BLOB_GAS_PER_BLOCK total 0, checkHeaderWithoutSeal total 0, headerChecks total 2 (#2296 open, #1007 closed); patch grep of #2296/#2603/#4855 for GAS_PER_BLOB, 131072, multiple, divides all 0; research tree 2,040 entries with 1,015 submissions, no blob-gas-used or validate-header slug, only excess-blob-gas-lindley-frontier. Witnesses share one Dencun parent (number 1, gas used at target so the base fee is unchanged, excess and used blob gas 0) and differ only in blobGasUsed (1 and 7 * GAS_PER_BLOB); the parent hash is handled abstractly through an RLP encode-ok bound lemma so no hash computation enters the kernel check."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-header-blob-gas-used-unchecked.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-header-blob-gas-used-unchecked.json --lean (Wave2 Lean 4.36 verifier, protocol da044c0f), or pnp preflight on the pull request for the hosted 6-checker run. Locally verified with lean --trust=0 exit 0 in about 2 seconds against the EthLib@e01e5968 import closure of EthLib.Execution.Blocks.Validity (86 modules); axioms are propext, Classical.choice and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found that EthLib headerChecks never reads the header blobGasUsed, and proved concrete Dencun witnesses: against one fixed parent, validateHeader accepts a child with blobGasUsed 1 (not a multiple of GAS_PER_BLOB) and a child with blobGasUsed 7 * GAS_PER_BLOB (above the six-blob Dencun maximum), violating both EIP-4844 header rules. The proof keeps the parent hash abstract via a general RLP encode-ok bound lemma, so the kernel check stays small."
+  },
+  "limitations": "The witnesses are at Dencun against one concrete parent, and the statement is about validateHeader/headerChecks only. Transaction inclusion separately caps cumulative transaction blob gas against the schedule maximum, and block filling compares the header value with the output sum; neither is claimed broken here. The point is the header entry point itself, where EIP-4844 places both rules: a header received on its own, with blob gas used 1 or above the maximum, is accepted. No claim about excess blob gas, blob base fee, or later blob schedules."
+}
