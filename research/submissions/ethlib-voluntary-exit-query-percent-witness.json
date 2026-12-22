@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Kernel-checked top-level witness of the EthLib keymanager voluntary-exit query percent-encoding defect",
+  "claim": "Contribution.result is a complete kernel-checked bug witness for the pinned Keymanager API voluntary-exit query parser queryEpoch and its top-level call postVoluntaryExit (EthLib@e01e5968, Consensus/KeymanagerApi/VoluntaryExit.lean). It exhibits one chain view, one key state and one public key satisfying the caller preconditions: the client holds the key locally ((keys.localKey? pubkey).isSome = true), the state has the validator at index 0 (validatorIndexOfPubkey chain.state pubkey = .ok 0), and the state's current epoch is 74240. For this witness: (1) postVoluntaryExit (some chain) keys pubkey \"epoch=%39\" equals exactly badRequest \"the epoch of the query does not read\", with status 400; (2) queryEpoch \"epoch=9\" = .ok (some 9), and (postVoluntaryExit (some chain) keys pubkey \"epoch=9\").status != 400; (3) queryEpoch \"%65poch=9\" = .ok none, postVoluntaryExit (some chain) keys pubkey \"%65poch=9\" equals postVoluntaryExit (some chain) keys pubkey \"\", and its status != 400. RFC 3986 sections 2.1, 2.3 and 2.4 make %39 the unreserved digit 9 and %65 the unreserved letter e, and require decoding each component after splitting the query, so both encoded URIs request epoch 9; the pinned parser instead rejects epoch=%39 as malformed and silently treats %65poch=9 as no epoch parameter, so the signing call receives none and defaults to the current epoch 74240 rather than 9. Every literal parser computation (String.splitOn, startsWith, List.find?, String.drop, readUint64) is proved in the kernel, not assumed, and the top-level postVoluntaryExit response, status and equality are proved under the concretely instantiated EthLib Altair witness state and key.",
+  "novelty": "The pinned EthLib@e01e5968 queryEpoch matches raw text before any percent-decoding, and postVoluntaryExit turns a parse error into the exact 400 badRequest response and a skipped name into the no-epoch path. No theorem in EthLib@e01e5968 states the concrete parser outcomes for these three URIs, their top-level postVoluntaryExit responses, or the RFC 3986 mismatch: the Keymanager proofs only verify signed exits and do not characterize query reading. The live pq-evm-blueprints evidence index (3239 entries, fetched 2026-12-22) and 833 open PR titles (latest 2026-12-22T05:21Z) contain no matching queryEpoch, voluntary-exit query or percent-decoding record. Open PR #3478 (older pin 7e6e4b91, verification stopped) is a general endpoint status soundness characterization without any percent-encoding witness; it does not cover this defect. A prior PR #4548 was rejected with 0 points because it only proved conditional parser outcomes from three unproved splitOn/find? hypotheses and did not prove the top-level consumer; this submission addresses both objections: it kernel-proves the splitOn/startsWith/find?/drop/readUint64 literals (using String.splitOnAux.eq_def and the concrete reductions) and proves the concrete postVoluntaryExit responses and statuses under valid key and validator preconditions, yielding a completed existential bug witness rather than a conditional branch analysis.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Consensus/KeymanagerApi/VoluntaryExit.lean: queryEpoch and postVoluntaryExit",
+      "relationship": "The pinned definitions under test (queryEpoch at lines 84-90, postVoluntaryExit at lines 97-124). EthLib states no theorem about their concrete query outcomes; our theorem proves exact top-level responses for three concrete queries."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/KeymanagerApi/VoluntaryExit.lean and KeymanagerApi/Server.lean",
+      "relationship": "Existing Keymanager proofs verify that a signed voluntary exit validates and that server calls keep keyed state. They do not analyze query parsing, percent-encoding, HTTP 400 versus 200/500 outcomes, or the epoch chosen by queries."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3478 (open, verification stopped, pin 7e6e4b91): Keymanager voluntary-exit endpoint soundness",
+      "relationship": "Attempts a universal seven-clause status characterization of postVoluntaryExit at an older pin; its verification stopped before merit review, and it contains no percent-encoding query analysis or concrete epoch=%39 / %65poch=9 witness. Not a duplicate: our root defect is RFC 3986 query decoding at e01e5968."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4548 (rejected, 0 points): percent-encoded-voluntary-exit-query",
+      "relationship": "Rejected conditional sketch that left the three List.find? facts as hypotheses and proved no top-level consumer. Our theorem kernel-proves those literals and proves postVoluntaryExit's exact badRequest response, non-400 statuses and empty-query equality, so it is a completed witness rather than a duplicate."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/KeymanagerApi/Types.lean: KeymanagerError, readUint64 and badRequest",
+      "relationship": "Defines the error and response vocabulary the witness exposes; queryEpoch calls readUint64 on the raw value and postVoluntaryExit returns badRequest on parse failure."
+    },
+    {
+      "reference": "EthLib@e01e5968 Cryptography/Proofs/Bls/FrZMod.lean and Bls/Signatures.lean: Fr field instance, one_ne_zero and SecretKey",
+      "relationship": "Provides the nonzero secret key Fr 1 used to build the concrete LocalKey witness and the public-key/secret-key consistency of witnessKey."
+    },
+    {
+      "reference": "RFC 3986 sections 2.1, 2.3 and 2.4 (percent-encoding, unreserved characters and decode-after-split)",
+      "relationship": "Normative basis: %39 denotes unreserved digit 9 and %65 denotes unreserved letter e, lowercase and uppercase hex digits are equivalent, and percent-encoded components decode to the same URI. The pinned parser accepts neither encoded request as epoch 9."
+    }
+  ],
+  "research_direction": "Bug-hunting in Keymanager query decoding and top-level responses over pinned EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the live pq-evm-blueprints evidence index (3239 entries, fetched 2026-12-22) and 833 open PR titles for queryEpoch, voluntary_exit, percent-decoding and RFC 3986, then read the pinned EthLib@e01e5968 Consensus/KeymanagerApi/VoluntaryExit.lean, Client.lean, Types.lean, Consensus/Proofs/KeymanagerApi/VoluntaryExit.lean, Consensus/Transition/SyncAggregate.lean, Consensus/Proofs/Transition/Totality/AltairWitness.lean and the BLS Fr lemmas. Compared queryEpoch's raw String.splitOn/startsWith/drop parsing with RFC 3986 sections 2.1, 2.3 and 2.4 and found the encoded-value rejection and encoded-name skip. Built the concrete Altair witness chain view, key state and public key, kernel-reduced the splitOn/startsWith/find?/drop and readUint64 literals via String.splitOnAux.eq_def and decide, and proved the top-level postVoluntaryExit response, status and equality facts. Open-PR search was title-based and the index snapshot does not include PR bodies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-voluntary-exit-query-percent-witness.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-voluntary-exit-query-percent-witness.json --lean in the pinned pq-evm-blueprints Policy v7 environment, or prepend the artifact's two imports to its source and compile with lake env lean in the pinned full-lean image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Formulated the completed existential bug witness for the Keymanager voluntary-exit query defect; proved the concrete array/option/key/validator preconditions on the altairWitnessState chain and key state; kernel-proved the String.splitOn, startsWith, find?, drop and readUint64 literal outcomes using splitOnAux.eq_def and decide; proved the two signVoluntaryExit error-exclusion lemmas and the general postVoluntaryExit non-400 status lemma; assembled and verified Contribution.result in Lean 4.36.0 with only propext, Classical.choice and Quot.sound."
+  },
+  "limitations": "The witness uses EthLib's own synthetic Altair witness state (altairWitnessState, one validator with witnessKey, current epoch 74240) and a key state whose local secret key is Fr 1 (matching witnessKey = pointToPubkey (G1.mul generator 1)); it is an EthLib-constructed valid state, not a mainnet network state. The theorem does not evaluate the BLS signature or claim that signing returns HTTP 200: it proves the exact 400 body for epoch=%39, that the plain and skipped-name forms are not rejected as malformed (status != 400), and the equality of the %65poch=9 and empty-query responses. Only three illustrative queries are analyzed; other query parameters and endpoints are out of scope. Novelty checking used the live index snapshot and open-PR titles, not the full text of all open PRs."
+}
