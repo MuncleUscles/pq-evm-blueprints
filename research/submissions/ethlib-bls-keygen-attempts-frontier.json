@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BLS keyGen attempt bound exact frontier: raising it never changes a key, lowering never rescues",
+  "claim": "KeyGenAttemptsFrontier.result is stated over the pinned EthLib BLS key generation loop keyGenLoop and keyGen. For every input keying material, key info, starting salt and attempt bounds n at most m: a secret key given within n attempts is the very key given within m attempts; running out of attempts within m (error keyGenNoKey) implies running out within n; and when n attempts run out but m attempts give a key, there is a least bound strictly above n and at most m that gives a key, one attempt below which still runs out. At the pinned bound KEYGEN_ATTEMPTS, for input of at least 32 bytes: a key that keyGen gives is the key of every larger bound, and a keyGen failure by running out is a failure of every smaller bound. So the 16-attempt bound EthLib adds to the unbounded draft loop, which ERC-2333 master and child derivation inherit, can only lose inputs whose first nonzero attempt lies past the bound; it can never change a derived key or rescue a failure on either side of the bound.",
+  "novelty": "Upstream EthLib proves the outcomes of one run (a key or keyGenNoKey, never an HKDF error, short input rejected) but no statement comparing two attempt bounds. Closed classifications of BLS key generation and ERC-2333 derivation list the constants, the one-attempt recursion and the outcome taxonomy; neither states bound monotonicity, downward-closed failure, or the least succeeding bound. Collision searches on 2026-12-21 for keyGenLoop, KEYGEN_ATTEMPTS, keyGenNoKey, deriveChildPath, attempt bound key generation, least bound attempts and 16 attempts BLS found only those closed classifications and no bound-comparison result. The obstacle is transporting a success through the salt-hashing recursion while the remaining-attempts counter and the bound move in opposite directions, then extracting the sharp least bound from the failure side.",
+  "prior_art": [
+    {
+      "reference": "EthLib Cryptography.Bls.KeyGen keyGenLoop, keyGen and KEYGEN_ATTEMPTS at the pinned EthLib revision (github.com/ethereum/EthLib)",
+      "relationship": "Defines the bounded key generation loop: each attempt hashes the salt, expands HKDF to 48 bytes and repeats only while the output is a multiple of r, stopping after KEYGEN_ATTEMPTS attempts. This contribution imports the definitions and the upstream one-run outcome lemmas and proves the bound-comparison frontier, not stated upstream."
+    },
+    {
+      "reference": "IRTF BLS signature draft version 4 section 2.3 key generation (datatracker.ietf.org/doc/html/draft-irtf-cfrg-bls-signature-04)",
+      "relationship": "The normative source loops until the key is nonzero with no attempt bound; EthLib's 16-attempt bound is its own choice, and this theorem states exactly what that bound can and cannot change."
+    },
+    {
+      "reference": "ERC-2333 key derivation HKDF_mod_r, derive_master_sk and derive_child_sk (github.com/ethereum/ERCs)",
+      "relationship": "Master and child derivation reuse the same key generation, so they inherit the attempt bound; the frontier here bounds exactly when that inheritance can lose a derivation."
+    },
+    {
+      "reference": "pq-evm-blueprints closed exact classification of EthLib BLS key generation and ERC-2333 derivation",
+      "relationship": "Nearest neighbour: it classifies constants, the one-attempt recursion and outcome taxonomy of a single run; it does not compare two attempt bounds, prove failure downward-closed, or give the least succeeding bound proved here."
+    }
+  ],
+  "research_direction": "EthLib BLS key generation: exact attempt-bound frontier and least succeeding bound",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib keyGenLoop and keyGen definitions and SOUNDNESS.md note that EthLib stops after 16 attempts where the draft and ERC-2333 loop without a bound, read at statement level on 2026-12-21.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Bls/KeyGen.lean",
+        "relationship": "Pinned key generation loop imported; the attempt-bound frontier is original to this contribution.",
+        "title": "EthLib BLS key generation (pinned e01e5968)"
+      }
+    ],
+    "discovery_basis": "Read the pinned keyGenLoop definition and the SOUNDNESS.md statement that the 16-attempt bound is EthLib's own choice against the unbounded draft and ERC-2333 loops. Checked duplication against pq-evm-blueprints PR search on 2026-12-21 (keyGenLoop, KEYGEN_ATTEMPTS, keyGenNoKey, deriveChildPath: closed single-run classifications only; attempt bound key generation, least bound attempts, key generation bound rescue: zero hits)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bls-keygen-attempts-frontier.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0). Local: Lean 4.36.0 compile of the artifact source against the prebuilt EthLib cache via the compile throttle, plus claim-gate full suite with --track pq-evm-blueprints --priority writer --triviality-percent 25. Artifact imports EthLib.Cryptography.Proofs.Bls.KeyGen, no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib key generation definitions, upstream outcome lemmas and the SOUNDNESS.md bound note; theorem design, Lean proof, compilation and size measurement, and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art."
+  },
+  "limitations": "Scope is comparing attempt bounds of the same keyGenLoop run (same input, key info and starting salt) and the pinned KEYGEN_ATTEMPTS bound of keyGen for input of at least 32 bytes. It does not exhibit an input whose first nonzero attempt lies past any given bound, does not bound the probability of running out, and does not cover short input, a changed salt or key info between bounds, or constant-time behaviour."
+}
