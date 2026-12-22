@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib answers a well-formed proposer duties request with code 500 on a state whose registry is empty, a state its own genesis accepts",
+  "claim": "Over pinned EthLib@e01e5968, EmptyRegistryDutiesInternalError.result proves that before Fulu, at a state whose validator registry is empty, both proposer duty answers of the beacon API fail with an error of code 500, for a well-formed request at the current epoch. The chain is: an empty registry gives no active validator, so the proposer candidates are empty and the draw fails with noCandidates, and the answer turns that into an internal server error rather than a client error or an empty list of duties. SOUNDNESS.md records this exact case as unexcluded, noting that Genesis does not require a state valid for launch and that initializeBeaconStateFromEth1 has no check refusing an empty list of deposits, so the state is reachable through the library's own genesis. This result settles the open side of that note by proving the code 500 is attained, so the gap is a real failure mode and not an artefact of a missing hypothesis.",
+  "novelty": "Searched 2026-12-21 over all pq-evm-blueprints artifacts and submissions for the duties answers, the proposer draw and the empty registry: no submission mentions getBeaconProposerIndices with an empty candidate set, and the noCandidates error appears in no rival filing. Upstream, noCandidates occurs once in the whole Proofs tree, inside the restatement computeProposerIndex_eq, and no theorem concludes it. Proofs/BeaconApi/Duties.lean proves the complementary facts, that a proposer answer has code 400 at a state a run from the Phase 0 genesis of deposits reaches (dutiesResponse_proposer_error_code_of_run) and the characterization of code 500 by a failed draw (dutiesResponse_proposer_internal_iff_of_lt_fulu); neither exhibits a state where the draw fails.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 SOUNDNESS.md, the duties section",
+      "relationship": "Records this case as excluded by no theorem, and notes the genesis has no check against an empty deposit list."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/BeaconApi/Duties.lean",
+      "relationship": "dutiesResponse_proposer_internal_iff_of_lt_fulu, which ties code 500 to a failed draw."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Accessors.lean",
+      "relationship": "computeProposerIndex, whose first check throws noCandidates on an empty candidate set."
+    },
+    {
+      "reference": "Ethereum beacon API, validator duties",
+      "relationship": "The proposer duties endpoint, whose 500 means an internal error."
+    }
+  ],
+  "research_direction": "EthLib beacon API: which states make a duties request fail, and with what code",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Took the unexcluded case of the library's own soundness note and asked whether it is attained. Worked the draw back from the answer to its first check, an empty candidate set, and reached it from an empty registry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-empty-registry-duties-internal-error.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem EmptyRegistryDutiesInternalError.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The statement fixes the registry as empty, which makes the active set empty at every epoch; it does not cover a non-empty registry whose validators are all exited or slashed, where the same draw failure should follow from an empty active set alone. It is stated for the current epoch answers before Fulu, since from Fulu the state carries the proposer lookahead and the answers read it instead of drawing. It proves the answer's code, not that a 500 is the wrong code, which is a question about the beacon API specification rather than about this library, and it does not exhibit the genesis run that reaches such a state."
+}
