@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's Noise handshake hash binds the whole transcript: one hash after message 3 forces one prologue and one pair of wire messages, or a SHA-256 collision",
+  "claim": "Over pinned EthLib@e01e5968, NoiseTranscriptBinding.result closes the gap that SOUNDNESS.md records of the transcript theorems of EthLib/Networking/Proofs/Noise.lean (\"No theorem assumes or bounds the collision resistance of SHA-256, and none binds the whole transcript of a handshake\"). The statement is over the byte string that remoteStatic_readMessage_writeMessage_readMessage uses as the ChaCha20-Poly1305 AAD when the responder decrypts the static key of message 3, namely bytesOfVector of the handshake hash of the run [m1.extract 0 32, m1.extract 32 m1.size, m2.extract 0 32, m2.extract 32 80, m2.extract 80 m2.size].foldl mixHash (mixHash initializeSymmetric prologue). Two such runs that produce one AAD either used one prologue and one pair of wire messages, each equal bytewise and in full (prologue = prologue', m1 = m1', m2 = m2'), or else there are two distinct byte strings with one SHA-256 digest, as IsCollision Sha256.hash32. No hypothesis on the sizes of the messages, on the secrets, or on how the runs were produced. Two supporting theorems of the artifact are reusable on their own: fold_mixHash_hash_eq lifts the library's one-mix lemma eq_or_collision_of_hash_mixHash_eq to a run of mixes of any one length, so two runs of equal length that end at one handshake hash started at one handshake hash and mixed the same bytes in the same order unless SHA-256 collides, and handshake_hash_binds_prologue_messages reads the same conclusion off the earlier hash, the AAD of message 2, where it binds the prologue, the whole first message, and the ephemeral key of message 2.",
+  "novelty": "Searched 2026-12-22 over every pull request of MuncleUscles/pq-evm-blueprints (5,125 cached) and over the research artifacts and submissions on origin/research for mixHash, transcript, foldl mixHash and the Noise transcript theorems. The three PRs that mention mixHash (4930, 5033, 2740) are about the genesis-file mix-hash field, not the Noise transcript. The one Noise submission on research, noise-payload-canonical-v2, closes the neighbouring SOUNDNESS gap at line 1591 about decodePayload and encodePayload; it says nothing about the handshake hash. Upstream at the pin proves the one-mix statement eq_or_collision_of_hash_mixHash_eq and the two invariants chainingKey_foldl_mixHash and cipher_foldl_mixHash; EthLib/Networking/Proofs/Noise/Handshake.lean and Noise/Libp2pHandshake.lean write the fold of mixHash into the AAD of messages 2 and 3 but prove nothing about what one such hash forces. SOUNDNESS.md states the gap in those exact words at the pin.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Proofs/Noise.lean: eq_or_collision_of_hash_mixHash_eq",
+      "relationship": "The one-mix statement, used here as the step of the induction. This result lifts it to a run of any one length and then to the handshake's own hashes, which the one-mix lemma cannot reach."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Proofs/Noise.lean: chainingKey_foldl_mixHash, cipher_foldl_mixHash",
+      "relationship": "The two existing run-level theorems: a run of mixes leaves the chaining key and the cipher alone. They say nothing about what the handshake hash determines; this result is the missing injectivity."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Proofs/Noise/Handshake.lean: remoteStatic_writeMessage_readMessage, remoteStatic_readMessage_writeMessage_readMessage",
+      "relationship": "These compute the handshake hashes that authenticate messages 2 and 3, as the AADs of the static-key decryptions. They are the consumers: this result says what one such AAD forces about the transcript."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research/submissions/noise-payload-canonical-v2.json",
+      "relationship": "Closes the neighbouring SOUNDNESS gap on the payload encoding of libp2p Noise. Disjoint subject: it never mentions the handshake hash."
+    },
+    {
+      "reference": "https://noiseprotocol.org/noise.html (Noise Protocol Framework, revision 34, sections 5.2 and 12.5)",
+      "relationship": "MixHash(data) is h = HASH(h || data) with HASHLEN 32 for SHA-256, the definition EthLib's mixHash follows and the reason the fold is injective up to a collision."
+    }
+  ],
+  "research_direction": "EthLib networking soundness: what the Noise handshake hash determines about the transcript it authenticates",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read SOUNDNESS.md at the pin against EthLib/Networking/Proofs/Noise.lean and found the one-mix lemma with no lift to a run, while Handshake.lean already writes the run's hash into the AAD of every static-key decryption. The gap sentence names exactly that missing step."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-noise-handshake-hash-binds-transcript.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem NoiseTranscriptBinding.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The two runs are compared at one number of mixes: a run that mixes a different number of messages is outside the statement, which is why nothing here rules out a length extension of the transcript. The second disjunct asserts that a SHA-256 collision exists, exhibited as the two inputs that hashed alike; it is not a bound on the probability of finding one, and SHA-256 itself remains unanalysed. Only the hash is bound: the chaining key, the cipher keys and the identity of the peers are out of scope, as is any claim of confidentiality or authentication of the handshake."
+}
