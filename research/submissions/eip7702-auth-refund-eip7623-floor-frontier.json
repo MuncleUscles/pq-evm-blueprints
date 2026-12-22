@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EIP-7702 authorization-refund x EIP-7623 floor frontier: prepaid 12500k refund realized min(12500k, used/5, headroom), full iff",
+  "claim": "For every fork from Pectra, sender, EthLib transaction, gas left and number k of existing EIP-7702 authorities, with no extra hypotheses, writing u for gas used before refund and F for the EIP-7623 calldata floor, and the refund counter at the prepaid authorization refund 12500*k: when F <= u, gasUsed plus min (12500*k) (min (u/5) (u-F)) equals u, so the authorization refund actually realized is capped simultaneously by the prepaid amount, the EIP-3529 fifth cap and the floor headroom; the full prepaid refund 12500*k is realized iff 12500*k <= u/5 and F + 12500*k <= u; and when u < F, gasUsed equals F exactly for every k, so the floor confiscates the entire authorization refund.",
+  "novelty": "The authorization refund is prepaid in intrinsic gas (25000 per authorization, 12500 refunded per existing authority) and is the only refund whose amount is fixed before execution, which makes its interaction with the calldata floor a distinct frontier: the floor can confiscate a refund the sender already paid for. Prior work treats the pieces separately: the general three-cap realized-refund law for an abstract counter (merged #4680, our credited result, disclosed), the EIP-7702 SetCode batch refund law (closed #687) and authorization-list net-cost frontier (closed #2580), and the calldata floor against intrinsic gas (merged #964). None states the prepaid-refund frontier: realized authorization refund min(12500k, u/5, u-F), the full-refund iff 12500k <= u/5 and F + 12500k <= u, or total confiscation when u < F. Collision check 2026-12-22: slug contents API 404 both kinds; GitHub search '7702 auth refund floor' 0, '12500 refund floor' 0, 'authorization refund calldata floor' only closed #2378 (access-list domination, distinct).",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged PR #4680: exact EIP-7623 floor x EIP-3529 refund three-cap frontier for an abstract refund counter (our credited result)",
+      "relationship": "Closest formula neighbour, disclosed: it proves the three-cap law for any counter r. It does not specialize to the prepaid authorization refund 12500k, state the full-refund iff in terms of k, or the total-confiscation regime for the prepaid refund."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #687: EIP-7702 SetCode batch refund law, delegation and revocation criteria",
+      "relationship": "Prices the authorization refund itself (12500 per existing authority) without the calldata floor interaction proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #2580: exact EIP-7702 authorization-list net-cost frontier",
+      "relationship": "Net authorization cost composition without the EIP-7623 floor headroom cap or confiscation frontier."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e5968 EthLib/Execution/Transactions/Settlement.lean (gasUsed, calldataFloor) and Authorization.lean (12500 refund per existing authority before Glamsterdam)",
+      "relationship": "Upstream definitions for the two mechanisms; their interaction frontier is not stated upstream."
+    },
+    {
+      "reference": "EIP-7702 Set EOA account code (authorization refund), EIP-7623 Increase calldata cost (floor), EIP-3529 Reduction in refunds (fifth cap)",
+      "relationship": "Normative sources for the three caps on the prepaid authorization refund."
+    }
+  ],
+  "research_direction": "EIP-7702 prepaid authorization refund interaction with the EIP-7623 calldata floor in EthLib transaction settlement",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+        "title": "EIP-7702: Set EOA account code",
+        "relationship": "Authorization list intrinsic cost and refund for existing authorities.",
+        "priority_evidence": "Specification: PER_EMPTY_ACCOUNT_COST charged per authorization, refunded in part for existing accounts.",
+        "authors": [
+          "EIP-7702 authors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7623",
+        "title": "EIP-7623: Increase calldata cost",
+        "relationship": "Calldata floor gas applied in settlement from Pectra.",
+        "priority_evidence": "Specification: gas used is at least the floor cost of calldata tokens.",
+        "authors": [
+          "EIP-7623 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "After the general three-cap law credited (#4680), the prepaid authorization refund was identified as the one refund fixed before execution, so floor confiscation of a prepaid amount is a distinct exact frontier; searches on 2026-12-22 found no authorization-refund/floor interaction claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7702-auth-refund-eip7623-floor-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip7702-auth-refund-eip7623-floor-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xDb77a532c41D155bD011cFb56ea8Aeee11994D1A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact EIP-7702 authorization-refund x EIP-7623 floor frontier over EthLib gasUsed for every fork from Pectra, sender, transaction, gas left and existing-authority count k with 0 hypotheses: realized prepaid refund min(12500k, u/5, u-F), full-refund iff 12500k <= u/5 and F + 12500k <= u, total confiscation gasUsed = F when u < F. Lean --trust=0 exit 0, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "The refund counter is set to exactly the prepaid authorization refund 12500*k, i.e. no other refund sources (SSTORE, SELFDESTRUCT) contribute; with additional counter the general three-cap law of #4680 governs. The floor F is EthLib calldataFloor kept abstract. From Glamsterdam the authorization refund itself is replaced by state-gas accounting upstream; the statement is over gasUsed with the given counter at every fork from Pectra."
+}
