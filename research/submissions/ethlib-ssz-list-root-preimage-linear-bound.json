@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A linear preimage bound for EthLib's SSZ list roots: a digest fixed before the run is hit with probability at most (q + calls) / 2^256, not the birthday bound",
+  "claim": "Over pinned EthLib@e01e5968, FixedTargetRootBound.result: for a digest fixed before the run, an adversary that makes at most q hash-oracle calls produces a List[T, N] value whose SSZ root is that digest with probability at most (q + calls) / 2^256, where calls is the type's own hash count. The bound is LINEAR in the budget. Every probability bound the pinned tree states for an SSZ root is the birthday bound Q * (Q / 2^256), including prEvent_secondValue_le_two_pow, whose docstring says the honest root is computed inside the experiment and whose bound SOUNDNESS.md calls \"still the birthday bound, not a sharper fixed-target bound\". Two pieces carry the proof: rooting a list hashes the root of its elements against its length word, so a replayed root is always an answer of the oracle (proved here; nothing upstream states it), and the library's own per-fresh-answer engine then charges one in 2^256 for each of the at most q + calls answers.",
+  "novelty": "Searched 2026-12-22 over the research artifacts and submissions on origin/research and over the pull requests of MuncleUscles/pq-evm-blueprints. The closest neighbour is open PR 4563 (ethlib-ssz-fixed-target-second-value-bound, 2026-12-20, EthLib@102cfcdc), which bounds a SECOND VALUE for an honest value's published root by n * (q + 20 * n) / 2^256. That is a different game and a different bound: it needs an honest value and its root computed in the run, and its bound carries a factor of the leaf count. This result fixes an arbitrary digest before the run, needs no honest value, and has no leaf factor at all, and it is proved at the live pin. Nothing upstream or on the track proves that a list's root is an oracle answer.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Ssz/RandomOracle.lean: prEvent_wins_le_two_pow, prEvent_secondValue_le_two_pow, prEvent_wins_le_of_adversary, hashTreeRootAtM_queryBound",
+      "relationship": "The birthday bounds this result is sharper than for a fixed target, and the per-type query bound it uses for the rooting."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Cryptography/Proofs/RandomOracleFromCache.lean: prEvent_run_le_of_fresh_bound_from",
+      "relationship": "The per-fresh-answer engine that turns a cache event into a bound linear in the calls. It is used upstream only for the Merkle second-preimage game, never for an SSZ root."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Cryptography/Proofs/Merkle/RandomOracle/SecondPreimage.lean: prEvent_secondPreimageGame_le",
+      "relationship": "The uniform-tree analogue, whose honest-node argument needs a position-indexed oracle that the SSZ oracle does not have."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Ssz/Codec/Root.lean: hashTreeRootAtM, and EthLib/Serialization/Ssz/Codec/Layout.lean: merkleLayout, sequenceLayout",
+      "relationship": "The rooting and the layout, from which the mix-in step of a list is read."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4563",
+      "relationship": "The neighbouring open second-value bound at an older pin, discussed above."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7495",
+      "relationship": "SSZ, whose List[T, N] root is H(contents || length)."
+    }
+  ],
+  "research_direction": "EthLib SSZ soundness: replacing the birthday bounds on roots with bounds linear in the adversary's budget wherever the target is fixed before the run",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Reading every probability bound the SSZ random-oracle development states: all of them go through the collision search and come out quadratic. The library already owns a linear engine, used for the Merkle game only; what blocked its use for SSZ roots was that nobody had shown an SSZ root to be an oracle answer."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ssz-list-root-preimage-linear-bound.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem FixedTargetRootBound.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The result is stated for List[T, N], whose layout always mixes in a length word; the same proof works for every shape that mixes in a word (bitlists, byte lists, the progressive shapes), but not for a container or vector, whose root may be a bare chunk with no hash at all, and such a shape really has no fixed-target bound of this kind. The target is fixed before the run, so this does not bound a second value for an honest value whose root is computed in the run. Both terms are charged whether or not the run reaches the final hash."
+}
