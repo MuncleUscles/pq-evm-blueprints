@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The state and storage trie binding bounds, made usable: their query budgets counted from the adversary and its own claims",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.prEvent_stateWins_le_of_bounded_claims and Contribution.prEvent_storageWins_le_of_bounded_claims conclude the same probability bounds as the pinned EthLib.Execution.State.RandomOracle.prEvent_stateWins_le and prEvent_storageWins_le -- that two states with one root differ at an address, or two storages with one root give a key two words, only with chance at most Q squared over 2^256 -- from hypotheses a caller can actually supply: a query bound q on the adversary itself, a bound p on the Patricia construction, a cap n on the stored words of each account of each claimed state, a cap m on its accounts and on the entries its state trie builds, and a bound wq on the witness queries of each claim. For states this gives Q = q + 2 * (m * (n + (p+1)) + (m + (p+1))) + wq, and for storages Q = q + 2 * (n + (p+1)) + wq. The pinned theorems instead assume a query bound on stateExperiment or storageExperiment, the whole experiment including the extraction, which nothing in the pinned tree derives. The chain proved here counts the calls structurally through the pinned definitions: one query per stored word of a secured trie, the construction, and one for the encoded root, so one storage root per account of a state, both roots of each extraction, and each proof replay of the witness search as a stated parameter.",
+  "novelty": "Six probability bounds in the execution random-oracle modules share one undischarged hypothesis: prEvent_stateWins_le and prEvent_storageWins_le (State/RandomOracle.lean), prEvent_wins_le and prEvent_wins_le_two_pow (Trie/RandomOracle.lean), prEvent_rangeWins_le (Trie/RangeRandomOracle.lean) and prEvent_indexedWins_le (Blocks/RootsRandomOracle.lean). Each assumes IsQueryBoundP of its own experiment, and a repository-wide grep finds no query bound proved for any trie-building computation anywhere in the pinned tree: no theorem bounds the queries of rootM, prepareDataM, storageRootM, stateRootM or stateEntriesM. The sibling SSZ and consensus modules do close this loop, each with its own extraction bound applied to EthLib.Cryptography.Merkle.RandomOracle.experimentWith_queryBound, so the pattern exists and the trie side simply lacks it. Two pieces were needed. The generic lemma demands a uniform bound on the extraction of every claim, which a state of adversary-chosen size cannot meet; Contribution.isQueryBoundP_experimentWith weakens that to the claims in the support of the adversary, and is stated for any claim and outcome type, so it applies to all six. The structural count is the rest: the queries of prepareDataM, rootM, storageRootM, stateEntriesM and stateRootM are each counted from their own definitions here for the first time.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Execution/Proofs/State/RandomOracle.lean (pinned): prEvent_stateWins_le, prEvent_storageWins_le, stateExperiment, storageExperiment, extractState, extractStorage, queryStateWitnesses, queryStorageWitnesses, collision_of_extractState, collision_of_extractStorage.",
+      "relationship": "The two theorems this result makes usable, and the definitions it counts. Both assume a query bound on their experiment; the module proves no query bound of its own, and neither theorem has a consumer in the pinned tree."
+    },
+    {
+      "reference": "EthLib/Cryptography/Proofs/Merkle/RandomOracle/Basic.lean (pinned): experimentWith_queryBound, prEvent_experimentWith_le.",
+      "relationship": "The generic bound for this experiment shape. Its hypothesis is a uniform bound over every claim, so it cannot be applied where the adversary chooses the size of the claimed structure; the experiment bound proved here weakens that hypothesis to the support of the adversary."
+    },
+    {
+      "reference": "EthLib/Execution/State/Root.lean and EthLib/Execution/Trie/Root.lean (pinned): storageRootM, stateRootM, stateEntriesM, storageEntries, rootM, prepareDataM, keyPathM, patricializeM.",
+      "relationship": "The definitions whose oracle calls are counted. The pinned proofs about them are about their values -- storageRoot_binding, stateRoot_binding and the root equations -- and a repository-wide grep finds no query bound for any of them."
+    },
+    {
+      "reference": "EthLib/Serialization/Proofs/Ssz/RandomOracle.lean (pinned): combineM_queryBound, zeroRootM_queryBound, subtreeAtM_queryBound and its private isQueryBoundP_exceptT_bind; BranchRandomOracle.lean (extractBranches_queryBound) and MultiproofRandomOracle.lean (extractMultiproofs_queryBound).",
+      "relationship": "The sibling modules that do close this loop, for SSZ Merkle roots rather than Patricia tries. They are the pattern restored here; their ExceptT bind helper is private, so the helpers proved here are not re-exports, and none of their bounds is about a state, a storage or a trie root."
+    }
+  ],
+  "research_direction": "What the post-quantum collision-resistance arguments in the pinned tree actually assume, and which of those assumptions no caller can supply",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib's random-oracle arguments for state and storage trie binding, and the root definitions they run over",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions proved about: prEvent_stateWins_le, prEvent_storageWins_le, extractState, extractStorage, stateExperiment, storageExperiment, queryStateWitnesses, queryStorageWitnesses (EthLib/Execution/Proofs/State/RandomOracle.lean); storageRootM, stateRootM, stateEntriesM, storageEntries (EthLib/Execution/State/Root.lean); rootM, prepareDataM, keyPathM, patricializeM (EthLib/Execution/Trie/Root.lean).",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim; a repository-wide grep for prEvent_stateWins_le and prEvent_storageWins_le returns only their own declarations, and a grep for queryBound across the execution random-oracle modules returns only the six undischarged hypotheses, with no query bound proved for rootM, storageRootM, stateRootM, prepareDataM or stateEntriesM."
+      }
+    ],
+    "discovery_basis": "Screened the pinned random-oracle modules by what supplies each theorem's query-bound hypothesis rather than by subject, after the same screen found the block-body case. Every module proving a probability bound in this shape over a fixed-size structure also proves an extraction bound; the four trie-based ones prove none, and the generic lemma explains why, since its uniform hypothesis cannot hold where the adversary picks the size. Counting the state root then followed its definition: one storage root per account, the entries again as a trie, and one query per stored word of a secured trie."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-state-random-oracle-claim-bound.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-state-random-oracle-claim-bound.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof. The structural query count for EthLib's trie, storage and state roots, a support-restricted experiment bound stated for any claim type, and the resulting usable forms of the pinned state and storage binding theorems."
+  },
+  "limitations": "The witness queries of a claim enter as a parameter, wq, rather than being counted structurally: queryStateWitnesses and queryStorageWitnesses rebuild both proofs at every address or key, so counting them needs a bound on getProofM and on the length of the witness list, which the pinned tree does not provide and which this result does not prove. The Patricia construction likewise enters as a bound p rather than a formula in the depth of the trie. Both are honest parameters, not gaps in the conclusion: with any p and wq that hold the probability bound follows, where the pinned theorems cannot be used at all without the whole-experiment hypothesis replaced here. The entry caps are stated per claim, over the states or storages the adversary submits, so they are satisfiable for any concrete adversary and vacuous for none. The companion storage result is proved in the same artifact; the two trie and range bounds with the same shape are not covered, although the experiment bound here applies to them unchanged."
+}
