@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's gossipsub backoff table takes one entry per PRUNE and evicts none: n PRUNEs from n peers leave exactly n entries, all of them already ended",
+  "claim": "Over pinned EthLib@e01e5968, GossipBackoffGrowth.result exhibits the growth of the gossipsub router's backoff table as an exact equality, for every n. Starting from a fresh router that has joined one topic t, that is (join p sel standing 0 t ({} : RouterState)).1, fold receivePrune 1000 0 over n distinct peers, each sending the PRUNE { topicId := t, backoff := 1 }: the resulting state's backoff field is exactly the list of those n entries, ((t, peer i), 1000) for i < n, in reverse order of arrival. Each entry ends at 1000 ms, so from that instant on every one of them is inert: graftable and receiveGraft read a backoff only through backoffEnd <= now, which every entry then satisfies. Nothing in the router removes one: setBackoff drops only the entry of the pair it writes, extendBackoff raises an end and never lowers it, and the heartbeat, which does drop the expired entries of the seen cache, keeps the backoffs, as its own comment in Router.lean says. So the table holds one entry for every (topic, peer) pair that has ever been pruned, including peers that have long disconnected, and the proof shows the count is exactly the number of distinct peers pruned, with no bound and no eviction anywhere in the router. The peers of the witness are told apart by their length, so the equality needs no assumption on peer IDs.",
+  "novelty": "Searched 2026-12-22 over the research artifacts and submissions on origin/research and over the pull requests of MuncleUscles/pq-evm-blueprints for backoff, setBackoff, extendBackoff, retention, eviction and unbounded state in the gossip router. The one neighbouring result, ethlib-gossipsub-graft-prune-backoff-frontier, characterizes when a GRAFT is accepted and proves that a backoff is never shortened: that is monotonicity of the value stored for one pair, and it says nothing about how many pairs the table holds. ethlib-gossip-score-retention-exact is about the Score module's peer entries, which do expire, at another pin. Upstream at this pin proves backoffEnd, setBackoff and extendBackoff lemmas and the heartbeat's PRUNE backoff, but no theorem states the size of the table or its growth, and SOUNDNESS.md does not mention it.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Gossip/Router.lean: receivePrune, setBackoff, extendBackoff, backoffEnd, heartbeat",
+      "relationship": "The definitions this result runs. The heartbeat's own comment says it drops the expired entries of the seen cache and keeps the ended backoffs; this result shows what that keeps."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Proofs/Gossip/Heartbeat.lean: heartbeat_prune_backoff",
+      "relationship": "Proves that a peer removed from a mesh gets a backoff that ends no earlier than the pruning backoff. It bounds the end of one entry, not the number of entries."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research/submissions/ethlib-gossipsub-graft-prune-backoff-frontier.json",
+      "relationship": "Characterizes GRAFT acceptance and proves a backoff is never shortened: the value of one pair. This result is about the number of pairs the table holds, which that result does not state."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research/submissions/ethlib-gossip-score-retention-exact.json",
+      "relationship": "The retention of the Score module's peer entries, which do expire. Different state, different module."
+    },
+    {
+      "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.1.md#prune-backoff-and-peer-exchange",
+      "relationship": "Defines the backoff that a PRUNE carries and the wait it imposes. It fixes no eviction rule, which is why this result is a resource bound on EthLib's model and not a violation of the source."
+    }
+  ],
+  "research_direction": "EthLib networking soundness: the state that the gossip router keeps per peer, and what bounds it",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the fields of RouterState for a cap, an eviction or a time of writing, the tell that found the discv5 request store. The seen cache and the message cache are both shifted or expired by the heartbeat; the backoff table is the one field the heartbeat only ever extends, and Router.lean says so in a comment."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossipsub-backoff-table-unbounded.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem GossipBackoffGrowth.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "Gossipsub fixes no eviction rule for backoffs and EthLib documents keeping the ended ones, so this is a resource bound on the model, not a divergence from the source. The witness prunes n distinct peers on one joined topic with a one-second backoff; it does not claim that a real client's memory grows, nor that a peer can force the growth faster than it can open connections. Only the count and the ends of the entries are stated: what the rest of the router does with a state carrying them is out of scope, beyond the fact that every entry is past its end and so gates nothing."
+}
