@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossip publish ignores a recorded IDONTWANT: relay suppressed, mesh/fanout/flood/explicit publish still forward (formal)",
+  "claim": "At pinned EthLib@e01e5968, after receiveIDontWants records one IDONTWANT for a message ID from a peer within the per-heartbeat cap, with positive seen_ttl, the router's own relay predicate relaysTo for that peer and ID is false, and an accepted receiveMessage of that message is delivered but forwards neither the full message nor a partial forward to that peer. Yet publish of the same message from the same post-IDONTWANT state still forwards it to that same peer in every publish mode: joined-topic mesh, unjoined-topic fanout (peer still announcing the topic), flood publish (mesh or announced topic peer), and explicit peering (no standing, topic or flood condition), whenever the peer does not get partial messages and, outside explicit mode, is not below the publish threshold. The mechanism is that publish and publishPeers never read dontSend, while receiveMessage filters its forward list by relaysTo. Gossipsub v1.2 IDONTWANT exists so a peer that already has a message is not sent it again; EthLib honours that on the relay path and inverts it on the publish path. Fix direction: filter publish forward and partialForward by relaysTo for the message ID, as receiveMessage does.",
+  "novelty": "Closed peer #4259 stated this root defect but its tracker stopped at the isolated checker on a tactic unification error (List.mem_append_right against a getsPartial-filtered goal) before any merit review, and it was never merged; search on 2026-12-21 for open IDONTWANT publish results in pq-evm-blueprints found no open twin (open gossip neighbours #2842 codec, #2661 receive-RPC, #2974 IHAVE, #3009 PRUNE are different cells). This is an independent reconstruction from the pinned definitions with own wording and proof, no bundle copied: the relay side is proved delivered-but-not-forwarded (full and partial), and the publish side is proved for all four modes mesh, fanout, flood and explicit from the same recorded IDONTWANT state. AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4259",
+      "relationship": "Closed peer on the same root defect; tracker isolated checker failed on a tactic error before merit review, never merged. Independent reconstruction here; no proof or bundle copied."
+    },
+    {
+      "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.2.md#basic-scenario",
+      "relationship": "Gossipsub v1.2 IDONTWANT basic scenario: a peer signals it already has a message so senders skip sending it to that peer."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2661",
+      "relationship": "Open exact classification of gossipsub receive-RPC entry; different cell, does not state the publish IDONTWANT discrepancy."
+    }
+  ],
+  "research_direction": "EthLib gossipsub router IDONTWANT handling: receive relay suppression versus publish forwarding",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Router.lean",
+        "title": "EthLib Networking Gossip Router",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned receiveIDontWants, relaysTo, receiveMessage, publishPeers and publish definitions characterized here; publish never reads dontSend.",
+        "priority_evidence": "Pinned commit e01e5968 on ethereum/EthLib."
+      }
+    ],
+    "discovery_basis": "Two-path discrepancy at the pinned entrypoints: the same recorded IDONTWANT makes relaysTo false and receiveMessage suppress forwarding, while publish forwards to the same peer in mesh, fanout, flood and explicit modes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossip-idontwant-publish-forward.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gossip-idontwant-publish-forward.json --lean on the pinned verifier. Selected theorem: GossipIDontWantPublish.idontwant_suppresses_relay_but_publish_still_forwards."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Rebuilt the checker-failed #4259 root defect independently, proved relay suppression with delivery plus publish forwarding in all four modes, and formalized it in Lean. Work done by an AI coding agent (Muse) operated by the account holder.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "The IDONTWANT is a single recorded message ID within the spam cap and the peer does not get partial messages; a peer that gets partial messages receives a partial forward instead of the full message, which follows the same dontSend-blind publish path but is not separately stated. Gossipsub v1.2 allows a receiver to ignore IDONTWANT entirely, so the defect is the internal inconsistency: EthLib records IDONTWANT and honours it on relay, then publishes to the same peer anyway. The theorem is exact for the pinned EthLib definitions; no claim about other gossipsub clients."
+}
