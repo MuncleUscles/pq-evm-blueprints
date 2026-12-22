@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The request-queue bound survives the add path too, closing the gap the dequeue-path result named as its own limitation",
+  "claim": "Over pinned EthLib@e01e5968, AddPathBound.result: for a call that runs the add path of a request contract (EIP-7002 or EIP-7251) from byte o + 143, from Shapella, on a non-static, non-pure frame, with enough gas and the target account present, if the storage before the call meets RequestQueue.Bounded (Execution/Proofs/Blocks/SystemCall/RequestQueue.lean L220: head at slot 2 not past tail at slot 3, and previous excess plus count below 2^256) and two side conditions hold -- the request's own slots in the queue stay below 2^256, and the counters have room for one more request before the add -- then the run adds the request as EthLib.Execution.Blocks.RequestQueue.AddPathCode.spec_add already gives, and the storage it leaves meets Bounded again. RequestQueue.afterAdd writes count+1 to slot 1 and tail+1 to slot 3, so unlike the dequeue path (PR 5195, ethlib-request-queue-bound-preserved), which resets the count conjunct to 0 regardless of its hypotheses, the add path's bound genuinely depends on the state it starts from: the two side conditions are the honest content of the limitation that PR 5195 named and did not claim. The head conjunct is a near-automatic step, since the tail only grows and the head does not move; the substantive step is that the words a request's own storage writes touch -- the slots at 4 + tail * size + j, for j up to the word count -- never collide with the three live counter slots 0, 1 and 2, a structural fact about the add path's storage layout that no theorem of the pinned tree states.",
+  "novelty": "Searched 2026-12-22 over the research artifacts and submissions on origin/research and over the pull requests of MuncleUscles/pq-evm-blueprints for the request queues and the add path. PR 5195 (ethlib-request-queue-bound-preserved) proves the system-call (dequeue) path preserves Bounded and names the add path's count conjunct as its own explicit, unclaimed limitation: 'the add path needs a bound of its own and is not claimed here'. No other result in the research tree touches RequestQueue.afterAdd's effect on Bounded. Grep over the pinned Proofs tree finds Bounded only in hypothesis position in all twelve of its consumers; nothing concludes it for the add path.",
+  "prior_art": [
+    {
+      "reference": "research/submissions/ethlib-request-queue-bound-preserved.json (PR 5195)",
+      "relationship": "Proves the dequeue (system-call) path preserves Bounded, and its own limitations section names exactly the gap this result closes: the add path writes tail + 1 and count + 1 via afterAdd, and the count conjunct is not preserved by that write at its boundary."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Blocks/SystemCall/RequestQueue.lean: Bounded, previousExcess, setSlot, Added, WritesStorage",
+      "relationship": "The predicate this result re-establishes, and the storage-effect predicate (Added, via WritesStorage) this result's entry point produces for the EVM frame."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Blocks/SystemCall/AddPath.lean: AddPathCode, afterAdd, afterAdd_eq, addedPrefix, addedPrefix_succ, spec_add, requestWordsOf, length_requestWordsOf",
+      "relationship": "The code-correctness theorem (spec_add) this result strengthens via Spec.consequence, and the storage function (afterAdd) and its word-by-word unfolding (addedPrefix) this result's own two private lemmas analyze."
+    }
+  ],
+  "research_direction": "EthLib execution soundness: load-bearing hypotheses that pinned theorems assume and no theorem concludes, and what re-establishes them at the entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read through the research tree's own named limitations (RIVAL-LIMITATIONS-style scan of a prior claim's stated gaps) and found PR 5195's own limitations section naming this exact, unclaimed next step."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-requestqueue-addpath-bound-preserved.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem AddPathBound.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "Conditional on two hypotheses that the add path's own code does not itself guarantee: that the request's slots (4 + tail * size + word count) stay below 2^256, and that the counters already have room for one more request before the add (previousExcess + count + 1 < 2^256). A chain-level claim, closing the loop the way PR 5195's genesis remark does for the dequeue path, would need a bound on the number of adds reachable in one block from the gas schedule, together with a proof that the queue's own slot layout cannot be driven into the first hypothesis's wraparound range; neither is attempted here. Only the generic stride-and-word-list shape of afterAdd is proved; the instantiation at EIP-7002's and EIP-7251's own concrete sizes is immediate from spec_add but not separately stated."
+}
