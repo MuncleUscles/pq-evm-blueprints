@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8250 keyed-nonce slot exact frontier: binds sender/key, separated from CREATE2 and vouch domains",
+  "claim": "One theorem, Contribution.nonceSlot_domain_exact, over the pinned EthLib EIP-8250 keyed-nonce slot (EthLib.Execution.FrameTransactions.nonceSlot) gives the exact binding frontier of the nonce-manager slot and its separation from two neighbouring Keccak domains. Two sender/key pairs share a nonce slot exactly when they are the same pair or their distinct 64-byte preimages (the 32-byte sender word followed by the 32-byte key word) collide under Keccak-256, so one keyed-nonce domain cannot alias another except by such a collision. The slot also cannot alias the hash of an EIP-1014 CREATE2 preimage (85 bytes: 0xff, sender, salt, init-code hash) or an EIP-8151 ECRECOVER vouch slot (160-byte preimage: vouch prefix plus hash, v, r, s words): in each case equality of the 32-byte values forces a Keccak-256 collision on preimages of different lengths, which the theorem exhibits. No check, consumption, gas or storage write changes; the result fixes exactly which domains share the slot that checkNonceSet reads and consumeNonceSet writes.",
+  "novelty": "Upstream EthLib defines nonceSlot and proves create2Preimage injectivity and its 85-byte size, but states no theorem about nonceSlot: no characterization of which sender/key pairs share a keyed-nonce domain, and no separation of that slot from the CREATE2 preimage hash or the EIP-8151 vouch slot. GitHub search for nonceSlot in pq-evm-blueprints returns 3 PRs (open #396 consumption isolation, closed #1730 check/consume classification stating only the slot definition, closed #1314 replay protection), none classifying the slot fiber or cross-domain aliasing. This result proves that exact frontier in one theorem over the pinned slot, vouch slot and CREATE2 preimage.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/bdec619add117cc7d79d21a0d6551216016b4104/EIPS/eip-8250.md#nonce-state",
+      "relationship": "EIP-8250 nonce state: the slot is keccak256(sender word ++ key word) in the nonce manager. Distinct: this result proves the exact fiber of that slot and its separation from the CREATE2 and vouch Keccak domains."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-1014#specification",
+      "relationship": "EIP-1014 CREATE2: the address preimage is 0xff ++ sender ++ salt ++ init-code hash, 85 bytes. Distinct: this result shows a keyed-nonce slot equals that preimage hash only under a Keccak collision across lengths."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/78597b809ff30dec636687e60885710b3d227972/EIPS/eip-8151.md#vouched-signatures",
+      "relationship": "EIP-8151 vouched signatures: the vouch slot is keccak256(VOUCH_PREFIX + hash + v + r + s), a 160-byte preimage. Distinct: this result separates the EIP-8250 nonce slot from that vouch slot up to a cross-length Keccak collision."
+    }
+  ],
+  "research_direction": "Exact EIP-8250 keyed-nonce slot fiber in pinned EthLib, separated from CREATE2 and EIP-8151 vouch Keccak domains",
+  "provenance": {
+    "discovery_basis": "Read EthLib FrameTransactions KeyedNonces (nonceSlot), Evm Precompiles Ecrecover (vouchSlot, VOUCH_PREFIX, word), Evm Call ContractAddress proofs (create2Preimage_injective, size_create2Preimage) and Base Proofs Address (Address.toU256_injective) at local ethlib-root 102cfcdc; GitHub search in MuncleUscles/pq-evm-blueprints for nonceSlot returned 3 PRs (open #396, closed #1730, closed #1314), none on the slot fiber or cross-domain aliasing; checkNonceSet/MAX_NONCE_SEQ/countFirstUses hits are lifecycle classifications. Screened and rejected as occupied or saturated this round: CREATE/CREATE2 address fiber, base fee, BlobSchedule.ofNat, frameFees, future-slot gate, MSM gas, Modexp pricing, versioned hash, padding, slasher spans, PQ predeploy install, RFC 6979, XMSS leaf counter, discv5 logDistance, gossip caches, delegation fork gate, system contracts, precompile table, PQ registrations, builder payments, inactivity score, cells. Pin risk: verifier EthLib pin e01e5968 differs from local 102cfcdc; recheck declarations before signing. Limits: search-API title/body matching, not every PR body read in full.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Local ethlib-root at 102cfcdca98a8fd0979a0ca5d354147007f1ec96; upstream proves create2Preimage injectivity and size and no theorem about nonceSlot.",
+        "reference": "https://github.com/ethereum/EIPs/blob/bdec619add117cc7d79d21a0d6551216016b4104/EIPS/eip-8250.md#nonce-state",
+        "relationship": "Normative source for the keyed-nonce slot whose exact fiber and domain separation the theorem characterizes.",
+        "title": "EIP-8250 keyed nonces"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keyed-nonce-slot-domain-exact.json",
+    "reproduce": "With Lean 4.36.0 and EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96, compile the bundle source with the listed imports (lake env lean --trust=0); it checks with exit code 0 and #print axioms Contribution.nonceSlot_domain_exact reports only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "I searched GitHub PRs in MuncleUscles/pq-evm-blueprints for nonceSlot (3 hits: open #396 consumption isolation, closed #1730 check/consume classification stating only the slot definition, closed #1314 replay protection), checkNonceSet, MAX_NONCE_SEQ and countFirstUses (lifecycle classifications, none on the slot fiber or cross-domain aliasing), read EthLib FrameTransactions KeyedNonces, Evm Precompiles Ecrecover, Evm Call ContractAddress proofs and Base Proofs Address at the local pin, where upstream proves create2Preimage injectivity and size but no theorem about nonceSlot, and proved the exact slot fiber with the collision dichotomy plus separation from the CREATE2 preimage hash and the EIP-8151 vouch slot by preimage length (64 versus 85 and 160 bytes). Screened and rejected as occupied or saturated this round: CREATE/CREATE2 address fiber, base fee, BlobSchedule.ofNat, frameFees, future-slot gate, MSM gas, Modexp pricing, versioned hash, padding, slasher spans, PQ predeploy install, RFC 6979, XMSS leaf counter, logDistance, gossip caches, delegation fork gate, system contracts, precompile table, PQ registrations, builder payments, inactivity score, cells."
+  },
+  "limitations": "This is about the pinned EthLib nonceSlot, vouchSlot and create2Preimage exactly as stated: the nonce slot is Keccak-256 of the sender word and key word, and every converse is up to a Keccak-256 collision on the exhibited preimages, which the theorem states rather than rules out. It proves nothing about checkNonceSet admission, consumeNonceSet writes, the nonce manager account, gas, or whether any fork enables keyed nonces. Pin note: verified locally in ethlib-root at 102cfcdc; the verifier EthLib pin is e01e5968, so recheck the KeyedNonces, Ecrecover and ContractAddress declarations (nonceSlot, vouchSlot, VOUCH_PREFIX, word, create2Preimage, size_create2Preimage) and Address.toU256_injective for drift before signing."
+}
