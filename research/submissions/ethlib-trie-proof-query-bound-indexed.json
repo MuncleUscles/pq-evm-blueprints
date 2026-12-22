@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The indexed-root collision bound with nothing left assumed: its query budget counted from the adversary and the length of the lists it sends",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.prEvent_indexedWins_le_of_bounded_claims concludes the same probability bound as the pinned EthLib.Execution.Blocks.RandomOracle.prEvent_indexedWins_le -- that two different lists given the same indexed root share it with chance at most Q squared over 2^256 -- from hypotheses that only the adversary and its own two returned lists supply: a query bound q on the adversary itself, and a cap m on the length of each of the two lists it returns. No parameter of the bound is left for a caller to invent. The pinned theorem instead assumes a query bound on indexedExperiment, the whole experiment including the two root constructions it runs, which nothing in the pinned tree derives. The count reuses the proof-tree machinery proved for the range check (research/submissions/ethlib-trie-proof-query-bound-range.json): Contribution.isQueryBoundP_composeStepM for the node composition and Contribution.proofBelow_length_le for how many nodes a proof lists, carried through the trie built from a list indexed by position, whose keys are the RLP encoding of their own index rather than a raw hash. That one difference is what the range result left open (its own limitations name the indexed experiment as still carrying a parameter), and closing it needs a new fact neither pinned nor proved anywhere else: a bound on the byte length of the RLP encoding of a natural number capped by the list length, Contribution.encode_nat_length_le, which gives the indexed trie a depth bound of 2*(byteLength m + 9) + 2 nibbles in place of the range trie's fixed 64, and from it the final Q = q + (2*(m + 16*m*D + 1) + m*(2*(m+16*m*D+1) + (1+m+m+2*(D+1)))) for D the indexed depth bound.",
+  "novelty": "The pinned tree proves no query bound for indexedExperiment, extractIndexed or any construction over a list-indexed trie; a repository-wide grep for prEvent_indexedWins_le finds only its own declaration. My own earlier submission (ethlib-trie-proof-query-bound-range.json, PR #5239) proved the same shape of bound for the range check, and its own limitations section names this experiment -- \"the indexed, state, storage and body experiments of the same tree each still carry a parameter of their own, and closing those needs the key-size cap or the secured-trie depth argument for each, which this result does not state\" -- as exactly the gap this result closes. It reuses that submission's two structural lemmas (the node-composition count and the proof-length bound) unchanged, since those are generic in the trie's own key type, but it adds the one argument the range check did not need: a trie keyed by RLP-encoded indices has no fixed key length, so its depth is not a constant the way the range trie's 64-nibble hash keys give one. Contribution.encode_nat_length_le discharges that from EthLib's own RLP codec (EthLib.Serialization.Rlp.Codec/Encode/Item), giving a depth bound as a function of the list length, which is new: no theorem in the pinned tree bounds the byte length of an RLP integer encoding by its value, and the nearest pinned fact (EthLib.Base.Proofs.ByteOrder.byteLength) only defines the quantity, not a usable bound on it for this purpose.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Execution/Proofs/Blocks/RootsRandomOracle.lean (pinned): prEvent_indexedWins_le, indexedExperiment, extractIndexed, IndexedWins.",
+      "relationship": "The theorem this result makes usable, and the definition it counts. The pinned theorem assumes IsQueryBoundP (indexedExperiment adversary) outright; the module proves no query bound of its own."
+    },
+    {
+      "reference": "My own earlier submission against the same pin: the range-proof query bound (research/submissions/ethlib-trie-proof-query-bound-range.json, PR #5239).",
+      "relationship": "Supplies isQueryBoundP_composeStepM and proofBelow_length_le, reused here unchanged. Its own limitations section names the indexed experiment as still open; this result closes exactly that."
+    },
+    {
+      "reference": "EthLib/Serialization/Rlp/Codec.lean and Proofs/Rlp/Encode.lean, Proofs/Rlp/Item.lean (pinned): the RLP encoder and its proved properties.",
+      "relationship": "Supplies the encoding whose byte length Contribution.encode_nat_length_le bounds; the pinned tree proves encode/decode round trips and item structure, not a length bound as a function of the encoded value."
+    },
+    {
+      "reference": "EthLib/Execution/Proofs/Trie/Proof.lean and Root.lean (pinned), reused via the range submission: proofBelow_zero/succ/extension/branch, longestPath facts.",
+      "relationship": "The pinned walk and path facts the proof-length and composition bounds are built on; unchanged from the range submission's use of them."
+    }
+  ],
+  "research_direction": "What the post-quantum collision-resistance arguments in the pinned tree actually assume, and which of those assumptions no caller can supply",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib's random-oracle argument for the indexed-root check, and the RLP codec its key encoding runs over",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions proved about: prEvent_indexedWins_le, indexedExperiment, extractIndexed, IndexedWins (EthLib/Execution/Proofs/Blocks/RootsRandomOracle.lean); the RLP encoder (EthLib/Serialization/Rlp/Codec.lean, Proofs/Rlp/Encode.lean, Proofs/Rlp/Item.lean).",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim; a repository-wide grep for prEvent_indexedWins_le returns only its own declaration, and no theorem bounds the byte length of an RLP-encoded natural number at the pin, so the hypothesis is undischarged and the bound this result needs does not exist there."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5239",
+        "title": "ethlib-trie-proof-query-bound-range (own submission, same pin)",
+        "authors": [
+          "PowerVANO (this wallet)"
+        ],
+        "relationship": "Supplies the two reused structural lemmas and states the indexed experiment as open work in its own limitations.",
+        "priority_evidence": "Filed against the same pin on 2026-12-22, hours before this submission, as the earlier half of the same two-part gap."
+      }
+    ],
+    "discovery_basis": "Having proved the range check's query bound, re-read its own limitations section, which names the indexed experiment as the nearest still-open sibling. Checked that its two structural lemmas are generic in the trie's key type, so they transfer; the only new content needed was a depth bound for a trie keyed by RLP-encoded indices, which the pinned RLP codec does not supply."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-trie-proof-query-bound-indexed.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-trie-proof-query-bound-indexed.json --lean."
+  },
+  "dependencies": [],
+  "limitations": "The bound is not claimed tight: the proof-tree count still charges sixteen child slots at every level, and the depth bound 2*(byteLength m + 9) + 2 is the worst case of an RLP-encoded index up to m, not the typical case. The cap m is required only on the two lists in the support of the adversary, the weakest form that can work. What is closed here is the indexed experiment specifically; the state, storage and body experiments of the same tree each still carry a parameter of their own, and closing those needs the secured-trie depth argument or the storage key-length cap appropriate to each, which this result does not state.",
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof. A bound on the byte length of an RLP-encoded natural number, and the resulting depth and query-count bound for a list-indexed trie, giving the pinned indexed-root collision bound a query budget that is a function of the adversary and its own claim alone."
+  }
+}
