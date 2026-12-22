@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact frontier of the two remaining base32 decoder errors: first invalid character unless masked, nonzero pad bits at the last character",
+  "claim": "For every start position, character list cs, position p and character c, the pinned EthLib.Networking.Encoding.Base32.decodeList start cs fails with invalidChar p c if and only if cs splits as a valid-alphabet prefix pre, then c, then arbitrary text, with p = start + pre.length, c outside the RFC 4648 base32 alphabet, and c not masked by the length error: either c lies before the last group of fewer than eight characters, or the last group has a length other than 1, 3 or 6 modulo 8. It fails with nonZeroPadBits p if and only if cs splits as valid full eight-character groups followed by a last group g of fewer than eight characters whose byteCount is defined, whose base-32 value has nonzero unused low pad bits, and p is the position of the last character. Together with the already merged length-error frontier (#3894) this completes the exact error decision table of the base32 text decoder that DNS discovery calls: every refusal is the length error, the first invalid character at its position, or nonzero pad bits at the last character, with the masking order made exact.",
+  "novelty": "Merged PR #3894 classified only the invalidLength error of this decoder; merged PR #4423 classified the encodeQuint aliasing frontier. Neither classifies invalidChar or nonZeroPadBits for decodeList, and the pinned Proofs/Encoding/Base32.lean contains only round-trip and length lemmas, no error classification. The new step is the first-failure characterization of the accumulating value reader (the reported character is exactly the first one outside the alphabet, at its exact position), composed through the eight-character group recursion with the length check of the last group, which is what creates the masking condition, and the pad-bit check, which can only fire in the last group after every character has been read. The bounds are sharp: an invalid character inside a last group of 1, 3 or 6 characters is never reported, while the same character one group earlier always is; a last group of 2, 4, 5 or 7 characters with all-zero pad bits is accepted, and flipping only a pad bit moves it to nonZeroPadBits at the last position.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3894 (merged 2026-12-19): exact frontier of the base32 decoder length error",
+      "relationship": "Classifies invalidLength for the same decodeList, including that a bad character in an earlier full group is reported first and one inside a last group of 1, 3 or 6 is masked. This theorem classifies the other two errors and makes that masking an exact iff condition on the invalidChar side."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4423 (merged): EthLib base32 encodeQuint alias exact frontier",
+      "relationship": "Classifies the single-character encoder aliasing, not any decoder error. The decoder alphabet test decodeQuint is used here only as the pinned predicate."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Proofs/Encoding/Base32.lean",
+      "relationship": "Pinned round-trip lemmas (decodeList_encodeList, encodeList_of_decodeList) and length lemmas for the same codec; no error classification is stated there, and none is restated here."
+    },
+    {
+      "reference": "RFC 4648 section 6 (base32 alphabet) and section 3.5 (pad bits)",
+      "relationship": "Normative source of the alphabet and of rejecting nonzero pad bits for canonical text, as cited in the pinned module. The theorem is about the pinned decoder's exact refusal behaviour, not a new encoding."
+    }
+  ],
+  "research_direction": "Exact classification theorems for pinned EthLib networking codecs and their error decision tables.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Duplicate search on 2026-12-22 with gh search prs over MuncleUscles/pq-evm-blueprints for Base32, nonZeroPadBits, decodeList and base32 invalidChar: the only merged base32 decoder result is #3894 (invalidLength) and #4423 (encodeQuint alias); no open or merged PR classifies invalidChar or nonZeroPadBits of decodeList. Closed PRs #1272 (decodeGroup taxonomy at an older pin) and #1746 (base32 encoding classification) did not merge. Base32.lean is byte-identical between EthLib@102cfcdc and the current pin EthLib@e01e5968, verified by blob hash."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/base32-decode-remaining-errors.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/base32-decode-remaining-errors.json --lean. Locally the proof compiles against Lean 4.36.0 and the pinned EthLib.Networking.Encoding.Base32 module (with EthLib.Base.ByteOrder) with lean and lean --trust=0, and depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x62A80A51dc3Ad86d4688C7D6Cb7503E3dD8bfb5F",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude",
+      "harness": "muse"
+    },
+    "contributions": "Selected the target after a duplicate search, stated the two-error classification with the length-error masking condition, proved the first-failure characterization of the value reader and the group error characterizations, and composed them through the eight-character recursion by induction on the text length."
+  },
+  "limitations": "This classifies only invalidChar and nonZeroPadBits; the invalidLength error is the already merged #3894 and is not reproved, and the success case is the pinned round-trip classification. The pad-bit condition is stated through the pinned value reader and byteCount rather than as a closed form in the last character alone. It does not change the decoder and says nothing about whether rejecting nonzero pad bits is the right policy for DNS discovery."
+}
