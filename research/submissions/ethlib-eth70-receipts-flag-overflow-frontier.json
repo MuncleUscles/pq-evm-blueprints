@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib@e01e5968 eth/70 Receipts flag frontier: cut list accepted iff completed answer overflows 10485760 bytes, skip fails",
+  "claim": "A Receipts answer of the eth protocol passes the response check exactly when it repeats the GetReceipts request ID, its receipt lists follow the serving rule for the requested blocks in order, and, when lastBlockIncomplete is set, the answer with its last list complete would overflow 10485760 bytes, the 10 MiB limit of EIP-7975. A set flag on an answer that fits in 10 MiB therefore fails, so a peer that cuts a receipt list at a smaller soft limit must end its answer before that block instead of flagging the cut list, and a syncing node can rely on a flagged list only when completing it really would exceed the limit. The order rule itself sharpens at eth/70: an answer that skips a requested block the node does not have and answers for the next requested block passes on eth/69 and fails on eth/70, so a syncing node never mistakes the receipts of one block for those of another. Together these give the exact serving frontier for partial Receipts answers: end the answer, or flag a cut list only at the 10485760-byte overflow boundary, and never skip a missing block from eth/70 on.",
+  "novelty": "Upstream EthLib proves the response check, the case of a flagged answer that fits and the eth/69 to eth/70 skip case as separate facts, and the closed classification of the Receipts and BlockBodies response surfaces did not state the deployment consequence for a serving peer. No credited or open work states the eth/70 flag frontier as the rule a serving peer must follow in one package: flagging a cut list is accepted exactly when the completed answer would overflow 10485760 bytes, a flagged answer that fits in 10 MiB fails, the request ID must repeat and the lists must follow the serving order, and skipping a missing requested block stops passing at eth/70. The statement is a concrete protocol-boundary frontier rather than a bundle of unrelated receipt facts, because every conjunct is a condition the same response check decides for the same answer: identity of the request, order of the lists, the overflow condition that alone licenses the flag, the named 10485760-byte limit, the failure of a flagged answer that fits, and the version boundary at which skipping becomes a failure. That is the exact boundary between ending an answer and flagging it during sync, and it is also the boundary a client meets when it chooses a soft size limit below 10 MiB: below the overflow point the flag is not a valid way to cut a list, however convenient that would be. Receipt-binding, multipart-admission and per-receipt gas results concern how receipts are produced, assembled or priced; none of them decides when the eth/70 flag itself is accepted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2299",
+      "relationship": "Closed exact classification of the eth Receipts and BlockBodies response surfaces. It classified the response check without the serving consequence proved here: that a set lastBlockIncomplete flag is accepted exactly at the 10485760-byte overflow boundary, that a flagged answer which fits fails, and that skipping a missing block separates eth/69 from eth/70."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/703",
+      "relationship": "Credited execution-to-wire receipt binding for eth/69 to eth/72, tying the receipts a block execution produces to their wire form. It binds produced receipts to the wire; it does not decide the GetReceipts response check, the flag overflow condition or the serving order for requested block hashes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/711",
+      "relationship": "Credited last-prefix admission criterion for multipart execution receipts on eth/70 to eth/72. It governs when a retained prefix of a multipart answer may be admitted; this work governs a single Receipts answer, when its cut last list may be flagged, and when skipping a missing block fails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/571",
+      "relationship": "Credited per-receipt bound showing every EIP-8141 frame receipt passes the EIP-7975 bound of the gas limit divided by eight. That is a size bound on individual frame receipts; it does not state the 10485760-byte answer limit, the flag condition, or the eth/69 to eth/70 order sharpening."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1176",
+      "relationship": "Credited receipt-by-receipt gas caps with exact two-dimensional slack after rollback for frame transactions. It prices receipts inside execution; it does not concern the eth wire protocol, GetReceipts request identity, serving order or the lastBlockIncomplete flag."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2554",
+      "relationship": "Closed cumulative-gas exact prefix frontier for receipts, with per-index sums, preservation and monotonicity. It is about cumulative gas along a receipt list, not about whether a Receipts answer passes the response check or when a cut list may be flagged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2477",
+      "relationship": "Closed exact eth wire-receipt consensus classification, including the frame form, Bloom recomputation and the no-wire-form criterion. It classifies single wire receipts; this work classifies whole answers to a GetReceipts request, including request identity, list order and the overflow flag."
+    }
+  ],
+  "research_direction": "Execution-layer eth/70 EIP-7975 partial Receipts flag frontier.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7975",
+        "title": "EIP-7975",
+        "authors": [
+          "EIP authors"
+        ],
+        "relationship": "Normative partial Receipts lists, firstBlockReceiptIndex and lastBlockIncomplete.",
+        "priority_evidence": "Published specification precedes this formalization."
+      }
+    ],
+    "discovery_basis": "Searched credited and open work for receiptsResponse, RECEIPTS_SIZE_LIMIT, lastBlockIncomplete and the 10 MiB flag rule and found only a closed response-surface classification; the flag frontier package is absent."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eth70-receipts-flag-overflow-frontier.json",
+    "reproduce": "Compile the artifact with Lean 4.36.0 --trust=0 against the pinned Policy v7 stack and audit Eth70ReceiptsFlag.receipts_flag_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the eth/70 Receipts flag overflow frontier for halihalibt."
+  },
+  "limitations": "The stored receipt lists are those the caller holds for each block hash, in the form the protocol version sends; the statement does not check the receipts against a receipts root, does not reconstruct receipts from a block body, and does not prove that a peer actually holds the blocks it answers for. The overflow condition is stated for the completed answer with the flag cleared, as the response check computes it; the size of the answer as received, any transport framing around it and the receiver's own message-size enforcement remain limits of the surrounding protocol stack rather than part of this statement. The skip example is the two-block case that separates eth/69 from eth/70; longer answers are governed by the general serving-order conjunct, but no separate census of multi-block skip patterns is claimed."
+}
