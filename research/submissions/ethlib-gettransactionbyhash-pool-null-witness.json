@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Kernel-checked witness of the EthLib RPC eth_getTransactionByHash pool-lookup defect",
+  "claim": "Contribution.result is a kernel-checked existential bug witness for the pinned EthLib@e01e5968 JSON-RPC pool-serving entry points ChainView.answerPool and ChainView.servePool (EthLib.Execution.Rpc.TxPool). It exhibits a ChainView v, a pool list of one PoolTransaction t, and t itself such that: (1) pool = [t]; (2) (v.poolSplitAtHead pool).pending = [t], so txpool_content reports t as pending; (3) no transaction in any block of v.canonical hashes to t.hash (transactionHash tx != .ok t.hash for every canonical transaction); (4) (v.answerPool pool (Request.mk (RequestId.str \"1\") \"eth_getTransactionByHash\" [hash32Json t.hash])).outcome = .ok .null; (5) (v.answerPool pool (Request.mk (RequestId.str \"2\") \"txpool_content\" [])).outcome = .ok (poolContentJson (v.poolSplitAtHead pool)); and (6) the JSON-level entry v.servePool pool (.ok (requestJson (Request.mk (RequestId.str \"1\") \"eth_getTransactionByHash\" [hash32Json t.hash]))) = some (responseJson (Response.mk (RequestId.str \"1\") (.ok .null))). Thus the same server state reports t via txpool_content while eth_getTransactionByHash for t.hash answers null, contradicting the pinned execution-apis eth_getTransactionByHash contract (src/eth/transaction.yaml at commit 074c220): if the canonical chain includes the transaction the result names that block, otherwise if the transaction pool holds the transaction the result is that pending transaction, otherwise the result is null. The pinned servePool routing sends eth_getTransactionByHash to dispatchMethod, which reads only the chain view, rather than to a pool-aware path.",
+  "novelty": "The pinned EthLib@e01e5968 routes eth_getTransactionByHash through answerPool -> dispatchMethod -> ChainView.transactionByHash, which consults only canonical history, even though servePool accepts a pool argument and txpool_content reads it. No theorem in the pinned library states this cross-method inconsistency or the resulting response pair; the existing RPC proofs cover transactionByHash over canonical blocks, request JSON round-trips, and pool splitting, not the pool-lookup defect. The live pq-evm-blueprints evidence index (3265 entries, fetched 2026-12-22) contains no record whose title mentions getTransactionByHash, servePool, answerPool, dispatchPool, or pendingTransaction; its only txpool records are #4691 (credited pending/queued partition) and #4759 (rejected). Among 831 open PR titles (fetched 2026-12-22) the only related entry is #4926 on txpool duplicate-arrival frontier, unrelated to hash lookup. The theorem is a completed kernel witness with concrete view, pool entry, JSON request and response, not a conditional outline.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Execution/Rpc/TxPool.lean: ChainView.servePool, answerPool and dispatchPool",
+      "relationship": "Pinned definitions under test. servePool accepts the pool, dispatchPool routes txpool_status/content/contentFrom to pool-aware handlers, and the servePool doc notes that the other methods read only the chain so eth_getTransactionByHash does not look in the pool. Our witness proves the resulting null answer for a pending pool entry."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Rpc/TransactionInfo.lean: ChainView.transactionByHash and findTransaction",
+      "relationship": "Pinned chain-only lookup used by dispatchMethod's eth_getTransactionByHash branch; it searches canonical blocks and never consults the pool, which is the root cause kernel-exposed by the witness."
+    },
+    {
+      "reference": "Pinned execution-apis src/eth/transaction.yaml at commit 074c220: eth_getTransactionByHash",
+      "relationship": "Normative text: if a block of the canonical chain includes the transaction the result names that block; otherwise if the transaction pool holds the transaction the result is that pending transaction; otherwise the result is null. The witness proves the pinned implementation returns null while the pool holds the transaction."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Rpc/View.lean and Execution/Rpc/Methods.lean: ChainView.dispatchMethod",
+      "relationship": "Shows the eth_getTransactionByHash branch parses one hash parameter and builds transactionResult from transactionByHash over the chain view; the witness reduces this branch to .ok .null on the concrete hash."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #4691 (credited): txpool pending/queued partition",
+      "relationship": "Existing pool-splitting result over poolSplitAtHead/poolSplit. It characterizes pending and queued lists but does not relate them to eth_getTransactionByHash, so our lookup-inconsistency witness is disjoint from it."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4926 (open): txpool duplicate-arrival frontier",
+      "relationship": "Concerns pool duplicate arrival handling, not hash-based transaction lookup or answerPool routing. Title-level check shows no eth_getTransactionByHash or servePool claim, so no overlap with this witness."
+    },
+    {
+      "reference": "EthLib@e01e5968 Execution/Proofs/Rpc/TransactionInfo.lean and Serialization/Proofs/JsonRpc.lean",
+      "relationship": "Provides the pinned lemmas used: findTransaction_eq_none, fixedBytes_dataJson, toList_mkObj, lookup_of_mem and request_requestJson. None states anything about pool lookup, so they support rather than duplicate the result."
+    }
+  ],
+  "research_direction": "Bug-hunting in EthLib JSON-RPC pool-serving entry points at the pinned commit",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Surveyed post-pin upstream EthLib commits and the live pq-evm-blueprints evidence index (3265 entries) and 831 open PR titles fetched 2026-12-22 for pool-lookup duplicates, then read the pinned EthLib@e01e5968 Execution/Rpc/TxPool.lean, View.lean, Methods.lean, TransactionInfo.lean, Request.lean, Serialization/JsonRpc.lean and the pinned execution-apis transaction.yaml at commit 074c220; compared servePool routing with the normative eth_getTransactionByHash contract and built a synthetic Frontier ChainView plus one pending PoolTransaction to kernel-check the answerPool and servePool responses. Novelty search was title-based on the index and open PRs and did not read all PR bodies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gettransactionbyhash-pool-null-witness.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gettransactionbyhash-pool-null-witness.json --lean in the pinned pq-evm-blueprints Policy v7 environment, or prepend the artifact's four imports to its source and compile with lake env lean in the pinned full-lean image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Located the eth_getTransactionByHash pool-lookup mismatch at EthLib@e01e5968; constructed the synthetic Frontier ChainView witness with one pending pool transaction and nonzero hash; proved the pool split, canonical absence, answerPool outcomes, and JSON-level servePool response in Lean 4.36.0 using only propext, Classical.choice and Quot.sound; assembled Contribution.result."
+  },
+  "limitations": "The witness uses a synthetic Frontier ChainView (config ChainConfig.mainnet, one empty canonical block with ZERO_HASH, empty state, dummy KZG setup) that is not proved to satisfy any ChainView validity predicate; the PoolTransaction is supplied as arbitrary pool input with explicit sender, hash and transaction fields; the pool has one entry. The theorem exhibits the inconsistency at answerPool and servePool for specific request ids and a specific hash, not for all inputs, and it does not formalize textual JSON response containment (the null outcome is proved both structurally and as the servePool JSON value). Novelty checking used the live index snapshot and open-PR titles, not PR bodies."
+}
