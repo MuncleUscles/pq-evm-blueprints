@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's RLP nesting capacity: an input of n bytes carries at most n-1 levels of nesting, the depth bound the model never stated",
+  "claim": "Over pinned EthLib@e01e5968, RlpNestingDepthBound.result: if a decoder reads an item from `bytes` and that item holds a chain of `depth` nested items, each a member of the list one level above it, then `depth < bytes.size`. EthLib's RLP decoder is an iterative worklist with no depth parameter, so nothing in the model caps nesting; SOUNDNESS.md says of Appendix B that \"no theorem covers the depth of nesting that the compiled code handles, which B1 records\". This states the cap the model does have: one byte per level, because every level's prefix costs at least one byte. The chain is arbitrary, so the bound holds for any shape of nesting and not only for the all-empty tower that attains it, and canonicity carries it from the encoder to any decoded input.",
+  "novelty": "Searched 2026-12-22 over the research artifacts and submissions on origin/research and over the pull requests of MuncleUscles/pq-evm-blueprints for RLP depth and nesting results. The RLP work on the track is about the head reader's first failure, the splitter's partition, joined encodings and the Encoded parts; none of it bounds nesting. Upstream, Proofs/Rlp/Bound.lean bounds the size of one encoding against its payload and its items, and no theorem iterates that down a chain or relates it to a decoded input.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Rlp/Bound.lean: encode_list_size_gt, one_le_encode_size, joinEncodings_size_ge, one_le_lengthPrefix_size",
+      "relationship": "The one-level size facts this result iterates: a list's encoding is longer than the encoding of each of its items, and every encoding has at least one byte."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Rlp/Canonical.lean: encode_decode",
+      "relationship": "Canonicity, which turns the bound on encodings into a bound on any input a decoder accepted."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Rlp/Decode.lean: decodeItemsLoop, decodeItem, decode",
+      "relationship": "The decoder, whose worklist carries no depth parameter, which is why the model has no cap of its own."
+    },
+    {
+      "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+      "relationship": "Appendix B, whose B1 records the nesting depth the compiled code handles."
+    }
+  ],
+  "research_direction": "EthLib serialization soundness: stating the capacity limits that the model has only implicitly, where the specification records a limit of the implementation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Reading the decoder: `decodeItemsLoop` carries an open list and an outer stack and terminates on the remaining bytes, with no depth counter anywhere, so the only thing that can bound nesting is the input size. Bound.lean already compares one encoding with its parts; nothing iterates that."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlp-nesting-depth-below-size.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem RlpNestingDepthBound.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The bound is one byte per level, which the all-empty tower attains only up to 55 levels; past that a level costs two or more bytes, so the bound is not tight for deep nestings and the exact maximum depth of an n-byte input is left open. It bounds a chain through list membership, so it says nothing about the depth of byte strings, which carry no items. It does not relate the cap to the depth B1 records for the compiled code, which is outside Lean."
+}

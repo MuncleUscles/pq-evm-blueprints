@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Serialization.Proofs.Rlp.Bound",
+    "EthLib.Serialization.Proofs.Rlp.Canonical"
+  ],
+  "source": "/-!\nA capacity bound on RLP nesting: an item that a decoder read and that holds a chain of `depth`\nnested items needs more than `depth` bytes, so an input of `n` bytes carries at most `n - 1` levels.\n-/\n\nnamespace RlpNestingDepthBound\n\nopen EthLib.Serialization.Rlp\n\n/-- Each level of a nesting chain costs at least one byte of the encoding. -/\nprivate theorem size_of_chain : ∀ (depth : Nat) (chain : Nat → Item) (e : ByteArray),\n    (∀ i, i < depth → ∃ items, chain (i + 1) = .list items ∧ chain i ∈ items) →\n    encode (chain depth) = .ok e → depth < e.size\n  | 0, _, e, _, encoded => one_le_encode_size _ e encoded\n  | depth + 1, chain, e, nested, encoded => by\n    obtain ⟨items, holds, member⟩ := nested depth (Nat.lt_succ_self _)\n    rw [holds] at encoded\n    obtain ⟨-, each⟩ := encode_list_size_gt _ e encoded\n    obtain ⟨inner, innerEncoded, smaller⟩ := each _ member\n    have below := size_of_chain depth chain inner (fun i less => nested i (by omega)) innerEncoded\n    omega\n\n/-- **The nesting an RLP input can carry is below its size.**\n\nA decoder that read a value holding a chain of `depth` nested items read more than `depth` bytes.\nSo an input of `n` bytes carries at most `n - 1` levels, whatever the items at those levels are. -/\ntheorem result {bytes : ByteArray} {depth : Nat} {chain : Nat → Item}\n    (nested : ∀ i, i < depth → ∃ items, chain (i + 1) = .list items ∧ chain i ∈ items)\n    (decoded : decode bytes = .ok (chain depth)) :\n    depth < bytes.size :=\n  size_of_chain depth chain bytes nested (encode_decode bytes _ decoded)\n\nend RlpNestingDepthBound\n",
+  "theorem": "RlpNestingDepthBound.result",
+  "dependencies": []
+}
