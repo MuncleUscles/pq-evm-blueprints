@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib TLS certificate reader accepts an empty issuer name (RFC 5280 §4.1.2.4 defect)",
+  "claim": "Defect counterexample at a supported public entry point: at the live pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib.Networking.Libp2p.Tls.readCertificate (exported to callers as eth_tls_certificate_read) accepts a concrete 99-byte DER v1 certificate whose issuer Name is the empty SEQUENCE 30 00, and returns a parsed Certificate with issuer = ⟨#[0x30, 0x00]⟩. RFC 5280 §4.1.2.4 states: \"The issuer field MUST contain a non-empty distinguished name (DN).\" The witness is otherwise well-formed for this reader: serial INTEGER 0, matching inner/outer ecdsa-with-SHA256 AlgorithmIdentifiers, UTCTime validity 2025-01-01 to 2025-01-01, a non-empty subject Name (CN=a, so the empty issuer is the sole name defect), an SPKI SEQUENCE, and BIT STRING key/signature. Root cause: readCertificate validates both issuer and subject with the shared readName helper, whose RDN loop succeeds vacuously on zero RDNs; the issuer-specific non-emptiness check required by §4.1.2.4 is never applied. The Lean theorem is an existential-witness statement proved by decide +kernel on the concrete bytes (kernel-checked reflection; the proof term is the same of_decide_eq_true rfl term as plain decide, but elaboration defers reduction to the kernel instead of the elaborator whnf that exceeds the default 200,000-heartbeat limit on this reader), with no dependencies.",
+  "novelty": "No open pq-evm-blueprints PR claims this root defect: a title scan of the 854 open research PRs found zero 'issuer' titles; the closest are #4599 (DER BMPString/UniversalString validation gaps, a different reader and clause) and #2281 (TLS handshake/certificate export classification). Upstream EthLib has 5 open PRs and 16 open issues, none on issuer/certificate-name validation, and none of the known rejected duplicate exemplars (#6386, #6390, #6399, #6588, #1344, #6339, #6587, #6589) concerns this. EthLib's own readCertificate_eq_ok_iff characterizes the reader's current acceptance set but does not flag the RFC violation; the code comment and SOUNDNESS.md note the check is 'not checked' because readName also reads subjects. This submission closes that documented gap with the first concrete, kernel-checked counterexample at the exported entry point, which is the evidence needed to add an issuer-only non-emptiness check without breaking legitimately empty subject names. Rechecked 2026-12-22 before resubmission: the only open pq-evm-blueprints PR matching 'issuer'/'empty issuer' was our own #4833 (being withdrawn); upstream ethereum/EthLib open PRs/issues search for issuer/certificate returned none.",
+  "prior_art": [
+    {
+      "reference": "RFC 5280 §4.1.2.4 (Issuer): https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.4",
+      "relationship": "Normative clause contradicted: the issuer field MUST contain a non-empty distinguished name. The witness issuer is the empty RDNSequence 30 00."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Libp2p/Tls.lean (readName, readCertificate) and EthLib/Networking/Exports/TlsCertificate.lean (eth_tls_certificate_read)",
+      "relationship": "Pinned definitions under test. readName is shared between issuer and subject and accepts zero RDNs; readCertificate is the exported public entry point, so this is not an internal helper called outside its domain."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e5968 EthLib/Networking/Proofs/Libp2p/Tls.lean readCertificate_eq_ok_iff; SOUNDNESS.md certificate-reader notes",
+      "relationship": "Closest prior formal work: it characterizes exactly which certificates the current reader accepts, and the gap is documented as not checked. It does not state the RFC 5280 §4.1.2.4 violation or give a counterexample; this submission supplies that defect witness."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #4599 (exact DER BMPString/UniversalString validation gaps) and #2281 (TLS handshake and certificate export classification)",
+      "relationship": "Closest open track work by topic. Neither claims empty-issuer acceptance: #4599 is about string-type validation in the DER reader, #2281 classifies handshake/export entries. No root-defect overlap."
+    }
+  ],
+  "research_direction": "EthLib spec-defect hunting: normative RFC/EIP clauses vs exported entry points",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.4",
+        "title": "RFC 5280 §4.1.2.4 Issuer",
+        "authors": [
+          "D. Cooper",
+          "S. Santesson",
+          "S. Farrell",
+          "S. Boeyen",
+          "R. Housley",
+          "W. Polk"
+        ],
+        "relationship": "Normative clause contradicted by the witness: the issuer field MUST contain a non-empty distinguished name, while the accepted certificate carries the empty RDNSequence 30 00 as issuer.",
+        "priority_evidence": "RFC 5280 was published in May 2008, long before the pinned EthLib reader; the clause is the specification the reader's own comments cite for Name validation."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Libp2p/Tls.lean",
+        "title": "EthLib libp2p TLS certificate reader at the live pin",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned source of readName and readCertificate under test; readName is shared between issuer and subject and accepts zero RDNs, and readCertificate is exported as eth_tls_certificate_read.",
+        "priority_evidence": "Live pq-evm-blueprints policy pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, verified in the local clone; the code comment at readName states the non-empty issuer check is not performed."
+      }
+    ],
+    "discovery_basis": "Found by auditing SOUNDNESS.md documented gaps against exported entry points at the live pin, then constructing a minimal DER certificate and confirming its structure with an independent ASN.1 parser (empty issuer/subject, ecdsa-with-SHA256 OIDs, UTCTime validity). Collision checks: 854 open pq-evm-blueprints research PR titles scanned for issuer/certificate/x.509/bmpstring/universalstring (no issuer claim; closest #4599, #2281); ethereum/EthLib open PRs (5) and open issues (16) checked, none on issuer or certificate-name validation. Search limits: title-level scan of track PRs, not full-text of every PR body; credited-record search by topic keywords only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-certificate-empty-issuer-fixed.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-tls-certificate-empty-issuer-fixed.json --lean; the single theorem Contribution.result is proved by decide +kernel on the 99-byte witness against EthLib.Networking.Libp2p.Tls.readCertificate at the pinned EthLib commit. Locally compiled 2026-12-22 against EthLib@212d502f workspace oleans (pq-evm pin e01e5968 differs): COMPILE OK in ~5s, axioms [propext, Classical.choice, Quot.sound]; the identical bundle with plain decide deterministically times out at whnf (maxHeartbeats 200000) in the elaborator."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the documented empty-issuer gap at the exported readCertificate entry point, constructed the minimal 99-byte DER witness, verified its ASN.1 structure independently, ran collision checks against open track PRs and upstream EthLib PRs/issues, and wrote the existential-witness Lean counterexample (decide proof, zero dependencies) and this record. AI-assisted research under the contributor's direction."
+  },
+  "limitations": "Scope is the certificate reader entry point only: this does not claim authenticate/authenticatePeer accept the witness (they additionally check host-key extension, validity window, policy and self-signature, which this minimal witness would fail), and it does not provide the upstream fix. The gap is documented in EthLib comments/SOUNDNESS.md as a deliberate sharing of readName between issuer and subject, so significance may be judged modest; the contribution is the concrete kernel-checked counterexample showing the exported reader contradicts RFC 5280 §4.1.2.4, plus the root-cause localization (issuer needs a non-emptiness check that subject must not get). Revision note: this is the same statement and witness as pq-evm-blueprints PR #4833 (claim comment 7912388518), with only the proof tactic changed from decide to decide +kernel after local compilation showed plain decide deterministically exceeds the elaborator heartbeat limit (timeout at whnf, maxHeartbeats 200000). Per contributor instruction, #4833 was withdrawn/closed by the author on 2026-12-22 before any decision, superseded by this corrected resubmission, so the two are not in parallel and only this claim should be judged (one root defect, one award). The corrected bundle compiles locally in ~5s with axioms [propext, Classical.choice, Quot.sound]."
+}
