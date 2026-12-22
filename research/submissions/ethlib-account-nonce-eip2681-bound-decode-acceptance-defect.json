@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib account decoder accepts a nonce at or above the EIP-2681 bound 2^64",
+  "claim": "Contribution.result, imports [\"EthLib.Execution.State.Account\"] (pinned EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96). EIP-2681 limits the account nonce to 0..2^64-1: a transaction with nonce at least 2^64-1 is invalid and CREATE/CREATE2 fail at account nonce 2^64-1, so no state-trie account holds a nonce of 2^64 or more. The theorem exhibits the mismatch in EthLib's supported state-trie account decoder: there exist a nonce of at least 2^64, a storage root and a code hash such that Account.ofItem (the item half of decodeAccount) accepts the four-field account item [nonce, 0, root, codeHash] and returns exactly that account and root. The witness is the minimal illegal nonce 2^64 with balance 0, the zero storage root and EMPTY_CODE_HASH. Every other bounded RLP scalar field in the codec is read through a width check (U256 below 2^256, UInt64 below 2^64, and so on); the account nonce alone is read as an unbounded Nat, so an account item that no valid state can contain decodes successfully instead of being refused.",
+  "novelty": "First EIP-2681 account-nonce bound acceptance defect for EthLib's state-trie account decoder on this track. Dedup 2026-12-22: slug absent from research submissions and artifacts; research nonce slugs are EIP-7702 authorization, keyed/frame and wallet nonces; GitHub search 2681 returns only closed #3469/#2533 (keyed frame tx and exhaustion entry points, not account decoding) and closed #1020 (checkSender cap); search decodeAccount returns closed unmerged #3284 (decoding error taxonomy) and merged #4244 (Account.toItem injectivity fiber), neither stating nonce-bound acceptance.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/State/Account.lean",
+      "relationship": "Pinned upstream Account, Account.toItem, Account.ofItem, encodeAccount and decodeAccount definitions anchored at. The nonce field is an unbounded Nat read with no EIP-2681 bound check; no theorem there states the acceptance."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Serialization/Rlp/Codec.lean",
+      "relationship": "Pinned RLP Codec instances: U256/UInt64/UInt32/UInt16/UInt8/Bool are read through width checks (toScalarBelow), while the Nat instance used for the account nonce is Item.toScalar with no bound."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2681",
+      "relationship": "Normative clause: account nonce is limited to 0..2^64-1; transactions with nonce at least 2^64-1 are invalid and CREATE/CREATE2 fail at nonce 2^64-1."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4244",
+      "relationship": "Merged Account.toItem exact fiber (encoder injectivity). Different direction and statement: it does not state that the decoder accepts an over-bound nonce."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3284",
+      "relationship": "Closed unmerged state-trie account decoding error taxonomy. Not reserved on research; this record is the single EIP-2681 nonce-bound acceptance defect, not an error classification."
+    }
+  ],
+  "research_direction": "EthLib refinement and exemplar bug hunts against the pinned version: entry-point/spec mismatch defects",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/State/Account.lean",
+        "title": "EthLib Execution.State.Account",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the over-bound nonce acceptance is original here.",
+        "priority_evidence": "Pinned EthLib commit 102cfcdca98a8fd0979a0ca5d354147007f1ec96 from the Wave-2 pq-evm-blueprints stack. Account.ofItem reads the nonce through the unbounded Nat codec instance with no 2^64 check, unlike every width-bounded scalar instance in the same codec module.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2681",
+        "title": "EIP-2681: Limit account nonce to 2^64-1",
+        "relationship": "Normative bound the decoder fails to enforce.",
+        "priority_evidence": "EIP-2681 abstract and specification limit the account nonce to 2^64-1 and make transactions at or above that nonce invalid.",
+        "authors": [
+          "EIP-2681 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Defect-shape reserve hunt 2026-12-22: after the SSZ fixed-size reserve, entry points across ENR/discv5/devp2p/precompiles/snap/eth-protocol/trie/chain-config/RPC/authorization were audited for a supported-entry spec mismatch; the account nonce is the one bounded-by-spec scalar field read through the unbounded Nat codec, giving a minimal illegal input (nonce 2^64, balance 0, zero root, empty code hash)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-account-nonce-eip2681-bound-decode-acceptance-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"EthLib.Execution.State.Account\"] at pinned EthLib@102cfcdc in verifier-assembled form (import Init + imports + bundle namespace + source) with --trust=0 and warningAsError; exit 0, axioms propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse formalized the EthLib account-nonce EIP-2681 bound acceptance defect over pinned Account.ofItem; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The witness is at the Account.ofItem item layer, the exact half decodeAccount composes with RLP decode; the byte-level decodeAccount form is not stated because RLP decode is well-founded recursion. EthLib also carries a NoncesFit state invariant (nonce at most 2^64-1) in its proof modules, so a jury could view the decoder as deliberately layered; the counter is that every other bounded scalar field is width-checked inside this same codec, and a state-trie value no valid state can contain should be refused by the supported decoder rather than admitted and left to a downstream invariant."
+}
