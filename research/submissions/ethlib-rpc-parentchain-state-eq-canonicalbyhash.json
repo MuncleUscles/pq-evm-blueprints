@@ -1,0 +1,42 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A block is traced on the post-state of its own parent, not some other block the chain holds",
+  "claim": "Lean 4.36.0 theorem parentChain_state_eq_canonicalByHash_postState over pinned EthLib@e01e5968 (axioms propext, Classical.choice, Quot.sound). ChainView.parentChain hunts the canonical chain by index, with List.findSome? over List.finRange, for the block whose hash is the traced block's parent hash, and hands traceChain the chain at that index, whose state is that block's post-state. ChainView.canonicalByHash answers the same view's hash lookups over the list, with List.find?. The two searches are written differently, one over indices and one over the list, and this result proves they agree: whenever parentChain finds a chain for a record and canonicalByHash finds a record at that same parent hash, the chain's state is exactly that record's post-state. So debug_traceBlock* and debug_traceTransaction always run a block on its own parent's state, never on the state of some other block the canonical chain holds. The proof shows the index findSome? returns and the length of the failing prefix find? splits off are the same number, ruling out each direction with the other search's failing cases; the supporting lemma findSome?_finRange_first says a search over a list's indices answers from the first index that answers.",
+  "novelty": "parentChain and traceChain appear in no filing of mine or any credited filing I can find: EthLib/Execution/Rpc/TraceView.lean has no paired Proofs file, and the only filing that touches traceChain is my own merged ethlib-trace-methods-never-disagree (PR 4689), which uses it only as a shared premise to show debug_traceTransaction and debug_traceBlock agree with each other -- a classification of the methods' mutual agreement, not of what chain.state actually is. This result is orthogonal: it pins down that the chain parentChain hands back genuinely carries the parent's post-state, which 4689 assumes rather than proves.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4689",
+      "relationship": "My own merged prior filing on the same trace-method surface. It proves debug_traceTransaction and debug_traceBlock agree with each other via a zip/mapM alignment over traceChain's results; it does not characterize what traceChain's returned state equals, which is the content of this result."
+    }
+  ],
+  "research_direction": "EthLib execution soundness: align two differently-written searches over the same canonical chain",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/TraceView.lean",
+        "title": "TraceView.lean (pinned EthLib@e01e5968): ChainView.parentChain, ChainView.canonicalByHash",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Source of both searches this result proves agree.",
+        "priority_evidence": "File at the pinned EthLib commit e01e5968, which predates and is fixed throughout this submission."
+      }
+    ],
+    "discovery_basis": "TraceView.lean has no paired Proofs file, and parentChain appears in no PR in the last 900 of the repository. Screened by claim text against my own merged 4689 (the only filing that touches traceChain) since two neighbouring attempts collided with it on the hash-to-trace zip alignment and the block-hash guard prefix; this result is about the parent state instead, which 4689 never addresses."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rpc-parentchain-state-eq-canonicalbyhash.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem parentChain_state_eq_canonicalByHash_postState over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks. Builds on pinned EthLib (Execution/Rpc/TraceView.lean: ChainView.parentChain, ChainView.canonicalByHash; Execution/Proofs/Rpc/View.lean for the paired ChainView lemmas used in the proof)."
+  },
+  "limitations": "Covers the state equality between parentChain's returned chain and canonicalByHash's returned record for the shared parent hash; does not characterize parentChain's behavior when canonicalByHash finds no record, nor any other field of the traced chain besides its state."
+}
