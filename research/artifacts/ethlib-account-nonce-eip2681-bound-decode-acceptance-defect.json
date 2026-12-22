@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.State.Account"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n/-\n  EthLib account nonce bound defect.\n  Imports: EthLib.Execution.State.Account (pinned EthLib).\n\n  EIP-2681 limits the account nonce to the range 0 to 2^64 - 1: a\n  transaction whose nonce is 2^64 - 1 or more is invalid, and CREATE\n  and CREATE2 fail when the account nonce is 2^64 - 1, so no account\n  in the state trie ever holds a nonce of 2^64 or more. The state\n  trie account decoder nevertheless accepts such a nonce: there is\n  an item, a balance-0 account item with the empty code hash, whose\n  nonce field is at least 2^64 and which Account.ofItem reads back\n  successfully as that account. Account.ofItem is the item half of\n  decodeAccount, the supported state-trie account value decoder;\n  every other bounded scalar field in the RLP codec (U256, UInt64,\n  UInt32, UInt16, UInt8, Bool) is read through a width check, while\n  the account nonce is read as an unbounded Nat with no check.\n  The statement uses upstream baseline symbols only.\n-/\nopen EthLib.Base EthLib.Execution.State EthLib.Serialization.Rlp\n\nnamespace Contribution\n\ntheorem result : ∃ (nonce : Nat) (root codeHash : Hash32),\n    2 ^ 64 ≤ nonce ∧\n    Account.ofItem\n        (.list [.scalar nonce, .scalar 0, Codec.toItem root,\n          Codec.toItem codeHash]) =\n      .ok (⟨nonce, 0, codeHash⟩, root) := by\n  refine ⟨2 ^ 64, ZERO_HASH, EMPTY_CODE_HASH, Nat.le_refl _, ?_⟩\n  rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
