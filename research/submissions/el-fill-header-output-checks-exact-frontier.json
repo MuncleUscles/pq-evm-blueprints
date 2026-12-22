@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EL fillHeader vs verifier outputChecks exact frontier: pass iff, first-error precedence, no-change iff",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c (EthLib.Execution.Blocks.Transition fillHeader/outputChecks/firstFailure), for every fork, header, body output and output roots, with no hypotheses and no new definitions, the header the EL block builder and eth_simulateV1 fill from a body has this exact frontier against the top-level state transition verifier's output checks: (1) it passes firstFailure of outputChecks exactly when, from Shapella, the withdrawals root exists, from Dencun, the blob gas used fits 64 bits, and from Glamsterdam, the block access list hash exists; (2) its first failure is exactly, in precedence order, wrongWithdrawalsRoot 0 none when Shapella is reached and the withdrawals root is absent, else wrongBlobGasUsed (blob % 2^64) blob when Dencun is reached and the blob gas reaches 2^64 (the filled blobGasUsed truncates it), else wrongBlockAccessListHash 0 none when Glamsterdam is reached and that hash is absent, else success; (3) filling changes nothing exactly when the nine output fields of the header already hold the state, transactions and receipts roots, logs Bloom, gas used, withdrawals root, blob gas used, requests hash and block access list hash the body gave.",
+  "novelty": "Three-gate search on 2026-12-20. Credited ledger: the local research branch (766 submissions with artifacts, full text) has 0 hits for fillHeader. Bricks index: 0 hits for fillHeader. GitHub open+closed PR keyword search in pq-evm-blueprints: fillHeader 0, wrongBlobGasUsed 0, wrongBlockAccessListHash 0; outputChecks only in closed 3384 (stateTransitionWith gate order, outputChecks opaque as its last stage) and closed 2058 (applyBody body transition, disjoint from header/output checks), neither mentioning fillHeader. ethereum/EthLib: fillHeader only in closed feature PRs 1813, 1479, 2507, no open PR. Upstream proves only the sufficient direction outputChecks_fillHeader in its proofs tree, with the blob bound assumed at every fork; the converse, the fork-gated exact pass condition, the exact first error and precedence, and the no-change field classification are stated nowhere upstream, credited, or in any open PR.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Blocks/Transition.lean",
+      "relationship": "Pinned upstream definitions fillHeader, outputChecks, OutputRoots and BlockOutput, imported unchanged with no wrapper types. The builder and simulation fill headers with fillHeader; stateTransitionWith verifies with firstFailure of outputChecks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Transition.lean",
+      "relationship": "Upstream proof outputChecks_fillHeader: only the sufficient direction, assuming blob gas below 2^64 at every fork and the optional roots present. This bundle proves the converse with fork-gated conditions, the exact first error and precedence, and the no-change classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3384",
+      "relationship": "Closed PR classifying the stateTransitionWith gate order, treating firstFailure of outputChecks as an opaque last stage. It never mentions fillHeader or which filled headers pass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2058",
+      "relationship": "Closed PR classifying applyBody and the body transition entry points, explicitly disjoint from the header/output checks. It never mentions fillHeader."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3968",
+      "relationship": "Open PR on the Engine fork gates of newPayload/getPayload/forkchoiceUpdated. Different family: no EL block header filling or output-check statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4184",
+      "relationship": "Open PR on the forkchoiceUpdated payloadIdInput size and separation. Different family: no header filling or verifier output-check statement."
+    }
+  ],
+  "research_direction": "Exact pass, first-error and no-change frontier of EL builder header filling against the state transition verifier output checks.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Blocks/Transition.lean",
+        "title": "EthLib Execution/Blocks/Transition.lean (fillHeader, outputChecks, stateTransitionWith)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Defines the header filling the builder and simulation use and the output checks the top-level EL state transition verifier runs last. Imported unchanged, no wrapper types.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c in the current Policy v7 stack; the pinned tree proves only the sufficient direction for filled headers, in its proofs tree."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4844",
+        "title": "EIP-4844: Shard Blob Transactions (blobGasUsed header field)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source of the Dencun blobGasUsed header field whose 64-bit truncation is the middle failure of the frontier.",
+        "priority_evidence": "Cited in the pinned EthLib Execution/Blocks/Transition.lean header among the EIPs that change the block transition."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4895",
+        "title": "EIP-4895: Beacon chain push withdrawals as operations (withdrawalsRoot header field)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source of the Shapella withdrawalsRoot header field whose absent root is the first failure of the frontier.",
+        "priority_evidence": "Cited in the pinned EthLib Execution/Blocks/Transition.lean header among the EIPs that change the block transition."
+      }
+    ],
+    "discovery_basis": "Three-gate search on 2026-12-20: credited research branch local copy (766 submissions + artifacts full text) 0 hits for fillHeader; bricks index 0; GitHub open+closed PR keyword search in pq-evm-blueprints fillHeader 0, wrongBlobGasUsed 0, wrongBlockAccessListHash 0, outputChecks only closed 3384/2058 (distinguished in prior_art), adjacent open 3968 fork-gates and 4184 payloadIdInput avoided; ethereum/EthLib fillHeader only closed 1813/1479/2507, no open PR; pinned tree grepped: upstream proves only the sufficient outputChecks_fillHeader direction."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/el-fill-header-output-checks-exact-frontier.json",
+    "reproduce": "pnp check research/submissions/el-fill-header-output-checks-exact-frontier.json --lean with the pinned Policy v7 trusted image (EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c). Imports EthLib.Execution.Blocks.Transition; theorem ElFillHeaderOutputChecksExact.result; no sorry/native_decide/bv_decide, no new definitions. Locally verified 2026-12-20 in verifier-assembled form (import Init, the imports field, a wrapping namespace, then the source) with lean --trust=0 (Lean 4.36.0, exit 0, axioms propext, Classical.choice, Quot.sound; printed proof term contains no private or match-equation references)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x020b7adDD03cB13Fee5EE2C8Fe900D2963b02701",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Meta AI) ran the three-gate collision search over the credited ledger, bricks index and GitHub PRs, selected the fillHeader versus outputChecks exact frontier, and wrote the Lean proof against the pinned upstream definitions."
+  },
+  "limitations": "This classifies only the filled header against the verifier output checks for a given body output and roots: it proves no body execution, root computation, header-against-parent, seal, fork activation or full state-transition statement, and nothing about whether a real body can produce an absent withdrawals root, blob gas at or above 2^64, or an absent block access list hash. That reachability is exactly what the exact frontier separates from the builder/verifier agreement itself."
+}
