@@ -1,0 +1,104 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BLS XMD: exact SHA-256 query separation, adaptive replay and the RFC 9380 HMAC pad criterion",
+  "claim": "For EthLib's BLS12-381 XMD, arbitrary leading bytes and a length-suffixed tag can be parsed uniquely on all tags of lengths in S iff reduction modulo 256 is injective on S. With Spec.shortDst the proof gives all four short/oversize equality cases, including short tag versus SHA-256 of the framed long tag. Two expansion inputs to SHA-256 agree iff their counters and effective tags agree and either both are initial queries with identical message and requested length or their positive-counter payloads agree. This covers all 16-bit lengths and 8-bit counters. Including the separate shortening query, universal cross-domain disjointness is equivalent to different effective tags when the opposite effective tag has at most 238 bytes for each oversized raw tag. In particular the actual BLS Signatures.DST and POP_DST query sets are disjoint for all messages and lengths.\n\nFor nonempty tags and admitted sizes and lengths, the theorem identifies every block with Spec.sha256 of its query and validates SHA-256 on the entire input set. It proves RFC 9380 §10.7 separation for incomparable suffixes and zero-ended strings, excludes recommended Hpo inputs from the initial query and gives an iff for positive blocks. The method 4 derivation input is excluded. An EthLib HMAC pad followed by any string belongs to the expansion queries iff its byte value is an in-range counter, the masked digest equals that counter's payload, and 31 copies of the pad byte followed by the string equal the encoded tag.\n\nReplaying shortening and every block with a replacement function preserves all intermediate answers iff the function agrees with SHA-256 on the full query set. A set is disjoint from that set iff every 32-byte-valued replacement on it preserves this replay. The replay bytes then give both Spec.expandMessageXmd and the exact successful ByteArray result of expandMessageXmd, and determine hashToFieldFp2 at the corresponding count.",
+  "novelty": "The reference proves suffix parsing and one-way congruence for an already short tag. EthLib's SOUNDNESS.md records functional agreement, including shortening, but not which SHA inputs determine the execution. Here the replacement function also computes the shortened tag. Induction over the adaptive XOR recurrence gives a two-way characterization of the necessary SHA answers and an explicit piecewise oracle for external uses. The proof separates the preliminary hash from the tagged blocks rather than assuming it has their suffix. The 238-byte condition follows from 32 + 1 + 238 + 1 < 17 + 256; the initial query is separated by its first byte. Applying the result to the two pinned BLS tags needs no hash assumption. For method 4, expanding EthLib.blockKey and xorPad exposes the 32nd zero-based byte as the pad constant, so comparison with the XMD counter and the remaining tag bytes yields an exact test. In particular neither pad can occur at any of the eight positive counters used for two Fp2 elements. The proof reuses the functional and field-consumer bridges rather than rederiving §5.3.1 or a statistical bound.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/anthropics/crypto-notes/tree/a9d52cd52f439085d5bcb306a8c318cd258878e9/notes/000014-standards/theorems/Theorems/Rfc9380/Expand.lean",
+      "relationship": "Anthropic's DST_prime_suffix_free, msg_prime_injective, xmd_congr and Separated provide the parsing and oracle substitution techniques. This extension includes the shortening input, proves converses and checks the HMAC pads on EthLib's concrete byte representations."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc9380#section-10.7",
+      "relationship": "Sections 3.1, 5.3.1, 5.3.3, 5.3.4 and 10.7 specify the inputs, lengths, long-tag normalization and four domain-separation methods. The deterministic conditions are distinguished from the probabilistic discussion."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Bls/ExpandMessage.lean",
+      "relationship": "Defines the FIPS SHA-256 list model, block and expansion and proves expandMessageXmd_eq_spec. The new query characterization refines this pinned theorem under its original size bounds."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Bls/HashToFieldUniform.lean",
+      "relationship": "Uses hashToFieldFp2_eq_map to transfer replay to the executable consumer. Its results for sampling from uniform bytes concern a different property."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Hash/Hmac.lean",
+      "relationship": "Supplies blockKey_of_le for RFC 2104 §2. We compare the keyed inner and outer pads to the full RFC 9380 counter framing."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Bls/Signatures.lean",
+      "relationship": "Supplies the concrete signature and proof-of-possession domain tags used in the unconditional two-domain specialization."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc2104#section-2",
+      "relationship": "Krawczyk, Bellare and Canetti specify the HMAC key block and the pad bytes. The comparison with the XMD counter is the added argument."
+    },
+    {
+      "reference": "https://doi.org/10.1007/11535218_26",
+      "relationship": "Coron, Dodis, Malinaud and Puniya, CRYPTO 2005, cited in RFC 9380 §10.5. The deterministic query proof here does not invoke their indifferentiability theorem."
+    }
+  ],
+  "research_direction": "EthLib BLS12-381 hash-to-curve SOUNDNESS.md: RFC 9380 XMD domain separation and exact SHA-256 query dependence",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/anthropics/crypto-notes/tree/a9d52cd52f439085d5bcb306a8c318cd258878e9/notes/000014-standards/theorems/Theorems/Rfc9380/Expand.lean",
+        "title": "RFC 9380 expansion and separation of domains",
+        "authors": [
+          "Anthropic"
+        ],
+        "relationship": "Adapted the suffix cancellation and hash substitution arguments to EthLib's UInt8 lists, I2OSP and adaptive blocks. Added the length-set converse, normalization-aware exact input set, executable consumer and HMAC-pad comparison.",
+        "priority_evidence": "The cited MIT / CC0-1.0 revision contains the short-tag proofs and method-specific separation lemmas over its own Standards types."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9380",
+        "title": "RFC 9380: Hashing to Elliptic Curves",
+        "authors": [
+          "A. Faz-Hernandez",
+          "S. Scott",
+          "N. Sullivan",
+          "R. S. Wahby",
+          "C. A. Wood"
+        ],
+        "relationship": "The specification defines XMD, long-tag handling and the external domain encodings. This proof formalizes the deterministic input comparisons for the BLS SHA-256 suite.",
+        "priority_evidence": "Published August 2023, in particular §§5.3.1, 5.3.3, 5.3.4 and 10.7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Bls/ExpandMessage.lean",
+        "title": "Message expansion and hashing to the field in EthLib",
+        "authors": [
+          "Ethereum EthLib contributors"
+        ],
+        "relationship": "Uses the existing code-to-model equality and SHA-256 correctness. The new result binds adaptive replay to the executable expansion, the two BLS tag constants, HMAC pads and hashToFieldFp2.",
+        "priority_evidence": "The pinned CC0-1.0 baseline already includes the model and functional refinement described in SOUNDNESS.md."
+      },
+      {
+        "reference": "https://doi.org/10.1007/11535218_26",
+        "title": "Merkle-Damgård Revisited: How to Construct a Hash Function",
+        "authors": [
+          "J.-S. Coron",
+          "Y. Dodis",
+          "C. Malinaud",
+          "P. Puniya"
+        ],
+        "relationship": "Background for the RFC's discussion of XMD. The proof concerns deterministic input separation, not a new random oracle construction or indifferentiability argument.",
+        "priority_evidence": "CRYPTO 2005, pages 430–448; referenced as CDMP05 in RFC 9380 §10.5."
+      }
+    ],
+    "discovery_basis": "Compared the pinned EthLib BLS expansion, signature tags, field consumer and HMAC code to RFC 9380 and the cited formal reference. Searched the research submissions for XMD and RFC 9380 and checked related open work. This extends the existing formalizations and makes no claim of exhaustive priority."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bls-expand-message-xmd-dst-domain-separation.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-bls-expand-message-xmd-dst-domain-separation.json --lean under Policy v7 with EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c. Verify Contribution.result with all six serialized-kernel checkers."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty extended the cited suffix parsing and oracle substitution arguments to EthLib and verified the Lean proof with AI assistance."
+  },
+  "limitations": "A deterministic statement about SHA inputs and replay, not independent outputs, an indifferentiability result, or a probability bound. Raw tag identity is recovered only to the extent permitted by shortDst. Different requested lengths force different initial queries; equal positive counters also depend on the payload. The full-set cross-domain iff uses a sufficient size condition for comparing preprocessing to the opposite expansion, not a claim that 238 is necessary. Methods 1–4 compare against tagged expansion calls; an external use must separately avoid the optional shortening input to apply the full replay theorem. Hpo uses the first 32 bytes condition, and HMAC uses the SHA-256 digest of the RFC derivation string, not arbitrary keys. The theorem models the logical recurrence including b1 when the requested length is zero. It does not inspect runtime scheduling or claim that equal truncated outputs determine intermediate values. The executable conclusions require the pinned size bounds, a nonempty DST and the RFC length checks."
+}
