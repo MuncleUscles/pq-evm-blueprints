@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib EIP-8151 ECRECOVER vouch slot exact frontier: binds the padded 128-byte window, collision-or-window dichotomy",
+  "claim": "One theorem, Contribution.vouchSlot_window_exact, over the pinned EthLib EIP-8151 ECRECOVER vouch slot (EthLib.Execution.Evm.Precompiles.Ecrecover.vouchSlot) and recovery (compute) gives the exact binding frontier of the transient-storage slot where a migrated signer vouches for a call. Two call datas whose zero-padded first 128 bytes agree (byteAtOrZero at every position below 128, the hash, v, r and s words the recovery reads) get the same vouch slot and the same recovery output. Conversely, two datas with the same slot either have the same padded 128-byte window or their slot preimages are two distinct 160-byte strings (the 32-byte vouch prefix followed by the four words) with the same Keccak-256 hash, so a vouch cannot be replayed across a different hash, v, r or s word except by a Keccak collision on those preimages. Bytes past position 128 are invisible: appending any tail to data of at least 128 bytes changes neither slot nor output. Appended zero padding is invisible at any length, and all-zero data of any length vouches at the empty-data slot with the empty-data output. No signer-code check, gas, or transient-storage write changes; the result fixes exactly which call datas share one EIP-8151 vouch.",
+  "novelty": "Upstream EthLib proves only that the recovery output depends on the padded 128-byte window (compute_congr in EthLib.Execution.Proofs.Evm.Precompiles.Ecrecover). It states no theorem about vouchSlot: no characterization of which call datas share a vouch slot, no statement that the slot binds exactly the window the recovery reads, and no tail or zero-padding invisibility for the slot. GitHub search for vouchSlot and VOUCH_PREFIX in pq-evm-blueprints returns 0 PRs; the neighbouring EIP-8151 work (#741 closed defect that vouches were ignored at an old pin, #3767 silencing bridge, the opt-in isolation milestones) does not classify the slot fiber. This result proves that exact frontier in one theorem over the pinned slot and recovery.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/78597b809ff30dec636687e60885710b3d227972/EIPS/eip-8151.md#vouched-signatures",
+      "relationship": "EIP-8151 vouched signatures: the transient-storage slot is keccak256(VOUCH_PREFIX + hash + v + r + s). Distinct: this result proves the exact fiber of that slot over pinned EthLib, with the collision-or-window dichotomy and tail/padding invisibility."
+    },
+    {
+      "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+      "relationship": "Yellow Paper Appendix E: ECRECOVER reads hash, v, r, s as four zero-padded 32-byte words. Distinct: this result ties the vouch slot to exactly that window, so slot and recovery see the same bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Proofs/Evm/Precompiles/Ecrecover.lean",
+      "relationship": "Upstream ECRECOVER proofs: compute_congr, the recovery output depends only on the padded 128-byte window. Distinct: no theorem there about vouchSlot or which datas share a vouch."
+    }
+  ],
+  "research_direction": "Exact EIP-8151 ECRECOVER vouch-slot fiber in pinned EthLib: slot binds padded 128-byte window, collision-or-window dichotomy",
+  "provenance": {
+    "discovery_basis": "Read EthLib Execution Evm Precompiles Ecrecover (EIP-8151 vouchSlot, VOUCH_PREFIX, word, compute) and Base Proofs Bytes at local ethlib-root 102cfcdc; GitHub search in MuncleUscles/pq-evm-blueprints for vouchSlot and VOUCH_PREFIX returned 0 hits each, vouch neighbours are #741 (closed, vouches ignored at an old pin), #3767 (silencing bridge) and incidental mentions in #4733/#1365, none on the slot fiber; local proofs/, spec-*.json and contrib-pq submissions have no vouch slug. Screened and rejected as occupied or saturated: delegation fork-gate (#4354/#3909), getCustodyColumnBits (#4004/#4305), generic transaction kind (#1952/#2892), activation order/reached (#3943), withdrawal credentials (#1289 open), Noise payload canonicalization (#4145/#4458), IPv6 text (#4650 open), base32/varint/QUIC varint, fork-id, custody columns, liveness, system contracts. Pin risk: verifier EthLib pin e01e5968 differs from local 102cfcdc; recheck Ecrecover declarations before signing. Limits: search-API title/body matching, not every PR body read in full.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Local ethlib-root at 102cfcdca98a8fd0979a0ca5d354147007f1ec96; upstream proves compute_congr for the recovery window and no theorem about vouchSlot.",
+        "reference": "https://github.com/ethereum/EIPs/blob/78597b809ff30dec636687e60885710b3d227972/EIPS/eip-8151.md#vouched-signatures",
+        "relationship": "Normative source for the vouch slot whose exact fiber the theorem characterizes.",
+        "title": "EIP-8151 vouched signatures"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ecrecover-vouch-slot-window-exact.json",
+    "reproduce": "With Lean 4.36.0 and EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96, compile the bundle source with the listed imports (lake env lean --trust=0); it checks with exit code 0 and #print axioms Contribution.vouchSlot_window_exact reports only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "I searched GitHub PRs in MuncleUscles/pq-evm-blueprints for vouchSlot and VOUCH_PREFIX (0 hits each; vouch matches are the closed #741 defect report that Hegota ECRECOVER ignored vouches at an old pin and incidental mentions in #4733/#1365, none classifying the slot), checked local proofs, specs and contrib-pq submissions (no vouch entry), read EthLib Execution Evm Precompiles Ecrecover and its proofs at the local pin, where upstream proves compute_congr for the recovery window but states no theorem about vouchSlot at all, and proved the exact slot frontier: window congruence gives slot and output equality, slot equality gives window equality or a Keccak collision on distinct 160-byte preimages, tail bytes past 128 and zero padding are invisible, and all-zero data of any length shares the empty-data slot."
+  },
+  "limitations": "This is about the pinned EthLib vouchSlot, compute, word and VOUCH_PREFIX exactly as stated: the slot is Keccak-256 of the 32-byte vouch prefix followed by the four zero-padded 32-byte words at offsets 0, 32, 64 and 96, and the converse is up to a Keccak-256 collision on the two 160-byte preimages, which the theorem exhibits rather than rules out. It proves nothing about the signer-code check that consults the slot, the transient-storage write that sets it, gas, or whether a vouch is honoured at any fork. Pin note: verified locally in ethlib-root at 102cfcdc; the verifier EthLib pin is e01e5968, so recheck the Ecrecover declarations (vouchSlot, VOUCH_PREFIX, word, compute) and Base byteAtOrZero append lemmas for drift before signing."
+}
