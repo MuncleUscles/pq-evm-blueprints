@@ -1,0 +1,47 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mixed Capella/Deneb light-client execution headers: concrete SHA-256 collision binding and sharp (q+132)^2/2^256 random-oracle bound",
+  "research_direction": "SOUNDNESS.md L476 characterization: cross-type SSZ binding and random-oracle bound for mixed Capella-slot and Deneb-slot light-client execution headers",
+  "claim": "Proves Contribution.result in Lean 4.36.0 over pinned EthLib@e01e5968 (import EthLib.Consensus.Proofs.LightClient.ExecutionRandomOracle, no credited dependencies, zero self-definitions in statement, ethlibLint clean, axioms propext, Classical.choice, Quot.sound only), closing the gap explicitly stated in SOUNDNESS.md L476 and ExecutionRandomOracle.lean L17: no upstream theorem covers two light-client headers of a fork from Deneb to Fulu where one slot is from Capella and before Deneb and the other is from Deneb, in either order, because their leaves at node 25 are roots of two different SSZ container types (15-field Capella cut padded to 16 leaves at depth 4 vs 17-field Deneb header padded to 32 leaves at depth 5). Four cohesive parts: (1) Concrete SHA-256 binding: ANY two valid mixed-era headers (in either slot order, without assuming their execution headers differ) sharing one bodyRoot unconditionally yield a local 64-byte SHA-256 collision, either via findBranchCollision on their node-25 execution branches (when leaves differ) or via findMessageCollision on their expanded SSZ CommitmentTrees (when leaves coincide, descending four right turns to leaf 15 = zeroChunk vs fork of leaves 30 and 31 = H(zeroChunk || zeroChunk) and refuting zeroChunk = sha256(zeroChunk || zeroChunk) via staged SHA-256 block-compression checkpoints with zero decide/+kernel calls). (2) Deterministic SHA-256 link: any such valid mixed-era pair wins the mixed random-oracle extraction when evaluated with sha256Answers. (3) General random-oracle bound: any adversary making at most q hash oracle queries (plus arbitrary private coins) outputting two headers wins the mixed extraction (either slot order, without assuming distinct headers) with probability at most (q + 2*n_cap + 2*n_den + 8)^2 / 2^256, proved via a fresh-answer invariant covering both cache collisions and hitting the all-zero digest on zeroChunk || zeroChunk with no extra +1 loss. (4) Mainnet overhead constant: 2*headerHashBound(.mainnet, .shapella) + 2*headerHashBound(.mainnet, fork) + 8 = 2*23 + 2*39 + 8 = 132 for every fork from Deneb onward, giving the sharp (q + 132)^2 / 2^256 bound (the exact midpoint of upstream (q+100)^2/2^256 for Capella-only and (q+164)^2/2^256 for Deneb-only).",
+  "novelty": "First closure of the SOUNDNESS.md L476 / ExecutionRandomOracle.lean L17 mixed Capella/Deneb light-client execution-header gap across all open, closed, and merged pq-evm-blueprints PRs and upstream ethereum/EthLib pq HEAD (verified 2026-12-23). Unlike upstream executionWins_of_isValidLightClientHeader and executionWins_of_isValidLightClientHeader_capella (which require both headers to use the same SSZ container Desc and assume first.execution != second.execution), and unlike sibling PR #4180 (which lifted the fixed-depth Gloas block-hash branch bound over Fin 12 using existing collision_of_extractBranches), the mixed-era case cannot call collision_of_extract because the two leaves come from different SSZ types. The new proof steps are: (a) a cross-type SSZ CommitmentTree structural conflict lemma comparing the 4-level rightmost spine of the 15-field Capella container (ending at leaf 15 = zeroChunk) against the 5-level rightmost spine of the 17-field Deneb container (ending at fork(zeroChunk, zeroChunk)), proving unconditionally that equal roots force either a CommitmentTree collision or H(zeroChunk || zeroChunk) = zeroChunk; (b) a custom fresh-answer random-oracle bound showing Pr[Collision c \\/ c(zeroChunk || zeroChunk) = some 0] <= Q*(Q/2^256) with zero extra additive penalty by folding the single forbidden zero-target into the <= Q cache-size cap; and (c) the combined concrete SHA-256 collision witness (no differ premise required) plus symmetric two-order mixed extraction and mainnet constant 132.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Consensus/Proofs/LightClient/ExecutionRandomOracle.lean (L17, executionWins_of_isValidLightClientHeader, executionWins_of_isValidLightClientHeader_capella, prEvent_executionWins_capellaClaim_le_mainnet)",
+      "relationship": "Upstream proves same-era random-oracle bounds (q+100)^2/2^256 for two Capella-slot headers and (q+164)^2/2^256 for two Deneb-slot headers, and explicitly notes at L17 that no theorem covers a pair with one header of each kind. This submission closes that stated gap."
+    },
+    {
+      "reference": "EthLib@e01e5968 SOUNDNESS.md L476",
+      "relationship": "Explicitly documents the gap: no theorem covers two headers of which one is at a slot from Capella and before Deneb and the other at a slot from Deneb, in either order, because their leaves are the roots of two different header types."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Ssz/Codec/Binding.lean and EthLib/Serialization/Proofs/Ssz/RandomOracle.lean",
+      "relationship": "Upstream SSZ CommitmentTree binding and random-oracle extraction require both values to share one Desc. This submission introduces a cross-type structural conflict theorem comparing 15-field and 17-field container trees directly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4180",
+      "relationship": "Merged sibling submission closing SOUNDNESS.md L487 (depth-choosing Gloas block-hash adversary at (q+22)^2/2^256). It covers post-Gloas block hashes at different branch depths and does not address pre-Gloas mixed Capella/Deneb execution payload headers (SOUNDNESS.md L476)."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited EthLib@e01e5968 SOUNDNESS.md and ExecutionRandomOracle.lean (confirmed still open verbatim on ethereum/EthLib pq HEAD on 2026-12-23), searched all open, closed, and merged pq-evm-blueprints PRs (up through #5535) for mixed Capella/Deneb light-client execution-header theorems (none found; nearest sibling is merged #4180 for Gloas depth-choosing block hashes), designed the cross-type 15-vs-17 field CommitmentTree right-spine conflict proof and combined collision-or-zero-preimage fresh-answer ROM bound, and compiled and audited the complete proof locally in Lean 4.36.0 against pinned EthLib@e01e5968 (zero errors, zero warnings, standard axioms only, zero self-defs in theorem type)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-lightclient-mixed-capella-deneb-execution-bound.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-lightclient-mixed-capella-deneb-execution-bound.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8237538BA9e26FB210ae665E649CcEeB5671F6C8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the unclaimed SOUNDNESS.md L476 / ExecutionRandomOracle.lean L17 mixed Capella/Deneb gap, proved the cross-type 15-field vs 17-field SSZ CommitmentTree structural conflict lemma and the zero-penalty collision-or-zero-preimage fresh-answer ROM bound, verified the full Lean 4.36.0 proof locally against pinned EthLib@e01e5968 with zero self-definitions in the theorem statement, and packaged the formal bundle."
+  },
+  "limitations": "Applies to forks from Deneb through Fulu (.dencun <= fork < .glamsterdam), matching the pre-Gloas execution-header regime of SOUNDNESS.md L476; post-Gloas headers carry block hashes rather than execution payload headers. The probabilistic bound holds in the classical random-oracle model for the SSZ node hash (Bellare-Rogaway 1993) with the same loose Q^2/2^256 birthday form used upstream in ExecutionRandomOracle.lean, and carrying it over to SHA-256 is the standard ROM idealisation, while part (1) gives the unconditional concrete SHA-256 collision witness directly."
+}
