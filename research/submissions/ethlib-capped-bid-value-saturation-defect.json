@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib cappedBidValue saturation defect: selectPayload commits the strictly lighter Gloas bid",
+  "claim": "Defect witness in the pinned EthLib Gloas bid valuation (EthLib@e01e5968), at the top-level Beacon API consumer selectPayload in EthLib.Consensus.BeaconApi.Produce, which commits the builder payload a proposer builds on. The Beacon API block production rule counts a bid at its value plus its execution payment counted up to the cap in its terms, weights the counted value by the builder boost factor, and commits the heaviest bid; EthLib's own builderBidValue documents the same sum as a natural number so that two 64-bit amounts add without wrapping, and bidWeight documents its product as without overflow. But cappedBidValue additionally saturates the counted value at 2^64-1. Proved by concrete witness: two eligible, accepted bids with the same value 2^64-1 Gwei, the same fee recipient, gas limit and boost factor 100, whose uncapped counted values are exactly 2^64 and 2^64+1 Gwei (execution payments 1 and 2 counted up to caps 1 and 2), so the second bid is strictly heavier under the documented rule. Their cappedBidValue results are equal, the weights tie, and selectPayload with local value 0 returns some first: the node commits the strictly lighter bid. The root statement is anchored to the pinned upstream declarations selectPayload, cappedBidValue and builderBidValue and references no candidate-defined definition.",
+  "novelty": "First saturation witness for the capped bid valuation: the credited shard-reduction result takes bidWeight as given and characterizes order sensitivity on tied weights, but does not exhibit two bids of different documented counted value whose weights tie only because cappedBidValue saturates, nor a selectPayload commitment of the lighter bid. The credited builder bid value frontier is about RelayApi.verifyBidValue and excluded withdrawals, a different valuation path.",
+  "prior_art": [
+    {
+      "reference": "Credited gloas-bid-selection-partition (closed PR #3761)",
+      "relationship": "Shard reduction of selectPayload and tie order-sensitivity in terms of bidWeight; it assumes the weight function and states no saturation collapse of distinct counted values."
+    },
+    {
+      "reference": "Closed PR #1149 exact Gloas bid-selection law",
+      "relationship": "First accepted maximizer classification under the implemented weight; no defect witness against the documented uncapped counted value."
+    },
+    {
+      "reference": "Credited builder-bid-value-withdrawal-exclusion-exact-frontier",
+      "relationship": "RelayApi.verifyBidValue against balance difference with excluded withdrawals; not the Beacon API cappedBidValue/selectPayload path."
+    },
+    {
+      "reference": "Closed PR #4975 registrations-to-forward (this contributor, merit-rejected)",
+      "relationship": "Registration forwarding frontier, disclosed as the displaced candidate on this track; unrelated family."
+    }
+  ],
+  "research_direction": "Consensus Gloas builder bid valuation: saturation and selection correctness at Beacon API entry points.",
+  "provenance": {
+    "discovery_basis": "Scanned 2026-12-23: GitHub PR search on this track cappedBidValue, heaviestBid, selectPayload and bidWeight returned only closed exact-classification PRs #1149/#3761/#3153 with no saturation defect; credited research-branch tree has no capped/select-payload/heaviest slug. Pinned Produce.lean and BuilderApi.lean at EthLib@e01e5968 read directly; cappedBidValue saturates at UINT64_MAX while builderBidValue documents the natural-number sum without wrapping.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-capped-bid-value-saturation-defect.json",
+    "kind": "formal",
+    "reproduce": "Compile the artifact source (imports EthLib.Consensus.BeaconApi.Produce from EthLib@e01e5968) with Lean 4.36.0 using lean --trust=0; Contribution.result must check with axioms propext, Classical.choice and Quot.sound only. Locally verified in assembled form with the pinned selectPayload, cappedBidValue, builderBidValue and gas-limit compatibility definitions mirrored exactly, exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "contributions": "Produced by an AI coding agent (Muse) run by the contributor: family selection after collision rescan, Lean proof, and submission packaging.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x7Ef151d4c23674e6f003Ea280be99f7454d21928"
+  },
+  "limitations": "The witness uses extreme but type-legal bid values at the 2^64-1 Gwei boundary, as the saturation only bites there; it shows the implemented valuation contradicts the documented uncapped counted value and misorders selection, and makes no claim about bid signature, slot or parent checks, which selectPayload documents as the caller's prior checks."
+}
