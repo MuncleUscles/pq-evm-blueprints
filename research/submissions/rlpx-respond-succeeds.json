@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib RLPx: an honest recipient answers every honest auth, so the seven theorems assuming respond succeeds are not vacuous; its ack is 217 bytes plus padding",
+  "claim": "RlpxRecipientAnswers.result, over ethereum/EthLib at the pinned commit e01e5968, with no dependency and no definition of its own in the statement. Seven upstream theorems take hresp : respond recipient sealingR auth = .ok {ack, initiatorStaticKey := remote, secrets} as a hypothesis: finish_respond, remote_of_respond and exists_readAuth_of_respond (Proofs/Rlpx/Handshake.lean:325, :360, :465), egress_ingress_of_respond (Proofs/Rlpx/Frame.lean:561), readFrames_of_respond_initiator and readFrames_of_respond_recipient (Proofs/Exports/Rlpx.lean:144, :166), and the devp2p theorem receiveFrame_hello_of_respond (Proofs/Devp2p/Session.lean:89). No pinned theorem shows that respond ever succeeds. This record proves that it does. Take any initiator keys and sealing with makeAuth initiator (mul recipient.staticKey generator) sealingI = .ok auth. Then:\n(1) Completeness. Suppose the recipient's ephemeral key and its ECIES key sealingR.r are nonzero, and its padding is under 65321 bytes. Then there are ack and shared such that makeAck recipient (initiator's static public key) sealingR = .ok ack, ack.size = 217 + padding.size, and ecdh recipient.ephemeralKey (mul initiator.ephemeralKey generator) = .ok shared. Also respond recipient sealingR auth = .ok {ack, initiatorStaticKey := mul initiator.staticKey generator, secrets := deriveSecrets false shared initiator.nonce recipient.nonce auth ack}. finish initiator auth ack returns the same secrets with the two MAC states swapped. For every list of frames, what the initiator writes with its egress state the recipient reads back with its ingress state, and the other way round. The existential is pinned to respond's own output: the ack is makeAck's packet and the secrets are deriveSecrets of the real ephemeral agreement.\n(2) Converse. Whenever respond recipient sealingR auth = .ok answer, the recipient's ephemeral key and sealingR.r are nonzero and the padding is under 65321 bytes. So these three conditions are exactly the cases in which the recipient answers an honest auth.\nThe initiator needs no premise beyond makeAuth succeeding. Its static key is nonzero because its key agreement succeeded. Its ephemeral key is nonzero because the recipient recovers it from the signature as a point other than O. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "The new argument is the recipient side: respond succeeds on every honest auth. Upstream proves the handshake's agreement only conditionally: the seven theorems listed in the claim, the devp2p Hello check among them, assume hresp, and no theorem in the tree discharges it. Without such a proof, all seven could hold vacuously. Discharging it takes three steps. First, the ack body has a fixed size: an RLP list of a 64-byte key, a 32-byte nonce and the version 4 encodes to 102 bytes for every key and nonce. With ECIES's 113 bytes and the 2-byte size, the ack packet is 217 + padding bytes, so the 16-bit size gate of sealPacket accepts exactly a padding under 65321 bytes. Second, the ECIES encryption to the initiator's static key succeeds. Its nonzero key comes from the initiator's own successful key agreement (ecdh_eq_ok_iff). Third, the ephemeral agreement succeeds. The initiator's ephemeral key is nonzero because readAuth_valid recovers mul ephemeralKey generator as a point other than O. These steps are then fed into finish_respond and readFrames_of_respond_* to give the whole session. The converse half shows the three recipient conditions are all needed. Prior art: #5262 (open, PowerVANO) is the initiator side only. It gives the auth packet size and padding cap of makeAuth, and its limitations say the ack constant 'is not proved here'. This record proves the ack constant and does not use or restate the auth size. #1720 (open) is a classification of the RLPx surface, with no respond success. Duplicates checked 2026-12-23: PR searches for rlpx, respond, finish_respond, makeAck, recipient, ack and RLPx handshake, every PR title in the last 400, our own runs and worktrees, and upstream EthLib pq at 12ca565d. There is no respond success theorem there.",
+  "limitations": "The initiator is honest only in the sense that makeAuth succeeded for the recipient's real static public key. An auth from an adversary, or one sealed for another key, is outside the statement. The recipient conditions are the honest ones: a nonzero ephemeral key and a nonzero ECIES key, which a key generator gives with overwhelming probability, and EIP-8 padding that the caller chooses. EIP-8's own 100-byte minimum is not enforced by EthLib and is not used here. The statement is about the functional model. It says nothing about secrecy, authentication against an active adversary or constant-time behaviour (SOUNDNESS.md A3). The frame conjuncts are the upstream readFrames_of_respond_* theorems applied to the respond output proved here. The new mathematics is respond's success, the ack size and the converse. The ack body size is proved with the RLP lemmas encode_bytes_size, encode_scalar_size, encode_list_ok, lengthPrefix_size, joinEncodings_cons_ok, encode_bytes_exists_ok, encode_scalar_succeeds and encode_list_exists_ok_of_size_le, in the same way #5262 sizes the auth body. Upstream theorems used: makeAuth_eq_ok, makeAck_eq_ok, readAuth_makeAuth, readAuth_valid, finish_respond, Ecies.exists_encrypt_eq_ok, Ecies.encrypt_eq_ok, Ecies.size_encrypt, exists_ecdh_eq_ok, ecdh_eq_ok_iff, mul_zero_left, Exports.readFrames_of_respond_initiator and Exports.readFrames_of_respond_recipient.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Rlpx/Handshake.lean#L325",
+      "relationship": "finish_respond, the agreement theorem whose hypothesis hresp this record discharges (and remote_of_respond, L360, exists_readAuth_of_respond, L465). Used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Rlpx/Frame.lean#L561",
+      "relationship": "egress_ingress_of_respond, which assumes the same hresp; made non-vacuous by part (1)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Exports/Rlpx.lean#L144",
+      "relationship": "readFrames_of_respond_initiator and readFrames_of_respond_recipient (L166), which assume hresp; applied to the respond output proved here for the frame conjuncts. Used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Devp2p/Session.lean#L89",
+      "relationship": "receiveFrame_hello_of_respond assumes the same respond success; made non-vacuous by part (1). Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Rlpx/Handshake.lean#L381",
+      "relationship": "respond, the recipient's answer to auth (readAuth, makeAck L302, ecdh); sealPacket L173 holds the 16-bit size gate that bounds the padding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5262",
+      "relationship": "Open, PowerVANO: the initiator side (auth packet is 284 + padding bytes, padding cap 65253). Its limitations leave the ack constant unproved. Not used; this record is the recipient side only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1720",
+      "relationship": "Open: an exact classification of the RLPx ECIES handshake surface, with no theorem that respond succeeds. Not used."
+    }
+  ],
+  "research_direction": "EthLib networking: completeness of the handshakes, discharging the success hypotheses that the upstream agreement theorems assume",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the RLPx handshake, states the conditional agreement theorems and proves the lemmas used here.",
+        "priority_evidence": "Every pinned theorem about respond takes its success as a hypothesis; only the proof that it succeeds, the ack size and the converse are claimed."
+      }
+    ],
+    "discovery_basis": "A search of the pinned Proofs tree for theorems concluding respond ... = .ok finds none; all five uses take it as a hypothesis."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rlpx-respond-succeeds.json",
+    "reproduce": "Run pnp check research/submissions/rlpx-respond-succeeds.json --lean (Policy v7, EthLib@e01e5968). The axioms of RlpxRecipientAnswers.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the ack size argument, the completeness and converse proofs and the submission, written with Claude (Anthropic). The handshake, its conditional agreement theorems and the lemmas used are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
