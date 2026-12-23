@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Altair and later: exact inactivity product threshold for the Beacon API attestation reward range error",
+  "claim": "InactivityRange.result gives an iff for attestationRewardsResponse at every fork from Altair, for every preset, config, input state, requested epoch and list of validator identifiers. The error is exactly rewardOutOfRange iff all of the following hold. The current epoch is not genesis, the request names the previous epoch, and the input slot ends its epoch. The state before rewards and both the ideal and requested reward lists compute. The score bias and the fork's inactivity penalty quotient both equal 1. In the state before rewards, some selected validator is eligible and absent from the unslashed timely target indices for the previous epoch, and its effective balance times its updated inactivity score is strictly between 2^63 and 2^64 as a natural number. The condition applies in particular to a single identifier.\nFor each computed row the signed check fails iff both parameters are 1 and the inactivity amount is below -2^63. With unit parameters the amount is zero for an ineligible validator or an unslashed timely target participant. Otherwise the score exists, the product is below 2^64 and the amount is its negative. The product is at most 2^63 iff that amount lies in [-2^63, 0].\nThe last conjunct exhibits an Altair request for epoch 5 and index 0 that returns this error. An unslashed eligible validator with effective balance 32,000,000,000 Gwei misses the target in a leak. The score rises from 288,230,376 to 288,230,377 before rewards. The two products are 9,223,372,032,000,000,000 and 9,223,372,064,000,000,000, on opposite sides of 2^63.",
+  "novelty": "The pinned no-error theorem assumes a quotient of at least two. The pinned error iff tests the output lists rather than identifying which validator and which arithmetic condition cause the failure. This proof recovers both unit parameters from any failed row, rules out all ideal and flag amounts, and traces failure in both directions between a selected validator's updated score and the final API error. It uses the index already carried by a returned row to read the eligible-index fold, so it needs no bound on the size of the whole registry. The concrete example also shows why checking the input score instead of the updated one would give the wrong answer.",
+  "limitations": "This is a characterization of the specified range check, not a defect or a claim of reachability from genesis. The example changes the minimal preset's Altair penalty quotient and the configuration's score bias. Mainnet and minimal as supplied have larger quotients. The row theorem requires successful total reward computation, which already entails the checked multiplication for a charged validator. With unit parameters that entails the strict upper bound of 2^64. A large product alone is not sufficient for the API error: the epoch and slot checks and both table computations are part of the iff, not totality results. The product uses the state after justification, finalization and inactivity updates. The general formula does not need a leak or an unslashed validator. A slashed validator can also be eligible and absent from the unslashed target set.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L11650-L11653",
+      "relationship": "Describes the hand-built unit-quotient, unit-bias case and its strict product interval. This proof gives the full criterion and an attaining state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/Rewards.lean",
+      "relationship": "Supplies the endpoint error iff, selection and net-delta facts, and bounds on the flags, ideal rewards and inactivity. The theorem here sharpens attestationRewardsResponse_ne_rewardOutOfRange_of_altair."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/RewardDeltas.lean#L423-L549",
+      "relationship": "The indexed delta formula requires RegistryIndexable. The row argument adapts its fold proof using foldlM_entry and the single-step lemmas at a selected UInt64 index instead."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Rewards.lean#L318-L355",
+      "relationship": "Defines the preparation and response pipeline evaluated in the example and characterized in the second conjunct."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/6b02c09eec8df91580a429edf0cb4c74e4c93fde/research/submissions/pre-altair-rewards-in-range-on-runs.json",
+      "relationship": "Merged result for forks before Altair under a balance cap and on runs from genesis. This result addresses the score-based rule from Altair without a run hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d6f5efee60f135b1f161346fd673e7913403c073/research/submissions/ethlib-ideal-attestation-rewards-exist.json",
+      "relationship": "Merged existence theorem for ideal rewards under scale and transition hypotheses. Here ideal computation is part of the endpoint criterion and no such totality bound is needed."
+    }
+  ],
+  "research_direction": "EthLib Consensus Beacon API: sharp signed range of Altair and later attestation rewards, SOUNDNESS.md lines 11650-11653",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The pinned soundness notes describe a missing example. I compared the bounds for the different reward fields, followed a requested index through the penalty fold, and chose consecutive scores whose products with 32 ETH straddle the signed limit. This led to the criterion for arbitrary requests as well as the example."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-rewards-inactivity-penalty-overflow-exact.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-rewards-inactivity-penalty-overflow-exact.json --lean with the Policy v7 image pinned for EthLib e01e5968."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "contributions": "playfaculty formalized the selected validator calculation, the two directions of the response criterion and the concrete example with AI assistance. EthLib contributors wrote the underlying reward definitions and transition proofs.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
