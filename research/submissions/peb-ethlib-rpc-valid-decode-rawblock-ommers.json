@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Canonical debug_getRawBlock decoding from ommer validation in EthLib ChainView.Valid",
+  "claim": "For either seal setting, take any valid ChainView and any canonical record after the lowest. Every ommer has the pre-Paris fork active at its own number and timestamp. From Paris the list is empty. For a pre-Paris record, require the number decoder forkOf to agree whenever the configuration selects a pre-Paris fork at any number and time. From Paris any forkOf works. For every byte array, the record returns those raw bytes if and only if Block.decode at the record's fork recovers the block produced by bodyItems. The same equivalence holds for v.rawBlock p whenever p resolves to the record. For a single JSON argument read as that parameter by blockNumberOrTag, debug_getRawBlock returns a given reply exactly when it is the data encoding of such bytes and the JSON byte reader recovers them. From Fusaka a resolved getter succeeds with bytes bounded by MAX_RLP_BLOCK_SIZE and all number decoders recover the same body items. Separately, for any configuration with no time activation before Paris, every pre-Paris active fork is unchanged by setting the timestamp to zero.",
+  "novelty": "BlockRecord.decode_rawBlock takes a per-ommer equality as input. The new proof derives it for the executed part of a valid RPC view by tracing Valid.follows to the two branches of checkBlock. This distinguishes each ommer’s own activation from the enclosing block’s fork and removes all restrictions on the number decoder from Paris on. The time-zero rule supplies a concrete number lookup for schedules with block-based pre-Paris activations. The converse uses Block.encode_of_decode, so the result characterizes exactly the bytes and JSON replies, not just successful decoding of one encoding. From Fusaka it also gives one bounded response and one body shared by all decoders.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L10164-L10165",
+      "relationship": "Describes the ommer fork condition on raw block decoding. The proof isolates the canonical records for which the state transition checks the ommers."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Raw.lean",
+      "relationship": "Supplies BlockRecord.decode_rawBlock, ofBlock_eq_ok and the valid-view setting used for headers and receipts. The record theorem assumes the ommer equalities proved here for canonical successors."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Ommers.lean",
+      "relationship": "validateOmmers_activeFork establishes the schedule and Paris bound for a successful ommer check, not directly for a record returned by an RPC view."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Transition.lean",
+      "relationship": "stateTransition_steps, checkBlock_validateOmmers and checkBlock_paris connect execution to the two ommer rules. Valid.follows supplies their input for each canonical successor."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Block.lean",
+      "relationship": "Block.decode_encode underlies the record lemma. Block.encode_of_decode gives the reverse implication for arbitrary candidate bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/Proofs/ChainConfig/Basic.lean",
+      "relationship": "activeFork_eq_some_iff characterizes the greatest reached fork. The time-zero rule preserves the winning block activation while ruling out any greater winner."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/4fffa21730c7f5f529f9cf02ef52fd4097004bc9/research/submissions/ethlib-validateommers-toomany-precedence.json",
+      "relationship": "Merged result on the order of failures in validateOmmers. Here successful checks yield fork information for decoding, rather than an error classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/879917092191278660454878a2d27eff5c9d3c47/research/submissions/eth-config-pruned-genesis.json",
+      "relationship": "Merged result on preserving eth_config after pruning. Here the lowest retained record marks the boundary of the transition guarantee for debug_getRawBlock."
+    }
+  ],
+  "research_direction": "EthLib execution RPC soundness: canonical raw block decoding across Paris and Fusaka",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the raw getter condition in EthLib SOUNDNESS.md with what ChainView.Valid requires of each block after the lowest. Following the transition showed that it either checks the ommers against the schedule or requires an empty list. I used this distinction to prove the record, view and JSON reply equivalences and checked when the number lookup can use time zero."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-rpc-valid-decode-rawblock-ommers.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-rpc-valid-decode-rawblock-ommers.json --lean with the Policy v7 image for EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty developed the Lean proof and submission with AI assistance, using the cited EthLib definitions and lemmas."
+  },
+  "limitations": "Validity is assumed, not constructed. Its follows field already implies successful block checks for each canonical successor, including ommer validation before Paris or emptiness thereafter. It does not give this for the lowest, side or pending records. For a pre-Paris block, agreement at all pre-Paris active number and time pairs is stronger than agreement only on its ommers. It need not hold on arbitrary time-based schedules. With pre-Paris activations by block, the proved time-zero rule makes n ↦ (config.activeFork n 0).getD .frontier a suitable choice. The getter laws require resolution to the chosen record, and dispatch also requires a successfully read number or tag. They do not guarantee an encoding before Fusaka. From Fusaka the baseline size check already gives bounded record bytes. The proof adds resolved retrieval and decoder independence. Decoding recovers body items, not parsed transactions, sender identities or a replay of execution."
+}
