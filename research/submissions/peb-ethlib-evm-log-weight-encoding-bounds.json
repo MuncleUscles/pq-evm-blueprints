@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EVM log weights and RLP list sizes: a Glamsterdam transfer adds at most 166 encoded bytes",
+  "claim": "LogWeightBounds.result proves the following laws over EthLib at e01e5968. Every log weighs at least 48. Both logWeight and logBytes are monotone in topic count and data size together. For every LogPrice, taking a sublist can only decrease weightOf and permuting the list preserves it. The same laws hold for logsWeight. Each deletion saves at least 48 units, so a sublist has equal logsWeight exactly when it is the original list.\n\nWrite b(n) for ByteOrder.byteLength n. A log of weight w below 2^64 encodes to at most w minus 3 times (8 minus b(w)) bytes. For any list of total weight W below 2^64, both the joined payload and the complete RLP list encode successfully. The payload size plus the sum of those savings is at most W. The outer header uses between 1 and 1 + b(W) bytes. The full size is at most W + 9, and at most W whenever the list contains a log of weight below 2^40.\n\nAt every fork from Glamsterdam, take any array of logs of weight W with W + 179 below 2^64. For a nonzero transfer between distinct addresses, the theorem gives successful list encodings before and after pushTransferLog. With sizes E and F respectively and allowance A = transferAllowance fork, it proves 4(F + 13) ≤ 4E + A and 4(F + 12) ≤ 4W + A. Since A is 716, these bounds are F ≤ E + 166 and F ≤ W + 167.",
+  "novelty": "EthLib reserves nine bytes for each of three RLP headers in logWeight. The proof bounds each length by the weight of that log, so each header saves at least eight minus the byte length of that weight. These savings add across logs of different sizes. A single weight below 2^40 saves at least nine bytes, enough for the entire outer header. For a transfer log, weight 179 gives a bound of 158 bytes. Appending its encoding preserves the earlier payload, and replacing the list header adds at most eight more bytes. This compares actual encoded sizes across pushTransferLog, rather than only comparing the weights charged to gas.",
+  "limitations": "The bounds concern the RLP list of logs, with the other receipt fields and transaction gas accounting treated separately by EthLib. The 64-bit conditions are sufficient weight bounds for encoding. The payload always fits W under that bound. The complete list includes an outer header, so the empty list has weight zero and encodes to one byte. The full-size bound of W uses the stated sufficient condition on one member. The transfer inequalities cover the branch that emits an EIP-7708 log with the default emitter and activation. They are upper bounds on size, independent of whether the bounds are attained.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3411-L3423",
+      "relationship": "Describes the single-log weight, the gas bounds and the transfer allowance. The proof connects those weights to list sizes and to the change in size on a transfer."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/LogWeight.lean",
+      "relationship": "Provides both weights, LogPrice, the append laws, encode_log_size_le and the transfer allowance identity. The proof refines the single-log estimate by counting the length bytes in each header."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/LogsPaid.lean#L194-L228",
+      "relationship": "The private joinEncodings_logs lemma already bounds the joined payload by logsWeight. The new induction retains a sum of per-log savings and accounts separately for the outer header."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Rlp/Bound.lean",
+      "relationship": "Supplies the length formulas, successful encoding criteria and general byte bounds used for the nested fields and the outer list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/TransferLog.lean#L57-L83",
+      "relationship": "Defines transferLog and the fork, value and address tests in pushTransferLog. The final bound compares the encodings on the two sides of that array operation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3e7aee0cc096dfb5fef5622885b423164278d1f9/research/submissions/ethlib-call-tracer-logs-are-receipt-logs-depth-first.json",
+      "relationship": "Relates the call tracer to receipt log order and identifies omitted transfer logs. Here sublists and permutations act on weights, and the transfer statement measures encoded growth."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/bfb10231cebae147db97dbb7ba960996199fa1de/research/submissions/ethlib-logs-bloom-pointwise-law.json",
+      "relationship": "Studies log permutations and inclusion for the Bloom filter. The additive weight counts repeated occurrences and gives a quantitative bound for deletions."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged commits 4515fd206e63bf679955f125abc6003a5c1ae9e8 (eip7975-block-receipts-fit-eighth-of-gas-from-glamsterdam) and 7736e3298102f936cfb25abdd4fa6ea15fa45279 (execution-to-receipts)",
+      "relationship": "These receipt proofs use LogPrice.eight to bound joined encodings against gas. The present proof uses the byte length of each fourfold weight to bound the headers and the change in the complete list encoding."
+    }
+  ],
+  "research_direction": "EthLib EVM logs paid for by gas: weight under deletion and permutation, RLP list sizes and EIP-7708 transfer accounting",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the three nine-byte header budgets in EthLib's log weight with the lengths that its RLP encoder actually writes. Each length fits within the log's weight. Adding the spare bytes across the list showed when they cover the outer header and how much a transfer can add to an encoded list."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-evm-log-weight-encoding-bounds.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-evm-log-weight-encoding-bounds.json --lean under Policy v7 with EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c to verify LogWeightBounds.result."
+  },
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "With AI assistance, playfaculty formalized the weight laws, derived the savings on RLP headers and proved the size bounds for lists and transfers using EthLib's log and encoding definitions."
+  }
+}
