@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib eth_subscribe serve state frontier exact: silent notification subscribe leak, batch threading, fallback preserves table (formal)",
+  "claim": "Exact state frontier for the pinned EthLib execution JSON-RPC subscription serve layer SubscriptionTable.answer and SubscriptionTable.serve (EthLib@e01e5968), with no wrapper type in the root statement. (1) Every method other than eth_subscribe and eth_unsubscribe falls back to the ordinary dispatchMethod outcome and leaves the subscription table unchanged; an eth_subscribe request is a dichotomy: on a parameter list the kind reader accepts, the answer is the next identifier and the table is exactly the table with that kind subscribed, on a rejected list the answer is that error and the table is unchanged, so a successful subscribe is the only way this layer grows the table. (2) A JSON-RPC notification carrying a successful eth_subscribe gets no response at all, yet the subscription is installed under the next identifier afterwards: the silent subscribe leaks a subscription whose identifier the caller never learns. (3) A parse error answers the -32700 response under a null identifier and leaves the table unchanged. (4) A two-request batch answers in order, the second request on exactly the table the first one left, so subscriptions created earlier in a batch are visible to later items with no rollback.",
+  "novelty": "Spotlight stateful API characterization (2026-12-17 changelog): eth_subscribe is an execution JSON-RPC method that mutates node state, and its interaction with JSON-RPC notifications and batches decides what later requests observe. The nearest record #4459 classifies the subscriptionKind parse forms and the subscribe/unsubscribe identifier frame at the dispatch level; it states nothing about the serve layer, notification execution, or batch threading. Record #4813 classifies SubscriptionKind.notifications and SubscriptionTable.notifications over view intervals; it does not state that a notification eth_subscribe installs a subscription silently, nor how serve threads the table through a batch or preserves it on parse errors and fallback methods. Those gaps are the new content here, stated over the pinned SubscriptionTable declarations with subscriptionKind taken as given.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/Subscribe.lean",
+      "relationship": "Defines SubscriptionTable, subscriptionKind, dispatch, answer and serve at the pinned commit; imported unchanged, every conjunct is about these declarations."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4459 (closed)",
+      "relationship": "eth_subscribe lifecycle frontier: subscriptionKind parse iff four forms, subscribe/unsubscribe identifier frame and restore laws, dispatch success iff. No serve layer, no notification execution, no batch threading or parse-error behaviour. Disclosed as the nearest record."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4813 (closed)",
+      "relationship": "eth_subscribe notification interval composition for SubscriptionKind.notifications and SubscriptionTable.notifications: pending partition, replacement invisibility, table error masking, oldest-first order. It is about notifications a subscription emits, not about a JSON-RPC notification request mutating the table through serve."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4285 (closed)",
+      "relationship": "ChainView.serve silence frontier for a single notification or an all-notification batch. That serve layer has no subscription table, so no silent subscribe or state threading arises."
+    }
+  ],
+  "research_direction": "Stateful execution JSON-RPC serve layer over EthLib@pq: which requests may move the subscription table, and how notifications and batches thread it.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/Subscribe.lean",
+        "title": "EthLib Execution.Rpc.Subscribe at the pinned commit",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Source of SubscriptionTable.answer, SubscriptionTable.serve, dispatch, subscribe and subscriptionKind characterized here.",
+        "priority_evidence": "Present at the pinned EthLib commit e01e5968 before this contribution."
+      }
+    ],
+    "discovery_basis": "Searched 2026-12-23 under the 2026-12-17 EthLib spotlight (stateful API boundaries first): local novelty index for subscribe_serve_state_frontier, SubscriptionTable.serve and the slug (zero hits), GitHub issue search over pq-evm-blueprints for SubscriptionTable.serve and SubscriptionTable.answer (zero), subscriptionKind (only nearest #4459 and #4813, disclosed), silent subscribe (zero), research slug contents for submissions and artifacts (both HTTP 404), and ethereum/EthLib open pulls (5, none touching Rpc.Subscribe). Search limits: a PR body that never names these declarations could still overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-subscribe-serve-state-frontier.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-subscribe-serve-state-frontier.json` and hosted preflight (`Open-Mathematics-Check`) on the pinned verifier; selected theorem Contribution.subscribe_serve_state_frontier, imports [EthLib.Execution.Rpc.Subscribe]. Locally verified with Lean 4.36.0 `lean --trust=0` against the pinned EthLib@e01e5968 modules compiled targeted under a single-process flock; axioms within propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa23AAd0a82562643fB28738AFdF2dDF0Af602bBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Produced by an AI coding agent (Muse) run by the PR author, who is the contributor of record and credit recipient. The agent searched the spotlight frontier, wrote the Lean proof and this record, and verified it locally with lean --trust=0. Upstream EthLib definitions are imported unchanged."
+  },
+  "limitations": "This characterizes EthLib at e01e5968 only: the fallback and subscribe dichotomy of SubscriptionTable.answer, the silent installation of a successful notification eth_subscribe through serve, the parse-error answer, and two-request batch threading for non-notification requests that read as requests. It does not classify the subscriptionKind parse forms, the unsubscribe identifier frame, batches of other lengths or with mixed notifications beyond the stated cases, or the notifications a subscription emits between views."
+}
