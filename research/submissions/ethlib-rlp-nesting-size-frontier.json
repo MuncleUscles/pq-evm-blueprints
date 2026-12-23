@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The RLP nesting-depth size frontier of EthLib's encoder: three closed forms, and the sizes 57, 257 and 258 that no depth attains",
+  "claim": "Selected theorem RlpDepth.rlp_nesting_size_frontier (Lean 4.36.0, EthLib at the pinned commit, no dependencies; the statement names no definition of the file, nesting being written with Nat.rec over EthLib's own Item). For the item of n lists nested inside one another with the innermost one empty, EthLib's Serialization.Rlp.encode succeeds for every n up to 21914, and the byte count of its output is exactly: n + 1 for n at most 55; 2n - 54 for n from 56 to 155; 3n - 209 for n from 156 up. The two changes of regime are where the list prefix stops being one byte and where its length field stops being one byte. They skip sizes: no depth whatever encodes to 57, 257 or 258 bytes, and the theorem states those three gaps. The proof is a recurrence read off EthLib's own definitions, encode (list [x]) = lengthPrefix list (size of the encoding of x) followed by that encoding, together with the exact prefix widths of one, two and three bytes on the three ranges of payload size, and then induction on each range. Measured from EthLib's encoder at the pinned commit, the sizes at depths 54 to 58 are 55, 56, 58, 60, 62, and at depths 153 to 157 they are 252, 254, 256, 259, 262, which is where the two gaps show.",
+  "novelty": "SOUNDNESS.md, in the section on code that runs against the definitions, says of the RLP decoder that it holds its open lists on a list of its own, so it runs in constant native stack at any depth of nesting, and that no rule bounds that depth. The depth question is left open there, and this record settles the encoder's half of it exactly: how large the encoding of a given depth is, in closed form, and which sizes no depth can produce. The decoder's half already follows from EthLib's round-trip theorem for every item, and this record claims nothing new there. The nearest decided record, the RLP item-tree overhead frontier, bounds any tree's encoding between its leaf bytes L and L + 9N for N nodes and shows both coefficients sharp; on the nest of empty lists L is 0 and N is n + 1, so that record gives only 0 <= size <= 9n + 9, and a bound of that shape cannot give an exact value at a depth or exclude a size. This record gives both. The size gaps are the part that is not mere unfolding: the set of attainable encoding sizes of nested lists is not an interval, so a check on the size of an encoding cannot bound the depth of nesting it came from, and the two gaps sit exactly at the Yellow Paper's two thresholds for a list prefix, which EthLib's own module cites as its source for RLP.",
+  "limitations": "This is a characterization, not a defect: EthLib's encoder is correct on this range and the record claims no bug. The range stops at depth 21914, where the payload would reach 65536 bytes and the length field would take a third byte; the law continues with four bytes a level beyond it, and this record does not state those further regimes, nor the depth near 2^64 / 9 where lengthPrefix finally refuses with payloadTooLong. Only the chain of singleton lists is covered; nothing is claimed about the size of an arbitrary item of a given depth. The theorem is about the Lean definitions, not the compiled code or the bindings, and SOUNDNESS.md's own remarks on that distinction continue to apply.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Rlp/RoundTrip.lean",
+      "relationship": "EthLib's own round-trip theorem for every item, from which the decoder's side of the depth question follows; this record adds the encoder's size law and claims nothing about the round trip."
+    }
+  ],
+  "research_direction": "Blueprints: characterizing the open remarks of EthLib's own soundness document, starting with RLP nesting depth.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+        "title": "EthLib SOUNDNESS.md at the pinned commit",
+        "authors": [
+          "the EthLib authors"
+        ],
+        "relationship": "The document whose open remark on RLP nesting depth this record answers on the encoder's side. Its statement that no rule bounds the depth is what prompted the question.",
+        "priority_evidence": "Read at the pinned commit e01e5968 on 2026-12-23, in the section on compiled code against the definitions. The track's evidence index was searched the same day for decided records mentioning RLP, nesting, depth or prefix: 25 RLP records, none on nesting depth or on the size of a nested encoding."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Rlp/Encode.lean",
+        "title": "EthLib Serialization.Rlp.Encode at the pinned commit",
+        "authors": [
+          "the EthLib authors"
+        ],
+        "relationship": "The definitions the theorem is about: encode, joinEncodings and lengthPrefix. The recurrence and the three prefix widths come from them unchanged.",
+        "priority_evidence": "Read at the pinned commit on 2026-12-23; the sizes quoted in the claim were computed by running that encoder at that commit."
+      }
+    ],
+    "discovery_basis": "The search began from SOUNDNESS.md's own gaps rather than from the code. Its remark that no rule bounds the RLP nesting depth was the only open question there that is settled by the definitions alone. Running EthLib's encoder over the first depths showed the sizes 55, 56, 58 and 252, 254, 256, 259, so the size 57 and the sizes 257 and 258 never occur; the two gaps are the one-byte and two-byte prefix thresholds. The closed forms were read off those measurements and then proved by induction on each range. Three other leads were checked first and found sound, and are not claimed: the nonce bound of a frame transaction against its EIP, the substitution of a signature hash for an all-zero claim message, and whether any of the 37 frame error constructors is unreachable."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlp-nesting-size-frontier.json",
+    "reproduce": "pnp check research/submissions/ethlib-rlp-nesting-size-frontier.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x25A928DBf631e3dE4487b6CaAdcE9c81702418Ba",
+    "contributions": "Took the open remark on RLP nesting depth from EthLib's soundness document, measured the encoded sizes from the encoder itself, saw that three sizes are unattainable, and proved the recurrence, the three prefix widths and the three closed forms in Lean against the pinned commit.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
