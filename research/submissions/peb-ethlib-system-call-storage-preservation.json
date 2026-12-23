@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib block-start calls: storage is kept or wiped unless the account is read, and nonempty accounts away from execution keep every word",
+  "claim": "For every fork, block environment and address, result proves that startSystemCalls returns the input body before Dencun. For every .ok return on any fork, the address keeps its whole storage function, ends with all words zero, or has both an entry in the access list built from the returned body and a recorded read by a startup call. The witness identifies the beacon roots call from Dencun or the history call from Pectra, with the latter running on the body produced by the first join. For the away case, assume CallAway for each active message with its fork's gas meter, and IndicatorsNotEmpty from Hegota. Then both a single systemCall returning .ok at any target and data and the complete startSystemCalls returning .ok satisfy KeptOrWipedEmpty. In each case an initially nonempty account stays nonempty and getStorage agrees at every key. The theorem also gives this implication for any pair of transaction states satisfying KeptOrWipedEmpty. For every successful joinCall, the joined block reads the joining state's storage function. Relative to any reference state, KeptOrWipedEmpty transfers in both directions, and KeptOrRead on the joining state is equivalent to kept or fully wiped storage after joining, or a read by that state recorded in the new builder.",
+  "novelty": "A fresh transaction on the joined block has an empty read set. Testing that set would lose the evidence needed for the single-call KeptOrRead rule. The proof transfers the storage alternative through the commit and carries an actual account read through the access-list builder, including a first-call read across the second join. When storage changes and a nonzero word remains, the proof locates a reading call even when the initial builder already named the address. For the stronger away rule, the history premise refers only to the state reached by the beacon roots call and its join. Backward propagation of emptiness across the two calls rules out a later wipe from a single initial nonemptiness check. This applies to arbitrary observed accounts and uses the execution trace rather than a fixed contract's bytecode specification.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3088-L3096",
+      "relationship": "States the keep-or-wipe guarantee for an unread account and distinguishes it from invariants for a contract with specified code. This proof extends the former rule to block startup."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/StorageAt.lean",
+      "relationship": "EthLib's keptOrRead_systemCall and keptOrWipedEmpty_systemCall_of_away provide the two rules for one message. The proof uses both with the pinned transaction and state predicates."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/SystemCall.lean",
+      "relationship": "BodyState.joinCall_eq_ok and startSystemCalls_eq_ok give the recorded call, fork guards, messages and intermediate body used to compose the storage relations."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/AccessListCoverage.lean",
+      "relationship": "recordCall_covers and namesAccount_build carry a reading account through a later call to an entry in the list built at the end of startup."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/78e9978dcf551d0af6fa5c1dec7cae4373ad7503/research/submissions/eip4788-beacon-roots-all-fork-storage.json",
+      "relationship": "Merged work on the beacon roots contract's exact writes and queries across full block transitions. This theorem instead tracks any address over the calls at the start of one block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/78e9978dcf551d0af6fa5c1dec7cae4373ad7503/research/submissions/ethlib-beacon-roots-history.json",
+      "relationship": "Merged work on sparse timestamp retention across committed beacon roots calls. The storage rule here composes the two different startup messages and their read records."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/78e9978dcf551d0af6fa5c1dec7cae4373ad7503/research/submissions/ethlib-system-contract-set.json",
+      "relationship": "Merged characterization of the system addresses and activation intervals. The present proof follows the actual fork branches and their effects on storage."
+    }
+  ],
+  "research_direction": "IV-H: storage preservation and recorded account reads across EthLib block-start system calls",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the storage rule in SOUNDNESS.md with the single-call Lean proofs, the state tracker and the startup and access-list proofs at EthLib e01e5968. I searched the research branch for both storage predicates and reviewed the merged beacon roots and system contract results. The step I found was to follow the actual call reads through the builder while composing storage on the joined states. The search covers those public records and the pinned library, not unpublished work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-system-call-storage-preservation.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-system-call-storage-preservation.json --lean with the pinned Policy v7 verifier and image for EthLib e01e5968. The selected theorem is result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty used AI assistance to develop the Lean proof of storage transfer at joins, trace reads across the two startup calls and prove exact word preservation. EthLib contributors supplied the execution model and the imported single-call, commit and access-list proofs."
+  },
+  "limitations": "The scope ends at the returned startup body, before ordinary transactions. The call premises use the outer .ok result, which allows an error inside SystemCallOutput. The read conclusion concerns the account and the builder's list at that point. A read can accompany unchanged storage. CallAway requires every reached frame to run at another address, including nested frames. It uses Nat before Glamsterdam and StateGasMeter thereafter. From Hegota the away conclusions assume EthLib's IndicatorsNotEmpty. EmptyAt means zero nonce, empty code hash and zero balance. An initially empty account can have its storage wiped. A concrete setting for the nonempty case is a Pectra body with code-free startup targets and a distinct account with nonce one and a nonzero storage word. Both calls record their own targets and leave that word intact."
+}
