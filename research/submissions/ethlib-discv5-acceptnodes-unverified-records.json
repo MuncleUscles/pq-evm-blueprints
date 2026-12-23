@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv5 acceptNodes keeps a NODES answer whose only record is no ENR and matches no requested distance",
+  "claim": "Composition defect at a supported entry point: at the live pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib.Networking.Discv5.acceptNodes keeps a NODES answer (matching request ID, total 1) whose single record is the RLP byte string 0x00, which is no ENR record at all. The companion check nodesMatch rejects that record at the requested distance 1 (and at every distance, since recordNodeId is none for an item Enr.ofItem cannot read or verifyV4 rejects). acceptNodes filters only by answer type, request ID and the first answer's total; it never applies nodesMatch, so the kept set can contain unverified, wrong-distance records. The discv5 wire spec says the requester should verify that received nodes match the requested distances, and a NODES record is an ENR that must verify under its scheme. The Lean theorem is a single-instance existential witness over RLP items, proved by decide, with no dependencies and no cryptography evaluated (the item fails ENR parsing before any signature check).",
+  "novelty": "No open pq-evm-blueprints PR claims this root: fresh scan 2026-12-23 of 862 open research PRs found zero acceptNodes or nodesMatch titles; nine discv5 titles (#1841, #1848, #1678, #1815, #5131, #5191, #5151, #5203, #5058) none states unverified-record acceptance by acceptNodes. Merged discv5 PRs (#4925, #4140, #3806, #3852, #4790) none this root. Upstream ethereum/EthLib has 6 open PRs (checked 2026-12-23); none concerns discv5. Honest discount: nodesMatch exists as a separate check a caller can compose, SOUNDNESS assigns the two functions separate roles, and the wire text says 'should verify', so a jury may treat this as a documented separation of concerns rather than a defect; significance 1 is the honest ceiling.",
+  "prior_art": [
+    {
+      "reference": "discv5 wire spec, Protocol Messages (NODES): https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv5/discv5-wire.md",
+      "relationship": "Normative clause: the requester should verify that the received nodes match the requested distances; records are ENRs."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Discv5/Exchange.lean (acceptNodes, nodesMatch, recordNodeId)",
+      "relationship": "Pinned definitions under test: acceptNodes filters by answersRequest and total only; nodesMatch/recordNodeId implement the verification that acceptNodes does not apply."
+    }
+  ],
+  "research_direction": "EthLib spec-defect hunting: soundness-direction acceptance gaps at supported entry points",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv5/discv5-wire.md",
+        "title": "discv5 wire protocol",
+        "authors": [
+          "ethereum/devp2p contributors"
+        ],
+        "relationship": "Normative NODES verification rule contradicted by the witness.",
+        "priority_evidence": "The wire spec predates the pinned Exchange module and is the source its header cites."
+      }
+    ],
+    "discovery_basis": "Found by auditing Discv5.Exchange acceptance composition at the live pin on 2026-12-22; collision and upstream checks refreshed 2026-12-23 (862 open track PRs, 6 open upstream EthLib PRs, none this root)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv5-acceptnodes-unverified-records.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-discv5-acceptnodes-unverified-records.json --lean; the single theorem Contribution.result is the existential witness statement in the artifact, against the pinned EthLib definitions named in the claim."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the acceptance-composition gap by auditing the pinned EthLib discv5 exchange module against the wire spec, constructed the minimal concrete witness, ran collision checks against open track PR titles and upstream EthLib PRs (refreshed 2026-12-23), verified local kernel compile and deterministic gate replica, and wrote the existential-witness Lean statement and this record. AI-assisted research under the contributor's direction."
+  },
+  "limitations": "The wire spec says 'should verify', and EthLib provides nodesMatch as a separate predicate, so a caller that composes both is safe; the defect is that acceptNodes, the function that decides which answers a node keeps, does not itself enforce record verification or distance matching. Significance may be judged 1 for that reason. Scope is the exchange-level acceptance rule; packet/session layers are not claimed."
+}
