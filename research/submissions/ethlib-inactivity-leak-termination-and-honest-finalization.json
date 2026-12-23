@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Inactivity leak: exact first exit across forks and next-epoch finalization by included votes on non-slashing runs",
+  "claim": "Contribution.result proves the transition and recovery statements over EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c. From a leaking state at any fork, a successful processEpoch ends with isInInactivityLeak = .ok false iff the finalized epoch strictly increases, for MIN_EPOCHS_TO_INACTIVITY_PENALTY at least 2. The test agrees at the internal justification result. The advanceSlot iff holds at threshold at least 3. With that threshold, for any finite Run from a leaking state, the ending finalized epoch exceeds its initial value iff the run contains an advanceSlotAcross step from the original finalized checkpoint with test true before and false after. This detects exit even if the chain leaks again.\n\nFor a fixed-fork AbsentLeakRun from Altair with a nonempty absent list, assume a leak only at the start. Either there is a first exiting epoch slot (all earlier slot outputs leak, its input leaks with the original checkpoint and it strictly advances finality), or the endpoint still leaks with the original checkpoint and the following guarantee holds. Let the endpoint be at the last slot of E. With the stated preset, reachability, active-set and drift conditions, suppose every active index there is a voter or absent, and voters cover twice the absent count times the balance threshold, plus twice slashedHeadroom there, a movement budget and three times the omission allowance. At each vote count the same budget must cover 3 * referenceLoss + 2 * referenceGain measured from the endpoint. These are key-based changes independent of which votes the blocks include. The omission allowance must bound the endpoint stake lost by omitting any set of at most the allowed size. Consider any two consecutive runs covering E+1 and E+2 with the given successful boundary slots and root reads. Require SlashedFlagsBack x d.state: every registry position slashed at the second count d was already slashed at the endpoint x. Each run must include target votes at its own epoch root from the voters minus at most the allowed number of indices. The omitted sets may differ. Proposers need not be voters, and blocks may include other attestations. Then the state entering E+3 finalizes E+1 at the first root, strictly above the initial finalized epoch, with getFinalityDelay = .ok 1 and isInInactivityLeak = .ok false. The proof derives both quorums and the unslashed status of the counted voters.",
+  "novelty": "The four FinalizationStepRule cases force a changed checkpoint to be one to three epochs behind the processing epoch. This bounds the delay before and after moving the slot, rather than assuming freshness. Induction on Run separates uninterrupted leakage from a witnessed exit and shows that later checkpoint changes cannot return to the original stale epoch. A second induction uses a quiet path supplied by an absent index to remove both abstract stop conditions of twoThirdsMargin_of_leakRun or identify an actual first exit, without taking per-epoch leakage or stalls as hypotheses. In the stalled branch a single SlashedFlagsBack premise suffices for both vote counts. Run.slashedPersistence carries any slashed flag at the first count forward to the second, where the premise traces it back to the anchor. This supplies both voter unslashedness given anchor activity and clean flags, and the registry-wide condition for bounding active stake. The proof transports the anchor margin separately to each count and feeds both quorums into Run.finalized_of_included. It covers all qualifying non-slashing runs with included votes, not just constructed honest continuations. Honest runs satisfy the flag condition by Run.Honest.slashed_of_slashed. Unlike a second leak trace it does not require the absentees to remain quiet, the leak to persist, or finality to stall during the voting epochs. The trace need not extend into either voting epoch.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5909-L5950",
+      "relationship": "Line 5941 separates included-vote finalization from the leak. The stated next-epoch recovery in finality_after_leakRun constructs some honest continuation under proposal and continuation assumptions. Here the guarantee applies to any pair of non-slashing runs with the stated inclusion and stake bounds, without a proposer honesty assumption."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakEpoch.lean#L24-L26",
+      "relationship": "The baseline proves persistence unless finality rises. This proof derives the converse from actual epoch and slot processing, and identifies an exiting slot in a finite run across upgrades."
+    }
+  ],
+  "research_direction": "IV-G: inactivity-leak termination, Casper FFG and recovery from included votes on non-slashing runs",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Compared the two scope notes in the pinned tree with the actual checkpoint rule, leak trace, stake movement and vote inclusion interfaces. The contribution is the transition and trace argument and its composition with the existing drift and inclusion theorems.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition",
+        "title": "EthLib transition, leak, and included-vote proofs",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Uses the CC0-1.0 checkpoint and slot frames, FinalizationStepRule, Run, AbsentLeakRun, twoThirdsMargin_of_leakRun (via the absent-validator bound based on effectiveBalance_le_of_leakRun) and Run.finalized_of_included. The leak bound and included-vote counting proofs are upstream results.",
+        "priority_evidence": "Pinned EthLib revision e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/StakeMovement.lean#L270-L456",
+        "title": "Fork-aware stake movement in EthLib",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Combines the upstream CC0-1.0 stake_le_add_referenceLoss and activeStake_le_add_referenceGain_any_fork with the anchor margin to pay for movement at each count. Uses active_of_run from PlausibleLivenessSteps.lean, SlashedFlagsBack from Transition/SlashedFlagsBlock.lean and Run.slashedPersistence from Transition/SlashedPersistence.lean.",
+        "priority_evidence": "Pinned implementation and theorem at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-inactivity-leak-termination-and-honest-finalization.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-inactivity-leak-termination-and-honest-finalization.json --lean with the pinned Policy v7 verifier. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification by playfaculty with AI assistance."
+  },
+  "limitations": "Successful transitions are inputs. Strict finality advancement across an arbitrarily long run witnesses an exit, not necessarily a non-leaking final state. The recovery branch needs the fixed-fork AbsentLeakRun conditions, a genesis run reaching its endpoint, the stated preset and configuration bounds, a positive withdrawal delay, the legacy-key condition, and the stake and omission inequalities there. At the anchor the voters must be unslashed and active for E through E+2. SlashedFlagsBack x d.state rules out new slashings through the second count across the whole registry, not only among voters. It permits prior slashings and does not require honest block production. PqUncrossed extends from the anchor through the second vote count: PQ itself is allowed, but not crossing into it over that span. The same span cannot cross into Pectra. The budget bounds observed losses and gains at each count, not a prediction from the anchor alone. No upper bound on that budget is derived without the anchor stake premise. The proof does not construct blocks, guarantee inclusion or verify the margin numerically. No claim of continued leakage until the last vote count, permanent recovery, or non-slashability against earlier votes is made."
+}
