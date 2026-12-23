@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib reverted creation ownerless refill mint: legacy slot clears for 97920 frame pool, no receipt netted (EthLib@e01e5968)",
+  "claim": "Defect in Hegota EIP-8141 state-gas refill attribution composed with EIP-6780 created-account recording. Legacy storage can sit at a deployable address. Preparing creation (destroyStorage then markAccountCreated) wipes it and marks the account created; when creation reverts, restoreTxState restores the legacy word but keeps createdAccounts, so getStorageOriginal reads 0 while the current word is nonzero. Installing the EIP-7851 set-delegate indicator via setCode keeps that word (account nonempty). No frame paid the slot charge, so owner? is none. Clearing the slot computes sstoreStateRefill = 97920, and refillSlotStateGas's owner default (in-source comment: the default never applies) credits it straight into the running frame's pool (+97920), refunds map unchanged, no earlier receipt netted. The frame gains state gas no frame paid for, one mint per legacy slot.",
+  "novelty": "Collision-checked 2026-12-23 against 863 open and 1132 merged pq-evm-blueprints PR titles vs research: zero hits ownerless refill, reverted creation, ownersmatch; createdAccounts only closed #1315 (failed deposit reads survive, old pin). Open #1772 refill routing, #1201 refunds rollback, #1196 created marker, merged #920 owner invariant with created-history caveat, #2772 applyRefunds netting: none states the ownerless mint consequence or setCode route. Upstream SlotOwners docstring flags the invariant break; novelty is downstream mint, not break alone.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/State/Tracker.lean getStorageOriginal/markAccountCreated/restoreTxState/setCode",
+      "relationship": "Defines created marker, original reads, rollback keeping createdAccounts, indicator install."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Evm/Machine/Frame.lean refillSlotStateGas",
+      "relationship": "Owner default getD view.index with comment default never applies; pool vs refund routing."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged #920, open #1772/#1196",
+      "relationship": "Owner invariant and refill routing neighbours; created-history caveat excludes this path."
+    }
+  ],
+  "research_direction": "Hegota EIP-8141 frame state-gas attribution defect in EthLib, upstream-ready for Execution proofs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Machine/Frame.lean",
+        "title": "EthLib frame gas attribution at pinned revision",
+        "relationship": "refillSlotStateGas owner default.",
+        "priority_evidence": "EthLib definitions predate this work and are credited in prior_art; only the ownerless mint consequence is claimed as new.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/State/Tracker.lean",
+        "title": "EthLib transaction state tracker at pinned revision",
+        "relationship": "createdAccounts, restoreTxState, getStorageOriginal, setCode.",
+        "priority_evidence": "EthLib definitions predate this work and are credited in prior_art; only the ownerless mint consequence is claimed as new.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted Hegota and PeerDAS 2026-12-23 after #4834/#4993 routine rejections; by-root census false, expiry codeless routine, Gloas blindness definitional. Reverted-creation ownerless refill is defect with concrete mint. Proof compiled locally Lean 4.36 against EthLib@e01e5968 before submit."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-reverted-creation-ownerless-refill-mint.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-reverted-creation-ownerless-refill-mint.json, then pnp preflight on the PR. Locally compiled Lean 4.36 against EthLib@e01e5968 with listed imports before submit."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA6C5D6c7bB6FA440f3BCad77d5dD967f4290BFd8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original lemma selection, Lean proof, and submission text by the contributor's AI agent (Muse) under the contributor's direction and approval; built only on pinned EthLib definitions and upstream proof lemmas.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Statement constructs intermediate state from actual operations (destroyStorage, markAccountCreated, restoreTxState, setCode indicator) and assumes no recorded owner and nonempty account after indicator install. Full runFrames sequence (sender CREATE2 address matching a key-controlled sender with legacy storage) is formal-model reachable but cryptographically infeasible to grind; this is a formal attribution defect, not a claimed practical exploit. Glamsterdam state-gas refill half is anchored to Hegota via EIP-8141 frame pool attribution and set-delegate route."
+}
