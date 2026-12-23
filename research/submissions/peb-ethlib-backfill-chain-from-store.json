@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BlocksByRange: derive the anchor chain and served roots from fork choice without assuming the anchor parent is absent",
+  "claim": "In EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c, take any Store.ReachableAt whose anchor block has the slot of the anchor state's latest header. Contribution.result obtains the anchor's SSZ root and its store lookup. For every held tip, it constructs a list above the anchor. Store.getAncestorRoots returns exactly its roots in order, retaining any supplied accumulator after them for a non-anchor tip. The anchor followed by the list is parent-linked, strictly increasing in slot and ends at the tip. The tip's stored state has that block's header slot. For each upper entry, a signed block decodes to it by ResponseBlock.ofSigned. Its message is stored at the entry's root and its stateTransition succeeds between the stored parent and child states for some checks and engine. The parent header slot is strictly lower and the resulting header slot is the entry's slot. At every cutoff at or after the anchor, the last block at or before the cutoff has exactly the root returned by Store.getAncestor from the tip for every starting payload status, including across skipped slots. If the anchor also has the latest header's parent root, concatenate any successful backfillFromAnchor output, the anchor and this list. A history with exactly those blocks passes both chain checks. At any serving fork, every blocks answer to serveBlocksByRange passes isValidBlocksByRangeResponse and equals the in-range blocks in order truncated to the lesser of the request count and fork cap. For each returned block at or above the anchor, getAncestor at its slot returns its root for every starting status.",
+  "novelty": "Merged ethlib-store-chain-above-anchor-gives-valid-blocks-by-range derives the upper list assuming the anchor parent is absent and the anchor block is no later than the anchor state. Neither assumption is needed for serving. Induction over held states follows successful transitions rather than looking for an orphan. Empty slots preserve the latest header's slot. The next block must be newer than that header and writes its own slot, so even the first edge follows from the header agreement required for backfill. The same induction relates two different fork choice operations to one response list: the root walk enumerates it and the slot walk selects its last block at every cutoff. Cutting the joined history at the slot of a returned block proves the individual root agreement even when the request spans the anchor. This last conclusion is about the selected branch, not just validity of adjacent pairs in a reply.",
+  "limitations": "ReachableAt is the single-fork handler model. It already implies that the anchor is held at its own root and that non-anchor blocks have transitions from stored parent states. The checks and engine can vary between transitions. Removing the extra anchor premises does not assert that a run violating them exists. The witnesses do not certify signatures independently or show that the store retains signed bytes. The anchor slot agreement is an explicit premise, not a consequence of reachability. The parent field agreement, successful backfill and exact history are required only for the joined result. Successful backfill already gives the chain up to the anchor under those agreements. A blocks answer implies the request starts at or above the availability threshold. No validity assertion is made about a resource-unavailable answer. The serving fork is arbitrary, but ancestor queries use the store's fork. The tip can be any held block and need not win head selection. There is no claim about lookup below the anchor, pruning, or crossing an upgrade in the store.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5327-L5335",
+      "relationship": "Identifies the two above-anchor chain checks left to callers of the block-range serving theorem. These are conclusions here, with root agreement at every returned upper slot."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ReqResp/Serving.lean#L382-L426",
+      "relationship": "Uses chain_backfillFromAnchor and isValidBlocksByRangeResponse_of_backfillFromAnchor directly. The same file provides the filter and availability laws used to locate a served block in the history."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/Reachable.lean#L520-L542",
+      "relationship": "ReachableAt.parentsBelow requires the anchor slot bound and an absent parent. This proof instead establishes strict order just on the traversed edges. It also uses ReachableAt.root and block_of_fork."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/BlockStates.lean#L53-L197",
+      "relationship": "Provides anchor_known, blockStatesFromParents and blockState_induction. The induction here carries a single list with signed transition witnesses and both fork choice walks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/CheckpointAncestry.lean#L231-L310",
+      "relationship": "Relates a run of headers to slot ancestry under a linked store, a fixed setting of checks, a run to the anchor and an upgrade bound. This proof works directly on response blocks, without those premises."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4115",
+      "relationship": "Merged ethlib-store-chain-above-anchor-gives-valid-blocks-by-range proves root enumeration and valid serving with the extra anchor conditions. This proof removes those conditions for serving and connects individual replies to the slot walk. No bundle is imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5039",
+      "relationship": "Merged backfill-prefix uses the earlier fixed upper chain to compare available ranges across successful backfill stages. This result concerns the derivation and fork choice meaning of the upper chain itself."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3836",
+      "relationship": "Merged gloas-envelope-backfill-exact characterizes the separate payload envelope check. This result concerns the block history and by-range serving, not envelope validation."
+    }
+  ],
+  "research_direction": "EthLib consensus ReqResp: derive the above-anchor BlocksByRange chain from reachable stores and connect served roots to fork choice.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the backfill rule in SOUNDNESS.md and the merged store proof with the pinned Lean definitions. The handler records the state reached from a parent, and the block checks its slot against the latest header, even after empty slots. This suggested stopping induction at the anchor itself and keeping the chronological response list in step with both ancestor operations. The proof is written directly against the pinned library."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-backfill-chain-from-store.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-backfill-chain-from-store.json --lean with the Policy v7 image pinned for EthLib e01e59681bcd8bafc31f57d379922995829e2a2c. The exported theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty formalized the header slot argument, the joint ancestor walks and the agreement of served roots with fork choice in Lean with AI assistance. The store, transition and serving definitions and their baseline lemmas are due to the EthLib contributors."
+  }
+}
