@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.ReqResp.EnvelopeBackfill"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus\n\n/-- Exact signer-key gate for a backfilled Gloas payload envelope:\na builder index is the original signer exactly when the registry\nholds a builder there whose first deposit epoch is strictly before\nthe block epoch.  A non-self-build index that is not original (absent,\nor reused by a builder deposited in or after that epoch) yields no\nsigner key, so the signature goes unchecked; an original builder\nyields exactly its own key pair. -/\ntheorem result {preset : Preset} {fork blockFork : EthLib.Base.Fork}\n    (s : BeaconState preset fork) (g : .glamsterdam ≤ fork)\n    (k : BeaconBlock preset blockFork) (i : BuilderIndex) :\n    (isOriginalBuilder s g i k.slot = true ↔\n      ∃ b, (s.builders g).data[i.toNat]? = some b ∧\n        b.depositEpoch < computeEpochAtSlot preset k.slot) ∧\n    (i ≠ BUILDER_INDEX_SELF_BUILD →\n      isOriginalBuilder s g i k.slot = false →\n      backfilledEnvelopeSignerKey s g k i = .ok none) ∧\n    (i ≠ BUILDER_INDEX_SELF_BUILD → ∀ b,\n      (s.builders g).data[i.toNat]? = some b →\n      b.depositEpoch < computeEpochAtSlot preset k.slot →\n      backfilledEnvelopeSignerKey s g k i =\n        .ok (some (b.pubkey, b.xmssPubkey))) := by\n  refine ⟨?_, ?_, ?_⟩\n  · unfold isOriginalBuilder\n    cases h : (s.builders g).data[i.toNat]? with\n    | none => simp\n    | some b => simp\n  · intro hi ho\n    unfold backfilledEnvelopeSignerKey\n    simp only [hi, ho, Bool.false_eq_true, ↓reduceIte]\n    rfl\n  · intro hi b h hlt\n    unfold backfilledEnvelopeSignerKey isOriginalBuilder\n    simp only [hi, h, hlt, ↓reduceIte]\n    rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
