@@ -1,0 +1,69 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv4 defect: Ping and Neighbors readers accept endpoint IP addresses of any length, including 0, 1 and 5 bytes",
+  "claim": "Defect at the pinned EthLib discv4 packet reader (EthLib.Networking.Discv4.Packet.ofItems, reached from Discv4.decode/readBody): an endpoint IP address is 4 bytes for IPv4 and 16 bytes for IPv6, as the Endpoint.ip field itself states, and EthLib refuses endpoint ports at or above 2^16 for the same wire-format reason, yet Endpoint.ofItem and Node.ofItem impose no length check on the IP byte string at all. For every byte string ip, Endpoint.ofItem accepts [ip, 0, 0] and returns an endpoint whose ip is exactly ip, and Node.ofItem likewise accepts [ip, 0, 0, node-id] for a 64-byte node id. Concretely Packet.ofItems accepts a Ping (0x01) whose sender IP is 1 byte and whose recipient IP is 5 bytes, and a Neighbors packet (0x04) whose sole node has an empty IP address. A conforming discv4 peer cannot send such endpoints: the sender/recipient and neighbor addresses in Ping, Pong and Neighbors are IP addresses, so only the 4-byte and 16-byte forms exist on the wire. EthLib's own discv5 PONG check and ENR address reader enforce exactly the 4-or-16 rule that discv4 omits.",
+  "novelty": "No credited or open card states this defect: credited slugs contain no discv4 card, and the open discv4 cards classify the exchange state machine, decode error precedence, endpoint-proof windows, or the separate EIP-8 additional-element rejection in Ping/Pong. None of them claims that endpoint IP length is unchecked in Ping and Neighbors acceptance.",
+  "prior_art": [
+    {
+      "reference": "RFC 791: Internet Protocol.",
+      "relationship": "Normative IPv4 address form: a 32-bit (4-byte) address; a 0, 1 or 5 byte string is not an IPv4 address."
+    },
+    {
+      "reference": "RFC 8200: Internet Protocol, Version 6 (IPv6) Specification.",
+      "relationship": "Normative IPv6 address form: a 128-bit (16-byte) address; together with RFC 791 it leaves only the 4-byte and 16-byte endpoint forms."
+    },
+    {
+      "reference": "EIP-8: devp2p Forward Compatibility Requirements for Homestead.",
+      "relationship": "Relaxes discv4 reading only for the ping version and additional list elements; it does not relax the form of the fixed endpoint fields."
+    }
+  ],
+  "research_direction": "Networking soundness: discv4 endpoint wire-format validation in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc791",
+        "title": "RFC 791: Internet Protocol",
+        "relationship": "Normative source of the 4-byte IPv4 address form an endpoint may carry.",
+        "priority_evidence": "RFC 791 defines the IPv4 address as 32 bits.",
+        "authors": [
+          "Jon Postel"
+        ]
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc8200",
+        "title": "RFC 8200: Internet Protocol, Version 6 (IPv6) Specification",
+        "relationship": "Normative source of the 16-byte IPv6 address form an endpoint may carry.",
+        "priority_evidence": "RFC 8200 defines IPv6 addresses as 128-bit identifiers.",
+        "authors": [
+          "Suresh Deering",
+          "Robert Hinden"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8",
+        "title": "EIP-8: devp2p Forward Compatibility Requirements for Homestead",
+        "relationship": "Bounds the discv4 reader leniency to version and additional elements, not endpoint field forms.",
+        "priority_evidence": "EIP-8 requires ignoring the ping version and additional list elements in discovery packets.",
+        "authors": [
+          "Felix Lange"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched 1126 credited submission slugs on the research branch (discv4 0; endpoint only frame-tip and registry-endpoints, unrelated), open PR titles (discv4 open cards are exchange/decode-precedence/endpoint-proof classifications and the EIP-8 additional-element defect), and issue search by key function (Endpoint.ofItem 0; Packet.ofItems 3: the open EIP-8 card and two closed cards on non-curve node IDs and the EIP-8 element, neither on IP length; discv4+ip and Endpoint+ip hits are endpoint-proof/receive classifications): no credited, open or closed card states the unchecked endpoint IP length."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv4-endpoint-ip-length-accepted.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Networking.Discv4.Packet']: timeout 180 lake env lean --trust=0 on the bundle source exits 0; #print axioms Contribution.result gives [propext, Quot.sound]; no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after slug, open-title and function-name collision searches across credited, open and closed PRs; stated and proved the universal endpoint/node IP acceptance and the concrete Ping and Neighbors witnesses over pinned EthLib; verified locally with lean --trust=0 and axiom audit."
+  },
+  "limitations": "Proves acceptance at Packet.ofItems, the reader Discv4.decode reaches after header, hash and signature recovery; it does not construct a signed wire packet, and it does not claim anything about endpoint-proof state, expiration handling, or whether a later exchange layer dials the malformed address."
+}
