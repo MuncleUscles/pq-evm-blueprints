@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Singleton attester slashing at the next pre-PQ fork: signer balance, withdrawal cutoff and signing domains",
+  "claim": "ForkTurn.result starts with a run from deposit genesis g to x in epoch e and successful advanceSlotsAcross to the next configured consensus fork, with activation epoch c. The stored fork epoch at x is at most e, and e < c <= the advanced epoch. The advanced state selects the configured version of the fork of x for every target before c and the successor version otherwise. If the advanced epoch is at most e + 1, SignersAtEnds along the advance is equivalent to SignersWithinActive at x.\n\nAt every SlashingTurn from the advanced state the same selector feeds the attester domain with the genesis validators root of g. For targets on opposite sides of c, the selected versions differ exactly when the configured versions differ. The domains differ exactly when the first 28 bytes of the two computed fork-data roots differ.\n\nFor the next epoch before PQ, assume a nonzero slashings vector, ChainConditions, startEpoch + epochs <= lastEpoch, BlockStep.Covers, positive withdrawal delay, an increment at most the activation minimum, ChainHolds at x, c <= startEpoch + epochs, SignersWithinActive at x, BlockBounded and room for one attester. Take any index at x activated by e, a VotePairAt with both signatures verified for that key alone, and its singleAttesterSlashing at the turn position. The turn retains the key. Its validator is slashable iff unslashed there and c is strictly below the withdrawal epoch recorded at x. The operation succeeds iff both of those conditions hold and both votes are usable. Each vote independently qualifies by a successor reference, a reference on the fork of x with target from its stored fork epoch through c - 1, a signing version equal to the selected version, or SignsAttestationAt at the turn. Every success leaves the same index slashed with the original key.",
+  "novelty": "The merged multi-epoch result already proves acceptance for compatible references across pre-PQ upgrades. Here the question is what one must check at x for the first successor epoch. Induction through empty slots replaces the path-wide signer premise by an equivalent comparison at x, including the reverse direction from the cache that a successful crossing must produce. The proof tracks unslashed records back through the prefix and uses exact exit delays on both runs to turn the old withdrawal bound into a necessary as well as sufficient condition for slashability. Extracting both singleton checks from success gives a converse even for arbitrary reference forks. The proof also distinguishes the configured version switch from the byte comparison that governs the actual domains.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9c1495911a9ce977a604cb98901e79c3562387bd/research/artifacts/direct-safety-cross-upgrade-multi-epoch-attester-slashing.json",
+      "relationship": "CrossUpgradeSlashing.result covers longer windows, compatible predecessor references and post-block persistence. It takes SignersAtEnds and withdrawal bounds as inputs. It does not characterize them at x or give a turn acceptance equivalence for unrestricted references."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/Includable.lean",
+      "relationship": "Defines VotePairAt and singleAttesterSlashing. Its same-fork lifetime proof supplies the registry reasoning adapted here to a successor turn and an exact cutoff."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/Totality/ChainBlock.lean",
+      "relationship": "Defines SignersAtEnds and supplies slashValidator_total_of_block. The new argument derives the needed path comparison from the single input state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/ForkVersions.lean",
+      "relationship": "Provides chain induction on version entries and same-fork agreement. The proof tracks the first upgrade out of x and brackets its epoch using the slot trace."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Signing.lean",
+      "relationship": "Provides computeForkDataRoot_total and computeDomain_eq. The comparison here uses the same attester type and reads both directions of equality on the retained bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L9306-L9339",
+      "relationship": "Describes the same-fork inclusion theorem and its next-epoch premises, including the signer balance comparison at the cache."
+    }
+  ],
+  "research_direction": "Direct safety at a consensus upgrade, from a local signer comparison to exact singleton slashing acceptance",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared EthLib version reads and the cached signer condition with the merged multi-epoch theorem. Derived the input-state comparison and the two converse checks directly from the pinned Lean transitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-directsafety-cross-fork-slashing-turn.json",
+    "reproduce": "Run pnp check research/submissions/peb-directsafety-cross-fork-slashing-turn.json --lean with Policy v7 and Lean 4.36.0 at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I adapted the CC0-1.0 registry and singleton arguments of the EthLib contributors and proved the slot comparison, version and domain laws, withdrawal cutoff and two-way turn criterion with AI assistance."
+  },
+  "limitations": "The operation result concerns the next epoch at the immediate successor when that successor is before PQ. It does not cover later epochs or a PQ proof-carrying slashing. It assumes the actual slot advance, successful block prefix, inclusion, chain bounds, vote roots, reference runs and singleton signatures. It neither constructs a block nor proves its final acceptance. The signer comparison is relocated, not inferred from chain bounds. A target before the fork of x began may read an even older version at its reference. In that case the signed version must agree or the signature must verify at the turn. SignsAttestationAt is the actual domain and signature check, not a conclusion inferred from an unrelated reference. Distinct configured versions separate the inputs to computeDomain. The theorem does not infer unequal domain bytes from that alone. It states the exact byte criterion without assuming injectivity."
+}
