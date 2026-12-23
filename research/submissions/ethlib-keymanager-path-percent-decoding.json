@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "Keymanager router 404s percent-encoded path segment /eth/%76%31/keystores",
+  "claim": "Contribution.result is a kernel-checked witness that the pinned EthLib keymanager router handleRequest (EthLib@e01e5968, Consensus/KeymanagerApi/Server.lean) does not percent-decode path segments: for every JsonText, ClientConfig, chain view, KeyState and body, GET /eth/%76%31/keystores returns status 404 while GET /eth/v1/keystores returns status 200. RFC 3986 sections 2.1 and 2.3 make %76 the unreserved letter v and %31 the unreserved digit 1, and section 3.3 allows pct-encoded in a path segment, so both request targets name the OpenAPI path /eth/v1/keystores; pathSegments matches the raw segment text %76%31 against v1 without decoding, so the encoded form falls through to notFound.",
+  "novelty": "Closest related work is open PR #5044, which witnesses percent-encoding being mishandled in the voluntary-exit query parser (queryEpoch). This submission is the path side: the top-level router handleRequest/pathSegments in Server.lean, a different entry point, function and failure mode (route falls through to 404 instead of a query value being rejected or dropped). The exact new step is the universal routing witness over all client states for the encoded v1 segment.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5044 (open): keymanager voluntary-exit query percent-encoding defect",
+      "relationship": "Same percent-encoding theme on the query side (queryEpoch in VoluntaryExit.lean); this claim is the distinct path-routing side (handleRequest/pathSegments in Server.lean) with a different observable failure (404 fall-through). Disclosed for dedupe adjudication."
+    }
+  ],
+  "research_direction": "EthLib keymanager API spec-defect bug-hunting at the top-level router entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/KeymanagerApi/Server.lean",
+        "title": "EthLib keymanager Server router at pinned commit e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines pathSegments and handleRequest, the pinned definitions this witness evaluates; no percent-decoding of path segments appears in either.",
+        "priority_evidence": "At the pin, pathSegments is splitOn '/' plus empty-segment filter and handleRequest matches raw segment strings, so the encoded v1 segment cannot match; no credited artifact for path decoding exists on research as of 2026-12-23."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc3986#section-2.1",
+        "title": "RFC 3986 URI Generic Syntax, sections 2.1, 2.3, 3.3",
+        "authors": [
+          "IETF"
+        ],
+        "relationship": "Normative basis: percent-encoding represents data in a component, unreserved characters (v, 1) may be percent-encoded equivalently, and path segments allow pct-encoded.",
+        "priority_evidence": "Sections 2.1/2.3 make %76%31 the same segment text as v1 after decoding; the pinned router never decodes, which is the discrepancy witnessed."
+      }
+    ],
+    "discovery_basis": "Read Server.lean at the pinned EthLib commit e01e5968: pathSegments splits on '/' and filters empty segments with no percent-decoding, and handleRequest matches raw segments. Searched open PRs on this track for pathSegments and keymanager percent path (only #5044, query side) and research artifacts for keymanager/percent (no credited path-decoding result) on 2026-12-23."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keymanager-path-percent-decoding.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-keymanager-path-percent-decoding.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x86f2fD6dA0cd3d7ee6C4b28739fb889830Ff4D77",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Server.lean router, identified the missing path percent-decoding, searched prior art, and wrote the universal decide witness and this record. AI-assisted (Muse) under the contributor's direction."
+  },
+  "limitations": "Witness covers the v1 segment of one GET route; other routes share the same pathSegments router but are not separately witnessed. Whether the jury treats path-side and query-side percent-encoding as one root defect with PR #5044 is for adjudication; the functions, entry points and failure modes differ. No claim about how deployed clients normalize request targets before this router."
+}
