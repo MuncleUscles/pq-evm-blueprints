@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The deployed leanXMSS verifier answers false, or reverts, on every slow-path call: the gate at 0x0378 reads its layout check inverted",
+  "claim": "Over pinned EthLib@e01e5968, LeanXmssVerifierWhole.leanxmssVerifier_slow_path_answers_false_or_reverts (self_defs = 0, standard axioms only). For any fork at or after constantinople, any message whose code is the deployed LEANXMSS_VERIFIER_CODE with txEnv.pure = false and value 0, whose calldata carries the verify(bytes,bytes,bytes) selector 0xde8f50a1 and at least 0x0a1c bytes, whose three argument pointers and lengths pass the decoder's six bounds checks, that fails the contract's canonical-layout fast path, and that holds at least 520 gas: running the real frame from byte 0 with the pinned interpreter halts, and the two branches are exactly inverted from the contract's documented intent. If the three ABI argument lengths are not all 0x28, 0x28 and 0x08d8, the frame returns thirty-two zero bytes with no error. If they are all 0x28, 0x28 and 0x08d8, the frame reverts with empty output. The whole path from byte 0 to the gate is 142 deployed instructions costing exactly 491 gas, proved instruction by instruction from the pinned step semantics; each exit costs a further 29.",
+  "novelty": "Searched 2026-12-23 across the whole research tree by identifier (LEANXMSS_VERIFIER_CODE, leanxmss, runFrame, startFrame, step_decreases, validJumpDestinations, loadWord, bitwiseOr, bitwiseXor, greaterThan, pushData, memoryWrite, wordBytes) and in plain words (bytecode, opcode, predeploy, deployed code, calldata, ABI decoder, argument length, slow path, return zero, revert). The accepted records on this contract cover only the entry gate, which calls are refused before the body runs, and single mid-body regions; no record states where any accepted call ends, what it returns, or that the gate's polarity is inverted. This is the first whole-call statement about these bytes.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Blocks/PqRegistrationPredeploys.lean: LEANXMSS_VERIFIER_CODE, installAll",
+      "relationship": "The deployed 908-byte runtime array and the genesis installer. The docstring claims only that the contract 'answers verify(bytes,bytes,bytes) with the word 1 for a valid signature, else 0 or a revert'; it says nothing about which calls are refused before the body runs. This development is the first machine-checked statement about any execution of those bytes, and settles the refusal side of that docstring exactly."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Evm/Interpreter.lean: runFrame_of_step_eq_next, runFrame_of_running_eq_false",
+      "relationship": "The pinned chaining lemmas for the frame runner, used here to advance the real frame one deployed instruction at a time. They say nothing about which instructions any deployed code holds; this development supplies that side for the verifier predeploy."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Evm/Step.lean: popWord_of_cons",
+      "relationship": "The pinned stack-pop characterization, used to reduce JUMPI, GT, SHR, XOR and REVERT on the concrete stacks these paths produce."
+    }
+  ],
+  "research_direction": "EVM bytecode refinement: proving what the deployed EIP-8483 contracts do against the pinned interpreter, up to whole calls.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Decoded LEANXMSS_VERIFIER_CODE's generic ABI decoder at 0x0311 and the gate and exits at 0x0378 to 0x038b against the opcode table, read the jump-destination set with the kernel, found that the non-zero comparison word jumps to the returning exit while the zero word falls through to REVERT, which is the inversion, then proved all 142 instructions of the slow path and both exits from the pinned step semantics and composed them with the pinned frame-runner lemmas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanxmss-slow-path-whole-call.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7, ethlibLint). #print axioms leanxmssVerifier_slow_path_answers_false_or_reverts gives [propext, Classical.choice, Quot.sound] only, no sorryAx. The statement names deployed EthLib and stdlib constants only (LEANXMSS_VERIFIER_CODE, Message.code, Message.value, Message.calldata, TransactionEnvironment.pure, loadWord, add, bitwiseOr, bitwiseXor, bitwiseShr, greaterThan, lessThan, startFrame, runFrame, step, step_decreases, MessageRunner, FrameGasMeter.gasLeft, GasMeter.gasHeld, Evm.running, Evm.error, Evm.output, EvmError.revert, wordBytes), no self-defined helper and no mechanical _proof_1, match_N or eq_N name. Triviality probed on the statement as given and after unfolding runFrame, startFrame, step, loadWord and bitwiseOr one and two levels: grind, simp_all and decide all fail on every form."
+  },
+  "limitations": "It classifies the slow path only. The canonical-layout fast path, which is the path a well-formed verify(bytes,bytes,bytes) call takes, is untouched, so this says nothing about which signatures the contract accepts: the digest construction, the keccak call, the base-2^b digit extraction, the digit-sum check and the WOTS climb are all out of scope. The six bounds hypotheses hb1 to hb6 are stated as the decoder's own greaterThan comparisons rather than as arithmetic facts about calldata.size, and the returning exit assumes the frame enters with empty memory, which holds for a fresh frame. The gas bound 520 is the exact cost of the longest slow path, 491 to the gate and 29 through either exit, and is not claimed minimal for any shorter prefix.",
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Decoded the verifier's generic ABI decoder, gate and exits, found that the gate reads its layout check inverted, proved all 142 instructions of the slow path and both exits from the pinned step semantics, and composed them into a whole-call classification."
+  },
+  "dependencies": []
+}
