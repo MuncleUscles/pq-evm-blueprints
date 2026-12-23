@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-2537 MAP_FP_TO_G1: exactly 16 field elements reach a pole of the 11-isogeny, 8 on each SWU branch, and the precompile returns infinity on each",
+  "claim": "EIP-2537's MAP_FP_TO_G1 (0x10) maps u in Fp by RFC 9380's simplified SWU map to the curve E', then by the 11-isogeny to E: y^2 = x^3 + 4, then clears the cofactor. Its field_to_curve.md says that inputs where a denominator of the isogeny is zero 'MUST return the identity point on E'. EthLib@e01e5968 specifies the two steps as MapToCurve.simpleSwuG1 and MapToCurve.isoMapG1, which returns G1.zero on that branch. Credited pr-4846 factors the denominators as g^2 and g^3 with g a product of five linear factors, so E' has ten affine poles, and says 'Reachability of individual affine poles under MapToCurve.simpleSwuG1 is not proved here.' G1IsogenyPoles.result settles it. For every u : Fp:\n(1) there is p with simpleSwuG1 u = .ok p and isoMapG1 p.1 p.2 = G1.zero exactly when u.val is one of 16 listed numbers, 8 pairs u and p - u;\n(2) for each of them and every gas >= GAS_G1MAP, bls12MapFpToG1 on the 64-byte padded encoding of u returns 128 zero bytes, the encoding of the point at infinity;\n(3) for each of them the SWU point is one of 4 listed points of E', the two points over each of 2 of the 5 pole abscissas.\nFor 8 of the 16 the first SWU candidate x1 is the pole. For the other 8, x1 is not a pole and g(x1) is not a square, so the map takes x2 = Z u^2 x1, and x2 is the pole. Each of the 4 points is reached by 2 inputs of each kind. Of the other 3 abscissas, the SWU equations have no solution: at 2 a discriminant is not a square, and at the third neither candidate u^2 is a square, on both branches. The public EIP-2537 conformance tests (test_isogeny_kernel_values) check exactly the first 8 inputs; their generator inverts the x1 branch only, and its docstring says that only 4 values up to sign exist. The other 8 inputs, on which the MUST clause also applies, are not among the test inputs.\nProof. Over any field, x1 = r and Z u^2 x1 = r each become a quadratic in w = Z u^2 with coefficients linear in r. The proof factors the pinned x_den and y_den as G5^2 and G5^3 (lists, checked by the kernel), so a pole abscissa is one of the 5 roots r of G5. At each r it gives the quadratic's roots, or shows that its discriminant is not a square, then decides whether w / Z is a square through EthLib's Fp.sqrt, whose failure proves a non-square (Fp.sqrt_complete). The exceptional u, where Z^2 u^4 + Z u^2 = 0, gives x1 = B'/(Z A'), which is no root of G5. Conversely, for each of the 16 inputs the kernel evaluates simpleSwuG1 and the denominator test in EthLib's Fin p model of the field, transported by Fp.toModel. Part (2) adds bls12MapFpToG1_pad and h_eff times the identity.",
+  "novelty": "Credited pr-4846 (475) proves that isoMapG1 is a homomorphism, factors its denominators and lists the ten affine poles, and leaves open which of them simpleSwuG1 reaches; this record answers that exactly, with the inputs. Credited pr-5009 (475, same wallet as pr-4846) proves that simpleSwuG1 is the RFC model pair and fixes the precompile's output bytes in terms of isoMapG1, but 'does not ... independently verify the shared codec or isoMapG1'. pr-1790 (no verdict) lists the pole branch of isoMapG1, not which inputs reach it. For G2 the pinned EthLib proves the opposite fact, that no point of E' lies over the pole of the 3-isogeny (Rfc9380Iso.ne_pole_of_not_isSquare, SOUNDNESS.md L711); it has no G1 counterpart. EIP-2537's own vectors for this precompile (5 cases) contain no point at infinity. The public conformance suite checks 8 inputs and says that no others exist; this record proves that 16 exist and gives the 8 it misses, all on the x2 branch of the SWU map. So those tests never take the pole branch after the second SWU candidate. No client was run here. Searched 23 Dec 2026, 15:14 to 15:30 UTC: the titles of the evidence index (3,583 entries, every status), the titles and claims of the 1,174 merged records, and those of the 1,981 records at the heads of the 2,083 pull requests without a verdict, open or closed (up to #5512), for pole, isogeny, isoMapG1, simpleSwuG1, SWU, map-to-curve, mapToG1, MAP_FP_TO_G1, 2537, G1.zero and point at infinity. Only the records named here concern the G1 map; none finds the inputs that reach a pole.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/255a0b123e449404e1fa8c732cd14a5afda3ca2b/assets/eip-2537/field_to_curve.md#L103",
+      "relationship": "The normative clause (L103-105): 'Exceptional cases of iso_map are inputs that cause the denominator of either rational function to evaluate to zero; such cases MUST return the identity point on E.' This record finds every input of MAP_FP_TO_G1 for which that clause applies, and proves that EthLib's precompile returns the identity there."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Bls/MapToCurve.lean#L211",
+      "relationship": "isoMapG1 (L211), whose test at L220-221 returns G1.zero when x_den or y_den is zero, and simpleSwuG1 (L45). Both are used unchanged in the statement; part (1) characterizes their composite's pole branch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Precompiles/Bls12381/Map.lean#L68",
+      "relationship": "bls12MapFpToG1_pad: with gas at least GAS_G1MAP the precompile maps the padded encoding of u to padG1 (g1ToBytes P), with mapToG1 u = .ok P. Part (2) uses it with P the cleared identity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4846",
+      "relationship": "Credited 475: isoMapG1 is a group homomorphism E'(Fp) to E(Fp), its denominators are g^2 and g^3, and its rational kernel is infinity and ten affine points. Its limitations: 'Reachability of individual affine poles under MapToCurve.simpleSwuG1 is not proved here.' This record proves exactly which are reached, and from which inputs. Its factorization is re-derived here, not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5009",
+      "relationship": "Credited 475: simpleSwuG1 gives the RFC 9380 model pair, including the exceptional inputs, and the precompile's output bytes in terms of isoMapG1 and clearing; its limitations say it does not independently verify isoMapG1. This record is the pole branch of that composite. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/execution-spec-tests/blob/10eaa63d5da2f50b63d4359968f36542212f9f50/tests/prague/eip2537_bls_12_381_precompiles/helpers.py#L594",
+      "relationship": "The public EIP-2537 conformance generator generate_g1_map_isogeny_kernel_points (L594-724, used by test_isogeny_kernel_values in test_bls12_map_fp_to_g1.py): it inverts only x1 = r and lists 4 values and their negatives, and its docstring says that only 4 unique t values exist. Those 8 are exactly this record's x1-branch inputs; the 8 x2-branch inputs are absent. The newest copy of the suite has the same list (checked 23 Dec 2026)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L711",
+      "relationship": "The G2 counterpart in the pinned library: Rfc9380Iso.ne_pole_of_not_isSquare proves that no point of E' has the 3-isogeny's pole abscissa, so on G2 the pole branch is unreachable. EthLib states nothing of the kind for G1, where this record shows the branch is reached by 16 inputs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1790",
+      "relationship": "No verdict: an exact classification of EthLib's BLS map-to-curve definitions, including that isoMapG1 returns G1.zero when either denominator is zero. It does not say which inputs reach that branch. Not used."
+    }
+  ],
+  "research_direction": "EIP-2537 MAP_FP_TO_G1: the exceptional inputs of the RFC 9380 11-isogeny, exactly, and what the precompile returns on them",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2537",
+        "title": "EIP-2537: Precompile for BLS12-381 curve operations",
+        "authors": [
+          "Alex Vlasov",
+          "Kelly Olson",
+          "Alex Stokes",
+          "Antonio Sanso"
+        ],
+        "relationship": "The source of MAP_FP_TO_G1 and of its field_to_curve.md, whose MUST clause for the isogeny's exceptional cases is the subject. EthLib's bls12MapFpToG1, simpleSwuG1 and isoMapG1 specify it and are the objects of the theorem.",
+        "priority_evidence": "The EIP text, its field_to_curve.md and EthLib's definitions and theorems named in the prior art are public at the commit that the track pins, e01e59681bcd8bafc31f57d379922995829e2a2c, before this record was written. Claimed here: the list of the 16 inputs and 4 points, the proof that no other input reaches a pole, and the precompile's output on them."
+      }
+    ],
+    "discovery_basis": "Credited pr-4846 names reachability of the poles under simpleSwuG1 as not proved. Inverting both SWU branches at each of the five pole abscissas found 16 inputs; the public conformance suite lists 8 of them. Search limits are in the novelty field."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eip2537-map-fp-to-g1-isogeny-poles.json",
+    "reproduce": "pnp check research/submissions/ethlib-eip2537-map-fp-to-g1-isogeny-poles.json --lean on the pinned Policy v7 verifier. Selected theorem: G1IsogenyPoles.result; no dependencies; 4 imports. A run of scripts/verify_full_lean.py in the official image (protocol da044c0f, image open-math-full-lean-v7@sha256:25ea569a, policy 6504cc88, EthLib@e01e5968) on 23 Dec 2026 passes all six checkers, with axioms propext, Classical.choice, Quot.sound and no definition of its own in the statement. With the site's intake probe on, the statement (13,635 B) has 3 parts and none falls."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the choice of the target, the duplicate checks, the inversion of both SWU branches, the statement, the two quadratic reductions, the factorization check, the square and non-square certificates and the model computations. Definitions and the public theorems used come unchanged from ethereum/EthLib@e01e5968 (CC0-1.0)."
+  },
+  "limitations": "(1) The theorem is about the isogeny's pole branch. It does not say that the precompile returns the point at infinity only on these 16 inputs: clearing by h_eff also sends to infinity every point of E(Fp) in the kernel of [h_eff], which has h1 points (credited pr-5009), and inputs mapped there are not classified. (2) Part (3) says that the SWU point lies among the 4 listed points; that each is reached by 4 inputs is read off the 16 cases, not stated as a separate part. (3) It is about EthLib's specification of the precompile; no client implementation was run, and no client is claimed to fail on the x2-branch inputs. The remark on the public conformance tests compares their listed inputs with ours and is not part of the Lean statement. (4) Inputs are field elements: encodings of values at least p are rejected before the map, as pinned, and are not considered. (5) G1 only; for G2, EthLib already proves that the pole is never reached."
+}
