@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "SSZ overlapping multiproofs: joint-budget random-oracle binding and exact SHA-256 verifier equivalence",
+  "research_direction": "EthLib SOUNDNESS.md:302: quantitative binding across SSZ multiproof requests with a common generalized index",
+  "claim": "Contribution.result proves a classical random-oracle bound for two SSZ multiproofs at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c. Fix a joint verification budget B. An adaptive adversary with private uniform sampling and at most q hash calls outputs two triples of generalized indices, leaves and helper nodes. Each triple costs (number of leaves + number of supplied helpers) minus one in Nat. Above B in total neither root is returned. Within budget each request independently checks getHelperIndices, both lengths and node widths, and rebuilds at its own height. Winning means that some index in both requests has different leaf values and that both roots exist and coincide. From an empty cache this has probability at most (q+B)*((q+B)/2^256). The two requests may have different indices, orders, heights and helpers; no index is fixed in advance. In the same extraction with SHA-256, a win is equivalent to fitting B, disagreeing at a common index, and both calls of verifyMerkleMultiproof returning .ok true for one root. Thus the event models acceptance even for arbitrary byte-list inputs, not just claims packaged with valid lengths or widths.",
+  "novelty": "SOUNDNESS.md:302 separates the one-request probability theorem from deterministic overlap binding. The proof transports each replay, not just its root, to the maximum height using multiproofNodes_lift and rebuild_go_lift_monad. It recovers visibility of the common index from the helper antichain via positionGindex_ancestor. One table extending the cache then gives a findMultiproofCollision witness. The recorded and swapped searches place both distinct joined inputs in the final cache, with no extra oracle calls or union over shared indices. This proof gives a joint budget with adversary-chosen split across independent heights, checks exact helper counts and widths, and proves an iff for the same extraction. For requests with n and m supplied nodes one can charge (n-1)+(m-1) instead of twice the larger allowance. The generic birthday inequality and Merkle search are reused, not claimed as new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L282-L302",
+      "relationship": "Describes the one-request experiment and the missing probability bound for two requests sharing an index. This is a security proof for that scope limitation, not a defect report."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/MultiproofRandomOracle.lean",
+      "relationship": "prEvent_multiproofWins_le_of_adversary and multiproofWins_sha256_of_verify concern one request. The proof reuses rebuild_go_of_replay_queryHash but checks the helper count as well as the leaf count for each of two independently chosen requests."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Merkle/MultiproofBinding.lean#L249",
+      "relationship": "verifyMerkleMultiproof_overlap_binding compares two accepted SHA-256 rebuilds. Here the common-height comparison runs on a table extending the oracle cache, and both messages must be covered by the budgeted replays."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Worked from the overlap limitation at SOUNDNESS.md:302 and the pinned SSZ and generic Merkle sources. The game and proof were developed independently from the pinned APIs.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/MultiproofRandomOracle.lean",
+        "title": "SSZ multiproofs in the random oracle model",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Extends the CC0-1.0 same-request proof pattern. Uses the queryHash replay lemma, the fixed-width concatenation argument and the recorded-message and swapped-search reasoning for a new joint-budget game.",
+        "priority_evidence": "EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, pinned Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Merkle/MultiproofBinding.lean",
+        "title": "SSZ binding of overlapping multiproofs",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Adapts the CC0-1.0 common-height lookup argument to checked raw byte requests and lifts the monadic rebuild before extracting the collision from the two cache replays.",
+        "priority_evidence": "EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, pinned Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Merkle/RandomOracle/Collision.lean",
+        "title": "Classical random-oracle collision bounds",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Applies prEvent_experimentWith_le to the new replay implication and query bound, and card_bytes32 to identify the size of the oracle range.",
+        "priority_evidence": "EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, pinned Policy v7."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-merkle-multiproof-overlap-collision-bound.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-merkle-multiproof-overlap-collision-bound.json --lean under Policy v7 with EthLib e01e59681bcd8bafc31f57d379922995829e2a2c. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification by playfaculty with AI assistance."
+  },
+  "limitations": "Only the ideal classical HashOracle has the probability bound; SHA-256 is linked by a deterministic acceptance equivalence, not assumed or proved to be random. The bound uses EthLib's Q^2/N inequality, not the sharper birthday constant, with N = 2^256 and Q = q+B. Repeated hash calls count against the budget even if cached. The charge upper-bounds hash calls, not parsing work or runtime. The extraction suppresses out-of-budget claims and checks widths before hashing, so the equivalence is of successful acceptance, not error order or traces on rejected inputs. The event covers both equal and distinct request lists, provided they disagree on a shared generalized index. It does not compare a requested ancestor with an unrequested descendant."
+}
