@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv5: when two handshakes cross, each node ends with the keys of the other's handshake, so neither response opens and the next WHOAREYOU is ignored",
+  "claim": "Discv5CrossingHandshake.result, over ethereum/EthLib at the pinned commit e01e5968, with no dependency and no definition of its own in the statement. Two nodes A and B start from NodeState.empty, each with the other's public key, and run only the library's sendRequest and receivePacket, each step fed the packet the other sent: both send a request (the requests cross), each answers the other's request with a WHOAREYOU, each answers the other's WHOAREYOU with a handshake packet, and each steps on the other's handshake packet while its own challenge is live (within HANDSHAKE_TIMEOUT). The hypotheses fix only what each step sends (one packet for each of the first six steps, and a nonempty answer to each handshake, which stands in for upstream openHandshake_sealHandshake). Then there are session keys keysA, keysB (sealed into the handshakes) and recvA, recvB (read from them) with:\n(0) B seals its handshake packet with keysB under some challenge data cd, and A reads recvB from that packet with openHandshake under the same cd (and the other way);\n(1) after sending its handshake, A holds (keysA, initiator) for B, and B holds (keysB, initiator) for A;\n(2) after the other's handshake, A holds recvB and B holds recvA, both with initiator = false, so each node's own initiator session is gone;\n(3) each response A sends is sealed under sessionKey recvB.recipientKey, at counter 0 (B's under recvA.recipientKey);\n(4) if A's two nonce tails differ, then for each response of A and any step of B on it, either the response is also the seal of some plaintext under sessionKey recvA.initiatorKey at the same IV and nonce (a seal under two keys at once), or every packet B sends back leaves A's state unchanged and makes A send nothing. Symmetrically for B's responses.\nSo, unless the keys of the two handshakes cross-collide, every packet arrives and both nodes answer, yet neither response opens and the WHOAREYOU that follows is ignored, because it mirrors the response nonce and not the handshake nonce that A's pending request keeps. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "A defect: discv5 handshakes that cross leave each EthLib node holding, as recipient, the keys of the other's handshake. receiveWhoareyou stores the initiator session when the handshake is sent (Node.lean:345), and receiveHandshake replaces any session for the key with no check (Node.lean:392). The source says \"a handshake can be initiated by either side of communication at any time\" (Sessions), and node A \"considers the new session keys valid\" only at Step 5, once the response decrypts and authenticates. EthLib treats them as valid at Step 3, so B's handshake removes them before Step 5 can check them. SOUNDNESS.md L3939-3980 (the session states of a discv5 node) lists the node theorems and EthLib's choices and says nothing about crossing handshakes. The comment at Node.lean:387 says the keys \"are valid\" with no caveat. handshake_agree covers one handshake only, and no theorem in the tree runs two that cross. #5495 (JspIIV, open) is a different stall: two requests by the same node before the WHOAREYOU. #4790 (merged) is about challenges evicted while still live. Duplicate searches on 2026-12-23: PR searches for discv5, crossing, simultaneous, session keys, WHOAREYOU, handshake race, receiveHandshake, receiveWhoareyou and handshake_agree; credited discv5 records on research; our own runs; upstream EthLib issues. None covers crossing handshakes. The defect is also on the current EthLib pq head (12ca565d); only a docstring of HANDSHAKE_TIMEOUT changed in Node.lean.",
+  "limitations": "This is a liveness and consistency defect, not an attack: no packet is forged, and both nodes are honest. The source allows crossing handshakes and does not say how to resolve them. A judge may read the stall as a race the source allows. go-ethereum also stores the session when it sends the handshake, under the comment \"TODO: this should happen when the first authenticated message is received\" (p2p/discover/v5wire/encoding.go L362-363 at 9c1288ed), and replaces it on a received handshake (L538), so it likely shares the stall; its TODO reads Step 5 as this record does. The crypto is not modelled symbolically: the hypotheses state what each step sends, so key agreement, signing, sealing and opening (outA, outB ≠ []: each node answers the other's handshake) are assumed to succeed. recvB = keysB follows from (0) by upstream acceptHandshake_initiateHandshake (ECDH symmetry); it is not cited, because its secp256k1 closure is past the memory of the nanoda checker. The statement cannot show that a packet fails to open under a wrong key, since AES-GCM is concrete. So (4) leaves a seal under two keys as an explicit disjunct. (4) needs the nonce tails of the handshake step and the answer step to differ, which holds except with probability 2^-64 for uniform tails. One delivery order is covered (both requests before either WHOAREYOU); the other crossing orders are not stated. Recovery is not stated: a new request that reaches the peer while the peer's new challenge is pending gets that same WHOAREYOU (receivePacket_resend), so a handshake starts again only with a request after the challenge expires. Upstream theorems used: receivePacket_endpoint, decode_makeWhoareyou, decode_sealHandshake, readWhoareyou_makeWhoareyou, openPacket_sealPacket, sealPacket_of_openPacket, receiveWhoareyou_other_nonce, challenge?_eq_some, answerIn_challenges, sealInSession_next, getElem?_putSession_self, getElem?_putChallenge_self.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv5/discv5-theory.md#sessions",
+      "relationship": "Sessions: \"a handshake can be initiated by either side of communication at any time\"; Step 5: node A \"also considers the new session keys valid\" only once the response decrypts and authenticates. EthLib installs them at Step 3."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv5/Node.lean#L345",
+      "relationship": "receiveWhoareyou stores the initiator session when the handshake packet is sent. receiveHandshake (L392) then replaces it with no check. These are the two steps of the defect."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3939",
+      "relationship": "The session states of a discv5 node (L3939-3980): lists the node theorems, the open points and EthLib's simplifications, with nothing on crossing handshakes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv5/Node.lean#L698",
+      "relationship": "handshake_agree: after one handshake, each node opens what the other seals. This record shows that the agreement fails when two handshakes cross, unless their keys cross-collide."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5495",
+      "relationship": "Open, JspIIV: two requests to a new peer before its WHOAREYOU stall the handshake. A different trigger and cause (one pending request per endpoint). Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4790",
+      "relationship": "Merged, PowerVANO: a live challenge is evicted by the next unknown peer. A different discv5 liveness defect, in the challenge store. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/go-ethereum/blob/9c1288ed3d5ef8ae622091d23e121b2de9d70295/p2p/discover/v5wire/encoding.go#L362",
+      "relationship": "geth stores the initiator session when it sends the handshake, with a TODO that this should wait for the first authenticated message (Step 5). Not used."
+    }
+  ],
+  "research_direction": "EthLib networking defects: discv5 session handling under crossing handshakes, over real handler runs",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the discv5 node steps and proves the packet, handshake and node lemmas used here.",
+        "priority_evidence": "No theorem or SOUNDNESS.md text at the pin treats crossing handshakes, and no PR found does."
+      }
+    ],
+    "discovery_basis": "Reading receiveWhoareyou and receiveHandshake against Steps 3-5 of discv5-theory.md, then tracing a crossing run through the handlers."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv5-crossing-handshake.json",
+    "reproduce": "Run pnp check research/submissions/discv5-crossing-handshake.json --lean (Policy v7, EthLib@e01e5968). The axioms of Discv5CrossingHandshake.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the run lemmas, the proofs and the submission, written with Claude (Anthropic). The discv5 node, its handlers and the lemmas used are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
