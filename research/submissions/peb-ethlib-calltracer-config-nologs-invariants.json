@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib call traces: onlyTopCall excludes children, and disabling withLog clears logs throughout the call tree",
+  "claim": "CallTracerConfigLaws.result proves the following for EthLib at e01e5968. At every fork, for every configuration, each frame returned by callTraceTransaction, each present frame returned by callTraceTransactionAt and every member of a successful callTraceBlock result satisfies three rules. With onlyTopCall true its calls list is empty. With withLog false or a reported frame error it is a fixed point of dropLogs. With an error other than a halt by REVERT its output is empty. The switches apply independently.\n\nFor every first log index, environment, block state, inclusion record and transaction, if callTraceRun returns (out, t), processTransaction returns out. With onlyTopCall true, t has exactly one open frame and it has no children. With withLog false, every open frame in t is fixed by dropLogs. Both stack properties hold at start. For every gas meter and run event, record preserves each property under its corresponding switch.\n\nFor any frame, dropLogs preserves all header fields, clears the local logs and maps itself over the children in order. It is idempotent. Its fixed points are exactly frames with empty logs and fixed children. Adding a fixed child preserves a fixed parent, and every frame returned directly by stepFrame has empty logs and calls. OpenFrame.close and CallTracer.rootFrame map the execution error to a frame halt and use haltedOutput, which retains the supplied bytes on success or REVERT and otherwise returns empty bytes. Either operation yields a fixed frame on any error or when its input frames are fixed. The root also has empty calls if all open frames do.",
+  "novelty": "The observer can preserve the execution output while changing what the trace reports. This proof tracks the trace itself. It characterizes recursive log removal by equality of CallFrame values, then proves preservation across message entry, immediate frames, child return and reversal of the recorded lists at closure. A separate invariant allows a top-level log to be recorded while keeping a single childless open frame. Combining the invariants through the transaction observer and the block indexing theorem gives both configuration rules on the actual RPC frames. The merged receipt-log result treats logging enabled with nested calls, while the merged trace agreement results compare execution summaries or methods.",
+  "limitations": "The run and RPC implications concern successful outer Except results, including executions whose returned frame reports a revert or another error. The indexed rule concerns a returned some frame. The per-event rules assume the corresponding property of the incoming stack. Initialization establishes both properties without such assumptions. Output agreement for the run is the pinned callTraceRun_output specialized to success. The configuration rules constrain the returned tree for each run separately. Receipt correspondence with logging enabled, equality between runs with different configurations, JSON rendering and debug_traceCall are separate questions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L10775-L10782",
+      "relationship": "Describes the call tracer as a second observer of the interpreter and lists the run and block agreements. Lines 10788 and 10789 specify the failure rules for logs and output."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/CallTracer.lean#L122-L412",
+      "relationship": "EthLib contributors define the two switches, recursive erasure, frame constructors, observer and transaction and block trace functions. The proof uses these Lean definitions unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/CallTracer.lean#L29-L45",
+      "relationship": "The proof reuses callTraceRun_output for the ordinary output and callTraceBlock_eq_ok to transfer the frame postconditions from the indexed trace to every block entry."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/Depth.lean#L130-L167",
+      "relationship": "The upstream Lean theorem processTransactionWith_inv_of_depth_le lifts the new event and initialization proofs through the interpreter."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3e7aee0cc096dfb5fef5622885b423164278d1f9/research/submissions/ethlib-call-tracer-logs-are-receipt-logs-depth-first.json",
+      "relationship": "Merged contribution on depth-first receipt logs with logging enabled and nested calls visible. Here the two independent switches and error handling constrain the frame structure itself."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f022b7cc7410015b933b4256cf1bb385ea931545/research/submissions/eip3155-ordinary-export-summary-parity.json",
+      "relationship": "Merged contribution comparing the EIP-3155 final summary with ordinary execution. The present proof concerns the call observer and its recursive frame fields."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/82225e7e29c69408a65a4b66f479338bff09e599/research/submissions/ethlib-trace-methods-never-disagree.json",
+      "relationship": "Merged contribution on agreement between transaction and block trace methods. The new postconditions describe what each returned call frame contains."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib execution RPC: call tracer configuration and recursive log removal in transaction and block traces",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the call tracer section of EthLib SOUNDNESS.md with the pinned Lean definitions and proofs, then searched the merged research tree for call tracer and trace agreement results. The pinned proofs describe execution output and block indexing. The closest merged log proof follows receipt logs with nested logging enabled. I used the two branches of CallTracer.record that suppress children or logs to identify independent stack invariants, and proved them through the RPC entry points. This comparison is limited to the pinned library and the research results reviewed here."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-calltracer-config-nologs-invariants.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-calltracer-config-nologs-invariants.json --lean with the Policy v7 image for EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c."
+  },
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "With AI assistance, playfaculty formalized the erasure and stack invariants and proved their consequences for transaction and block traces. EthLib contributors supplied the tracer and the underlying observer and block proofs."
+  }
+}
