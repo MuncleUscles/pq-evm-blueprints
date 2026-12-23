@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Blocks.BlockAccessList"
+  ],
+  "source": "\nopen EthLib.Base\nopen EthLib.Execution.Blocks\n\nnamespace BalCheckLeastGasLimitFrontier\n\n/-- The block access list check of EIP-7928, with the system\nallowance of EIP-8483 from Hegota, accepts a list whose accounts\nand addresses already pass their order checks exactly when the\ngas limit reaches 2000 gas per item past that allowance. The\nallowance is unconditional: from Hegota a gas limit of 0 still\naccepts a list of 12000 items, and one gas below the threshold\nalways rejects with too many items. -/\ntheorem result {fork : Fork} {bal : BlockAccessList} {gasLimit : Nat}\n    (accounts : bal.forM BlockAccessList.checkAccount = .ok ())\n    (addresses : BlockAccessList.checkAddresses bal = .ok ()) :\n    BlockAccessList.check fork bal gasLimit = .ok () ↔\n      2000 * (BlockAccessList.itemCount bal -\n        if .hegota ≤ fork then 12000 else 0) ≤ gasLimit := by\n  unfold BlockAccessList.check BlockAccessList.itemLimit\n    BlockAccessList.ITEM_COST BlockAccessList.BAL_SYSTEM_ITEMS\n  rw [accounts, addresses]\n  simp only [bind, Except.bind, EthLib.Base.ensure]\n  split <;> split <;> simp_all <;> omega\n\nend BalCheckLeastGasLimitFrontier\n",
+  "theorem": "BalCheckLeastGasLimitFrontier.result",
+  "dependencies": []
+}
