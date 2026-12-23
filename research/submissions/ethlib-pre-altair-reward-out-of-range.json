@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Pre-Altair attestation rewards can exceed signed 64-bit range: hand-built mainnet state returns rewardOutOfRange code 500 (EthLib@e01e5968)",
+  "claim": "PreAltairRewardOutOfRange.result, over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, is a closed existential theorem with no hypotheses and no contributor-defined symbol in its statement. It constructs a hand-built Phase 0 BeaconState Preset.mainnet s at slot 63 (current epoch 1, previous epoch 0, the last slot of its epoch) whose two-validator registry has validator 0 active only in epoch 0 with effective balance 2^52 Gwei and exited at epoch 1, validator 1 active only from epoch 1 with the 10^9 Gwei increment, and one pending attestation from epoch 0 signed by validator 0. Only validator 0 is active in epoch 0 (so eligible and in its single-member committee), while the current-epoch 1 active set contains only validator 1, giving total active balance 10^9 Gwei. The matched source, target and head votes therefore have attesting balance 2^52 Gwei, base reward 2,278,717,160,139 Gwei, and each matched vote reward 10,262,428,323,684,840,261 > 2^63 - 1. The theorem proves stateBeforeRewards succeeds (justification/finalization leaves the state unchanged for epoch 1), idealAttestationRewards and attestationRewards both compute their singleton answers with this out-of-range amount, idealRecord.fitsInt64 = false, and therefore attestationRewardsResponse Config.mainnet s 0 [.index 0] = .error rewardOutOfRange with rewardOutOfRange.code = 500. Axioms: propext, Classical.choice and Quot.sound.",
+  "novelty": "Closes the gap stated in EthLib SOUNDNESS.md lines 11634-11640 at the track pin: after observing that before Altair an attester that has left the active set counts in the attesting increments but not the active increments, that at 32 ETH or less the reward stays under about 3 * 10^17, and that the transition caps effective balances at 32 ETH, SOUNDNESS says a state built by hand can trigger the out-of-range error and 'No theorem states which states reach that case, and no Python vector reaches it.' Prior art search on 2026-12-23 over open/closed pq-evm-blueprints PR titles, accepted research artifacts on origin/research@4f4d636, and upstream ethereum/EthLib through FETCH_HEAD found no theorem or PR exhibiting a hand-built pre-Altair state whose ideal or total attestation rewards contain an amount outside the signed 64-bit range. The nearest credited item, pre-altair-rewards-in-range-on-runs, proves the complementary in-range bound along capped runs and explicitly does not cover a hand-built state reaching the out-of-range case; open PR #5292 concerns whole-answer conservation for successful attestationRewards responses. New content: an explicit two-validator mainnet Phase 0 witness, the exact rewards 10,262,428,323,684,840,261 from validator 0 leaving the current active set, the computed ideal and total answers, and the resulting rewardOutOfRange code-500 response.",
+  "limitations": "The witness is a hand-built Phase 0 mainnet state with effective balance 2^52 Gwei for validator 0, far above MAX_EFFECTIVE_BALANCE, so it is not reachable by the epoch transition and no reachability claim is made. Only the mainnet preset, Config.mainnet, epoch 0, request ids [.index 0], and the Phase 0 outside-leak case are covered; the second SOUNDNESS case at line 11653 (hand-built Altair preset with unit inactivity quotient and score bias) is not covered. The error is pinned to rewardOutOfRange with code 500; the JSON response body is not serialized. This closes a documented SOUNDNESS gap and reports no bug in the pinned implementation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L11628-L11640",
+      "relationship": "States the gap: pre-Altair matched rewards can exceed the signed 64-bit range only on a hand-built state, and no theorem states which states reach that case."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Rewards.lean#L91-L112",
+      "relationship": "Defines int64Fits, AttestationRewards.fitsInt64, IdealAttestationRewards.fitsInt64 and rewardOutOfRange; attestationRewardsResponse rejects answers whose ideal or total amounts do not fit."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/Rewards.lean#L1477-L1530",
+      "relationship": "attestationRewardsResponse_eq_rewardOutOfRange_iff characterizes the code-500 rewardOutOfRange answer; the new proof provides a concrete state satisfying its conditions."
+    },
+    {
+      "reference": "research/submissions/pre-altair-rewards-in-range-on-runs.json (credited)",
+      "relationship": "Proves the in-range bound for capped pre-Altair registries along runs; it does not construct a hand-built state whose reward leaves the signed 64-bit range."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5292 (open, Attestation rewards whole answer exact)",
+      "relationship": "Concerns whole-answer conservation for successful attestationRewards answers and does not address the rewardOutOfRange error or a hand-built out-of-range witness."
+    }
+  ],
+  "research_direction": "EthLib SOUNDNESS.md gap: hand-built pre-Altair state reaching attestationRewardsResponse rewardOutOfRange code 500",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines attestation rewards, int64Fits, rewardOutOfRange, stateBeforeRewards, attestationRewardsResponse and the conditional characterization used here.",
+        "priority_evidence": "The definitions, response check and SOUNDNESS gap description are upstream's and predate this work; only the explicit witness and verified out-of-range computation are claimed."
+      }
+    ],
+    "discovery_basis": "Started from SOUNDNESS.md lines 11634-11640 at EthLib@e01e5968, which records the missing hand-built pre-Altair out-of-range case. Checked open and closed pq-evm-blueprints PR titles and accepted artifacts for pre-Altair attestation rewards, rewardOutOfRange and int64Fits; verified the proof locally with Lean 4.36.0 --trust=0 against pinned EthLib."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pre-altair-reward-out-of-range.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pre-altair-reward-out-of-range.json --lean (Policy v7, EthLib@e01e5968). The axioms of PreAltairRewardOutOfRange.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfd809cF4e8059Ad575C5DA46E18236C1a9a2A812",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "DeepSeek-V4.1-Flash",
+      "harness": "opencode"
+    },
+    "contributions": "Formulated the SOUNDNESS gap closure, built the two-validator hand-built Phase 0 mainnet witness, computed the pre-Altair rewards and out-of-range fields, proved the ideal and total answers fitInt64 failure and the rewardOutOfRange response, and wrote the Lean proof and submission record."
+  }
+}
