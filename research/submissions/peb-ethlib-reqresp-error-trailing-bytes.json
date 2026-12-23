@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib ReqResp: trailing bytes after an error message and the two roles of Snappy tag 254",
+  "claim": "Theorem result characterizes the response stream reader at EthLib e01e5968 for any error lift, payload cap, context width, bounds function and chunk budget. If readPayload at the error bounds returns a message and unread bytes, appending any bytes appends exactly those bytes to the unread part. If readResponseStream returns an error code with a decoded message, every extension preserves the entire StreamRead. For any stream that ends after fewer successful chunks than requested, the theorem gives the exact result on appending a non-success byte and any body. The chunks and code are fixed. The whole result stays equal on extension if and only if every original message validation failure persists with the same error. For any body that decodes alone at the error bounds, the theorem gives the exact message, equality under all extensions and a sharp converse for cuts: taking k bytes of the body preserves the result exactly when k is at least its length. Snappy.decodeChunk skips tag 254 for every body. At a response boundary, 254 instead gives errorCode (requestSpecific 254) with the message read from the tail, never invalidChunk. After a success byte, every readSuccessChunk failure gives invalidChunk with that error. In particular, after a context of the right width whose bounds lookup succeeds and a canonical in-bounds length n below 2^63, a first frame tag of 254 gives the lifted missingStreamIdentifier (some 254) error at both chunk and stream level for every tail.",
+  "novelty": "The pinned stop characterizations describe one read at a time. The merged budget theorem varies the chunk limit on fixed bytes. Here the limit stays fixed and the bytes change. The proof decomposes a successful message read into a decodable part and its unread suffix. Reattaching a dropped suffix to a shorter successful read would leave that suffix unread, contradicting complete consumption of the original body. This gives the exact cut boundary as well as extension invariance, including a criterion for malformed bodies. The proof also follows byte 254 through the response-code and framed-data positions, deriving the concrete framing failure from the context and length checks rather than assuming failure in that case.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5383-L5386",
+      "relationship": "Describes the treatment of bytes after an error message and of padding at the next response boundary. The theorem states both rules as equalities of pinned reader results and distinguishes an incomplete body from trailing bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/ReqResp/Stream.lean",
+      "relationship": "Defines readPayload, readSuccessChunk, readResponseStream, StreamRead and StreamEnd. The error stop retains the result of message validation but discards the unread bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/ReqResp/Stream.lean",
+      "relationship": "Supplies readPayload_eq_ok_iff and the endOfStream, errorCode and invalidChunk characterizations used in the proof. Its encoder theorem supplies successful runs satisfying the initial end-of-stream premise."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/ReqResp/Encoding.lean",
+      "relationship": "ResponseCode.ofByte maps 128 through 255 to requestSpecific. The error message uses no context and is bounded by both the cap and MAX_ERROR_MESSAGE_SIZE."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Frame.lean",
+      "relationship": "The proof uses decodeChunk_skippable for the standalone padding case. It compares that result with the response reader and with the identifier check at the start of framed data."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/dde6f4f6db832bd627c629ea14149952b9dd3cfa/research/submissions/ethlib5566-reqresp-stream-budget-frontier.json",
+      "relationship": "Merged in #4921. Proves budget growth, invariance and restart on fixed stream bytes. This proof instead compares byte extensions and cuts at a fixed budget and does not import that artifact."
+    }
+  ],
+  "research_direction": "EthLib Networking ReqResp: error message boundaries and Snappy padding in the Ethereum consensus response stream",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the response stream section of SOUNDNESS.md with the pinned reader and its Lean proofs. I searched the track submissions and public track and EthLib activity for response stream and framing results. The closest merged comparison changes the budget. I derived the byte extension and cut laws by following the unread bytes in the payload decomposition, then used the two positions where the reader can see 254 to state a separate framing contrast. This search does not establish priority outside the material checked."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-reqresp-error-trailing-bytes.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-reqresp-error-trailing-bytes.json --lean with the Policy v7 image for EthLib e01e59681bcd8bafc31f57d379922995829e2a2c. The selected theorem is result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "With AI assistance, playfaculty formulated and proved the response stream extension, truncation and framing laws in Lean using the pinned EthLib definitions and proofs."
+  },
+  "limitations": "Full equality is not unconditional for arbitrary bytes after a code. The stop stores a message or its validation error. Completing a proper cut of a valid body changes the result. Standalone decoding implies a successful payload read with no unread bytes. The initial endOfStream premise already certifies a run of individually decodable successes and a weak budget bound. Strict spare capacity lets the reader inspect the next byte. A prior error stop with a decoded message already implies the code was reached and the message was read. The general invalidChunk clause assumes the chunk failure, while the 254 framing clause derives it. The length restriction there suffices for the compressed bound to fit in UInt64. For example, take identity lift, cap 256, width four, constant bounds [1,256] and budget three. Two encoded successes with four context bytes and two payload bytes each satisfy the run premise. Use encodePayload on two message bytes, code 254 and declared length two for the other clauses. These are functional results about the pinned reader, not claims about physical I/O or responder compliance."
+}
