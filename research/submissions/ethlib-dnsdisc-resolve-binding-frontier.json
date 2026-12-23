@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib@e01e5968 EIP-1459 DNS resolve binding: one root, one list or a hash collision",
+  "claim": "Two lookups that serve one EIP-1459 DNS node-list root, with the same subtree hashes and the same sequence number whatever the signature text, and that both resolve under one known key within one budget, give the same sequence number, node records and links, unless the collision search returns two different entry texts with one truncated Keccak-256 hash. If the search returns nothing the lists are equal, in either order of the two lookups, and if the lists differ the search returns such a pair, so a resolver that changes any entry below a signed root makes the walk fail, gives the same list, or breaks the 128-bit hash that names the entries. The sequence numbers of the two lists agree even in the collision case. Each resolved list comes from a root at its domain whose signature verifies under the key, its sequence number is that of the root and at least the one seen last, and the subtrees stay apart on both lookups: every entry reached from the root of records is a branch or a node record, and every entry reached from the root of links is a branch or a link. The search is sound in either order and finds nothing when both lookups are one. An entry text is canonical in both directions, a hash and a sequence number read back from their texts, a link text is the only text that reads as that link, two failures with one code come from one constructor, and a root signed with a private key verifies under the compressed public key of that key.",
+  "novelty": "Upstream EthLib proves the binding of two walks, the separation of the two subtrees, the sequence and signature gates of a resolved list, and the canonical entry texts as separate facts. No credited or open work states the resolver-facing security frontier as one package: two attacker-chosen lookups serving one signed root cannot give different lists unseen, because any difference is witnessed by an explicit pair of different texts with one 16-byte truncated hash, the absence of such a pair forces the lists equal in either order, the sequence numbers agree even in the collision case, and each resolved list keeps records under the root of records and links under the root of links. That is the exact boundary a client meets when it syncs a node list from untrusted DNS answers: the signed root fixes the sequence number and the two subtree hashes, every entry below it is fixed by its hash name, and the only way to serve a different list from the same root is a second preimage or collision of the truncated hash, at about 2^128 work for one name. Credited soundness work on one walk shows a found record sat at the name of its own text, and credited frontier work classifies what one lookup makes of a root; neither compares two lookups serving one root, so neither gives the equality-or-collision dichotomy, its symmetric form, or the sequence agreement in the collision case. Classification work on the same surface enumerates gates and reading order for one lookup without the two-lookup binding consequence, and the shared-subtree witness concerns one lookup whose two roots coincide, not two lookups that disagree.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4553",
+      "relationship": "Credited DNS discovery soundness for one walk: every node record found sat at the name of its own text and passes verification. One walk cannot place a record; this work compares two lookups serving one signed root and shows different resolved lists are witnessed by an explicit truncated-hash collision pair, with equality when the search finds nothing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4515",
+      "relationship": "Credited DNS list frontier for one lookup: signature checked before sequence number, and no list is read whose root cannot be placed. That classifies one lookup at a domain; it does not state that two lookups with one root-fields value give one list or a collision, nor that their sequence numbers agree in the collision case."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4205",
+      "relationship": "Credited walk budget frontier: only the entry-budget failure is curable by a larger budget and duplicates spend budget. Budget monotonicity for one walk does not decide what a second resolver can change below the same signed root."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1662",
+      "relationship": "Open exact classification of DNS discovery for one lookup: sequence reading, entry and URL parse order, failure codes, resolve gate order and walk expansion. It enumerates the surface of one lookup; it does not state the two-lookup binding, the symmetric search, or subtree separation of both resolved lists."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2255",
+      "relationship": "Closed shared-subtree witness for the same resolve: when the records root and the links root are one branch holding a record, resolve never succeeds. That is one lookup whose two roots coincide; this work is two lookups serving one root, where any difference of the resolved lists is witnessed by a truncated-hash collision pair."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5406",
+      "relationship": "Open signed-root text fiber: equal signed texts exactly when the subtree hash names and sequence number agree. That identifies root texts; this work starts from that root-fields agreement and decides the resolved lists below the root, which the fiber statement does not reach."
+    }
+  ],
+  "research_direction": "EIP-1459 DNS node-list resolve binding and subtree separation.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1459",
+        "title": "EIP-1459",
+        "authors": [
+          "EIP authors"
+        ],
+        "relationship": "Normative DNS node lists: signed root, hash-named entries, records and links subtrees.",
+        "priority_evidence": "Published specification precedes this formalization."
+      }
+    ],
+    "discovery_basis": "Searched credited and open work for DnsDisc, enrtree, resolve_binds and findCollision; credited one-walk soundness, one-lookup frontier and budget work plus open classification and root-text fiber neighbours do not state the two-lookup equality-or-collision binding."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-dnsdisc-resolve-binding-frontier.json",
+    "reproduce": "Compile the artifact with Lean 4.36.0 --trust=0 against the pinned Policy v7 stack and audit DnsDiscResolveBinding.resolve_binding_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the EIP-1459 DNS resolve binding frontier for halihalibt."
+  },
+  "limitations": "The binding is relative to one root: the two lookups must serve the same subtree hashes and sequence number at the domain, and a root signed for a different list, a higher sequence number, or a different key is a different list by design. The collision alternative is a pair of texts with one 16-byte truncated Keccak-256 hash; the statement does not bound the cost of finding such a pair, does not assume ECDSA unforgeability for the root signature beyond the verification check itself, and does not follow links to other lists. The budget is part of the statement: a walk that runs out of budget fails rather than resolving, and the entry round trip for a link or a record needs the validity condition that its key is a curve point or that the record reads back from its own bytes. DNS transport, caching and the choice of the known key remain outside the statement."
+}
