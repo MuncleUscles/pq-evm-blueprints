@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Evm.Call.Create"
+  ],
+  "theorem": "Contribution.result",
+  "dependencies": [],
+  "source": "/-!\n# CREATE message gas retained floor, exact\n\nOver pinned `ethereum/EthLib@7e6e4b91`\n(`EthLib/Execution/Evm/Call/Create.lean`): `createMessageGas` is the gas\na creation passes to the init code frame. Before Tangerine Whistle it\nforwards all of the gas left; from Tangerine Whistle EIP-150 keeps one\nsixty-fourth back, exactly `gasLeft / 64` retained, and the forwarded\namount equals the whole gas left exactly before Tangerine Whistle or\nbelow 64 gas. The retained floor is the Yellow Paper `L` rule at the\nCREATE entry point, distinct from the message-call cap\n`maxMessageCallGas` classifications.\n\nSPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n-/\n\nnamespace Contribution\n\nopen EthLib.Base EthLib.Execution.Evm\n\ntheorem result (f : Fork) (g : Nat) :\n    createMessageGas f g +\n        (if Fork.tangerineWhistle ≤ f then g / 64 else 0) = g ∧\n    (createMessageGas f g = g ↔ f < Fork.tangerineWhistle ∨ g < 64) := by\n  have hdef : createMessageGas f g =\n      if Fork.tangerineWhistle ≤ f then g - g / 64 else g := rfl\n  by_cases hf : Fork.tangerineWhistle ≤ f\n  · have hnot : ¬ f < Fork.tangerineWhistle :=\n      fun h => absurd (Nat.lt_of_le_of_lt hf h) (by decide)\n    rw [hdef]\n    simp only [ite_eq_left hf]\n    constructor\n    · omega\n    · constructor\n      · intro h\n        right\n        omega\n      · intro h\n        rcases h with h | h\n        · exact absurd h hnot\n        · omega\n  · have hlt : f < Fork.tangerineWhistle := Nat.lt_of_not_le hf\n    rw [hdef]\n    simp only [ite_eq_right hf]\n    exact ⟨by simp [hf], ⟨fun _ => Or.inl hlt, fun _ => trivial⟩⟩\n\nend Contribution\n"
+}
