@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib consensus ReqResp: SSZ request roundtrip and converse, error codes, fork checks and response budgets",
+  "claim": "At EthLib e01e5968, EthLib.Consensus.Proofs.ReqResp.Stream.result quantifies over every preset, configuration, genesis validators root, exchange fork, protocol ID, chunk budget and byte array. For a request descriptor returned by requestDesc that is well formed, a cap below 2^63 and any SSZ value serialized within the cap, handleRequestAtFork on encodePayload of those bytes returns that value if the fork lists the protocol ID. Conversely, for the same descriptor conditions at any cap, success with a value on encodePayload implies membership, the size bound on the original input and exact reproduction of that input by serializing the value.\n\nFor arbitrary request bytes, success is equivalent to membership and one of two cases. The handler returns none for an absent request descriptor and empty bytes. It returns some value for a present descriptor when the payload decodes at requestBounds and the resulting SSZ bytes deserialize to that value. RequestError codes at most 300 characterize payload errors, codes strictly between 300 and 401 characterize bounds errors, and 401 characterizes SSZ errors. Equal codes imply equal outer constructor indices.\n\nAn outer error from readResponseStreamAtFork, or a bounds error from handleRequestAtFork, occurs exactly for an unlisted ID and gives notAtFork with that ID's string and the exchange fork. Every successful stream read returns at most maxChunks successes. For stops other than endOfStream, equality holds exactly at requestedCount.",
+  "novelty": "The pinned consensus proofs describe successful requests separately for some and none. The new proof combines them at requestBounds and connects the encoder to the full responder in both directions. In particular, the converse starts with arbitrary bytes passed to encodePayload and assumes neither their length bound nor a successful serialization. Splitting off the varint leaves the entire Snappy stream. Since a successful request consumes that stream, the whole-frame decoder recovers the original input. SSZ canonicality then identifies it as the serialization of the returned value. This argument also works above the cap range used for the forward proof. The other clauses distinguish the three validation stages by code, identify the exact fork errors on both sides and transfer the stop-sensitive chunk budget to the consensus reader.",
+  "limitations": "The roundtrip concerns an SSZ Value at the well-formed descriptor selected by requestDesc. Successful serialization is a premise of the forward direction and already ensures that the value fits its descriptor. The proof derives payload decoding and handler success from it, protocol membership and the size hypotheses. The converse uses successful handling of encodePayload and identifies the unframed SSZ bytes. Different Snappy representations may carry the same SSZ bytes. The error code identifies the outer constructor, with all SSZ errors sharing 401. The chunk count covers returned successes, with a strict bound at errorCode and invalidChunk. An endOfStream stop can also fill the budget. Processing a decoded request and checking an item's slot against its digest belong to the caller.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5412-L5421",
+      "relationship": "Describes the three responder checks and the separate success cases. Lines 5397 to 5404 describe the fork-aware stream reader and the caller's role."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ReqResp/Stream.lean",
+      "relationship": "Supplies the Lean proofs handleRequestAtFork_eq_ok_some_iff and handleRequestAtFork_eq_ok_none_iff. The result combines them and proves acceptance and recovery of the encoder input."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ReqResp/Bounds.lean",
+      "relationship": "Proves a typed request roundtrip at the payload layer and the bounds error code laws. The new statements use the untyped SSZ relation at the consensus handler and follow the constructor-index convention of BoundsError.code_injective."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/ReqResp/Encoding.lean",
+      "relationship": "The Lean theorem decodePayload_ok supplies the declared size and complete frame consumption. The converse combines those facts with the Snappy reader and encoder proofs and SSZ canonicality."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/ReqResp/Stream.lean",
+      "relationship": "Provides the generic length bound and the separate stop criteria used to prove the budget law after the consensus fork check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/e9747e3c5d485036affe3d7aebf343f25f6b48df/research/submissions/byrange-sidecar-census.json",
+      "relationship": "Merged result on the number of columns per served block in a valid by-range response. Here the count measures successful wire chunks returned before the reader stops."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/e9747e3c5d485036affe3d7aebf343f25f6b48df/research/submissions/ethlib-reqresp-max-message-size-exact.json",
+      "relationship": "Merged result on compressed length arithmetic and the message size floor. Here the cap bounds the SSZ input recovered from a successful consensus request."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/e9747e3c5d485036affe3d7aebf343f25f6b48df/research/submissions/ethlib5566-reqresp-stream-budget-frontier.json",
+      "relationship": "Merged result comparing generic stream reads at different budgets. The present law relates the stop to the number of successes at a single budget after protocol selection."
+    }
+  ],
+  "research_direction": "EthLib consensus ReqResp at the exchange fork: exact request decoding, error classes and response chunk budgets",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the pinned consensus handler with its two success proofs and the lower-level payload and stream proofs. The handler has to consume all the frames, so I used that fact to recover the encoder input even before knowing its size. I also checked how both entry points use the protocol list and compared the resulting statements with the merged ReqResp records listed here."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-reqresp-stream-codes-roundtrip.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-reqresp-stream-codes-roundtrip.json --lean with the pinned Policy v7 tools and Lean 4.36.0 image for EthLib e01e5968."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty developed and checked the Lean proofs and wrote the submission with AI assistance. The proof uses the pinned EthLib definitions and lemmas listed above."
+  }
+}
