@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "BlockAccessLists in eth/71 and snap/2: accepted prefixes, exact continuations and request IDs",
+  "claim": "AccessListsSpec.result quantifies over every list H of expected access list hashes and every list L of Encoded entries. Write A(H,L) for accessListsAnswer H L = true. If A(H,L) holds, every take n of L passes against H. For any eth request, if Message.accessListsResponse accepts BlockAccessLists j L, Message.answers holds, the request ID is some j and every take n passes with the same request and j.\n\nThe empty reply passes the entry check. For every n and byte array, let P repeat n copies of the RLP empty string item paired with those bytes. A(H,P) holds exactly when n is at most the length of H. A(H,L ++ P) holds exactly when A(H,L) holds and the combined length fits H. It is also equivalent to the existence of a list M of length n with A(H,L ++ M).\n\nFor any extra hashes E, A(H,L) is equivalent to L fitting H in length and A(H ++ E,L). If L and H have equal lengths, A(H ++ E,L ++ M) is equivalent to A(H,L) and A(E,M) for every suffix M. Without any length premise, A(H,L ++ M) is equivalent to A(H,L) and A(H.drop L.length,M).\n\nFor GetBlockAccessLists i hashes and BlockAccessLists j L, eth acceptance against H is equivalent to i = j and A(H,L). For the corresponding snap messages with any request byte budget, it is equivalent to SnapMessage.answers together with the entry check on snapReply.encodedItems against H. Acceptance implies equality of the two snap requestId fields.",
+  "novelty": "EthLib characterizes each entry by its position. The new split rule identifies the exact remaining input to the same checker after an arbitrary first part. It counts even absent entries. This gives a test for whether a reply can grow by n entries without choosing the contents of the continuation: check n empty string items instead. The proof separates the length bound from the checks on paired positions, then applies the split rule to every cut of the eth reply. The snap comparison uses its actual envelope and encodedItems projections.",
+  "limitations": "The result concerns the Boolean checks on constructed messages and Encoded values. The caller supplies H independently of the block hashes in the request. The length premise in the aligned append rule makes the first part consume exactly H. Prefix closure assumes the original check passed. The ID comparisons specialize the pinned envelope checks. The snap comparison combines answers and the separate entry check. No rule here decodes bytes, derives hashes from headers, chooses a byte limit or establishes that a peer can supply a present entry. Arbitrary stored bytes for an empty string item describe the entry checker, not the output of a decoder.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L5099-L5110",
+      "relationship": "Describes the soft limit, the ordered hashes supplied by the caller and the shared check. The theorem gives exact rules for shortening and continuing these replies."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Message.lean#L357-L371",
+      "relationship": "Defines Message.accessListsResponse on the eth message pair. The prefix theorem keeps the original request and response ID."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Snap.lean#L318-L380",
+      "relationship": "Defines the snap projections, answers and accessListsAnswer. The aligned composition proof splits the zip used by this Lean definition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Network/Snap.lean#L298-L352",
+      "relationship": "The Lean theorems accessListsAnswer_eq_true_iff and of_accessListsAnswer supply the positional rule and length bound. SnapMessage.requestId_of_answers supplies ID agreement."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Network/Message.lean#L615-L645",
+      "relationship": "Uses accessListsResponse_eq_true_iff to recover the request constructor and accepted entries before cutting the reply. That proof characterizes a single pair."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/e5ad8380097c74edb5ef741aefe17c6313888055/research/submissions/ethlib-receipts-answer-exact-frontier.json",
+      "relationship": "The merged receipts result treats sublists and partial receipt lists. BlockAccessLists uses one position per returned entry, including each absent item, with no receipt index or incomplete flag."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib execution network: positional checks for partial BlockAccessLists replies in eth/71 and snap/2",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the BlockAccessLists paragraph of SOUNDNESS.md with the pinned Lean message checks and searched the research tree for related response theorems. The positional check and the soft limit suggest splitting the expected hashes by the number of entries received. Applying that split to a suffix of empty string items gives a concrete witness for each possible continuation length."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-eth71-access-lists-response-prefix.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-eth71-access-lists-response-prefix.json --lean with the Policy v7 image for EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c. Export the artifact with pnp export-ethlib --module-system and compile the emitted module with lake env lean --trust=0."
+  },
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "With AI assistance, playfaculty formalized the split, prefix, padding and continuation laws and the comparison of the two message checks. EthLib contributors supplied the CC0-1.0 Lean definitions and the positional and ID theorems cited above.",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "pi"
+    }
+  }
+}
