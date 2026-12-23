@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib payload-body V1/V2 decoders accept missing fork fields and unknown null fields: one object, both versions (formal)",
+  "claim": "Wire-framing version confusion at the payload-body answer decoders bodyV1OfJson and bodyV2OfJson, the entries a consensus client reads an engine_getPayloadBodiesByHash/ByRange answer through. ExecutionPayloadBodyV1 has exactly the fields transactions and withdrawals (withdrawals null before Shanghai) and ExecutionPayloadBodyV2 adds blockAccessList, so the presence and nullness of those fields is what signals the fork and version of a body. The pinned decoders drop every null-valued field before checking field names and then read the optional fields by lookup, so absence and null are indistinguishable and no field name is rejected while its value is null. For every transaction list and every field name outside the two structures, both decoders accept the object holding only transactions plus that name at null: the V1 decoder with the required withdrawals field absent, the V2 decoder with both withdrawals and blockAccessList absent. The V1 decoder also accepts the V2 field blockAccessList at null. One wire object is therefore a valid body of both versions at once, an answer omitting the fork-signalling fields is read as a pre-Shanghai resp. pre-Amsterdam body, and unknown fields pass the boundary whenever they are null; version and field discipline must be enforced by the caller, not by these decoders. Zero hypotheses beyond the name being outside the structures, stated directly on the pinned declarations bodyV1OfJson and bodyV2OfJson.",
+  "novelty": "Fresh GitHub search 2026-12-23 on pq-evm-blueprints: bodyV1OfJson 0 PRs and ExecutionPayloadBodyV1 0 PRs (open+closed); getPayloadBodies hits are the open exact classification #1536 and closed export gate order #2641, neither stating the null-drop acceptance families. Upstream EthLib Engine/Proofs/PayloadBodies.lean proves each body reads back from its own JSON (bodyV1OfJson_json, bodyV2OfJson_json); neither states that an object missing the fork-signalling fields, carrying an arbitrary unknown null field, or carrying the other version's field at null is accepted by both decoders. The decoder doc comments record that null fields are dropped; this is the first exact statement of the resulting version confusion at the answer entries.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints open PR #1536 (exact engine payload bodies and capabilities classification)",
+      "relationship": "Neighbouring surface; it classifies the bodies/capabilities methods, not the null-drop acceptance families of the body answer decoders proved here. Function-name search bodyV1OfJson returned 0 PRs."
+    },
+    {
+      "reference": "pq-evm-blueprints closed PR #2641 (exact classification of engine_getPayloadBodies export gate order)",
+      "relationship": "Distinct result; export gate ordering, not decoder acceptance of missing/unknown-null/cross-version fields."
+    },
+    {
+      "reference": "EthLib upstream EthLib/Engine/Proofs/PayloadBodies.lean (bodyV1OfJson_json, bodyV2OfJson_json) and EthLib/Engine/PayloadBodies.lean (bodyV1OfJson/bodyV2OfJson doc comments: the reader drops a field whose value is null)",
+      "relationship": "Roundtrip for well-formed bodies only; no statement of the missing-field or unknown-null-field acceptance. Used only as the pinned import surface."
+    }
+  ],
+  "research_direction": "Defect witness: Engine payload-body V1/V2 decoders accept missing fork fields and unknown null fields (version confusion)",
+  "provenance": {
+    "discovery_basis": "2026-12-23 blueprints empty-slot scan (Engine API / execution payload / wire framing direction): function-name GitHub search across open+closed PRs; payloadV4/blockAccessList found occupied (open #4434, 20 BAL PRs) and dropped, bodyV1OfJson zero hits with a documented null-drop in the body decoders.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-payload-body-null-field-version-confusion.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-payload-body-null-field-version-confusion.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection with fresh dedup (function-name search open+closed, upstream proof grep); exact acceptance families for the missing-field, unknown-null-field and cross-version-field objects over all transaction lists and all outside field names; Lean formalization directly over pinned EthLib declarations with no custom definitions in the root statement."
+  },
+  "limitations": "Characterizes acceptance of the three malformed/version-confused body objects by the V1/V2 answer decoders at the pinned EthLib; it does not prove what a consensus client does with such an answer, and it does not classify every malformed body object."
+}
