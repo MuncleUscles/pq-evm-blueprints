@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Transactions.Validity"
+  ],
+  "source": "\nopen EthLib.Base\nopen EthLib.Execution.Evm\nopen EthLib.Execution.Transactions\n\nnamespace CreationIntrinsicBaseCreateFrontier\n\n/-- The intrinsic-gas base of a contract-creation transaction,\ntogether with its creation charge, has an exact total at every\nfork. From Glamsterdam the creation base already holds the\ndeployment access and the separate creation charge drops to the\ninit-code term alone, so the total is 24000 plus 2 gas per\n32-byte word of init code and the deployment is not charged\ntwice. From Shapella to before Glamsterdam it is 53000 plus 2\nper init-code word, from Homestead to before Shapella exactly\n53000, and before Homestead exactly 21000. -/\ntheorem result {fork : Fork} (sender : Address)\n    (tx : Transaction) (hto : tx.to = none) (size : Nat) :\n    baseCost fork sender tx + createCost fork size =\n      if .glamsterdam ≤ fork then 24000 + 2 * wordCount size\n      else if .shapella ≤ fork then 53000 + 2 * wordCount size\n      else if .homestead ≤ fork then 53000\n      else 21000 := by\n  unfold baseCost baseCostCase BaseCostCase.cost createCost\n    creationCharges initCodeCost gasSchedule\n  by_cases hg : .glamsterdam ≤ fork\n  · have hs : .shapella ≤ fork := Nat.le_trans (by decide) hg\n    have hca : GasCosts.CREATE_ACCESS = 12000 := by decide\n    simp [hg, hs, hto, hca, GasCosts.TX_BASE_COST,\n      GasCosts.CODE_INIT_PER_WORD]\n  · by_cases hs : .shapella ≤ fork\n    · have hh : .homestead ≤ fork := Nat.le_trans (by decide) hs\n      simp [hg, hs, hh, GasCosts.TX_BASE, GasCosts.CODE_INIT_PER_WORD]\n      omega\n    · by_cases hh : .homestead ≤ fork\n      · simp [hg, hs, hh, GasCosts.TX_BASE]\n      · simp [hg, hs, hh, GasCosts.TX_BASE]\n\nend CreationIntrinsicBaseCreateFrontier\n",
+  "theorem": "CreationIntrinsicBaseCreateFrontier.result",
+  "dependencies": []
+}
