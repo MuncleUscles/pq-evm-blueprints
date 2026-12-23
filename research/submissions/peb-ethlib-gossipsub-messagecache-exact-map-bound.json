@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib GossipSub: exact MessageCache lookup, gossip and eviction from numbered windows",
+  "claim": "MessageCacheHistory.result proves the missing reverse invariant for EthLib MessageCache. If the map stores (m, s) under id, some window at position p contains (id, m.topic) and s + p equals the shift count. The default cache satisfies this and WellFormed. The reverse invariant alone survives every put and shift. WellFormed alone gives gossip membership on a topic exactly when the pair occurs in the selected windows. With both invariants, put preserves both, get succeeds iff some window contains the ID on some topic, and a stored ID appears in gossip on some topic at count n iff shifts < s + n. After r = k + 1 shifts of any fixed length L, both invariants hold. The flattened entries of the first n windows and each ordered gossip list at count n equal their original counterparts at count min(n, L) minus r, with subtraction truncated at zero. A lookup returns none iff no occurrence survives in the first L minus r old windows. It returns some m iff it returned some m before and that segment contains (id, m.topic). Two puts of the same ID separated by a shift at length two show why dropping an older occurrence need not evict the newer message. For every ID and message the theorem also exhibits a WellFormed cache with no windows that returns that message.",
+  "novelty": "The pinned cache proofs follow a particular put through repeated shifts or start with an occurrence in a window. Neither direction rules out a map entry with no corresponding window in an arbitrary WellFormed cache. The new step is to locate the stored topic at the exact position determined by the map timestamp. This makes the filter test after a shift precisely the condition that the position still fits. Combining that witness with the forward age inequality identifies the first gossip count that can include the ID, even across topics. Counting the empty windows added by repeated shifts then gives exact list and lookup laws without a fresh ID or a designated last put.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L4245-L4246",
+      "relationship": "Identifies the missing bound from the map to the windows and distinguishes the scope of the gossip rule from that of lookup after a put."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Cache.lean",
+      "relationship": "Defines MessageCache, WellFormed, put, get, gossipIds and shift. The proof relates its actual map and windows without replacing either data structure."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Gossip/Cache.lean",
+      "relationship": "Supplies the Lean proofs of forward preservation and gossipIds_of_wellFormed. I use get_put and get_shift_iterate for the two witnesses. The new arbitrary-cache laws do not require the put history of get_shift_iterate or the freshness of gossipIds_shift_iterate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/1dd671882115c84fdca86ea90eee379fe40f7722/research/submissions/gossip-iwant-replies.json",
+      "relationship": "Merged work on ordered IWANT answers in one receiveRpc uses the cache as the source of messages. This result identifies cache hits from windows across shifts, not reply quotas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/17bc957319fccd7c24b83992f5aaef3559137458/research/submissions/ethlib-gossip-score-retention-exact.json",
+      "relationship": "Merged GossipSub retention result for peer scores across disconnect, reconnect and decay. It concerns peer counters and promises rather than message IDs and history windows."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/b17e61ee581c02e169c15bdbfbd2891e139a88fa/research/submissions/yamux-admission.json",
+      "relationship": "Merged networking proof of a sharp ACK budget over yamux session histories. Its state and bound concern pending streams, not the message map or gossip counts."
+    }
+  ],
+  "research_direction": "EthLib networking: close the GossipSub MessageCache map-to-windows gap in SOUNDNESS.md for lookup and eviction.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the cache section of SOUNDNESS.md with the pinned Lean definitions and proofs, then checked the Blueprints research tree and public activity for overlapping cache theorems. The missing implication suggested using the window number in each map value as a witness for its position. The two-sided invariant and its repeated-shift consequences were derived directly from those operations. This search was limited to the project and its upstream context."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-gossipsub-messagecache-exact-map-bound.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-gossipsub-messagecache-exact-map-bound.json --lean with the Policy v7 verifier and its pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c image. The selected theorem is MessageCacheHistory.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty formalized the reverse window invariant, proved the lookup and gossip laws and constructed both witnesses with AI assistance."
+  },
+  "limitations": "WellFormed already implies that every window ID has a map entry and suffices for the single-state gossip membership law. The stronger reverse hypothesis itself gives the hit-to-window implication. Its independent preservation, not a premise that lookup is exact, makes it available from the default cache. For example, inserting an ID, shifting at length two and inserting it again gives two occupied windows satisfying both rules. An ID is evicted only when all occurrences leave the retained segment. Individual gossip topics describe window entries and need not equal the latest message topic. The repeated-shift formulas use one fixed length, including zero, and no intervening puts. The stray entry is a hand-built witness to logical insufficiency, not a reachable router state. No claim is made about message identity validation, payload history beyond the stored value, or a bound on the number of puts per window."
+}
