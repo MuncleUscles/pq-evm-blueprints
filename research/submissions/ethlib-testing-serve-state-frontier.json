@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib testing serve state frontier exact: commit is the only view change, batch threading, silent notification commit (formal)",
+  "claim": "Exact state frontier for the pinned EthLib testing JSON-RPC layer Engine.answerTesting and Engine.serveTesting (EthLib@e01e5968), with no wrapper type in the root statement. (1) Every method other than testing_commitBlockV1 leaves the chain view unchanged and answers under the request identifier; every method other than the two testing methods falls back to the ordinary dispatchMethod outcome. (2) A testing_commitBlockV1 request is a dichotomy: on success the answer is the hash of the new head and the view is exactly the committed view, on failure the answer is that error and the view is unchanged, so a successful commit is the only way the view ever changes. (3) A parse error answers the -32700 response under a null identifier and leaves the view unchanged. (4) A two-request batch answers in order, the second request on exactly the view the first one left. (5) A notification carrying a successful testing_commitBlockV1 gets no response at all, yet the committed view is in effect afterwards: the silent commit executes.",
+  "novelty": "Spotlight stateful API characterization (2026-12-17 changelog): testing_commitBlockV1 is the one execution JSON-RPC method that mutates the node view, and its interaction with batches and notifications decides what later requests observe. The nearest record #4666 classifies the intake errors of the two testing methods and that failed dispatches leave the view unchanged; it states nothing about the success-side dichotomy, the fallback of answerTesting to dispatchMethod, batch state threading through serveTesting, or a notification commit executing silently. Records #4285 and #4456 classify ChainView.serve, where the view never changes and no testing method exists. Those gaps are the new content here, stated over the pinned Engine.Testing declarations with commitBlockParams and commitBlock taken as given.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Testing.lean",
+      "relationship": "Defines dispatchTesting, answerTesting and serveTesting at the pinned commit; imported unchanged, every conjunct is about these declarations."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4666 (closed)",
+      "relationship": "First-failure intake classification of testing_buildBlockV1 and testing_commitBlockV1: parameter counts, attribute version precedence, extra-data masking, failed dispatch leaves the view unchanged. No success dichotomy, no answerTesting fallback, no serveTesting batch threading or notification behaviour. Disclosed as the nearest record."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4285 (closed)",
+      "relationship": "ChainView.serve silence frontier for a single notification or an all-notification batch. That serve layer has no testing methods and the view never changes, so no silent commit or state threading arises."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4456 (closed)",
+      "relationship": "Stateful JSON-RPC batch partition invariance for the generic serveWith layer. It does not instantiate the answer function with answerTesting, so the commit dichotomy and fallback are not stated there."
+    }
+  ],
+  "research_direction": "Stateful execution JSON-RPC serve layer over EthLib@pq: exactly which requests may move the chain view, and how batches and notifications thread that state.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Testing.lean",
+        "title": "EthLib Engine.Testing at the pinned commit",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Source of answerTesting, serveTesting, dispatchTesting, commitBlockParams and commitBlock characterized here.",
+        "priority_evidence": "Present at the pinned EthLib commit e01e5968 before this contribution."
+      }
+    ],
+    "discovery_basis": "Searched 2026-12-22 under the 2026-12-17 EthLib spotlight (stateful API boundaries first): local novelty index for answerTesting, serveTesting and testing_commitBlockV1 (zero hits), GitHub issue search over pq-evm-blueprints for answerTesting and serveTesting (zero), dispatchTesting (only nearest #4666, disclosed), serveWith (only #4285 and #4456, disclosed), research slug contents for submissions and artifacts (both HTTP 404), and ethereum/EthLib open pulls (12, none touching Engine.Testing). Search limits: a PR body that never names these declarations could still overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-testing-serve-state-frontier.json",
+    "reproduce": "Run `pnp check research/submissions/ethlib-testing-serve-state-frontier.json` and hosted preflight (`Open-Mathematics-Check`) on the pinned verifier; selected theorem Contribution.testing_serve_state_frontier, imports [EthLib.Engine.Testing]. Locally verified with Lean 4.36.0 `lean --trust=0` against the pinned EthLib@e01e5968 modules compiled targeted under a single-process flock; axioms within propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa23AAd0a82562643fB28738AFdF2dDF0Af602bBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Produced by an AI coding agent (Muse) run by the PR author, who is the contributor of record and credit recipient. The agent searched the spotlight frontier, wrote the Lean proof and this record, and verified it locally with lean --trust=0. Upstream EthLib definitions are imported unchanged."
+  },
+  "limitations": "This characterizes EthLib at e01e5968 only: the view-preservation and fallback of answerTesting, the commit success and failure dichotomy, the parse-error answer, two-request batch threading for non-notification requests that read as requests, and the silent execution of a successful notification commit. It does not classify the intake errors of the testing methods, whether a commit succeeds for given parameters, batches of other lengths or with mixed notifications beyond the stated cases, or the block-building semantics of buildBlock and commitBlock."
+}
