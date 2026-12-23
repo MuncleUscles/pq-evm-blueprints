@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Keymanager imports a remote-known key locally, drops duplicate protection, exports on delete while remote signs",
+  "claim": "KeymanagerDefects.result is a defect bundle over the pinned EthLib Keymanager API state machine (importKeystore, deleteKeys, KeyState.isActive/isKnown) with EIP-3076 Interchange.checkBlock as the signing guard. Three defects at supported top-level entries, each with its consequence in the statement: (1) a keystore decoding to a key that is not held locally but is already known through a remote signer (isKnown true, isActive false) is reported imported, not duplicate, and afterwards the key is both locally active and still remote, so one validator can sign in two places; the remote-import entry by contrast duplicates any known key. (2) A keystore decoding to an already locally active key is reported duplicate with the state unchanged even when the request carries slashing-protection data naming that key: with a file recording a block at a slot under one signing root, a conflicting block at that slot under another root that the file's checkBlock refuses is still allowed by the client's unchanged record after the import, so the handed-over protection is silently dropped. (3) Deleting a locally held key that is also a remote key reports deleted and exports exactly the protection entries naming it, while the remote keys are unchanged and the key remains known through the remote signer and no longer locally active, so the exported data can be imported elsewhere while the remote signer still signs. Together the local/remote overlap and the duplicate path break the single-signer invariant the Keymanager import/delete flows and EIP-3076 protection exist to maintain.",
+  "novelty": "Upstream EthLib proves remote import duplicates exactly the known keys, delete statuses and protection preservation, and keystore-import duplicate precedence, but no statement combines the local-import isActive-only test with isKnown, the duplicate path discarding a protection file that would refuse a conflicting block, or delete exporting protection while a remote entry for the same key stays live. Nearest neighbours classify single entries: keystore import (duplicate before other-chain, append-and-load on import), remote keys (duplicate iff known, read-only shield), delete keys (status taxonomy, protection unchanged, repeat delete). None states the cross-entry consequences proved here: both-active after local import of a remote-known key, a checkBlock-allowed conflicting block after duplicate import dropped the file, or exported protection with the remote signer still known after delete. Collision double search 2026-12-22 (operation names importKeystore/isKnown/isActive/deleteKeys and title concepts keymanager duplicate remote, validator sign locally remotely, duplicate import slashing protection discarded, delete keys export remote signer, local remote key overlap) over open, closed and merged pq-evm-blueprints records found only those single-entry classifications and no overlap/protection-drop defect bundle.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus.KeymanagerApi LocalKeys, RemoteKeys, DeleteKeys and Client at the pinned EthLib revision (github.com/ethereum/EthLib)",
+      "relationship": "Defines importKeystore (duplicate iff locally active), importRemoteKey (duplicate iff known locally or remotely), deleteKeys (deleted status with protection export for deleted/not-active keys, remote keys untouched) and isActive/isKnown. This contribution imports those definitions and proves the three cross-entry defect consequences, not stated upstream."
+    },
+    {
+      "reference": "Ethereum Keymanager APIs import and delete flows (github.com/ethereum/keymanager-APIs flows/README.md)",
+      "relationship": "The normative flows require duplicate detection for active keys, loading slashing-protection data on import, and returning protection data on delete so another client can import it; the use cases say data of keys not imported is imported too. The defects here are exactly where EthLib's local/remote asymmetry and duplicate path depart from that single-signer intent."
+    },
+    {
+      "reference": "EIP-3076 slashing protection interchange format, conditions and minimal-database advice (github.com/ethereum/EIPs/blob/master/EIPS/eip-3076.md)",
+      "relationship": "Defines the five signing conditions encoded by Interchange.checkBlock/checkAttestation and the protection record that import must load and delete must export; defect (2) is witnessed by a conflicting block the file refuses but the unchanged client record allows."
+    },
+    {
+      "reference": "pq-evm-blueprints exact classifications of EthLib Keymanager keystore import, remote keys and delete keys",
+      "relationship": "Nearest neighbours classify each entry alone (duplicate precedence, duplicate iff known for remote import, delete status taxonomy and protection preservation). They do not state the local-import-of-remote-known both-active outcome, the duplicate-import protection drop with its checkBlock consequence, or delete exporting protection while the remote signer remains known, which this bundle proves."
+    }
+  ],
+  "research_direction": "EthLib Keymanager API: local/remote overlap and duplicate-import protection-drop defects",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib KeymanagerApi LocalKeys/RemoteKeys/DeleteKeys/Client definitions read at statement level on 2026-12-22: importKeystore tests isActive only, importRemoteKey tests isKnown, duplicate returns state unchanged without loading the file, deleteKeys exports entriesOf deleted keys and leaves remoteKeys untouched.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/KeymanagerApi/LocalKeys.lean",
+        "relationship": "Pinned Keymanager import entry imported; the defect bundle is original to this contribution.",
+        "title": "EthLib Keymanager API local key import (pinned e01e5968)"
+      },
+      {
+        "authors": [
+          "ethereum keymanager-APIs contributors"
+        ],
+        "priority_evidence": "Keymanager import/delete flows and use cases: duplicate for active keys, slashing-protection data loaded on import including for keys not imported, protection returned on delete for import elsewhere.",
+        "reference": "https://github.com/ethereum/keymanager-APIs/blob/2d8a02843cbf91f7ebc6274bf68a89b908019130/flows/README.md",
+        "relationship": "Normative flow the three defects depart from.",
+        "title": "Keymanager API import and delete flows"
+      }
+    ],
+    "discovery_basis": "Read the pinned KeymanagerApi state machine and compared the local-import duplicate test (isActive) with the remote-import test (isKnown), the duplicate branch's unchanged state against the protection file it carries, and deleteKeys export against unchanged remoteKeys. Checked duplication against pq-evm-blueprints credited, open and closed records on 2026-12-22 by operation names and title concepts; only single-entry classifications found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keymanager-local-remote-defects.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0). Local: Lean 4.36.0 compile of the artifact source against the prebuilt EthLib cache via the compile throttle, plus claim-gate full suite with --track pq-evm-blueprints --priority writer --triviality-percent 25. Artifact imports EthLib.Consensus.KeymanagerApi.RemoteKeys, no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: live duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib Keymanager definitions and the Keymanager/EIP-3076 flows; theorem design, Lean proof, compilation and size measurement, and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art."
+  },
+  "limitations": "Scope is the three stated defects at importKeystore and deleteKeys under their stated preconditions: defect (1) needs a keystore decoding to the remote-known key and a same-chain file, defect (2) a keystore decoding to the active key with the exhibited one-entry protection file, defect (3) a non-read-only locally active key with a remote entry. It does not exhibit a concrete ERC-2335 keystore, does not cover remote-key deletion, settings, voluntary exit or storage/crash behaviour, and does not claim the Keymanager source forbids every local/remote overlap in all deployments, only that EthLib's entries create and export around the overlap without the duplicate/protection safeguards its own remote entry and flows apply."
+}
