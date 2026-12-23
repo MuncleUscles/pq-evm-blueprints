@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Engine: when RPC tags, hashes and block numbers agree after forkchoiceUpdated",
+  "claim": "For every forkchoiceUpdated that applies the requested head and every ChainView whose canonical hashes in reverse order equal chainOf that head, latest returns the head with the requested hash and earliest returns the lowest record with the last hash of the walk. Pending returns the view's pending option. A hash returns a record with requireCanonical set exactly when it belongs to the walk. For every such hash, both flag settings and canonicalByHash return the same canonical record with that hash. At every canonical index i the walk has that record's hash at length minus one minus i. For either seal setting under which the view is Valid, the lowest block number plus i and the record's own number both resolve to that exact record. The canonical hash query agrees with its number query if and only if no older position of the walk has the same hash. An unset safe or finalized field resolves to no block. For each field independently, when it equals namedBlock of the corresponding update hash, the tag returns no block exactly for the zero hash. For a nonzero hash the tag and canonical hash query return the same member of the canonical list with the requested hash.",
+  "novelty": "The Engine walk runs from head to parent, while RPC searches from the oldest held record. The proof uses both orders to characterize exactly when a canonical hash query and a number query retrieve the same record, even without a distinctness assumption on hashes. It uses Valid.number to identify a record by its index and the first match of the canonical search to locate it in the reversed walk. It also proves the converse to canonical hash soundness on this walk and carries the update's zeroOrOnChainOf checks through namedBlock to equality of checkpoint and hash answers. The conclusions concern the returned records, not just their hashes or the existence of an answer.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L10075-L10079",
+      "relationship": "States the query soundness, number coverage and Engine tag guarantees. This proof connects them at the level of individual canonical records."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Proofs/RpcView.lean",
+      "relationship": "Proves the head hash and resolution of nonzero safe and finalized hashes. I use the head theorem and strengthen the checkpoint conclusions to shared records with canonical hash queries."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/View.lean",
+      "relationship": "Supplies resolve_latest, resolve_hash_canonical and Valid.number. Valid.resolve_number gives existence in the held range. The index theorem here identifies the record and compares it to hash lookup."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Receipt.lean#L942-L966",
+      "relationship": "The receipt proof locally recovers a canonical transaction block by its number. Here a first-match proof covers all indices and relates their number queries to positions on the Engine walk."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Node/View.lean#L48-L72",
+      "relationship": "Node.chainView uses the reversed head chain and namedBlock for the two checkpoint fields. These are the alignment conditions used here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3f4cc89ae7cb3d4f23d12578c45c710240a1f9c0/research/submissions/engine-applied-forkchoice-finalized-movement-exact-dichotomy.json",
+      "relationship": "Studies how applied updates move the node's stored finalized block. This theorem concerns the RPC answers for a view of the selected chain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/22a7ad368290a0f8333422eb3e77e7879153b031/research/submissions/engine-newpayload-terminal-check-frontier-exact.json",
+      "relationship": "Characterizes the terminal parent check for newPayload. Here the starting point is an applied forkchoice update and the subject is subsequent block selection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/fc14cf83b8d11bdd817eae68447f6f53b65afc5c/research/submissions/engine-status-error-exact-frontier.json",
+      "relationship": "Describes Engine statuses and RPC error encoding. This proof relates successful block queries to the head and ancestors selected by the update."
+    }
+  ],
+  "research_direction": "EthLib Engine API and JSON-RPC: agreement of block selectors after an applied forkchoice update",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the head and checkpoint proofs in EthLib's Engine/Proofs/RpcView.lean with the searches in Execution/Rpc/View.lean. The Engine walks toward older blocks, but the RPC hash search visits older records first. I used this difference in order to derive the exact condition for hash and number queries to agree and checked how the node represents a zero checkpoint hash."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-engine-rpcview-tag-block-agreement.json",
+    "reproduce": "Run pnp check research/submissions/peb-ethlib-engine-rpcview-tag-block-agreement.json --lean with the Policy v7 image for EthLib e01e59681bcd8bafc31f57d379922995829e2a2c and Lean 4.36.0. The exported theorem is result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty developed the query agreement statement and Lean proof with AI assistance. EthLib contributors supplied the Engine and RPC definitions and the underlying forkchoice and valid view lemmas."
+  },
+  "limitations": "The theorem starts with an applied update, not merely a valid status. It assumes the full reversed list of canonical hashes equals the Engine walk. That equality already fixes the hash at each position. The earliest record is the oldest held block, which may be above genesis. The checkpoint conclusions use each view field separately and follow the node's namedBlock convention for zero. The unset implications and pending equation follow from tag dispatch alone. Only the number and hash versus number clauses require ChainView.Valid, which supplies consecutive numbering through Valid.number. Hash agreement is about the first canonical match, with no assumption that hashes are unique. The theorem concerns ChainView.resolve, not construction of a view, header validation or JSON serialization."
+}
