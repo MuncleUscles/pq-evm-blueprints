@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Beacon API subscriptions: exact subnet responses, custody by validator set and ordered aggregation decisions",
+  "claim": "BeaconSubscriptions.result proves the following for arbitrary presets, configurations, forks, states and input lists in EthLib at e01e5968. For each beacon subscription let n be the attestation subnet count at the fork of its slot's epoch, and p the natural product of committees per slot and the slot offset plus the committee index. Its subnet is exactly p mod n when n is nonzero and p < 2^64, and no subnet succeeds otherwise. aggregationSubnets returns a given list iff every entry satisfies those bounds and the list is the ordered map of aggregator entries to subnet and slot. Any invalid entry, even a nonaggregator, gives exactly the specified 400 error. For a sync subscription, all seats must be below the committee size or the result is the specified 400 error, even after expiry. A valid subscription returns the deduplicated seat subnets before untilEpoch and the empty list from that epoch on.\n\nsubscribedValidators has no duplicates and contains exactly the named indices. For any index list, sumEffectiveBalances equals a single checked conversion of the natural sum of registry balances, counting each occurrence and assigning zero outside the registry. Empty subscriptions give CUSTODY_REQUIREMENT. Nonempty ones use getValidatorsCustodyRequirement on the deduplicated indices. The full result, including errors, is invariant under permutation and even under any change preserving the set of named indices.\n\nFor every candidate list, it is an ordered sublist of aggregatingDuties iff it is a sublist of the duties and each duty has a first selection for its validator and slot whose proof passes isAggregator for its committee length. The sync analogue requires each retained selection's own proof to pass isSyncCommitteeAggregator. These iff statements preserve repetitions. syncSelectionsForSlot holds exactly when every entry has the given slot. A matching sync answer has the same slot check as the request.",
+  "novelty": "This addresses the subscription and selection gap in SOUNDNESS.md at the API boundary. The proof connects checked per-slot arithmetic to the complete batch, separating validation of every entry from the ordered output of only the aggregators. It derives custody invariance without assuming either successful arithmetic or known validators. The first-match criterion splits the actual answer around a selection with no earlier matching key, so a later passing proof cannot override the first one. Quantifying over all sublists characterizes both output sequences, not just membership. The sync result also relates slot validation to the pinned answer alignment theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L11273-L11283",
+      "relationship": "Identifies the missing subscription, custody and aggregation theorems and describes the intended validation order."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Preparation.lean",
+      "relationship": "EthLib contributors define the executable subscription and selection rules. This proof states their batch, set and ordering properties directly over those declarations."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/Preparation.lean",
+      "relationship": "The upstream Lean proof syncSelectionsAnswerMatches_iff supplies positional slot equality. The slot check transfer uses it without changing the fee recipient or registration proofs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/HonestProposer.lean",
+      "relationship": "Proves success conditions for sumEffectiveBalances and getValidatorsCustodyRequirement. Here a checked sum equality also preserves failure and yields invariance for subscription lists."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/10737520e57eeaa974818fd2461644fecf7238fd/research/submissions/custody-advertisement-exact-classification.json",
+      "relationship": "Classifies the validator custody clamp and advertisement on an earlier revision. It does not derive the attached set from subscriptions or prove invariance under repeated duties."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/0c0c425bb1ac6f0196564ad71ea236838b6dee86/research/submissions/ethlib-beacon-api-submit-subnet-fallback-exact-frontier.json",
+      "relationship": "Classifies subnet fallback for pool submissions. The subscription endpoints instead reject a batch with an invalid entry."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/45545cbc5a582fc238a4d4d0efdf1ab1230a6ef2/research/submissions/ethlib-gossip-subnet-routing-exact.json",
+      "relationship": "Covers gossip arithmetic for an explicit fork. The present proof selects the fork per subscription and lifts the arithmetic to an ordered batch and its API error."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/0fdeea74bc3bc0474a777700af64dc72d606d777/research/submissions/beacon-duty-gossip-subnet.json",
+      "relationship": "Links a singleton aggregator subscription to duties and gossip under state hypotheses. Here the batch specification covers arbitrary lists without assuming a duty or gossip check."
+    }
+  ],
+  "research_direction": "EthLib consensus Beacon API: committee subscriptions, validator custody and selection proof decisions",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the gap in pinned EthLib SOUNDNESS.md with its Lean definitions and proofs and searched the merged research tree for the subscription and selection functions. I derived the batch equivalences, validator set invariance and sublist tests directly from those functions. The proof uses the pinned list, checked arithmetic and sync answer lemmas. The comparison concerns this combined specification, not priority for the underlying arithmetic or filters."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/peb-ethlib-beacon-api-subscriptions-custody-aggregation.json",
+    "reproduce": "With the Policy v7 configuration for EthLib e01e5968 and its pinned Lean image, run pnp check research/submissions/peb-ethlib-beacon-api-subscriptions-custody-aggregation.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty developed the Lean specifications and proofs with AI assistance. EthLib contributors wrote the underlying definitions and the imported proofs."
+  },
+  "limitations": "These are properties of the pinned pure functions, not conformance tests against a client. The caller supplies the state and accumulated subscriptions. The proof does not establish finality, registry membership, duty assignment, peer discovery or signature correctness. Aggregator predicates are used as defined. There is no committee-index-below-count assumption. Nonemptiness selects the validator branch, not a positive balance. Permutation implies equality of the named index sets, so that clause is a specialization of the stronger set invariance. A matching answer already implies equal lengths and aligned slots by the upstream theorem, not that either list is for the requested slot. The slot transfer uses that alignment. First-match priority applies to attester duties only."
+}
