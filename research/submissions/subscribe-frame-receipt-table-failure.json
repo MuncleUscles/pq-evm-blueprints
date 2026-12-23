@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib eth_subscribe: from Hegotá one frame transaction makes a transactionReceipts subscription fail, and with it the notifications of every other subscription",
+  "claim": "At EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, the transactionReceipts subscription builds all receipt objects of each entering block and only then applies its hash filter. EthLib has no receipt object for an EIP-8141 frame transaction, so one frame transaction in a new block turns SubscriptionTable.notifications into an error for the whole table: newHeads, logs and pending-transaction subscribers get nothing either. FrameReceiptSubscription.result proves three parts. (1) For every valid view new (ChainView.Valid), every canonical block after its lowest that holds a frame transaction, every table with a transactionReceipts subscription (with any hash filter or none, next to any other subscriptions), every old view that lacks the block and whose lowest number is not above it, and every list of later blocks pushed on top of new, notifications returns an error. So the failure stays when the chain grows and the caller retries from the same old view. In the same block, each regular transaction that the lookup by hash finds still gets its receipt from transactionReceipt, so a subscription filtered to that hash loses a receipt that the node can give, while the API source says that with the filter only receipts for those transactions are pushed. (2) For valid new and any old that knows the lowest block of new, a transactionReceipts subscription succeeds if and only if no block that enters holds a frame transaction; the filter plays no part. EthLib fixed this same loss for eth_getTransactionReceipt and eth_getLogs in its PR #6477; eth_subscribe, added a day later, has it again. (3) For every KZG trusted setup there is a one-block Hegotá view and a next block, and two real requests to dispatch: after eth_subscribe newHeads the table notifies exactly the header of that block; after one more eth_subscribe transactionReceipts, the same step returns frameReceiptError (-32603) and no header. A repair filters by hash before it builds receipt objects and skips frame receipts, or keeps the failure inside the one subscription.",
+  "novelty": "Searched on 2026-12-24 the merged records and the open and closed PRs of this repository, and the issues and PRs of ethereum/EthLib, for eth_subscribe, transactionReceipts, frame receipt, frameReceiptError and receiptInfos. None states this defect. EthLib PR #6477 fixed the loss of regular receipts beside a frame transaction for two other methods and does not mention subscriptions. Merged PR #4813 proves the general rule that an error of any subscription is the error of the table, without a case in which one occurs. Merged PR #4767 covers parsing, identifiers and restore laws; open PR #5300 covers the serve state and requests without an id; open PR #5174 the blocks that a head push enters. New here: a cause that a legal block brings from Hegotá, the exact condition for it over all valid views, its independence of the hash filter, its persistence over later blocks, and the contrast with the single receipt lookup in the same block.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/Subscribe.lean",
+      "relationship": "Defines the audited functions. The docstring of SubscriptionTable.notifications says that one subscription that fails makes the whole call fail; it names no case, and only the pending-transaction kind is commented as never failing."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Receipt.lean",
+      "relationship": "Upstream lemmas used in the proof: the receipt list exists exactly without frame receipts (exists_receiptInfos_eq_ok_iff), and a regular transaction beside a frame transaction has a receipt object (Valid.exists_transactionReceipt_of_regular). No lemma there is about subscriptions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+      "relationship": "Discloses that the receipt object of a frame transaction, and the full list of a block that holds one, fail with -32603. It does not say that a subscription, a filtered one, or the other subscriptions of the table fail for this reason."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4813",
+      "relationship": "Merged. Proves that the table fails when a member fails, as a general law. Not a dependency; the short lemma needed is proved again here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6477",
+      "relationship": "Merged 2026-12-16, in the pinned commit. It treats as a bug that a regular transaction loses its receipt because another transaction of its block used frames, and fixes this for eth_getTransactionReceipt and eth_getLogs by building only the requested object. It keeps -32603 for a frame receipt and for eth_getBlockReceipts on a mixed block. It does not mention subscriptions, which were merged one day later in #6567 with the full list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6567",
+      "relationship": "Merged 2026-12-17. Adds eth_subscribe. It states the general rule that one subscription whose notifications fail makes the whole call fail, and it refuses a pending arrival with no sender or hash 'so that one bad arrival cannot fail every notification of a step'. The case of a frame transaction in a block, which does fail every notification of a step, is not mentioned."
+    },
+    {
+      "reference": "https://github.com/ethereum/execution-apis/blob/074c220c6a19b89f5c75642c23a44e036c35a60c/src/eth/subscribe.yaml",
+      "relationship": "The API source that EthLib cites. With the filter, 'only receipts for those transactions are pushed'. Each notification carries the id of its one subscription. No rule lets one subscription stop another."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2a8d5a46622e01fe04eb602965c33fdd1cc6d57f/EIPS/eip-8141.md",
+      "relationship": "Defines frame transactions and their receipts, which have a status for each frame and none for the transaction. It says that an interface that presents a single status derives it."
+    }
+  ],
+  "research_direction": "EthLib execution JSON-RPC defects: eth_subscribe notifications and EIP-8141 frame receipts",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Found by reading the pinned subscription path against the receipt functions it calls, then proved in Lean. The search covered this repository and ethereum/EthLib on 2026-12-24 by keyword; a private or differently worded report could have been missed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/subscribe-frame-receipt-table-failure.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/subscribe-frame-receipt-table-failure.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The code reading, the witness, the Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "The rule that one failing subscription fails the whole call, and the lack of a frame receipt object, are each documented upstream, as cited in prior art, and EthLib PR #6477 keeps the error of the full block list on purpose; the defect is what they do together. The pinned execution-apis has no receipt schema for a frame transaction, and EIP-8141 only says that an interface derives a single status, so what a subscriber should get for the frame transaction itself is left open; the claim is about the other receipts and the other subscriptions. Parts 1 and 2 assume ChainView.Valid and leave out the lowest block of the view, which has no parent run. Part 1 does not say which error comes back, since an older subscription could fail first. The witness of part 3 is at the level of records: its two blocks have placeholder hashes and an empty frame list, and it is not claimed to satisfy ChainView.Valid. No concrete valid chain with a frame transaction is built, so part 1 is conditional on one. Later blocks in part 1 are arbitrary records pushed on the head; a reorganization that removes the block, or cancelling the receipts subscription, ends the failure. EthLib leaves the transport to the caller, so a caller that evaluates each subscription apart avoids the effect. It affects notifications of this RPC method, not block processing or consensus, and Hegotá is not live."
+}
