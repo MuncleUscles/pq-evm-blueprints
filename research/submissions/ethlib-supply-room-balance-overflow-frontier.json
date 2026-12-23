@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib@e01e5968 supply-room frontier: balance overflow unreachable at every layer, room preserved",
+  "claim": "For every fork, a supply leaves room exactly when twice the supply is below 2^256 before Cancun and the supply itself is below 2^256 from Cancun, the factor two being the pre-Cancun SELFDESTRUCT that credits an account with its own balance before clearing it, which EIP-6780 removes. Room is monotone in the supply, implies the supply is below 2^256, and every balance is at most the supply. Under that one bound the balance-overflow error is unreachable at every layer that can credit a balance: a move of ether whose supply fits, a creation of ether whose supply plus amount fits, one EVM step, a call, a creation, the message of a transaction, a transaction that passes its inclusion check, a frame transaction from Glamsterdam, a block body and a whole block transition, the last two in either error wrapping, whenever the supply before the block plus the ether the block creates leaves room. The room is also preserved: a SELFDESTRUCT transfer drops the supply by exactly its burn, a successful call, creation, transaction message, frame-payment approval, frame transaction under its cost cap, transaction, block body and block transition all end with a supply that still leaves room. So a client that checks the room once, with the created-ether budget of each block, never has to handle a balance overflow from executing a message, a transaction or a block, and the invariant it checks is the one the next block inherits.",
+  "novelty": "Credited work classifies single credits: paying the beneficiary overflows exactly when balance plus fee reaches 2^256, and withdrawals fail exactly when a cumulative total reaches it. Open work classifies the settlement credit step and the exact supply accounting of a block. None of them states the global consequence: one era-exact bound on the total supply, twice the supply before Cancun and the supply from Cancun, makes the balance-overflow constructor unreachable through every execution layer at once, including nested calls and creations, checked and frame transactions, system calls inside a body, rewards, withdrawals and the DAO transfer inside a block transition, and the same bound is preserved by every successful layer, so it inducts along a chain. The pre-Cancun factor two is not slack in the statement: it is exactly the self-credit of a SELFDESTRUCT to its own account, and the frontier drops to the supply itself at the fork where EIP-6780 changes that transfer. That is the boundary a block importer meets: below it balance overflow is dead code, and the only way to reach it is a supply, plus created ether, that no longer fits the era bound.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1023",
+      "relationship": "Credited beneficiary payment frontier: that one credit overflows exactly when balance plus fee reaches 2^256. A single credit condition does not show that a bound on the total supply makes overflow unreachable through nested calls, transactions and a whole block, nor that the bound is preserved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1261",
+      "relationship": "Credited withdrawals frontier: cumulative withdrawals to one address fail exactly when the total reaches 2^256. That is one crediting stage inside a body; this work bounds the supply plus all created ether and excludes overflow at every stage, withdrawals included, with the invariant kept for the next block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2965",
+      "relationship": "Open settlement credit classification: the credit step fails exactly when amount or balance plus amount reaches 2^256. Classifying that step does not decide when a whole execution can reach it; here a supply-room hypothesis shows no layer reaches it and successful layers preserve the room."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5388",
+      "relationship": "Open block supply accounting: post supply plus burned fees and losses equals pre supply plus created ether. Accounting for a successful block does not exclude the balance-overflow error on the way, and does not give the era-exact room bound under which that error is unreachable and preserved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1911",
+      "relationship": "Credited DAO fork transition classification, where the only possible DAO transfer error is a balance overflow at the recovery address. This work shows that error, and every other balance overflow in a block transition, is unreachable when the supply plus created ether leaves room."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1375",
+      "relationship": "Credited consensus total-active-balance overflow at 2^64 in an accessor. That is a different sum in a different layer; this work is the execution supply in wei against 2^256, with the pre-Cancun factor two from SELFDESTRUCT self-credit."
+    }
+  ],
+  "research_direction": "Execution supply room and balance-overflow unreachability across messages, transactions and blocks.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-6780",
+        "title": "EIP-6780",
+        "authors": [
+          "EIP authors"
+        ],
+        "relationship": "SELFDESTRUCT only in same transaction: from Cancun the balance moves like a value transfer, removing the self-credit that forces twice the supply to fit before Cancun.",
+        "priority_evidence": "Published specification precedes this formalization."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8141",
+        "title": "EIP-8141",
+        "authors": [
+          "EIP authors"
+        ],
+        "relationship": "Frame transactions, whose approval and settlement credits are among the layers shown never to overflow under supply room.",
+        "priority_evidence": "Published specification precedes this formalization."
+      }
+    ],
+    "discovery_basis": "Searched credited and open work for balanceOverflow, SupplyRoom, supply accounting and settlement credits; credited single-credit and withdrawal frontiers and open credit-step and block-supply accounting do not state global unreachability under an era-exact supply bound or its preservation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-supply-room-balance-overflow-frontier.json",
+    "reproduce": "Compile the artifact with Lean 4.36.0 --trust=0 against the pinned Policy v7 stack and audit SupplyRoomOverflow.supply_room_overflow_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the supply-room balance-overflow frontier for halihalibt."
+  },
+  "limitations": "The bound is a hypothesis on the supply, and for a block on the supply plus the ether the block creates: a state whose supply already reaches the era bound is outside the statement, and no claim is made that a real chain supply satisfies it, only that the bound is preserved once it holds. Before Cancun the bound is twice the supply, which is the room a SELFDESTRUCT to its own account needs; the statement does not exhibit a state attaining overflow just above the bound. A transaction must pass its inclusion check for the transaction layer, a frame transaction is from Glamsterdam with its cost cap and burned amount within it for room preservation, a transaction message that may approve a payment from Hegota is covered through the frame layer rather than the plain message layer, and a pre-Paris body needs at most two ommers for room preservation. Other errors than balance overflow are untouched."
+}
