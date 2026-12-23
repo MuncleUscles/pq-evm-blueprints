@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Chose the target by cross-function audit of EthLib gossipsub spam caps (IHAVE ID cap versus IDONTWANT message-only cap), designed the packed statement, and wrote the Lean proof draft and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75"
+  },
+  "claim": "Theorem Contribution.gossip_idontwant_unbounded_ids, zero custom definitions in the statement over pinned EthLib@e01e5968: for every client choices, gossipsub parameters with seen_ttl > 0, time, peer, router state and list of message IDs of any length, while the per-heartbeat IDONTWANT message count of the peer is below maxIDontWantMessages, EthLib's receiveIDontWants reads one IDONTWANT carrying all those IDs whole: relaysTo is false for every listed ID, so relay to that peer is suppressed for each of them, yet the spam count rises by exactly one message, not by the number of IDs. The same statement gives the sharp partition around the cap: at or past the cap no IDONTWANT is read at all; one below the cap a second message in the same call is already ignored, so its ID still relays; suppression of a freshly recorded ID ends exactly at now + seen_ttl * 1000; an ID whose byte length is not 20 records nothing; and the same recording is reachable at the top-level receiveRpc entry for a sender that is not graylisted, whatever its gossip standing, with relaysTo false for every listed ID and the spam count rising by exactly one there too. EthLib's ClientChoices caps the IDs it asks for from IHAVEs (maxIHaveLength) but has no per-IDONTWANT ID-length cap at all, unlike the reference gossipsub implementation's MaxIDontWantLength bound on IDs per IDONTWANT; the dontSend seen-cache a peer can fill is therefore bounded only by RPC size and the message cap, and entries are retained for the whole seen lifetime (two epochs in the consensus parameters), so one peer forces unbounded-in-the-model relay-suppression state at one spam-count unit per message.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-gossip-idontwant-unbounded-ids.json",
+    "kind": "formal",
+    "reproduce": "pnp check research/submissions/ethlib-gossip-idontwant-unbounded-ids.json --lean with track-pinned tools (EthLib@e01e5968). Imports: Mathlib.Tactic, EthLib.Networking.Gossip.Router, EthLib.Networking.Proofs.Gossip.Cache, EthLib.Base.Proofs.Bytes. Selected theorem Contribution.gossip_idontwant_unbounded_ids. Local Lean 4.36.0 --trust=0 compile against EthLib@e01e5968 (Gossip Router/Cache oleans built locally from the pin under the approved EthLib pin build): see inventory canonical/gate outputs."
+  },
+  "kind": "lemma",
+  "limitations": "The statement is at the router-model level: receiveIDontWants and the top-level receiveRpc entry composed with relaysTo, the exact predicate receiveMessage uses to skip a peer when forwarding. It does not formalize the RPC byte bound in decodeRpc (which limits one RPC to roughly the payload cap, still tens of thousands of 20-byte IDs per message), transport rate limits, or peer scoring/downscoring of a flooding peer. The per-IDONTWANT ID cap cited from go-libp2p is an implementation spam-protection parameter, not a gossipsub MUST; the defect claimed is the internal inconsistency that EthLib caps IHAVE IDs by count but IDONTWANT only by message, leaving dontSend growth per spam-count unit unbounded in the model and retained for seen_ttl. No claim is made that an honest peer sends a huge IDONTWANT.",
+  "novelty": "Collision check 2026-12-23 fresh (gh read-only, identity gqzy1 id 155161534; corpus fetched 2026-12-23T06:47Z credited 890 open 860): open searches IDONTWANT, maxIDontWantMessages, dontSend, receiveIDontWants, 'idontwant unbounded' and 'spam cap ids' return only broad classifications #2842 (control codecs), #2661 (receive-RPC pipeline, verification stopped, states the IDONTWANT sub-gate records parseable IDs of the capped prefix but no length-cap defect, no arbitrary-length list at unit cost, no relaysTo/expiry partition), #2974 (IHAVE emission), #3009 (PRUNE) and #1803 (subscriptions/relaysTo/receiveMessage); credited corpus scan receiveIDontWants/maxIDontWant/dontSend/IDontWant = 0 hits; slug absent from research (404). Closed #3151 classifies relay suppression without the spam-cap unit mismatch; closed #4692 merit-rejected publish-ignores is the opposite direction; closed #3193 IHAVE caps bound IDs and are the internal contrast. None states one IDONTWANT records an arbitrary ID list at spam-count cost one, reachable at receiveRpc regardless of gossip standing, with cap partition and expiry boundary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Router.lean",
+      "relationship": "Pinned EthLib gossip router proved about: receiveIDontWants caps messages per heartbeat and inserts every 20-byte ID of each read message into dontSend; relaysTo is the forwarding suppression predicate; receiveIHave by contrast caps requested IDs by maxIHaveLength."
+    },
+    {
+      "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.2.md",
+      "relationship": "Gossipsub v1.2 IDONTWANT basic scenario and spam-protection context that EthLib's Router module cites as its source."
+    },
+    {
+      "reference": "https://pkg.go.dev/github.com/libp2p/go-libp2p-pubsub?utm_source=godoc",
+      "relationship": "Reference implementation parameters: GossipSubMaxIDontWantLength bounds IDs accepted in one IDONTWANT (default 10) alongside GossipSubMaxIDontWantMessages per heartbeat; EthLib ClientChoices has only the message cap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3151",
+      "relationship": "Closed neighbour: exact classification of IDONTWANT relay suppression; it does not state the spam-cap unit mismatch or unbounded IDs per counted message."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4692",
+      "relationship": "Closed neighbour, merit-rejected: publish ignores a recorded IDONTWANT; opposite direction, not the recording-side cap defect proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3193",
+      "relationship": "Closed neighbour: IHAVE spam caps, where EthLib does cap IDs asked for by maxIHaveLength; the contrast that makes the IDONTWANT gap an internal inconsistency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2661",
+      "relationship": "Open neighbour: broad gossipsub router receive-RPC pipeline classification; it states the IDONTWANT sub-gate counts the capped prefix and records its parseable IDs, but does not state the missing per-message ID-length cap, arbitrary-length recording at unit spam cost, relay suppression for every listed ID, or the cap/expiry partition proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1803",
+      "relationship": "Open neighbour: router subscriptions, relaysTo definition and receiveMessage classification; relaysTo is the suppression predicate composed here, but it does not state IDONTWANT recording or its spam cap."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Cross-function audit of pinned EthLib@e01e5968 gossip spam caps: IHAVE IDs capped by maxIHaveLength, IDONTWANT capped only by message count with no ID-length bound in ClientChoices, unlike the reference MaxIDontWantLength; re-scouted 2026-12-23 against fresh open/credited corpus and strengthened with top-level receiveRpc reachability.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c predates this submission; read 2026-12-23.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Router.lean",
+        "relationship": "Pinned EthLib gossip router proved about.",
+        "title": "Pinned source"
+      },
+      {
+        "authors": [
+          "libp2p contributors"
+        ],
+        "priority_evidence": "Gossipsub v1.2 specification predates this submission; EthLib Router cites it as source.",
+        "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/pubsub/gossipsub/gossipsub-v1.2.md",
+        "relationship": "IDONTWANT and spam-protection source specification.",
+        "title": "Gossipsub v1.2"
+      }
+    ]
+  },
+  "research_direction": "EthLib gossip IDONTWANT spam cap messages not IDs unbounded dontSend relay suppression",
+  "schema_version": 3,
+  "title": "EthLib IDONTWANT cap counts messages not IDs: arbitrary IDs recorded, relay suppressed (formal)"
+}
