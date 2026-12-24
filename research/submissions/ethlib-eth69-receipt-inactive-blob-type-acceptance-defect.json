@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib eth/69 receipt reader accepts a blob-type receipt at Berlin and completes the block with it, while eth/68 rejects type 3 at Berlin",
+  "claim": "Contribution.result, imports [\"EthLib.Execution.Network.Receipts\"] (pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c). EIP-4844 adds the blob transaction, type 3, at Dencun, and TxType.since records that fork, so a Berlin block has no type 3 transaction and no type 3 receipt. On eth/68 EthLib enforces this in the receipt reader: decodeReceipt at Berlin rejects a typed receipt starting with byte 3 as unsupportedType, since the fork does not have that type. From eth/69, WireReceipt.toConsensus checks only that the type byte names some type, never that the fork has it. The theorem exhibits the mismatch: there is a wire item and a Berlin receipt such that consensusOfItem on eth/69 at Berlin accepts the item [3, 1, 0, []] as a blob receipt, its consensus encoding succeeds, and for every root that is the receipts root of that one-receipt list, receiptsMatch holds and receiveReceiptsPart completes the block with that receipt. A receipt of a type the block's fork does not have is thus authenticated as the complete receipt list of the block, while the eth/68 reader in the same module rejects the same type at the same fork.",
+  "novelty": "First inactive-type acceptance defect for EthLib's eth/69 wire receipt reader on this track. Dedup 2026-12-25: refreshed evidence index (credited ledger) has zero hits for receiptsMatch, WireReceipt, consensusOfItem, receiveReceiptsPart or unsupportedType; live open PRs checked 2026-12-25 include #5652 (eth/70 receipts continuation classification) and #5545 (receiptInfosFrom composition), neither stating inactive tx-type acceptance in the eth/69 receipt reader. Distinct root cause from the credited DecodeX64 alias defect and from account-nonce decoder acceptance.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Receipts.lean",
+      "relationship": "Pinned upstream consensusOfItem, WireReceipt.toConsensus, receiptsMatch and receiveReceiptsPart anchored at. toConsensus errors only for a type byte no type has; no theorem there states inactive-type acceptance."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Blocks/Receipt.lean",
+      "relationship": "Pinned decodeReceipt: the eth/68 sibling reader rejects a type the fork does not have (type.since at or before fork required), the same-module contrast."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4844",
+      "relationship": "Normative activation: EIP-4844 adds the blob transaction type 3 at Dencun; before Dencun no block contains a type 3 transaction or receipt."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5652",
+      "relationship": "Open eth/70 receipts continuation classification. Different statement (continuation/drop/flagged prefix); it does not state inactive-type acceptance."
+    }
+  ],
+  "research_direction": "EthLib refinement and exemplar bug hunts against the pinned version: entry-point/spec mismatch defects",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Receipts.lean",
+        "title": "EthLib Execution.Network.Receipts",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the inactive-type acceptance is original here.",
+        "priority_evidence": "Pinned EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c from the current pq-evm-blueprints open-policy stack. WireReceipt.toConsensus matches TxType.ofByte? only, with no TxType.since check against the fork, unlike decodeReceipt.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4844",
+        "title": "EIP-4844: Shard Blob Transactions",
+        "relationship": "Normative activation fork of transaction type 3 the eth/69 receipt reader fails to enforce.",
+        "priority_evidence": "EIP-4844 introduces the blob transaction type 0x03, activated at Dencun (EIP-7569); TxType.since in the pinned source records blob at dencun.",
+        "authors": [
+          "EIP-4844 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Defect-shape reserve hunt 2026-12-25 across previously unscanned EthLib entry surfaces at the current pin, screened by the jury criteria from the 2026-12-24 audit: supported entry, in-domain input, normative clause binding that entry, consequence inside the statement. The eth/69 receipt reader is the surviving mismatch, with the eth/68 reader in the same module as the rejecting sibling."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eth69-receipt-inactive-blob-type-acceptance-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"EthLib.Execution.Network.Receipts\"] at pinned EthLib@e01e5968 in verifier-assembled form (import Init + imports + source) with --trust=0; exit 0, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse formalized the EthLib eth/69 inactive blob-type receipt acceptance defect over pinned consensusOfItem/receiptsMatch/receiveReceiptsPart/decodeReceipt; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The root in the statement is quantified: completion is shown for every root that is the receipts root of the exhibited one-receipt list, rather than exhibiting the computed root value, and the consensus encoding succeeding is shown separately. A jury could argue type-versus-fork correspondence is also checked when the block body is validated; the counter is that EthLib's own eth/68 receipt reader enforces type activation inside this same receipt module, and receiptsMatch/receiveReceiptsPart authenticate a receipt list against a header root without the body. WireReceipt.toConsensus documents an error only for a type byte no type has; it does not document accepting types the fork does not have."
+}
