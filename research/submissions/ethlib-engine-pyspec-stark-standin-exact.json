@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The four pyspec-STARK C exports install a check stricter than the aggregate contract: acceptance is exactly the signatures end to end, 2,264 bytes a key",
+  "claim": "Over pinned EthLib@e01e5968, PyspecStarkStandInExact.result. The XMSS checks record carries verifyAggregates, whose own docstring says that a STARK proves a set of claims of keys on messages, so the order and repeats may not matter. EthLib's four C-ABI entries for the test vectors, eth_consensus_pyspec_stark_process_operation, _state_transitions, _fork_choice and _gossip_validation, install pyspecStarkChecks, which fills that field with the stand-in pyspecStarkStandIn of Engine/Exports/PyspecStark.lean. This law classifies the stand-in exactly: for every array of aggregate statements and every byte string, it accepts if and only if the byte string is exactly as long as the number of keys across all the statements requires, at XMSS_SIGNATURE_SIZE.toNat bytes a key, and for every key of every statement, in order across the statements and then within each statement, the 2,264 bytes at that key's own offset are a signature the pinned leanXMSS verifier accepts under that key for that statement's message. Two consequences follow for those entries. Acceptance is positional, not set-based, so the installed check is strictly stronger than the contract its field documents. And the length clause is an equality, so the four entries reject every proof whose length is not the concatenation length, which no proof of an actual STARK has any reason to be: on a case that asks for verification, the aggregate check at Operations.lean and at Gossip/Attestation.lean can be satisfied through those entries only by concatenated signatures; a case that asks for none replaces the record with acceptAll, where nothing is checked. Nothing in the pinned Proofs tree mentions the stand-in or any other definition of that module.",
+  "novelty": "Searched 2026-12-23 over the pull requests of MuncleUscles/pq-evm-blueprints through the GitHub search API, by identifier and in plain words: pyspecStark, STARK stand-in, verifyAggregates, aggregate statement signatures concatenated, test-vector proof stand-in. The two identifier searches returned nothing at all. The neighbouring work is about other things: 3679 and 515 are XMSS duty leaves and signing roots, 2271 classifies the gate order of the CL state-transition exports and stops at the handler list, and nothing names the pyspec-stark entries or the aggregate field. Over the pinned tree, grepping every Proofs file for each of the eight definitions of Engine/Exports/PyspecStark.lean returns no mention of any of them, The field itself is constrained only abstractly: Cryptography/Proofs/Xmss/ClaimSet.lean proves an empty-statement law and soundness and completeness of a claim-set prover relative to an arbitrary checks record, and Consensus/Proofs/HonestAggregateSignatures.lean proves that an honest aggregate of single attestations verifies, each quantified over every filling. No theorem classifies any concrete filling of the field, and none mentions the stand-in.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Cryptography/Proofs/Xmss/ClaimSet.lean: XMSSChecks.claimSet_verifyAggregates_empty, XMSSProver.claimSet_mergeSoundOn, XMSSProver.claimSet_proveCompleteOn; EthLib/Consensus/Proofs/HonestAggregateSignatures.lean: verifyAggregates_constructAggregateOfSingleAttestations",
+      "relationship": "What the pinned tree already proves about the field, all of it abstract in the filling: an empty-statement law, soundness and completeness relative to a claim-set prover, and the existence of a verifying honest aggregate. This development is the complementary half, the exact behaviour of the concrete filling the four test entries install."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Cryptography/Xmss/Checks.lean: XMSSChecks.verifyAggregates",
+      "relationship": "The contract this stand-in fills, whose docstring says a STARK proves a set of claims so that order and repeats may not matter; the law shows the installed filling is positional, so strictly stronger."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Engine/Exports/PyspecStark.lean: pyspecStarkStandIn, pyspecStarkChecks, eth_consensus_pyspec_stark_process_operation, _state_transitions, _fork_choice, _gossip_validation",
+      "relationship": "The subject: the stand-in, the checks record that installs it, and the four C-ABI entries of the test vectors that carry it. No theorem in the pinned tree mentions any of them."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Consensus/Transition/Operations.lean:807 and EthLib/Consensus/Gossip/Attestation.lean:404",
+      "relationship": "The two consumers of the field: the PQ aggregate check of the block operation and of gossip. Through the four entries both are decided by the law proved here."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Cryptography/Xmss/Verify.lean: verify",
+      "relationship": "The verifier the stand-in calls, quantified over as it stands: the law assumes nothing about what it accepts."
+    }
+  ],
+  "research_direction": "EthLib Engine layer: what the test-vector C entries actually accept as a proof of an aggregate of leanXMSS signatures",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A screen of the Engine tree for modules whose definitions no Proofs file mentions, then a reading of the field the one surviving module fills. Engine/Exports/PyspecStark.lean came back with all eight definitions unmentioned; its stand-in fills XMSSChecks.verifyAggregates, whose docstring allows a set-based reading that the stand-in does not implement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-engine-pyspec-stark-standin-exact.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem PyspecStarkStandInExact.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The law is about the stand-in and so about the four entries that install it; it says nothing about the leanVM verifier's own soundness, which it quantifies over as a parameter, and nothing about whether a genuine STARK proof of the same statements exists or what its bytes would look like. The mismatch it exhibits is one of strictness, which is a completeness question for the test harness, not a soundness hole in the chain: no proof is accepted that the signatures do not already justify. The slice condition is stated by position, so it does not by itself rule out two different proofs being accepted for one statement array; that needs a property of verify. The width enters as XMSS_SIGNATURE_SIZE.toNat and the law does not restate its value as a numeral. Nothing is claimed about the bindings table or about the behaviour of the four entries on inputs that fail to decode, and the entries decide by this law only on a case that asks for verification: a case that asks for none is routed to SignatureChecks.acceptAll before the record is read."
+}
