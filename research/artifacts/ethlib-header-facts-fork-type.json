@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Proofs.Network.Blocks",
+    "EthLib.Execution.Proofs.Blocks.Header",
+    "EthLib.Execution.Proofs.History.HeaderProof",
+    "EthLib.Serialization.Proofs.Rlp.Scalar",
+    "EthLib.Serialization.Proofs.Rlp.RoundTrip"
+  ],
+  "source": "namespace HeaderFactsAgree\n\nopen EthLib.Execution.Network\nopen EthLib.Execution.Blocks\nopen EthLib.Execution.History\nopen EthLib.Serialization.Rlp\n\nprivate theorem timestamp_agrees {fork : EthLib.Base.Fork} (h : Header fork) :\n    headerTimestamp h.toItem = .ok h.timestamp.toNat := by\n  unfold headerTimestamp\n  simp only [Header.toItem, Item.toItems, HEADER_TIMESTAMP_INDEX, bind, Except.bind,\n    List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero]\n  simp [Codec.toItem, Codec.ofItem, EthLib.Serialization.Rlp.toScalar_scalar]\n\nprivate theorem number_agrees {fork : EthLib.Base.Fork} (h : Header fork) :\n    headerNumber h.toItem = .ok h.number := by\n  unfold headerNumber\n  simp only [Header.toItem, Item.toItems, HEADER_NUMBER_INDEX, bind, Except.bind,\n    List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero]\n  simp [Codec.toItem, Codec.ofItem, EthLib.Serialization.Rlp.toScalar_scalar]\n\nprivate theorem facts_agree {fork : EthLib.Base.Fork} {config : EthLib.Base.ChainConfig}\n    {h : Header fork} {bytes : ByteArray} {active : EthLib.Base.Fork}\n    (hb : encode h.toItem = .ok bytes)\n    (hfork : config.activeFork h.number h.timestamp.toNat = some active) :\n    (headerFacts config bytes).map (·.number) = .ok h.number\n      ∧ (headerFacts config bytes).map (·.proofType) = .ok (proofTypeOf active) := by\n  simp only [headerFacts, decode_encode _ _ hb, number_agrees, timestamp_agrees, hfork,\n    Except.mapError, bind, Except.bind, Except.map]\n  exact ⟨rfl, rfl⟩\n\n/-- A typed history proof for a genuine header passes only with the proof type of its own fork. -/\ntheorem result {fork : EthLib.Base.Fork} {config : EthLib.Base.ChainConfig}\n    {h : Header fork} {bytes : ByteArray} {active : EthLib.Base.Fork}\n    {roots : HistoryRoots} {proofType : ProofType} {object : ByteArray}\n    (hb : encode h.toItem = .ok bytes)\n    (hfork : config.activeFork h.number h.timestamp.toNat = some active)\n    (hok : verifyHeaderProof config roots bytes proofType object = .ok ()) :\n    proofType = proofTypeOf active := by\n  obtain ⟨blockHash, number, hfacts, -⟩ := verifyHeaderProof_eq_ok_iff.mp hok\n  have htype := (facts_agree hb hfork).2\n  rw [hfacts] at htype\n  simp [Except.map] at htype\n  exact htype\n\nend HeaderFactsAgree\n",
+  "theorem": "HeaderFactsAgree.result",
+  "dependencies": []
+}
