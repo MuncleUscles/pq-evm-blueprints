@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Every refusal of a state query is one the specification names",
+  "claim": "Before Gloas, BeaconApi.stateQuery - the one function behind ten endpoints of the Beacon API: the state root, the fork, the finality checkpoints, the RANDAO mix, the three Electra queues, the proposer lookahead and the two builder queues - never answers code 500. Every error it gives carries code 400: a RANDAO epoch out of range, or a field the state's fork does not have. Selected theorems: stateQuery_never_internal, getRandaoMix_exists_of_holds, stateRandao_never_internal, sinceFork_never_internal, versioned_never_internal. Each case of stateQuery is built in Except ErrorMessage, and EthLib gives its internalError - code 500, the error of a value the node cannot encode or compute - wherever a value cannot be computed or written; the library proved nothing about any of the ten before this filing.",
+  "novelty": "Two concrete obstructions stood in the way, and both are defects rather than missing bookkeeping. First, an unreachable 500 that nothing ruled out: stateRandao refuses an epoch whose mix the buffer no longer holds or does not hold yet with code 400, and otherwise reads the buffer through getRandaoMix, which is readCircular - an accessor that fails with a division by zero when the buffer has length zero, mapped to 500 as no RANDAO mix. getRandaoMix_exists_of_holds shows that path is unreachable: a buffer of length zero makes holdsRandaoMix false for every epoch, since the test asks for currentEpoch < epoch + EPOCHS_PER_HISTORICAL_VECTOR while epoch <= currentEpoch. Second, a missing lawfulness instance: FinalityCheckpoints carries SszType and ApiSpelling but no LawfulSszType, so the library's own toApiJson_total could not be applied to the finality checkpoints answer; the instance is one line. The core of the filing is the RANDAO argument, which is not an encoding fact at all - it turns an arithmetic property of the range test into the unreachability of an accessor's error path. The rest is the classification: carrying the error is one the specification names through the wrapper that adds a version, which no stock tactic does for ten heterogeneous cases. The statement is also the honest one: it does not claim the queries always succeed (false - three must refuse a pre-Electra state and two a pre-Gloas one), only that every refusal is one the API defines.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681 ValidatorBalanceResponse's own LawfulSszType instance",
+      "relationship": "The same omission this filing supplies for FinalityCheckpoints (carries SszType and ApiSpelling but no LawfulSszType) is filed separately for ValidatorBalanceResponse; no overlap, different container."
+    },
+    {
+      "reference": "The registry-endpoints result (PR #5553), writer_total_of_projection",
+      "relationship": "This file uses the same writer-totality-for-a-projection law as a private, filing-local helper, not as a claim of this filing. The registry-endpoints result states and owns that law; nothing here depends on that filing."
+    }
+  ],
+  "research_direction": "Screen duplicates on stateQuery, stateRandao, holdsRandaoMix, getRandaoMix, FinalityCheckpoints and sinceFork before building on this.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read BeaconApi.stateQuery and its ten cases directly against the pinned EthLib checkout, noticed the library proves nothing about any success or refusal of the ten, and traced the one real obligation (whether a RANDAO read can divide by zero) to an arithmetic property of holdsRandaoMix's own range test that makes the buffer-length-zero case vacuous."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-state-query-never-500.json",
+    "reproduce": "lake env lean against EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with Lean 4.36.0; the artifact's source compiles standalone with zero errors, zero sorry, and the selected theorem's axioms are exactly [propext, Classical.choice, Quot.sound] (sinceFork_never_internal on [propext] alone)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5"
+    },
+    "contributions": "Formalized and proved stateQuery_never_internal, getRandaoMix_exists_of_holds, stateRandao_never_internal, sinceFork_never_internal, versioned_never_internal and the LawfulSszType instance for FinalityCheckpoints against the pinned EthLib checkout."
+  },
+  "limitations": "Proves the ten cases never answer 500 only for fork < Fork.glamsterdam, the boundary where BeaconState.sized_of_lt stops; from Gloas the state's lists carry no size limit in their type and the library does not yet state what this filing would need there."
+}
