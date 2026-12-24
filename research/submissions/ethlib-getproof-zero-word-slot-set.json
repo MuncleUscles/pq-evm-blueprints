@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib eth_getProof defect: a zero storage word verifies as slot set, not absent",
+  "claim": "At EthLib@e01e5968, AccountProof.verify accepts a concrete eth_getProof answer whose only storage slot has value 0 and whose storage proof is one leaf holding RLP(0)=0x80 under the secured key of slot 0, and returns .ok (.present [.set]). The canonical storage trie has no entry for a zero word (storageEntries filters value != 0, Yellow Paper section 4.1 L_I and section 9.1), so a zero slot is absent by non-inclusion and the .set outcome is unreachable from any state ofState builds. verifySlot decodes the leaf word and checks equality with the answer but never rejects the zero word.",
+  "novelty": "New root defect: the missing zero-word rejection in AccountProof.verifySlot. It is distinct from the empty-leaf-value case (leaf value empty, already rejected by slotEncoding) and from pending-root getProof work; no open research PR on this track claims the RLP(0) leaf outcome. The witness is a two-node concrete answer (one account leaf, one storage leaf) checked by decide against EthLib's own keccak256.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/State/AccountProof.lean verifySlot and EthLib/Execution/State/Root.lean storageEntries",
+      "relationship": "Pinned definitions under audit; storageEntries states a zero word has no trie entry, which verifySlot fails to enforce on the proof side."
+    },
+    {
+      "reference": "EIP-1186 eth_getProof and Yellow Paper sections 4.1 and 9.1 (L_I storage entries)",
+      "relationship": "Normative entry point and storage-trie value rule the counterexample violates."
+    }
+  ],
+  "research_direction": "IV-G EthLib bug-hunting: proof-verifier acceptance of non-canonical trie entries at top-level entry points.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/State/AccountProof.lean",
+        "title": "EthLib AccountProof verifySlot at pinned commit e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definition under audit; the counterexample is stated and proved against this exact source.",
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c is the Policy v7 pinned EthLib revision for this track."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1186",
+        "title": "EIP-1186: RPC-Method eth_getProof",
+        "authors": [
+          "Martin Holst Swende",
+          "Wei Tang"
+        ],
+        "relationship": "Normative entry point whose storage proof semantics the verifier implements.",
+        "priority_evidence": "EIP-1186 is the cited source in the pinned AccountProof module header."
+      }
+    ],
+    "discovery_basis": "Manual audit of EthLib Execution State/Rpc proof verification at the pinned commit, deduplicated against the 500 open research PR titles on MuncleUscles/pq-evm-blueprints on 2026-12-24 (no getProof zero-word claim; nearest are empty-leaf-value and pending-root items). Witness hashes recomputed independently with a reference Keccak-256 before formalizing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-getproof-zero-word-slot-set.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-getproof-zero-word-slot-set.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x42655DA6EEA8BeEb854Ea1efAE6F565835E1A9E0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audit, witness construction and independent hash recomputation, and the Lean counterexample bundle were produced by the contributor's agent (Muse) under the contributor's direction; no credited bundle dependencies are used."
+  },
+  "limitations": "The witness root binds a non-canonical storage trie containing an RLP(0) leaf; no honest node serves it from a real state, which is the point: the verifier outcome .set for word 0 contradicts the canonical entry rule and ofState. The fix (reject word 0 in verifySlot, or classify it absent) is upstream's choice and is not formalized here. Local Lean verification was not run; the hosted checker decides."
+}
