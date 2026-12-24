@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "title": "Exact process frontier of EthLib optimistic and finality light-client updates (error/success split)",
+  "kind": "lemma",
+  "claim": "For every preset, fork, config, signature checks, store and current slot, EthLib processLightClientOptimisticUpdate is exactly the validation of the update it stands for, stated as two cases: when validation fails with an error, processing returns that same error; when validation succeeds, processing performs one explicit store update: the best valid update is replaced exactly when the kept one ranks below it (or none is kept), the current maximum participants becomes the maximum with the signer count, and the attested header becomes the optimistic header exactly when the signer count exceeds half the larger of the previous and updated current maxima and its slot is newer. No other field moves: an optimistic update never finalizes a header, installs or rotates a sync committee, or changes the previous maximum, at any signer count. For a finality update that processes successfully, the best valid update is dropped if and only if the signers reach two thirds of the sync committee and the finalized header is newer than the store's; below that frontier the finalized header and both sync committees are unchanged.",
+  "novelty": "Fixed resubmission of blueprints PR #3981 (closed 2026-12-19 on a Stage 1 no_self_defs_in_statement failure, tracker 7867643318: the theorem statement used a match expression over the validation result, elaborated to Contribution.result.match_1). The fix splits the optimistic equation into error and success implications, so the statement contains no match and no candidate-defined declaration; the finality part and the proofs are otherwise unchanged, apart from two tactic robustness changes in the same proofs (Except.error.inj in place of injection, dsimp only in place of simp only for the finality field projections). First exact frontier of the two update-kind process entries processLightClientOptimisticUpdate and processLightClientFinalityUpdate. The empty finalized header and zero next-committee branch of an optimistic update make the apply step unreachable at every signer count, which no prior result states: upstream EthLib characterizes the generic processLightClientUpdate with the apply condition left symbolic, and prior submissions classify the validation gate, the store-advance apply/force steps, gossip validation and the safety threshold, not the optimistic or finality process entries or their never-apply / apply-iff frontiers.",
+  "research_direction": "Light-client store processing over pinned EthLib: exact never-apply frontier of optimistic updates and apply frontier of finality updates.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3981",
+      "relationship": "Direct predecessor, closed unmerged on a Stage 1 no_self_defs_in_statement failure (tracker 7867643318): its theorem statement used a match expression, elaborated to Contribution.result.match_1. This submission restates that result with the match split into error and success implications and proves the same frontier."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Consensus/Proofs/LightClient/Sync.lean",
+      "relationship": "EthLib upstream processLightClientUpdate_eq_ok_iff and map_processLightClientUpdate_eq_validateLightClientUpdate: Generic update characterization with the apply condition symbolic; no optimistic or finality specialization, no never-apply conclusion, no apply-iff frontier for finality updates."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2137",
+      "relationship": "Exact classification of the EthLib light-client store advance transition (closed): applyLightClientUpdate and force-update steps; different entries that an optimistic update never reaches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2305",
+      "relationship": "Exact classification of the EthLib light-client update validation gate (closed): validateLightClientUpdate checks; this result characterizes what processing does after that gate for the two update kinds."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2024",
+      "relationship": "Exact classification of EthLib gossip light-client update validation (closed): Gossip acceptance of finality/optimistic updates; not store processing or its apply frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3526",
+      "relationship": "Light-client safety-threshold frontier over EthLib safetyThreshold (open): The optimistic-header threshold in isolation; this result gives the full optimistic process equation and the finality apply frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3740",
+      "relationship": "cl-validate-finality-branch-frontier-exact (credited): Exact frontier of validateFinality, a sub-check of validation; different function and no store transition."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Fix of closed blueprints PR #3981: the 2026-12-21 blueprints screen listed it in the Tier 1 repairable no_self_defs pool; independent re-verification confirmed it closed unmerged with the sole Stage 1 failure Contribution.result.match_1, no same-slug or same-target sibling merged or open, and the original author has no open resubmission. The upstream definitions and both cited lemmas were re-checked verbatim against EthLib@e01e5968 before building.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib Consensus LightClient Sync",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned processLightClientOptimisticUpdate, processLightClientFinalityUpdate and toUpdate definitions characterized here.",
+        "priority_evidence": "EthLib commit e01e5968"
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Consensus/Proofs/LightClient/Sync.lean",
+        "title": "EthLib Consensus Proofs LightClient Sync",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned generic process characterization specialized and distinguished here.",
+        "priority_evidence": "EthLib commit e01e5968"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/cl-lightclient-optimistic-finality-process-frontier-exact-v2.json",
+    "reproduce": "Lean 4.36.0, EthLib@e01e5968: mock verification against verbatim upstream spec definitions (LightClientUpdate.isSyncCommitteeUpdate, LightClientOptimisticUpdate.toUpdate, LightClientFinalityUpdate.toUpdate, LightClientHeader.empty, processLightClientOptimisticUpdate, processLightClientFinalityUpdate) under the verifier's namespace B_<hash> wrapping, with the two upstream lemmas as axioms in their real e01e5968 statements: exit 0 and #print axioms gives only propext, Classical.choice, Quot.sound plus the mock stub axioms. Triviality probe 0/9 under fixed tactics (plain simp, simp_all, aesop on each of the 3 statement parts). pnp check syntax-pass. Real Lean verification runs on the hosted preflight + worker."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x705108e983BD4b598FF734a6CECb61500BC0E448",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Fixed resubmission of closed PR #3981: split the match in the Contribution.result statement into error and success implications (same optimistic equation and finality frontier, same proofs apart from two tactic robustness changes), verified by mock Lean against verbatim upstream EthLib@e01e5968 spec definitions and the real statements of the two cited upstream lemmas. Original result: exact optimistic-update process equation with its never-apply frontier and the finality-update apply-iff frontier over pinned EthLib."
+  },
+  "limitations": "The optimistic equation is stated through the validateLightClientUpdate oracle for the update it stands for, split into error and success cases rather than unfolding every validation gate; the finality part characterizes successful processing, with validation errors propagating unchanged by the generic process entry."
+}
