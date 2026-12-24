@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "QUIC header-protection mask frontier: involution, exact footprint, dead mask bytes, offset-zero skip (formal)",
+  "claim": "Over ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c (self_defs = 0, standard axioms only, canonical statement 15370 bytes, pnp estimate 16770 bytes). Contribution.result is an eight-part frontier for Protection.applyMask, the RFC 9001 header-protection XOR of a five-byte mask into a packet, at every header kind, packet-number offset, packet-number width, mask and packet. (1) The size never changes and each byte is XORed with its mask byte. (2) Applying the same mask twice restores the packet, so protection and removal are one operation. (3) Outside the first byte and the packet-number field no byte moves. (4) The first byte is XORed with the low four bits of mask byte 0 for a long header and the low five for a short one, so its high bits survive. (5) A packet-number byte takes the mask byte after its position in the field. (6) Two masks agreeing on the low bits of byte 0 and on bytes 1 through the width act identically, so the last mask byte is dead whenever the packet number is shorter than four bytes. (7) Long and short headers are masked identically away from the first byte. (8) At offset 0, which the caller removeHeaderProtection excludes, the first-byte branch wins and mask byte 1 is skipped: byte 1 takes mask byte 2.",
+  "novelty": "Credited QUIC work classifies the header reader and its validity, the post-authentication reserved-bit gate, the packet-number window and Initial key protection; none of those artifacts mentions applyMask or maskByte, and none states the footprint, involution or fiber of the mask itself. What is packaged here is that frontier: size and pointwise XOR, involution, no motion outside the first byte and the packet-number field, the low-bit first-byte law for both header kinds, the packet-number mask bytes, the dead mask bytes past the width, long/short agreement away from the first byte, and the offset-zero skip of mask byte 1 that the caller's offset guard exists to exclude. No credited or open piece states these laws for applyMask.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-quic-header-decode-valid.json",
+      "relationship": "Credited: every QUIC header EthLib reads off the wire is one it can write back. It classifies the header reader, not the header-protection mask applied to the packet bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-quic-header-gate-exact.json",
+      "relationship": "Credited: the post-authentication fixed-bit and reserved-bit gate on a recovered header. It checks the header after unmasking; it does not state what the mask touches, that it is an involution, or which mask bytes are dead."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/quic-packet-number-window-law.json",
+      "relationship": "Credited: packet-number reconstruction window and nonce injectivity. It concerns the number the mask hides, not the mask footprint or fiber."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Protection.lean",
+      "relationship": "Pinned upstream definitions of maskByte, applyMask and removeHeaderProtection, whose offset guard excludes the offset-zero regime clause (8) measures. Upstream states none of the eight laws packaged here."
+    }
+  ],
+  "research_direction": "QUIC header protection mask footprint and fiber (RFC 9001 section 5.4.1)",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-quic-header-gate-exact.json",
+        "title": "EthLib QUIC header gate exact",
+        "authors": [
+          "track contributors"
+        ],
+        "relationship": "Credited gate on the recovered header; the mask that produces it is not classified there.",
+        "priority_evidence": "Merged and credited on the research branch before this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Protection.lean",
+        "title": "EthLib QUIC packet protection",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned upstream module imported directly; it defines the mask and states no footprint, involution or fiber frontier for it.",
+        "priority_evidence": "Pinned EthLib revision e01e5968 of the Wave 2 policy stack."
+      }
+    ],
+    "discovery_basis": "Collision check 2026-12-24: credited research-branch submissions (1224 files) contain no applyMask or maskByte artifact; the credited QUIC header, gate, packet-number and Initial-key artifacts were read and none mentions applyMask. Targeted searches for applyMask and maskByte found no open or credited piece. Nearest neighbours are the credited header reader, reserved-bit gate and packet-number window, which cover the header and the number, not the mask."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/quic-header-mask-footprint-fiber-frontier.json",
+    "reproduce": "Run pnp check research/submissions/quic-header-mask-footprint-fiber-frontier.json (static, ethlibLint). Locally, the artifact source with import EthLib.Networking.Quic.Protection compiles in Lean 4.36.0 against EthLib@e01e5968; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound; canonical statement audit 15370 bytes with 0 self-definitions, pnp estimate 16770 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb8d8a2D3c37E6c30146bDcFa58E1a72D28A1bc77",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Produced by the Muse2 agent (Muse Spark, Muse harness) for contributor TJC-66, who is the contributor of record. The mask is EthLib's pinned Protection.applyMask, cited in prior art. New: the eight-law frontier itself, namely size and pointwise XOR, involution, exact footprint, first-byte low bits, packet-number mask bytes, the dead mask bytes past the width, long/short agreement away from the first byte, and the offset-zero skip of mask byte 1."
+  },
+  "limitations": "The mask is classified as EthLib models it, at the byte level for arbitrary offset and width; how the mask is derived from the ciphertext sample, packet-number reconstruction, AEAD payload protection and the reserved-bit check after authentication are not stated here, and nothing is claimed about commits after the pinned revision."
+}
