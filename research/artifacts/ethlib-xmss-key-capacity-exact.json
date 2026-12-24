@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Proofs.Xmss.Leaves",
+    "Mathlib.Order.Bounds.Basic"
+  ],
+  "source": "namespace XmssKeyCapacity\n\nopen EthLib.Base EthLib.Cryptography.Xmss\n\n/-- The number of signatures one leanXMSS key can release across any run of its signer is\nexactly the number of leaves of the key.\n\nEvery theorem of the pinned tree that runs a signer forward takes the room for its draws as an\nunproven hypothesis (`counter.nextLeafIndex.toNat + duties.length ≤ XMSS_KEY_LEAVES.toNat`); no\ntheorem anywhere bounds the leaves an actual run releases. This is that bound, and it is tight. -/\ntheorem released_length_isGreatest :\n    IsGreatest {n : Nat | ∃ (signer last : XmssSigner) (released : List UInt64),\n        XmssSignerRun signer released last ∧ released.length = n} XMSS_KEY_LEAVES.toNat := by\n  constructor\n  · -- A signer at the first leaf of a fresh key draws every leaf of the key in turn.\n    obtain ⟨last, run⟩ := XmssSignerRun.exists_of_room\n      (signer := { record := { nextLeafIndex := 0 }, memory := some { nextLeafIndex := 0 } })\n      (counter := { nextLeafIndex := 0 }) rfl (count := XMSS_KEY_LEAVES.toNat) (by simp)\n    exact ⟨_, last, _, run, by simp⟩\n  · -- No run releases two signatures at one leaf, and every leaf it releases is a leaf of the key.\n    rintro n ⟨signer, last, released, run, rfl⟩\n    have inj : Function.Injective UInt64.toNat := fun a b h => UInt64.toNat_inj.mp h\n    have nodup : (released.map UInt64.toNat).Nodup := run.nodup.map inj\n    have sub : released.map UInt64.toNat ⊆ List.range XMSS_KEY_LEAVES.toNat := by\n      intro leaf listed\n      obtain ⟨used, drawn, rfl⟩ := List.mem_map.mp listed\n      exact List.mem_range.mpr (UInt64.lt_iff_toNat_lt.mp (run.lt_keyLeaves used drawn))\n    simpa using nodup.length_le_of_subset sub\n\nend XmssKeyCapacity\n",
+  "theorem": "XmssKeyCapacity.released_length_isGreatest",
+  "dependencies": []
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A leanXMSS key signs exactly 2^32 times: the greatest number of leaves any signer run releases is the key's own leaf count",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c (pq), XmssKeyCapacity.released_length_isGreatest (self_defs = 0, standard axioms only). EthLib/Cryptography/Proofs/Xmss/Leaves.lean models an honest leanXMSS signer as XmssSignerRun, the steps of sign, crash, restart and persist, with the list of leaves whose signatures the run releases. The pinned tree proves that list is Nodup and that each of its leaves is below XMSS_KEY_LEAVES, and every forward-direction theorem over it (XmssSignerRun.exists_of_room, and in Consensus/Proofs/XmssLeaves.lean XmssDuty.drawnLeaf_lt_keyLeaves, XmssDuty.exists_of_room and the duty-signature theorems that follow) takes the room for its draws as an unproven hypothesis, counter.nextLeafIndex.toNat + duties.length <= XMSS_KEY_LEAVES.toNat. No theorem anywhere in the pinned tree bounds the leaves an actual run releases, so nothing says that hypothesis is ever satisfiable, or what it costs. This development proves the exact capacity: IsGreatest {n | exists a run releasing n leaves} XMSS_KEY_LEAVES.toNat. The upper bound is the pigeonhole over the run's own invariants: the released leaves are distinct and all lie below the key's 2^32 leaves, so mapping them into Nat and into List.range XMSS_KEY_LEAVES.toNat bounds the list's length by List.Nodup.length_le_of_subset. The bound is attained: a signer whose record and memory both start at leaf 0 draws every leaf of the key in turn by exists_of_room at count = XMSS_KEY_LEAVES.toNat, since 0 + 2^32 <= 2^32. Hence the room hypothesis is exactly the statement that the key has leaves left, a validator's key rotation rule: one key covers 2^32 duties across any sequence of crashes, restarts and counter persists, and never one more.",
+  "novelty": "Searched 2026-12-23 over MuncleUscles/pq-evm-blueprints: 1,097 submissions in the research tree (zero mentions of XMSS_KEY_LEAVES in any submission or artifact), and the GitHub issue/PR search by identifier and in words (XMSS_KEY_LEAVES, XmssSignerRun, xmss key leaves capacity, leaf reuse exhausted). Three hits, all distinct from this result. Open PR 4965 classifies the single draw (getNextXmssLeafIndex succeeds exactly below 2^32, fails with keyExhausted at or past it, successive draws one apart); it is per-draw and says nothing about how many leaves a run releases or whether the count is attained. Closed PR 3670 bounds the number of duties of a run by the number of leaves it released (duties.length <= released.length), a comparison between two run-level lists, not between a run's output and the key's own capacity; it failed the isolated Lean check and was never judged. Closed PRs 515 and 528 prove a leaf signs one root under EIP-3076 and that duty signing never reuses a leaf, the distinctness side this result counts over. Over the pinned Proofs tree, grepping for length together with XMSS_KEY_LEAVES turns up only the room hypotheses themselves (Consensus/Proofs/XmssLeaves.lean lines 388, 401, 412, 426 and XmssSignerRun.exists_of_room), never a bound on a run's released length, and no IsGreatest or IsLeast anywhere over XmssSignerRun.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Cryptography/Proofs/Xmss/Leaves.lean: XmssSignerRun.nodup, XmssSignerRun.lt_keyLeaves",
+      "relationship": "The two run invariants this result counts over: no leaf twice, every leaf below the key's leaf count. Neither bounds the released list's length."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Cryptography/Proofs/Xmss/Leaves.lean: XmssSignerRun.exists_of_room",
+      "relationship": "The liveness direction, which assumes room for the draws. Used here to attain the bound, and shown by it to be assuming exactly that the key has leaves left."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 4965 (open): leanXMSS leaf counter exact frontier",
+      "relationship": "Classifies one draw of the counter against 2^32. Disjoint from the run-level capacity and its attainment proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 3670 (closed, failed the Lean check): leanXMSS duty leaf budget",
+      "relationship": "Bounds a run's duties by its own released leaves, not a run's released leaves by the key's capacity."
+    }
+  ],
+  "research_direction": "EthLib consensus layer: the capacity of a post-quantum signing key, and discharging the room hypothesis its duty theorems assume",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Screened EthLib/Cryptography/Xmss and its paired Proofs tree for a property asserted as a hypothesis and never concluded. counter.nextLeafIndex.toNat + duties.length <= XMSS_KEY_LEAVES.toNat appears five times as an assumption and nowhere as a conclusion, and no run-level length bound exists, so the capacity of a key had no proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-xmss-key-capacity-exact.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem XmssKeyCapacity.released_length_isGreatest compiles against EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with zero errors, zero sorry, and 14 statement constants, all pinned EthLib, Mathlib or core (IsGreatest, Set.ofPred, XmssSigner, XmssSignerRun, XMSS_KEY_LEAVES, List.length, UInt64.toNat)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The capacity is over XmssSignerRun, the signer model of the pinned Proofs tree: a persisted counter that never moves back, a counter in memory lost on a crash, and atomic steps. A signer that restores an older backup of its counter, or two instances of one key drawing from one counter, leave that model and can repeat a leaf, as the module's own docstring says. The attaining run is the one exists_of_room builds, in which the signer persists its counter ahead of its draws; nothing here says a particular validator's schedule reaches 2^32 duties, only that no run of any schedule exceeds it."
+}
