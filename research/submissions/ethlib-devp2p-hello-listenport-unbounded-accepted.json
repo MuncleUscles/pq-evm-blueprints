@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib devp2p defect: Hello reader accepts a listen port of any size, including 65536 and beyond",
+  "claim": "Defect at the pinned EthLib devp2p p2p Hello reader (EthLib.Networking.Devp2p.Message.ofItem at message ID 0, the reader Session.receive reaches for the first frame): the listenPort field is a TCP port, and a port is a 16-bit number, so no conforming peer can announce a listen port of 65536 or more. EthLib types Hello.listenPort as an unbounded Nat and its reader imposes no bound at all: for every natural n, the Hello list [5, \"\", [], n, node-id] is accepted and returns a Hello whose listenPort is exactly n, including 65536 and values past 2^32. This is the one port in the networking stack EthLib leaves unbounded: its own UInt16 codec, documented as the codec of a 16-bit integer such as a port, accepts a scalar only below 65536 and returns exactly that value, and the discv4 endpoint, discv5 PONG and ENR port readers all use that bounded form. A Hello announcing port 65536 therefore opens a session in EthLib that no conforming devp2p peer can open, and any consumer that dials or records the announced port reads a number that names no port.",
+  "novelty": "No credited or open card states this defect: the credited and open devp2p cards classify the capability-name gate, message-ID dispatch, routing and decode error forms, and none of them claims that the Hello listen port is unbounded. The contrast half is EthLib's own bounded UInt16 port codec.",
+  "prior_art": [
+    {
+      "reference": "RFC 793: Transmission Control Protocol.",
+      "relationship": "Normative port form: the source and destination ports are 16-bit fields, so a listen port of 65536 or more names no TCP port."
+    },
+    {
+      "reference": "devp2p rlpx.md: p2p Capability, Hello (0x00).",
+      "relationship": "Defines Hello as [protocolVersion, clientId, capabilities, listenPort, nodeKey, ...], where listenPort is the port the sender listens on."
+    },
+    {
+      "reference": "EIP-706: Snappy compression for devp2p.",
+      "relationship": "Fixes the Hello-first session flow in which this reader is the entry point; it does not relax the form of the fixed Hello fields."
+    }
+  ],
+  "research_direction": "Networking soundness: devp2p Hello wire-format validation in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc793",
+        "title": "RFC 793: Transmission Control Protocol",
+        "relationship": "Normative source of the 16-bit port form a listen port may take.",
+        "priority_evidence": "RFC 793 lays out the TCP header with 16-bit source and destination port fields.",
+        "authors": [
+          "Jon Postel"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/master/rlpx.md",
+        "title": "RLPx: Transport Protocol",
+        "relationship": "Defines the Hello message and its listenPort field.",
+        "priority_evidence": "The Hello section lists listenPort among the fixed fields of the first p2p message.",
+        "authors": [
+          "Ethereum devp2p contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched the research branch tree (1,174 submission slugs, 1,134 artifacts; listen/hello/devp2p/p2p slug hits are decode-error, route-coverage and QUIC hello-retry cards, none on the listen port), open and closed PR titles and issue search by key function and phrase (listenPort 0; listen port hello 65536 0; Hello port 65535 0; devp2p hello port 0), and code search in research/submissions for listenPort (0): no credited, open or closed card states the unbounded Hello listen port. The closed capability-name card #4067 covers the nine-byte capability name, not the port."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-devp2p-hello-listenport-unbounded-accepted.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Networking.Devp2p.Session', 'EthLib.Serialization.Proofs.Rlp.Codec']: timeout 180 lake env lean --trust=0 on the bundle source exits 0; #print axioms Contribution.result gives [propext, Classical.choice, Quot.sound]; no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after slug, open-title and function-name collision searches across credited, open and closed PRs; stated and proved the universal unbounded listen-port acceptance and the bounded UInt16 port-codec contrast over pinned EthLib; verified locally with lean --trust=0 and axiom audit."
+  },
+  "limitations": "Proves acceptance at Message.ofItem, the Hello reader Session.receive reaches after the RLPx handshake; it does not construct a signed handshake, and it does not claim anything about the capability-name limit, protocol version handling, or whether a later dialer truncates the announced port."
+}

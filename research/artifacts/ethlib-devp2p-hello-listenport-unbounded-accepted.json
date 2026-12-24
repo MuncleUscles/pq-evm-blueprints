@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Networking.Devp2p.Session",
+    "EthLib.Serialization.Proofs.Rlp.Codec"
+  ],
+  "source": "open EthLib.Networking.Devp2p EthLib.Serialization.Rlp\n\nnamespace Contribution\n\ntheorem result :\n    (∀ n : Nat,\n      Message.ofItem 0 (.list [.scalar 5, .bytes .empty, .list [], .scalar n,\n        .bytes ⟨Array.replicate 64 0⟩]) =\n        .ok (.hello ⟨5, .empty, [], n, Vector.replicate 64 0⟩)) ∧\n    (∀ (n : Nat) (x : UInt16),\n      (Codec.ofItem (.scalar n) : Except RlpError UInt16) = .ok x →\n        n < 65536 ∧ n = x.toNat) := by\n  constructor\n  · intro n\n    have h : (Codec.ofItem (.list [.scalar 5, .bytes .empty, .list [], .scalar n,\n        .bytes ⟨Array.replicate 64 0⟩]) : Except RlpError Hello) =\n        .ok ⟨5, .empty, [], n, Vector.replicate 64 0⟩ := by\n      simp only [Codec.ofItem, EthLib.Networking.Rlpx.leadingFields, Item.toItems, bind,\n        Except.bind, pure, Except.pure, Item.toBytes, EthLib.Base.exactBytes,\n        EthLib.Base.exactArray, List.length_cons, List.length_nil]\n      rw [ite_eq_left (by omega : 5 ≤ 0 + 1 + 1 + 1 + 1 + 1)]\n      simp [toScalar_scalar, EthLib.Base.exactArray?, pure, Except.pure]\n    simp [Message.ofItem, h, Except.mapError, Functor.map, Except.map]\n  · intro n x h\n    have hitem := LawfulCodec.toItem_of_ofItem h\n    have hn : n = x.toNat := scalar_injective n x.toNat hitem.symm\n    exact ⟨hn.symm ▸ x.toNat_lt, hn⟩\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
