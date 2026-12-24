@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exited signers are compensated exactly by active non-signers or the unused increment floor: SignersWithinActive iff per-flag offset (EthLib@e01e5968)",
+  "claim": "SELECTED THEOREM `SignerStakeOffset.result`. From Altair on, in any EthLib state (EthLib@e01e5968), take a signer list xs with a successful getTotalBalance read part and a successful getTotalActiveBalance read total. Write c for the stake (balanceAt sum) of signers still in the current active set, x for the stake of signers outside it (for example validators that exited at the epoch boundary after signing in the previous epoch), y for the stake of active non-signers, and d for EFFECTIVE_BALANCE_INCREMENT (10^9 Gwei on mainnet). Then part <= total holds exactly when x <= max y (d - c): exited signers are compensated by active non-signers or by the unused part of the one-increment floor that getTotalBalance applies. The excess is exact: part.toNat - total.toNat = x - max y (d - c), so the excess is zero exactly under compensation and strict exactly when compensation fails; the saturated regime d <= c reduces the criterion to x <= y, and x = y with d <= c + x gives part = total. Compensation is also sufficient for readability: for any valid index list satisfying it, getTotalBalance succeeds and is at most total, with stake below 2^64, so no separate no-overflow hypothesis is needed. Per participation flag, compensation for every successful getUnslashedParticipatingIndices read is exactly SignersWithinActive, the hypothesis consumed by processEpoch_supply_le_of_signers, and the final clause feeds per-flag compensation directly into that epoch supply bound. Hypotheses are satisfiable, e.g. mainnet d = 10^9 with one active 32 ETH signer, one just-exited 32 ETH signer and one active unsigned 32 ETH validator: c = x = y = 32d and the bound holds with equality. Downstream user: a caller of processEpoch_supply_le_of_signers / Run.SignersAtEnds checking the signer hypothesis flag by flag in an epoch with boundary exits, instead of assuming no exits (NoExitAtBoundary). Anchored upstream in SignersWithinActive, getTotalBalance, getTotalActiveBalance, getUnslashedParticipatingIndices, balanceAt and stake of EthLib@e01e5968.",
+  "novelty": "SOUNDNESS.md (EthLib@e01e5968, signer-hypothesis section) states the known sufficient conditions (quiet state, all signers still active, NoExitAtBoundary) are 'sufficient and not necessary: the signers can hold at most the active balance though one of them exits, and no theorem states that case.' This submission states that case exactly, including the one-increment floor term d - c that a plain reserve comparison x <= y misses. Closest neighbours checked full-text 2026-12-25: #802 (merged, boundary-exit defect: participating stake splits into active part plus defect x, participating <= total + x, tight iff every positive active balance signs; its limitations explicitly leave the floor regime uncharacterized -- 'a positive defect below the floor gap need not produce a strict excess' -- and do not recover SignersWithinActive or readability), #5112 (merged, NoExitAtBoundary along honest runs and PQ upgrade; part (1b) is a one-way failure inequality in the upgrade epoch only, no floor, no equivalence), #4904 (merged, departure budgets with a per-flag active reserve supply the signer bound along a run; sufficient reserve only, no necessity, no floor), #3780 (merged, lifts beforePq barrier; takes SignersAtEnds/NoExitAtBoundary as premises), #5506 (open, mainnet slot-totality witness with quiet signers). Independent additions over #802: the exact iff with floor compensation, the exact excess formula, readability existence from compensation alone, the SignersWithinActive equivalence, and the direct processEpoch supply consequence. Adjacent is not coverage: no neighbour states the compensation criterion or its necessity.",
+  "limitations": "Altair and later only: the pre-Altair pending-attestation branch of SignersWithinActive is discharged by fork contradiction, not characterized. The criterion is per signer list / per participation flag; it does not show compensation holds along a run, nor derive it from exit schedules -- a caller must still check it (or NoExitAtBoundary) at each epoch end. Reads are the checked getTotalBalance / getTotalActiveBalance of EthLib's model at e01e5968, not a client implementation. The stake sums are over deduplicated index sets, as getTotalBalance itself deduplicates.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/802",
+      "relationship": "Merged boundary-exit defect characterization: split, participating <= total + defect, tightness. Its limitations leave the floor regime and SignersWithinActive recovery open; this submission gives the exact compensation iff including the floor, exact excess, readability and the equivalence. No proof text reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5112",
+      "relationship": "Merged NoExitAtBoundary along honest Fulu-to-Heze runs and PQ upgrade; one-way signer-bound failure inequality in the upgrade epoch. No per-flag compensation criterion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4904",
+      "relationship": "Merged departure budgets: a per-flag active reserve supplies the signer bound along an accepted run. Sufficient reserve only; no necessity or floor term."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3780",
+      "relationship": "Merged beforePq barrier lift for slot totality; SignersAtEnds/NoExitAtBoundary remain premises there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5506",
+      "relationship": "Open mainnet slot-totality witness with quiet signers; no exited-signer compensation statement."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.Proofs.Transition.Totality.Signers (SignersWithinActive, processEpoch_supply_le_of_signers), EthLib.Consensus.Proofs.Transition.FfgStake (balanceAt, getTotalBalance_ok_iff_stake), EthLib.Consensus.Proofs.Accessors (getTotalActiveBalance_ok), SOUNDNESS.md signer-hypothesis section",
+      "relationship": "Upstream anchor: SOUNDNESS.md states the exited-signer case is not stated by any theorem; EthLib provides the definitions and the supply bound this criterion feeds."
+    }
+  ],
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/signer-stake-offset-exact-compensation.json",
+    "reproduce": "Compile artifact source against EthLib@e01e5968 with the listed imports; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x94AF8e8a5c54168174C47e7b8e8F07065E675352",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: closest-neighbour review of #802/#5112/#4904/#3780/#5506, exact compensation criterion with floor term, Lean formalization over EthLib@e01e5968, submission drafting."
+  },
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/802",
+        "title": "Previous-epoch signers exceed the total active balance only by the boundary-exit defect: exit at the current epoch, exactly",
+        "authors": [
+          "pq-evm-blueprints contributor"
+        ],
+        "relationship": "Defect split and bound; floor regime and SignersWithinActive recovery left open in its limitations, addressed here.",
+        "priority_evidence": "Merged PR #802 limitations explicitly leave the floor regime and SignersWithinActive recovery unproved; checked 2026-12-25 against credited/open corpus, no item states the exact compensation iff."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib consensus transition proofs and SOUNDNESS.md",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Upstream definitions, signer hypothesis and supply bound; SOUNDNESS.md names the exited-signer case as unstated.",
+        "priority_evidence": "SOUNDNESS.md at EthLib@e01e5968 states no theorem covers the exited-signer compensation case; verified by reading the Signers section 2026-12-25."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md at EthLib@e01e5968 names the exited-signer compensation case as unstated; merged #802 limitations leave the floor regime open. Checked 2026-12-25 against credited/open corpus and live search; closest #802/#5112/#4904/#3780/#5506 read in full, none states the exact iff."
+  },
+  "research_direction": "EthLib consensus totality: exact signer-stake compensation criterion for boundary exits feeding the epoch supply bound (Blueprints policy v7)."
+}
