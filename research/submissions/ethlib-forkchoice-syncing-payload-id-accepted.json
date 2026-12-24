@@ -1,0 +1,42 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Engine defect: forkchoiceUpdated response decoder accepts SYNCING with a payload ID, latest valid hash and validation error",
+  "claim": "Defect at the pinned EthLib Engine API response reader (EthLib.Engine.forkchoiceUpdatedResponseOfJson, the consensus-layer decoder of an engine_forkchoiceUpdated response): step 9 of engine_forkchoiceUpdatedV1 fixes the pairing of status, latestValidHash, validationError and payloadId -- a SYNCING answer carries latestValidHash null, validationError null and payloadId null, since no head was applied and no payload build was started; a payloadId is non-null only for a VALID head with attributes whose build has begun. The decoder checks only the restricted status name and the field forms, not this pairing. The theorem exhibits a response JSON that it accepts with status SYNCING, a present latestValidHash (the zero hash), a present validationError and a present payloadId (eight zero bytes), all three pairings that step 9 forbids for SYNCING at once. A consensus client trusting this decoder can therefore be handed a build identifier for a head the execution layer never applied, and act on a payload build that does not exist.",
+  "novelty": "No credited or open card states this defect: the merged forkchoice-updated card classifies the execution-layer forkchoiceUpdated decision table, and closed codec classifications describe which JSON forms decode, but none claims the response decoder accepts a SYNCING answer carrying the payloadId, latestValidHash and validationError that step 9 of the method reserves for other statuses.",
+  "prior_art": [
+    {
+      "reference": "Engine API: engine_forkchoiceUpdatedV1, step 9 (execution-apis).",
+      "relationship": "Fixes the pairing of payload status, latestValidHash, validationError and payloadId in the response; SYNCING carries all three as null."
+    }
+  ],
+  "research_direction": "Engine API soundness: forkchoiceUpdated response validation in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/paris.md#engine_forkchoiceupdatedv1",
+        "title": "Engine API: engine_forkchoiceUpdatedV1",
+        "relationship": "Normative source of the response pairing that the decoder fails to check.",
+        "priority_evidence": "Step 9 of the method: the payload ID names the build once it has begun and is null otherwise; SYNCING answers carry null latestValidHash and validationError.",
+        "authors": [
+          "Ethereum execution-apis contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched the research branch tree (1,234 submission slugs; forkchoice hits are the merged forkchoice-updated decision-table card and fork-choice classification cards, none on the response pairing, and no slug contains payload-status or syncing), open and closed PR issue search by key function (forkchoiceUpdatedResponseOfJson and payloadStatusOfJson: 0 hits each; forkchoice payloadId hits only closed codec-classification cards #2133/#4184, which classify decoding forms and do not claim the step-9 pairing defect): no credited, open or closed card states that the decoder accepts SYNCING with a payload ID."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-forkchoice-syncing-payload-id-accepted.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Engine.ForkchoiceUpdated']: timeout 180 lean --trust=0 on the bundle source against the pinned EthLib overlay exits 0 with 0B diagnostics apart from the axiom line; #print axioms Contribution.result gives [propext, Classical.choice, Quot.sound]; no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after slug and open/closed PR collision searches; stated and proved the SYNCING-with-payload-ID acceptance at forkchoiceUpdatedResponseOfJson over pinned EthLib; verified locally with lean --trust=0 against the pin overlay and axiom audit."
+  },
+  "limitations": "Proves acceptance at forkchoiceUpdatedResponseOfJson for one concrete response with zero hash and zero payload ID; it does not claim a later consensus consumer must act on the identifier, only that the decoder returns it for a SYNCING answer that step 9 says carries none."
+}
