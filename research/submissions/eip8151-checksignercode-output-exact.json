@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8151 checkSignerCode Exact Output: the Recovered Signer Is Kept Exactly on Empty Code, Delegation, or a Transient-Storage Vouch",
+  "claim": "For any fork, gas meter, signer address, and EVM frame whose output is nonempty, checkSignerCode (the EIP-8151 signer-code check in EthLib/Execution/Evm/Call/MessageCall.lean) keeps that output exactly when the cold/warm access charge succeeds and the signer's account code is empty, a valid EIP-7702 delegation indicator, or the account vouches for the call in its transient storage at the EIP-8151 vouch slot; otherwise the output is emptied (on a failed access charge the frame halts with empty output, and on nonempty non-delegation code without a vouch the check returns the frame with empty output). The statement is universal over frames: it quantifies over every EVM frame, not over one constructed call, and the vouch disjunct is stated with the transient-storage word at vouchSlot of the message calldata.",
+  "novelty": "No prior card states this classification. The closest work covers only fragments: hegota-ecrecover-permit-output proves output kept/emptied for empty code, delegation, and ordinary nonempty code in one constructed processMessage setup with empty transient storage, so it never states the vouch disjunct and never quantifies over arbitrary frames; eip8151-ecrecover-signer-gas-budget proves only the gas accounting of the same check; eip8151-ecrecover-signer-read-block-access-list proves only the block-access-list reads it leaves; the credited EIP-8151 paymaster milestone (pr-426) proves only the one direction that ECRECOVER returns no signer for a migrated account. The vouch branch (Step 7 of checkSignerCode) appears in zero credited submissions, zero artifacts, zero bricks, and no open PR. This is the first complete exact output iff for the EIP-8151 check itself, at the EVM call entry where the Hegota gate applies.",
+  "prior_art": [
+    {
+      "reference": "hegota-ecrecover-permit-output (research branch, merged)",
+      "relationship": "Closest output result: proves, for one constructed zero-value call to 0x01 with empty transient storage, that empty code or a valid delegation indicator preserves the recovered signer and ordinary nonempty code yields empty bytes. It never states the vouch disjunct, never quantifies over arbitrary frames, and never characterizes the failed-charge halt case; this submission is the universal checkSignerCode-level iff with the vouch disjunct added."
+    },
+    {
+      "reference": "eip8151-ecrecover-signer-gas-budget (research branch, merged)",
+      "relationship": "Proves the gas accounting of the same EIP-8151 check at processMessage level (3000 base plus the cold/warm access charge, exact gas left, out-of-gas failure). It does not characterize the output kept/emptied classification at all; this submission proves the output iff and takes the gas charge only as a hypothesis."
+    },
+    {
+      "reference": "eip8151-ecrecover-signer-read-block-access-list (research branch, merged)",
+      "relationship": "Proves the block-access-list reads the check leaves (the signer joins accountReads exactly when the check was paid). It does not characterize the output; this submission proves the output iff and is orthogonal to the read-list result."
+    },
+    {
+      "reference": "PR #426 ethlib-eip8151-paymaster-0x01-vs-0x81a1-divergence (credited milestone)",
+      "relationship": "Proves one direction at processMessage level: for a migrated account (nonempty non-delegation code) ECRECOVER at 0x01 returns no signer while the 0x81a1 verifier accepts. This submission proves the full biconditional at the checkSignerCode level, including the empty-code, delegation, and vouch keep-cases the milestone never states."
+    },
+    {
+      "reference": "PR #5328 ecrecover-run-exact (credited 2026-12-24)",
+      "relationship": "Proves the exact run trichotomy of Precompiles.Ecrecover.output (gas gate, v range, recovery), staying inside the precompile module. It explicitly does not cover the EIP-8151 processMessage silencing or signer-code check; this submission covers exactly that next layer, the MessageCall checkSignerCode output classification."
+    },
+    {
+      "reference": "EthLib.Execution.Evm.Call.MessageCall checkSignerCode_eq_ok (upstream lemma, EthLib@e01e5968)",
+      "relationship": "Upstream lemma characterizing the frame after the check as a halt-or-paid disjunction; it leaves the output existentially quantified and never states the kept/emptied iff. This submission proves that iff, with the three keep-conditions made explicit; the proof re-derives the case analysis rather than restating the lemma."
+    },
+    {
+      "reference": "PR #4252 p256verify-precompile-run-exact (closed, merit rejection 2026-12-20)",
+      "relationship": "Same run-trichotomy shape but for the P256VERIFY precompile 0x100, which has no signer-code check and no vouch mechanism. Different precompile, different entry function, and no shared statement; this submission is not a variant of it."
+    }
+  ],
+  "research_direction": "IV-H execution layer: exact output classification of the EIP-8151 signer-code check at the EVM call entry",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Execution/Evm/Call/MessageCall.lean.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Call/MessageCall.lean",
+        "relationship": "All checkSignerCode and runPrecompile definitions, the access-charge, code-read, delegation and vouch steps are from this pinned file; the exact output iff theorem and its proof are original to this submission.",
+        "title": "EthLib MessageCall: checkSignerCode, runPrecompile, exceptionalHalt"
+      },
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Execution/Evm/Precompiles/Ecrecover.lean (vouchSlot, outputSigner).",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Precompiles/Ecrecover.lean",
+        "relationship": "The vouchSlot definition (keccak256 of the EIP-8151 vouch prefix plus the four calldata words) and outputSigner are from this pinned file; the vouch keep-condition in the theorem refers to this definition.",
+        "title": "EthLib Ecrecover precompile: vouchSlot, outputSigner, compute, output"
+      }
+    ],
+    "discovery_basis": "Searched the live ResearchV6 ledger (get_config, 21 milestones, 16 claimed, 5 dead), research-branch submission slugs (565 slugs, zero mention vouch or checkSignerCode output), bricks (1136 entries, zero vouch/checkSignerCode hits), and GitHub open PRs (842 open; search vouch and checkSignerCode) on 2026-12-24; no vouch-branch classification exists. Closest are hegota-ecrecover-permit-output (empty/delegation output in a fixed setup), the gas-budget and read-list fragments, the paymaster milestone, and #5328 (precompile-layer run trichotomy)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8151-checksignercode-output-exact.json",
+    "reproduce": "Run pnp check research/submissions/eip8151-checksignercode-output-exact.json, then hosted pnp preflight on the PR for the Policy v7 six-checker verification. Locally the source compiles with lake env lean --trust=0 against EthLib@e01e5968 with Lean 4.36.0 (full rebuild of the MessageCall import closure at the live pin); axioms are exactly propext, Classical.choice, Quot.sound. The statement-dependency check finds 40 constants in the theorem statement, none in the bundle namespace (self_defs = 0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0BC19c965E2aC61ad775096dc8a50C2bAa78d68C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the uncovered EIP-8151 vouch branch after ledger, research-slug, bricks, and open/closed-PR collision checks (zero hits for vouch anywhere in the credited corpus); wrote the checkSignerCode-level exact output iff and its proof, verified locally against EthLib@e01e5968 at the live protocol pin da044c0f."
+  },
+  "limitations": "Exact output classification of checkSignerCode as defined, only: it does not prove ECDSA recovery mathematics (no recovery is invoked; the signer is given), does not cover the runPrecompile price charge or the Precompiles.run dispatch, and does not cover the fork gate (the Hegota-only application of the check lives in runPrecompile, not in checkSignerCode). It classifies the output for frames whose starting output is nonempty; a frame that already has empty output stays empty on every branch."
+}
