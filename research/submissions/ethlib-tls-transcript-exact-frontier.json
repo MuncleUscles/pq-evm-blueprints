@@ -1,0 +1,61 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib TLS 1.3 transcript exact frontier: retry only after ClientHello, unconditional byte separation, CertificateVerify injectivity",
+  "claim": "TlsTranscriptFrontier.result (EthLib e01e5968, import EthLib.Networking.Quic.Tls.Transcript; no custom definitions in the statement, zero hypotheses). For all messages : List ByteArray, transcripts t/t1/t2/tx, prefixes xs/ys, roles s1/s2 : Bool, and 32-byte digests d1/d2: (1) Unretried iff: transcript messages = .ok t and t.retried = false iff every message decodes as a single non-retry handshake message and t.bytes is the exact byte concatenation of messages. (2) Retried iff: transcript messages = .ok t and t.retried = true iff messages = ch1 :: hrr :: rest where ch1 decodes as a single ClientHello, hrr decodes as a single HelloRetryRequest (isRetry = true), every message in rest is non-retry, and t.bytes = rest.foldl (++) (messageHash ch1 ++ hrr). (3) Unconditional retried-flag separation: for any two accepted transcripts with t1.bytes = t2.bytes, t1.retried = t2.retried (byte 0 is 254 when retried, vs in {1,2,8,11,13,15,20} when non-empty unretried, with no SHA-256 assumption). (4) Prefix composition and first-failure absorption for transcript (xs ++ ys). (5) Exact retry refusal witnesses: transcript [hrr] = .error .retry and transcript [ch1, m, hrr] = .error .retry for every valid ClientHello ch1, valid message m (retry or non-retry), and valid retry hrr. (6) certificateVerifyInput has exact size 130 and is unconditionally injective across both role and digest (certificateVerifyInput s1 d1 = certificateVerifyInput s2 d2 iff s1 = s2 and d1 = d2). Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Upstream EthLib (Networking/Proofs/Quic/Tls/Transcript.lean) proves only 66 lines of single-step Transcript.append lemmas and size_messageHash; it proves nothing about the multi-message fold transcript : List ByteArray -> Except Error Transcript, retry placement across lists, byte-level separation between retried and unretried transcripts, or certificateVerifyInput injectivity and role separation. New here: (1) Complete multi-message iff characterizations for both retried = false and retried = true, proving a HelloRetryRequest can succeed strictly at index 1 immediately after a single ClientHello (concatenation of two or more valid messages always fails singleClientHello via trailing-byte rejection in decodeList 32). (2) Unconditional byte-0 domain separation between retried (0xfe = 254) and unretried ({1,2,8,11,13,15,20}) transcript outputs without any hash assumption. (3) Multi-message composition, first-failure absorption, and explicit retry-at-0 and retry-at-2 refusal theorems. (4) Exact 130-byte length and full (Bool x Bytes32) injectivity of certificateVerifyInput (RFC 9846 §4.5.2). PR searches on MuncleUscles/pq-evm-blueprints for Tls.Transcript, certificateVerifyInput, singleClientHello, and messageHash found zero merged or open PRs; closed #4368 covered only single-step Transcript.append, and open #2281 covers export entry classification.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Tls/Transcript.lean",
+      "relationship": "Defines Transcript, messageHash, singleClientHello, Transcript.append, transcript, Transcript.hash, and certificateVerifyInput, used unchanged."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Quic/Tls/Transcript.lean",
+      "relationship": "Upstream proves size_messageHash and five single-step append lemmas; this record proves the multi-message transcript fold frontier, byte separation, and certificateVerifyInput injectivity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4368",
+      "relationship": "Closed PR classifying single-step Transcript.append only; does not prove multi-message transcript fold, retry position uniqueness, byte separation, or certificateVerifyInput injectivity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2281",
+      "relationship": "Open PR classifying TLS handshake and certificate export entries; disjoint from the multi-message transcript fold and certificateVerifyInput proofs."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc9846#section-4.1",
+      "relationship": "TLS 1.3 handshake transcript construction and synthetic message_hash replacement (§4.1), second HelloRetryRequest rejection (§4.2.4), and CertificateVerify signed content (§4.5.2)."
+    }
+  ],
+  "research_direction": "QUIC/TLS 1.3 transport security in EthLib: exact multi-message handshake transcript invariants and domain separation",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines the TLS 1.3 handshake decoder and SHA-256 transcript functions and proves single-step append lemmas.",
+        "priority_evidence": "Upstream definitions are used unchanged; multi-message fold iff, separation, and certificateVerifyInput injectivity are new."
+      }
+    ],
+    "discovery_basis": "Checked MuncleUscles/pq-evm-blueprints PRs (open, merged, closed) for Tls.Transcript, certificateVerifyInput, singleClientHello, messageHash, and HelloRetryRequest, plus local research/submissions on upstream/research (5cf9e3e). No merged or open PR covers the multi-message transcript frontier or certificateVerifyInput."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-transcript-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-tls-transcript-exact-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xad8c14c2b86b9c913584cd81efb492dff281b847",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Stated and proved TlsTranscriptFrontier.result in Lean 4.36 over pinned EthLib@e01e5968 with zero warnings, zero sorry, and standard axioms only."
+  },
+  "limitations": "Covers EthLib's specification of transcript, Transcript.append, and certificateVerifyInput for SHA-256 (hashLength = 32) only. It does not prove SHA-256 collision resistance for Transcript.hash or messageHash, nor handshake message-order rules beyond HelloRetryRequest placement, nor signature verification or QUIC CRYPTO framing."
+}
