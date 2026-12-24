@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The block's state-gas count is exactly a transaction's net state gas, not the EIP's open clamp case",
+  "claim": "Lean 4.36.0 theorem StateGasExact.result over pinned EthLib@e01e5968 (axioms propext, Classical.choice, Quot.sound). From Glamsterdam, EthLib's own processTransaction_gasUsed_of_glamsterdam (Execution/Proofs/Transactions/Process.lean) gives out.blockGas.state = output.stateGasUsed.toNat for the output of a transaction's message call, with no guarantee that output.stateGasUsed (an Int) is itself nonnegative; the surrounding comment in that file states this plainly: the block counts the state gas used, \"or 0 when negative, a case that the EIP leaves open\" (EIP-8037/EIP-7778 integration). This result closes that case for every transaction: processMessageCall_stateGasUsed_nonneg (Execution/Proofs/Transactions/StateGasUsed.lean) already proves 0 <= output.stateGasUsed for any message with no fresh storage slot that runs at its recipient -- exactly the two facts every transaction's own message has (the paid state after buying gas has no fresh slot, since buying gas only raises a nonce and takes a fee; the message of a transaction always runs at its recipient). Composing the two (reproving the one needed intermediate step, freshSlots_buyGas, which exists in StateGasUsed.lean but is declared private and so not importable, from the same public primitives it itself uses: bind_ok_iff and freshSlots_modifyState) gives (out.blockGas.state : Int) = output.stateGasUsed outright: the Int.toNat clamp never actually bites for a transaction, so the block's recorded state gas is literally the transaction's net state gas, not a floor of it.",
+  "novelty": "Searched pq-evm-blueprints PR titles/bodies and research/submissions and research/artifacts for stateGasUsed, blockGas.state, EIP-8037, processMessageCall_stateGasUsed_nonneg (2026-12-22/23): processMessageCall_stateGasUsed_nonneg is used exactly once in the pinned tree, inside processTransaction_gasLeft_le_of_glamsterdam, to bound the gas left (a different consequence); nobody composes it with processTransaction_gasUsed_of_glamsterdam's blockGas equation to resolve the clamp the file's own comment calls an open case. New here: that exact composition, and the standalone re-derivation of the one private helper lemma it needs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/Process.lean",
+      "relationship": "processTransaction_gasUsed_of_glamsterdam gives the blockGas equation with the un-resolved .toNat clamp, and its own comment names the open case this result closes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/StateGasUsed.lean",
+      "relationship": "Source of processMessageCall_stateGasUsed_nonneg (the nonnegativity fact composed in) and of the private freshSlots_buyGas this result re-derives from public primitives since the original is not exported."
+    }
+  ],
+  "research_direction": "EthLib execution soundness: a stated-open case the pinned tree already has the lemmas to close",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/Process.lean",
+        "title": "Process.lean (pinned EthLib@e01e5968): processTransaction_gasUsed_of_glamsterdam",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Source of the blockGas equation and the comment naming the open case.",
+        "priority_evidence": "File at the pinned EthLib commit e01e5968, which predates and is fixed throughout this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/StateGasUsed.lean",
+        "title": "StateGasUsed.lean (pinned EthLib@e01e5968): processMessageCall_stateGasUsed_nonneg",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Source of the nonnegativity fact this result composes in.",
+        "priority_evidence": "File at the pinned EthLib commit e01e5968, which predates and is fixed throughout this submission."
+      }
+    ],
+    "discovery_basis": "Read Process.lean's own documentation comment stating that the block's state-gas count floors a possibly-negative value at zero, calling it a case the EIP leaves open. Searched the same file's neighbor, StateGasUsed.lean, for an existing nonnegativity fact about net state gas, found processMessageCall_stateGasUsed_nonneg, and checked whether its hypotheses (no fresh slot, runs at its recipient) already hold for a transaction's own message -- they do, by the same reasoning processTransaction_gasLeft_le_of_glamsterdam already uses for a different conclusion. Composed the two; the only new lemma needed was a re-derivation of a private helper (freshSlots_buyGas) from its own public building blocks."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-stategas-block-state-exact.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem StateGasExact.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks. Builds on pinned EthLib (Execution/Proofs/Transactions/Process.lean: processTransaction_gasUsed_of_glamsterdam; StateGasUsed.lean: processMessageCall_stateGasUsed_nonneg, and the public primitives bind_ok_iff and freshSlots_modifyState used to re-derive the one private helper needed)."
+  },
+  "limitations": "This resolves the clamp only for a transaction's own top-level message, matching the exact scope of processMessageCall_stateGasUsed_nonneg's hypotheses (no fresh slot in the paid state, runs at its recipient); it does not address state gas accounting inside nested calls a transaction's message makes, nor any fork before Glamsterdam, where no reservoir model or state-gas meter exists at all. It is a corollary of two already-pinned, already-proved facts, not a new primitive result about the gas meter itself."
+}
