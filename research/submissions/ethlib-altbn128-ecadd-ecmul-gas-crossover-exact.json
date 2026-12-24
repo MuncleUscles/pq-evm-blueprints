@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact alt_bn128 scalar-multiplication gas crossover since Istanbul: repeated ECADD cheaper iff k at most 40, equal at 41, ECMUL cheaper from 42 (formal)",
+  "claim": "Since Istanbul, computing a scalar multiple kP by k-1 repeated ECADD precompile calls is strictly cheaper in gas than one ECMUL call if and only if k is at most 40, the two strategies cost exactly the same if and only if k equals 41, and ECMUL is strictly cheaper if and only if k is at least 42. AltBn128GasCrossover.result proves this exact crossover frontier in Lean 4.36.0 against the pinned EthLib alt_bn128 precompiles: for every fork at or after Istanbul and every natural k, (k-1) * ecaddGas fork < ecmulGas fork iff k <= 40, equality holds iff k = 41, and ecmulGas fork < (k-1) * ecaddGas fork iff 42 <= k, where ecaddGas and ecmulGas are the pinned EthLib price functions (150 and 6000 since Istanbul, extracted from the pinned gas schedule). The same statement binds the prices to the actual precompile paths: for every input data and every gas amount below the respective price, ecadd and ecmul fail with exactly AltBn128Error.outOfGas recording that price and the supplied gas, so neither strategy can be run below its stated per-call budget on any input. Zero custom definitions occur in the root statement; it is anchored directly to the pinned ecadd, ecmul, ecaddGas, ecmulGas and AltBn128Error declarations.",
+  "novelty": "New exact least-cost strategy frontier for alt_bn128 scalar multiplication at the pinned EthLib revision: the complete trichotomy locating where repeated ECADD stops beating a single ECMUL (strictly cheaper up to k = 40, exact tie at k = 41 where 40 additions cost 6000, ECMUL strictly cheaper from k = 42), stated as necessary-and-sufficient conditions on k for every fork since Istanbul, together with the below-price out-of-gas failure of both precompiles on arbitrary input data. Nearest neighbours classify the precompiles themselves or price other operations, but none states this strategy crossover: open PR #1448 classifies ECADD/ECMUL decoding, success-iff and failure order and records the 150/6000 prices with their 40x ratio, without the repeated-addition versus single-multiplication cost trichotomy on k; closed PR #936 gives the dispatch price table and ok outputs at an older EthLib pin; closed PR #930 gives the error taxonomy. Credited gas laws nearby price different operations (EIP-2537 BLS MSM subadditivity, SSTORE sentry least-gas sequences, MODEXP monotonicity, weighted churn crossover) and none compares the two alt_bn128 routes to the same scalar multiple. Collision check 2026-12-25: 1,256 credited research-branch submission slugs scanned (crossover only gloas-weighted-churn-crossover; altbn128 only a twist-order slug; ecadd/ecmul slugs zero; proposed slug absent); bricks live index 1,208 with queries ecaddGas, ecmulGas and repeated addition scalar multiplication gas all returning 0 matches; GitHub search over open and closed PRs for ecaddGas/ecmulGas exact, alt_bn128 gas price frontier and repeated-addition crossover returned only the disclosed neighbours #1448, #936 and #930, read in the original. The proof extracts both prices from the pinned gas schedule, closes the trichotomy by arithmetic on (k-1) * 150 versus 6000, and unfolds each precompile once for the below-price failure clause; the root statement contains zero custom definitions.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints open PR #1448, Exact ECADD and ECMUL precompile classification for EthLib",
+      "relationship": "Classifies point decoding, success-iff at covering gas, failure order, short-input padding and empty-input behaviour, and records the 150/6000 Istanbul prices with their exact 40x ratio. It does not state the repeated-addition versus single-ECMUL strategy cost trichotomy: (k-1) ECADD calls strictly cheaper iff k <= 40, tie iff k = 41, ECMUL strictly cheaper iff k >= 42. Ours proves exactly that crossover frontier plus below-price outOfGas failure on arbitrary data; no decoding, padding or success-iff classification is restated."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #936 (closed unmerged), EthLib alt_bn128 dispatch 0x06/0x07/0x08: exact price table and ok outputs (EthLib@7e6e4b91)",
+      "relationship": "Dispatch-level price table and ok-iff outputs for ECADD/ECMUL/pairing at an older EthLib pin. No comparison of the repeated-ECADD and single-ECMUL routes to a scalar multiple, and no crossover threshold on k is stated."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #930 (closed unmerged), EthLib alt_bn128 error taxonomy: exact eq_error_iff at dispatch 0x06/0x07/0x08, first-failure sequential (EthLib@7e6e4b91)",
+      "relationship": "Exact decoding-error taxonomy and first-failure order. Ours states no decode-error classification; its only failure clause is the below-price outOfGas record that makes each strategy's per-call budget necessary on every input, paired with the cost crossover."
+    },
+    {
+      "reference": "Credited pq-evm-blueprints submission ethlib-eip2537-bls-msm-gas-subadditivity-exact",
+      "relationship": "BLS12-381 EIP-2537 MSM gas subadditivity: batching point multiplications into one MSM call versus separate calls on the BLS curve. Different curve, different precompiles and a subadditivity inequality; ours is the exact alt_bn128 ECADD/ECMUL trichotomy with tie point k = 41."
+    },
+    {
+      "reference": "Credited pq-evm-blueprints submission ethlib-sstore-sentry-sequence-least-gas",
+      "relationship": "Least-gas SSTORE sentry sequences for storage writes. A storage-metering optimum, not a precompile strategy comparison; no alt_bn128 prices or scalar-multiplication threshold."
+    },
+    {
+      "reference": "Credited pq-evm-blueprints submission gloas-weighted-churn-crossover",
+      "relationship": "Consensus weighted-churn crossover threshold. The only credited crossover slug on the track, but about validator churn weights, with no EVM gas prices or precompile calls."
+    },
+    {
+      "reference": "Credited pq-evm-blueprints submission modexp-gas-monotonicity-all-forks",
+      "relationship": "MODEXP precompile gas monotonicity across forks. Monotonicity of one precompile's price, not a two-strategy least-cost frontier; no ECADD/ECMUL comparison."
+    }
+  ],
+  "research_direction": "alt_bn128 precompile gas economics over pinned EthLib: exact repeated-ECADD versus single-ECMUL least-cost crossover since Istanbul.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Collision check 2026-12-25 over 1,256 credited research-branch slugs, bricks live index 1,208 (ecaddGas/ecmulGas/repeated-addition queries, 0 matches), and GitHub open+closed PR search; nearest neighbours #1448, #936, #930 read in the original and disclosed with deltas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-altbn128-ecadd-ecmul-gas-crossover-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-altbn128-ecadd-ecmul-gas-crossover-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD6783d378d60228Bc3f7BcBAa0F52E1867754eC2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the unstated repeated-ECADD versus single-ECMUL least-cost crossover at the pinned alt_bn128 prices, anchored the root statement to pinned ecadd/ecmul/ecaddGas/ecmulGas with zero custom definitions, and proved the k <= 40 / k = 41 / k >= 42 trichotomy plus below-price outOfGas failure on arbitrary data."
+  },
+  "limitations": "Gas-price strategy frontier only, for forks at or after Istanbul: pre-Istanbul prices (500/40000, crossover at k = 81) are not stated, CALL overhead and memory expansion for issuing the precompile calls are not counted, and no claim is made that repeated ECADD and ECMUL return equal encodings on a given point (that computation equivalence is the precompiles' own semantics, classified by neighbours). Below-price failure is stated for arbitrary data; success at covering gas is not restated."
+}

@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Evm.Precompiles.AltBn128"
+  ],
+  "source": "namespace AltBn128GasCrossover\n\nopen EthLib.Base\nopen EthLib.Execution.Evm.Precompiles.AltBn128\n\ntheorem ecaddGas_eq (fork : Fork) :\n    ecaddGas fork = if .istanbul ≤ fork then 150 else 500 := by\n  unfold ecaddGas EthLib.Execution.Evm.gasSchedule\n  simp\n\ntheorem ecmulGas_eq (fork : Fork) :\n    ecmulGas fork = if .istanbul ≤ fork then 6000 else 40000 := by\n  unfold ecmulGas EthLib.Execution.Evm.gasSchedule\n  simp\n\ntheorem result (fork : Fork) (hfork : .istanbul ≤ fork) (k : Nat) :\n    ((k - 1) * ecaddGas fork < ecmulGas fork ↔ k ≤ 40) ∧\n    ((k - 1) * ecaddGas fork = ecmulGas fork ↔ k = 41) ∧\n    (ecmulGas fork < (k - 1) * ecaddGas fork ↔ 42 ≤ k) ∧\n    (∀ data gas, (gas < ecaddGas fork →\n      ecadd fork data gas = .error (.outOfGas (ecaddGas fork) gas)) ∧\n      (gas < ecmulGas fork →\n      ecmul fork data gas = .error (.outOfGas (ecmulGas fork) gas))) := by\n  have hadd : ecaddGas fork = 150 := by\n    simp [ecaddGas_eq, hfork]\n  have hmul : ecmulGas fork = 6000 := by\n    simp [ecmulGas_eq, hfork]\n  refine ⟨?_, ?_, ?_, ?_⟩\n  · rw [hadd, hmul]\n    omega\n  · rw [hadd, hmul]\n    omega\n  · rw [hadd, hmul]\n    omega\n  · intro data gas\n    constructor\n    · intro hgas\n      unfold ecadd\n      simp only [hgas, ↓reduceIte]\n      rfl\n    · intro hgas\n      unfold ecmul\n      simp only [hgas, ↓reduceIte]\n      rfl\n\nend AltBn128GasCrossover\n",
+  "theorem": "AltBn128GasCrossover.result",
+  "dependencies": []
+}
