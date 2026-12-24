@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Casper FFG accountable safety in EthLib: uniform exit and rise bounds with full-registry slashing costs",
+  "claim": "Contribution.result takes a run from Genesis to x from Electra onward, Parameters, CapOrder, MaxEffectiveBalancesAligned, at least two slots per epoch, positive MAX_SEED_LOOKAHEAD and forkGuardAt config x high. Write t for the epoch at x, H for driftHorizon x high, B for MAX_EFFECTIVE_BALANCE_ELECTRA and M for MAX_EFFECTIVE_BALANCE.\n\n1. At every run endpoint from x, each cohort with exit epoch t+d at x, 0 <= d <= H, has effective stake at most I = B times the largest such cohort size at x. This covers inherited departures for the current and previous epochs in the window.\n2. For every pre-PQ prefix ending by high+1, departureRise at every target through high+2 has a uniform bound R. Let A count scheduled activations plus floor((unassignedPreStake + fundingCarry + depositCapFor * H)/M) and T = B(referenceCount x + A). For each queue take the larger of carry and its rate cap at max(increment,T) plus B. Let Q sum these two values. Let D sum positive shortfalls below M over unslashed active indices at x. Put P(d) = B(floor((Q+D+d)/M) + A). As high+1 falls below, equals or exceeds t+MAX_SEED_LOOKAHEAD, R is respectively 0, P(0) or T.\n3. At every split u of a run a from x and for any validator set S, twice the x stake of slashedIn u (unslashedSetAt x) plus the u stake of slashedIn u S is at most O+N(a). O is B times the number already slashed at x. N sums twice the x effective balance plus the peak effective balance along a for each index slashed at the tip but not at x, including later activations. Empty old and new sets cost zero.\n4. Take two tails a,b from x with pre-PQ tips, SlackStepBounds on both full runs and common V,U agreeing with tip active sets at each weighed checkpoint and its successor. If finalized blocks conflict under the supplied preorder and finalized epochs lie in [t,high], two slack-justified checkpoints lie between them under the combined votes and weights. Let F be the x stake of slashable validators in both V sets and unslashed active at x. Unslashed active stake at x is at most 3F + 2(O + max(C(a),C(b)) + 2(Q+I)). C(a) = derivedDrift high a + N(a) + 2 min(R,P(departureDrop over all charges of a)). No input bounds inherited exits, rise or slashed stake.",
+  "novelty": "The pinned FFG refinement leaves three charges to the caller. A maximum over exit cohorts at x covers inherited departures without summing across epochs. A queue amount alone cannot count zero-balance ejections. I price each distinct charged index at one unit M using reference shortfalls, activation funding and drops before charges. The first possible target has no such drop because the charging step starts in the reference epoch. For longer windows an assignment bound covers all targets uniformly, and the observed drop can tighten that bound. The same assignment count bounds active balances for both churn rates. Persistence of slashing flags permits a single tip difference over the entire registry. Per-index peaks cover weights before penalties and withdrawals, including entrants missing from the initial active set. The proof opens each recorded weight at its prefix and combines the three bounds with stateDrift. The final maximum keeps the drift, slashing and rise costs of each branch together.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L8367-L8385",
+      "relationship": "Identifies the inherited exit, rise and slashed-weight bounds left to the caller at a checkpoint weight. These are the three terms addressed here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/FfgAccountableSafety.lean",
+      "relationship": "The forked theorem takes RunWindowBounds on both tails. This proof retains the common set and step conditions but derives allowances at weight prefixes rather than taking those records as inputs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/FfgWeightChange.lean",
+      "relationship": "Provides change_le_stateDrift with two explicit slashed terms. The full-registry difference and peak charge cover those terms together at every split."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/AprioriFork.lean",
+      "relationship": "Under the additional registry room condition from Gloas, derivedDrift_le_forkDrift bounds the observed drift here by the reference forkDrift on these pre-PQ branches. This result uses the observed term directly."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/Apriori/Ceiling.lean",
+      "relationship": "Provides windowAssignments_le_budget and unassigned_assignment_count. I apply the assignment bounds to active positions and distinct charged indices, then derive the queue and rise prices."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/bc3b798f0440e98208ce57d21f07cf69bad3cf67/research/submissions/ethlib-weak-subjectivity-effective-balance-weight-drift.json",
+      "relationship": "Uses actual balance paths and branch-local quorums for weak subjectivity. Here the reference set is unslashed, the uniform exit and rise budgets are fixed at x and the slashing charge tracks every newly marked index."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/bc3b798f0440e98208ce57d21f07cf69bad3cf67/research/submissions/ffg-forked-recorded-order.json",
+      "relationship": "Constructs a recorded order and common checkpoint sets under additional root assumptions. Those sets are an interface here, not the new result."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/9f36081549a98f9e9793b4614ef467df09fc79db/EthLib/Consensus/Proofs/DirectSafety/FfgAccountableSafety.lean#L576-L680",
+      "relationship": "Merged upstream EthLib revision deriving forked accountability from loose slashing counts. This submission extends pinned e01e5968 with per-index peak pricing, inherited-exit and rise discharge, and removal of caller-supplied queue bounds."
+    }
+  ],
+  "research_direction": "Consensus direct safety: quantitative discharge of the window costs in two-branch Casper FFG accountability",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I derived a distinct-index budget for queue rises and a persistent full-registry slashing charge from the open FFG costs in the pinned EthLib baseline. The proof uses only baseline imports and no external port."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-casper-ffg-slashed-exit-drift-bound.json",
+    "reproduce": "pnp check research/submissions/ethlib-casper-ffg-slashed-exit-drift-bound.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the bounds, formalized their composition in Lean and checked the proof with AI assistance."
+  },
+  "limitations": "The forked result assumes pre-PQ tips, SlackStepBounds, a block preorder and compatible checkpoint sets. It does not construct the order or prove those boundary conditions. The uniform rise bound can be loose for long windows. The final inequality uses observed derivedDrift, not an estimate solely from x. The new slashing charge and the drop refinement read the actual tails, including any steps past the horizon. Empty slashing sets eliminate that charge, not the drift or queue costs. A positive numerical lower bound on slashable stake requires the remaining error to be small enough."
+}
