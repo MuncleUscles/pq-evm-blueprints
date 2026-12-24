@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib checkpoint order exact: 3-outcome eq/lt/gt law and insert-lookup frame for checkpointStates",
+  "claim": "Exactly 3 outcomes govern the pinned EthLib fork-choice key order EthLib.Consensus.Checkpoint.compare (ethereum/EthLib@e01e5968, EthLib.Consensus.ForkChoice.Store), the comparator keying Store.checkpointStates, the Std.TreeMap that Store.checkpointState reads the justified checkpoint state from before tallying votes and computing proposer score: two checkpoints compare equal if and only if they are the same checkpoint, compare less if and only if the epoch is strictly smaller or the epochs agree and the root compares less, and compare greater if and only if the swapped pair compares less. Necessity is sharp at the epoch boundary: root order decides only inside one epoch and never across epochs. Composed with the map, inserting a state under a checkpoint makes exactly that checkpoint read it back and leaves the reading of every other checkpoint unchanged, so no distinct checkpoint can shadow or be shadowed by another checkpoint state.",
+  "novelty": "Fresh GitHub PR search 2026-12-24 on pq-evm-blueprints: Checkpoint.compare 0 hits, checkpoint compare lawful 0 hits, checkpointStates 2 hits (open #5588 ancestor recovery from slot lookups, closed #4798 removed-block record dropping), neither stating the comparator eq/lt/gt law or the insert-lookup frame; compareWeighted 1 closed hit (#5010 LMD-GHOST weighted order, head choice by weight then root, a different order for a different consumer). Upstream EthLib proves a TransCmp instance for Checkpoint.compare and one direction (compare eq implies equal checkpoints) in its proofs, but no LawfulEqCmp, no lt/gt characterisation, and no insert-lookup exactness for the checkpointStates map. Delta: this closes the keying lawfulness gap the TreeMap consumer relies on, quantified as exactly 3 outcomes with the root tiebreak confined to equal epochs, plus the frame property for every other checkpoint.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.Proofs.ForkChoice.Store TransCmp Checkpoint.compare instance; EthLib.Consensus.Proofs.ForkChoice.Checkpoints compare-eq-implies-equal lemma",
+      "relationship": "Upstream gives transitivity and the eq-to-equal direction only. It does not give the eq iff, the lt epoch/root characterisation, gt antisymmetry, LawfulEqCmp, or any insert-lookup statement for checkpointStates."
+    },
+    {
+      "reference": "pq-evm-blueprints closed #5010 exact LMD-GHOST weighted order frontier (compareWeighted)",
+      "relationship": "That classifies head-choice ordering by attestation weight then root. Checkpoint.compare is the epoch-then-root key order of the checkpoint state store; different declaration, different consumer, no weight involved."
+    },
+    {
+      "reference": "pq-evm-blueprints open #5588 fork-choice ancestor recovery from Beacon slot lookups; closed #4798 removed-block record dropping",
+      "relationship": "Both mention checkpointStates in passing while proving ancestor recovery and record-dropping behaviour. Neither states the comparator law or that insert reads back exactly at the inserted checkpoint and nowhere else."
+    },
+    {
+      "reference": "pq-evm-blueprints open #2932 justified-state resolution classification; closed #3105 checkpoint state at epoch",
+      "relationship": "Those classify how checkpointState resolves and computes states. This result is the underlying keying law those resolutions rely on: distinct checkpoints never alias in the map, proved for arbitrary map contents."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.ForkChoiceNode.compare with upstream lawful-order instances in attestation-score proofs",
+      "relationship": "The node comparator (root then payload status) has lawful-order instances upstream; the checkpoint comparator keying checkpointStates has only TransCmp. This submission supplies the missing eq/lt/gt and insert-lookup law for the checkpoint side."
+    }
+  ],
+  "research_direction": "Fork-choice store keying soundness: exact comparator law and TreeMap insert-lookup frame for EthLib checkpointStates.",
+  "provenance": {
+    "discovery_basis": "2026-12-24 blueprints refill scan under the tightened gate (pinned declaration as subject, named consumer, necessity/sharp/composition content, quantified delta): Checkpoint.compare fresh search 0 hits; upstream has TransCmp plus one eq direction but no LawfulEqCmp, lt/gt law, or insert-lookup frame for Store.checkpointStates.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-checkpoint-compare-insert-lookup-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-checkpoint-compare-insert-lookup-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Kernel-checked exact law for the pinned EthLib.Consensus.Checkpoint.compare: eq iff equal checkpoints, lt iff smaller epoch or equal epoch with smaller root, gt iff swapped lt, composed with the Std.TreeMap insert-lookup frame (read-back at the inserted checkpoint, unchanged reading at every other checkpoint) for the map type of Store.checkpointStates. Root statement quantifies over pinned EthLib declarations and the map only, zero self-definitions, no trivial conjunct leaves."
+  },
+  "limitations": "Scope is the comparator and the TreeMap keyed by it, for arbitrary map contents and values; it does not claim any inserted state is the correct state for its checkpoint, which computeCheckpointState and the transition checks cover separately. Root order inside one epoch is stated through Ord.compare on roots, not expanded to byte order."
+}
