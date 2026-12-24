@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib QUIC TLS handshake: an invariant of every reachable state, the phase graph of accepted steps, and the count of accepted inputs (SOUNDNESS.md L1499)",
+  "claim": "Over pinned EthLib@e01e5968, TlsReach.result proves six facts about EthLib.Networking.Quic.Tls.Handshake, with no definition of its own in the statement. (1) Invariant. For every state with Reachable config expected state (a start, then any accepted steps of one endpoint, on arbitrary inputs): a dialer is in one of its seven phases and a listener in one of its five; a dialer holds a saved hello; in the first phase of either role nothing is negotiated, no request is saved and the peer chain is empty; in every later phase the hello and the negotiated parameters are saved; the request is absent in the two phases before CertificateRequest is read and saved in every phase after; the peer chain is empty until the peer's Certificate is read; a listener waiting for ClientHello holds a hello exactly when it holds a retry. Read against the code, each `saved` read of the two step functions finds its value on a reachable state. (2) For every state, reachable or not, an accepted clientStep takes one edge of serverHello -> serverHello | encryptedExtensions -> certificateRequest -> serverCertificate -> serverCertificateVerify -> serverFinished -> complete; from complete it returns the same state and no output; it reports a completion if and only if it starts in serverFinished; it stays in serverHello only from a state with no saved retry, and then saves one. (3) The same for serverStep on clientHello -> clientHello | clientCertificate -> clientCertificateVerify -> clientFinished -> complete, with completion exactly from clientFinished, the same retry rule, and no accepted step from complete. (4) A complete listener answers every input with an error. (5) Count for a dialer: fold clientStep over any list of inputs from the state of clientStart; if every step is accepted, the final state is Reachable and, with b = 1 when it holds a retry and b = 0 otherwise, the number of inputs is exactly b, 1 + b, 2 + b, 3 + b, 4 + b, 5 + b in the six waiting phases, and at least 6 + b once complete. So a dialer completes on its sixth accepted message, or its seventh after a retry, and one retry at most ever happens. (6) Count for a listener from serverStart: exactly b, 1 + b, 2 + b, 3 + b in its waiting phases and exactly 4 + b when complete.",
+  "novelty": "SOUNDNESS.md L1499 says of this handshake: 'The step theorems do not establish a complete invariant over every state reachable from initialization.' Upstream proves two facts on reachable states (the received Certificate and the verified CertificateVerify, each in the phases that wait for them) and facts about single steps. It has no theorem that a reachable dialer is never in a listener phase, none on which saved inputs a reachable state holds, none on the phase graph, and none that counts messages; the lemmas that give the phase after one helper are private. This submission gives an invariant by phase over Reachable, the graph for both step functions from any state, and a count of accepted inputs that pins every phase to one or two positions of a run. The count is what turns the step rule 'no second retry' into a statement about whole runs, for both roles. Checked on 2026-12-24 against the titles of all PRs of this track, the judge reports and ethereum/EthLib: no report mentions serverStep or this module's Reachable. Related work of the track is listed in prior_art: #4715 (credited, the helper clientRetry alone), #4913 (open, agreement of two honest endpoints), #5595 (open, the listener's answer to an honest first ClientHello) and #5222 (rejected, branches of the completed dialer).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L1499",
+      "relationship": "States the gap addressed here: 'The step theorems do not establish a complete invariant over every state reachable from initialization.' Lines 1466 to 1475 list what upstream proves on reachable states: the received Certificate and the verified CertificateVerify, in the phases that wait for them."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Tls/Handshake.lean#L1139",
+      "relationship": "Defines every object of the statement. Its State comment says that callers obtain the state from initialization and successful steps; the steps read the saved hello, negotiated parameters and request with `saved`, which fails when the value is absent. Clause (1) shows that on a reachable state those values are present where a step reads them."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Quic/Tls/Handshake.lean#L618",
+      "relationship": "Defines Reachable and proves Reachable.certificate_received, Reachable.certificateVerify_verified and the completion theorems. Its private lemmas give the phase after single helpers; none of them is exported, and none states the phase graph, the separation of the two roles, the saved fields of a reachable state or a count of inputs. The helper lemmas here are proved again in the same style."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc9846#appendix-A",
+      "relationship": "The client and server state machines that EthLib's phases follow (WAIT_SH, WAIT_EE, WAIT_CERT_CR, WAIT_CERT, WAIT_CV, WAIT_FINISHED, CONNECTED), with one HelloRetryRequest at most (Section 4.2.4, as cited by the pinned module). Clauses (2) and (3) are that graph for EthLib's steps."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4715",
+      "relationship": "Credited result of this track on one helper, clientRetry: its first-failure order and the saved retry, including that a dialer with a saved retry refuses a second one. The dialer half of the retry rule in clause (2) restates that fact at the level of clientStep; the listener half, the invariant, the graph and the counts are not in it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4913",
+      "relationship": "Open PR on agreement of two honest endpoints over full 1-RTT and 2-RTT executions (SOUNDNESS.md L1480). A different question: it relates two endpoints on honest inputs, while this result is about one endpoint on arbitrary accepted inputs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5595",
+      "relationship": "Open PR on what a listener answers to an honest first ClientHello of EthLib's own dialer: a refusal, one HelloRetryRequest or the whole flight. It gives accepted inputs for the first listener edge and leaves the second ClientHello out; this result takes arbitrary inputs, every phase and both roles, and exhibits no accepted input."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5222",
+      "relationship": "Rejected listing of the branches of the completed dialer step (tickets). Clause (2) uses only that a complete dialer keeps its state and sends nothing on an accepted input, which is what the step returns."
+    }
+  ],
+  "research_direction": "SOUNDNESS.md characterisation: invariant of the reachable states of the libp2p QUIC TLS handshake",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L1499",
+        "title": "EthLib SOUNDNESS.md, the libp2p QUIC certificate handshake",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "States the gap addressed here: 'The step theorems do not establish a complete invariant over every state reachable from initialization.' Lines 1466 to 1475 list what upstream proves on reachable states: the received Certificate and the verified CertificateVerify, in the phases that wait for them.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Tls/Handshake.lean#L1139",
+        "title": "EthLib: the libp2p QUIC certificate handshake (State, clientStart, serverStart, clientStep, serverStep)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines every object of the statement. Its State comment says that callers obtain the state from initialization and successful steps; the steps read the saved hello, negotiated parameters and request with `saved`, which fails when the value is absent. Clause (1) shows that on a reachable state those values are present where a step reads them.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Quic/Tls/Handshake.lean#L618",
+        "title": "EthLib proofs: the libp2p QUIC certificate handshake (Reachable and the step theorems)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines Reachable and proves Reachable.certificate_received, Reachable.certificateVerify_verified and the completion theorems. Its private lemmas give the phase after single helpers; none of them is exported, and none states the phase graph, the separation of the two roles, the saved fields of a reachable state or a count of inputs. The helper lemmas here are proved again in the same style.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9846#appendix-A",
+        "title": "RFC 9846, The Transport Layer Security (TLS) Protocol Version 1.3, Appendix A (state machine)",
+        "authors": [
+          "E. Rescorla"
+        ],
+        "relationship": "The client and server state machines that EthLib's phases follow (WAIT_SH, WAIT_EE, WAIT_CERT_CR, WAIT_CERT, WAIT_CV, WAIT_FINISHED, CONNECTED), with one HelloRetryRequest at most (Section 4.2.4, as cited by the pinned module). Clauses (2) and (3) are that graph for EthLib's steps.",
+        "priority_evidence": "Published RFC, as cited by the pinned EthLib module."
+      }
+    ],
+    "discovery_basis": "Listed the EthLib definitions that no judge report of the track mentions, found the handshake step functions among them, read the SOUNDNESS.md passage that declares the reachable-state invariant missing, and proved one against the imported definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-quic-tls-handshake-reachable-invariant-and-input-count.json",
+    "reproduce": "Lean 4.36.0 with the track's Policy v7 stack: import the modules listed in the artifact, wrap the source in a namespace, lean --trust=0. Selected theorem TlsReach.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10Ed833630413e6cC0000D3C5573C9a9C57B5b7e",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Claude (AI agent) chose the target from SOUNDNESS.md, wrote and checked the Lean proof for instasamer. EthLib contributors supplied the definitions, the inductive Reachable and the proof style of the helper lemmas.",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "This is an invariant, not the complete description of the reachable states that the SOUNDNESS.md sentence asks for: it covers the phase, which saved inputs are present, the retry and the number of accepted inputs. It says nothing about the content of the transcript, the values negotiated, or two endpoints at once, and it proves no unforgeability or secrecy. Clauses (2) and (3) bound the transitions from above: the statement does not exhibit an accepted input for each edge, which would need certificates and key shares that verify (#5595 does it for the listener's first edge). The dialer count is a lower bound once complete, since a complete dialer accepts any number of tickets. The proof is a case analysis of the two step functions and an induction over Reachable and over the input list; its helper lemmas repeat upstream private lemmas in a stronger form. The dialer half of the retry rule is already implied by #4715. The remark that every `saved` read succeeds on a reachable state is read off clause (1) and the source, and is not a separate clause."
+}
