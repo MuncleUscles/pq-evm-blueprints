@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The whole liveness answer at EthLib@e01e5968: exactly 400 on the empty request, never 500, each validator in request order, no cross-talk between epochs",
+  "research_direction": "Priority 2, upstream-ready CL: a total characterization of a Beacon API answer builder at its exported entry point.",
+  "claim": "Over pinned EthLib@e01e5968 (pq branch), livenessResponse_whole characterizes `EthLib.Consensus.BeaconApi.livenessResponse` completely. (1) It returns `.error { code := 400, message := \"No validator index was requested\" }` if and only if the requested index list is empty, so the 400 is exactly the empty request and no other input reaches it. (2) On every non-empty request it returns `.ok` with an envelope carrying `version := none`, `executionOptimistic := none`, `finalized := none` and `dependentRoot := none`, whose data is `Lean.Json.arr` of the request mapped entry for entry to `mkObj [(\"index\", .str (toString ix.toNat)), (\"is_live\", .bool (observed.contains (epoch, ix)))]`; in particular the endpoint never answers 500, whatever the node observed, and a repeated index repeats its answer. (3) **No cross-talk between epochs**: for any two observation lists that agree on `(epoch, ix)` membership for every index, the two answers are equal, so an observation filed under any other epoch can never move a flag. (4) **Request-order faithfulness**: a permutation of the requested indices permutes the answered entries the same way.",
+  "novelty": "Screened on 2026-12-24 against the pinned library and the credited brick index. EthLib/Consensus/Proofs/BeaconApi carries no theorem naming livenessResponse, livenessOf or ValidatorLiveness, and `bricks --query livenessResponse --track all` returns 0 matches across every Lean track. The neighbouring registry answers are covered by PR 4606 (RegistryCoherence.result, stateIdentities and ValidatorIdentityResponse) and the builder answer by PR 5000 (BuildersWholeAnswer.result); neither mentions the liveness endpoint, which reads no state and has no SSZ body shared with them.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4606 (bearbaba) and #5000",
+      "relationship": "Same genre of result for other Beacon API answers: the three registry answers' coherence and the whole builders answer. Disjoint subject: this record is the liveness endpoint, whose answer is a function of the node's own observations rather than of a BeaconState, and which has no SSZ body at all."
+    },
+    {
+      "reference": "EthLib/Consensus/Proofs/BeaconApi (pinned library)",
+      "relationship": "The library's own endpoint totality theorems fix the shape of about twenty answers; the liveness answer is not among them. Nothing from those files is used here: the proof needs only List.map_congr_left, List.Perm.map and the definitions of the endpoint."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Screened every `*Response` answer builder under EthLib/Consensus/BeaconApi against the theorem names under EthLib/Consensus/Proofs/BeaconApi, then screened each survivor against the credited brick index. The liveness endpoint was the cleanest survivor: a pure function of the request and the node's observations, with one 400 guard and no path to 500."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/liveness-answer-whole.json",
+    "reproduce": "pnp check research/submissions/liveness-answer-whole.json --lean on the pinned Policy v7 verifier (protocol da044c0f7b80e61da5d03305fd5391083ab82a94). The bundle imports only EthLib.Consensus.BeaconApi.Liveness and reports axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Screened the answer builders, stated the characterization and its two endpoint laws, and proved all four parts."
+  },
+  "limitations": "The record fixes the answer that `livenessResponse` builds, not the node's observation policy: the source marks liveness best effort, so a node that never observes a live validator still answers correctly by this theorem. It says nothing about the HTTP layer that serves the envelope, nor about the 400 message text of any other endpoint."
+}
