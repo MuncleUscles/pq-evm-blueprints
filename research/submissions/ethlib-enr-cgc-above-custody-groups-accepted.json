@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib ENR defect: consensus reader accepts a cgc custody group count above the 128 groups that exist",
+  "claim": "Defect at the pinned EthLib consensus ENR reader (EthLib.Networking.Enr.readConsensusEntries at the Fusaka/Fulu fork): the cgc entry is the node's custody group count, and on mainnet there are only NUMBER_OF_CUSTODY_GROUPS = 128 custody groups, so no node can custody 129 or more groups; the Fulu data-availability core specification asserts custody_group_count <= NUMBER_OF_CUSTODY_GROUPS in get_custody_groups, and EthLib's own getCustodyGroups refuses every count above 128 with tooManyGroups. The ENR reader imposes no such bound: for every UInt64 n with 128 < n there is a record whose eth2 and nfd entries are the zero values and whose cgc entry is the RLP scalar of n, readConsensusEntries accepts it at Fusaka, and the entries it returns carry cgc = some n unchanged, while getCustodyGroups on the mainnet configuration rejects that same n as tooManyGroups n. A peer can therefore advertise a custody count naming more groups than exist, pass EthLib's consensus ENR read, and only fail later when the advertised count is fed to custody selection; any consumer that trusts the read cgc as a possible custody size is misled.",
+  "novelty": "No credited or open card states this defect: the merged ENR consensus fork-window card classifies which entries exist at each fork and that a present cgc passes through, and the credited custody cards classify the requirement, advertisement and custody search, but none claims the ENR reader accepts a count above NUMBER_OF_CUSTODY_GROUPS that EthLib's own custody selection rejects as tooManyGroups.",
+  "prior_art": [
+    {
+      "reference": "EIP-7594: Peer Data Availability Sampling.",
+      "relationship": "Defines PeerDAS custody groups and the cgc advertisement of how many groups a node custodies; mainnet has 128 custody groups."
+    },
+    {
+      "reference": "EIP-778: Ethereum Node Records (ENR).",
+      "relationship": "Defines the ENR key/value record form in which the cgc entry is carried."
+    }
+  ],
+  "research_direction": "Networking soundness: consensus ENR entry validation in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7594",
+        "title": "EIP-7594: Peer Data Availability Sampling",
+        "relationship": "Normative source of custody groups and the custody group count a node advertises.",
+        "priority_evidence": "EIP-7594 sets NUMBER_OF_CUSTODY_GROUPS and the ENR cgc field as the node's custody group count.",
+        "authors": [
+          "Dankrad Feist",
+          "Dmitry Khovratovich",
+          "Francesco D'Amato"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-778",
+        "title": "EIP-778: Ethereum Node Records (ENR)",
+        "relationship": "Defines the ENR record and key/value entry form.",
+        "priority_evidence": "EIP-778 defines the signed record of key/value pairs that carries cgc.",
+        "authors": [
+          "Felix Lange"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched the research branch tree (1,228 submission slugs; custody hits are advertisement, sampling, search and recovery cards, none on the ENR cgc bound, and no slug contains cgc), open and closed PR issue search by key function and phrase (readCgc and readConsensusEntries hit only the merged fork-window card #3929 and closed frontier cards #4240/#3869/#3220, which classify fork windows, not the count bound; tooManyGroups hits custody-column/search cards), and code search in research/ for readCgc, readConsensusEntries, getCustodyGroups and tooManyGroups (0 each): no credited, open or closed card states that the ENR reader accepts cgc above the custody group count."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-enr-cgc-above-custody-groups-accepted.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Networking.Proofs.Enr.Consensus', 'EthLib.Consensus.DataAvailability.Custody']: timeout 180 lean --trust=0 on the bundle source against the pinned EthLib overlay exits 0 with 0B diagnostics apart from the axiom line; #print axioms Contribution.result gives [propext, Classical.choice, Quot.sound]; no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after slug, open/closed PR and key-function collision searches; stated and proved the universal above-128 cgc acceptance at readConsensusEntries and the tooManyGroups rejection of the same count over pinned EthLib; verified locally with lean --trust=0 against the pin overlay and axiom audit."
+  },
+  "limitations": "Proves acceptance at readConsensusEntries, the consensus entry reader, for a record with zero eth2/nfd entries; it does not construct a signed ENR or claim a later consumer must reject the peer, only that the read succeeds with an impossible custody count that EthLib's custody selection itself refuses."
+}
