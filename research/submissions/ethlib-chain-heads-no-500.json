@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The chain-heads endpoint answers before Gloas, and its proved facts hold unconditionally there",
+  "claim": "Under a rule before Gloas, EthLib.Consensus.BeaconApi.chainHeadsResponse always produces an answer: its code-500 branch is unreachable, for every store and every optimistic store. The library's own facts about the listed heads therefore hold with no hypothesis left to discharge. Selected theorems: chainHeads_exists_ok, chainHeadsResponse_exists_ok, chainHeadsResponse_ne_error, chainHeadsResponse_heads_nodup, with the three laws they rest on, isViewLeaf_exists_ok, viewLeaves_exists_ok and nodeValidity_exists_ok. chainHeadsResponse maps any failure of chainHeads to code 500 - its own comment says any failed read of the store gives code 500, the internal error that the source lists. The library's proof file EthLib/Consensus/Proofs/BeaconApi/Debug.lean then proves six facts about the heads, and every one of them is conditional on that success: chainHeads_leaves, mem_chainHeads_iff, chainHeads_preGloas_parent, chainHeads_nodup, chainHeads_preGloas_full, chainHeads_ne_pending and chainHeads_flag all open with (listed : chainHeads config store optimistic = .ok heads). Nothing in the library discharges that hypothesis, for any fork, until this filing.",
+  "novelty": "chainHeads has three error sources, and they do not fall the same way. viewLeaves filters the view's nodes with isViewLeaf, which is itself a computation: under a Gloas rule it reads store.getNodeChildren, which can fail; before Gloas the test is pure, because isGloasBlock begins with .glamsterdam <= fork. nodeValidity reads optimistic.payloadChain for a node that is not full, again only from Gloas and again decided by the same test. The store read store.block leaf.root is NOT behind a fork test: it fails exactly when the root is absent, and ruling that out is a structural step - a leaf comes from viewLeaves, hence from viewNodes, hence from treeNodes, and isTreeNode carries store.blocks.contains node.root as its first conjunct. The chain of memberships runs through mem_of_filterM_ok, List.mem_filter and the library's own mem_treeNodes. The two monadic layers are then closed by the library's own laws, EthLib.Base.filterM_exists_ok for the filter and EthLib.Base.mapM_exists_ok for the map; the content of this filing is the membership chain that supplies their hypothesis, since the store read sits behind no fork test and nothing in the library says a view leaf is a block the store holds. Neither headline falls to a stock tactic: grind with the five definitions unfolded fails on chainHeads_exists_ok, and simp_all with the same set leaves the error case open on chainHeadsResponse_ne_error. The library's neighbouring result, Consensus/Proofs/BeaconApi/DebugReachable.lean:59's forkChoiceResponse_exists_ok, is the honest comparison and is not a cover: forkChoiceResponse reports the nodes of the view and never reads a block, so its proof never meets the error this one has to rule out.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681 Consensus/Proofs/BeaconApi/DebugReachable.lean:59, forkChoiceResponse_exists_ok",
+      "relationship": "Same kind of statement for the sibling endpoint of the same file, in the same pre-Gloas regime, and its proof discharges nodeValidity inline exactly as this filing does, but forkChoiceResponse never reads a block so it never meets the store-read error this filing rules out."
+    },
+    {
+      "reference": "Six conditional facts in EthLib/Consensus/Proofs/BeaconApi/Debug.lean: chainHeads_leaves, mem_chainHeads_iff, chainHeads_preGloas_parent, chainHeads_nodup, chainHeads_preGloas_full, chainHeads_ne_pending, chainHeads_flag",
+      "relationship": "All open with the unproved hypothesis chainHeads config store optimistic = .ok heads; this filing discharges it before Gloas, which is what chainHeadsResponse_heads_nodup names explicitly."
+    }
+  ],
+  "research_direction": "Screen duplicates on chainHeadsResponse, chainHeads_exists_ok, livenessResponse, headersResponse and blockAttestationsResponse before building on this.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read chainHeadsResponse and its six conditional library facts directly against the pinned EthLib checkout, noticed every one of them assumes chainHeads succeeds without the library ever discharging that, and traced the one real obligation (the undischarged store read) through the filter/map membership chain to the library's own isTreeNode and mem_treeNodes facts."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-chain-heads-no-500.json",
+    "reproduce": "lake env lean against EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with Lean 4.36.0; the artifact's source compiles standalone with zero errors, zero sorry, and the selected theorem's axioms are exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5"
+    },
+    "contributions": "Formalized and proved chainHeads_exists_ok, chainHeadsResponse_exists_ok, chainHeadsResponse_ne_error, chainHeadsResponse_heads_nodup, isViewLeaf_exists_ok, viewLeaves_exists_ok, nodeValidity_exists_ok and contains_root_of_isTreeNode against the pinned EthLib checkout."
+  },
+  "limitations": "Proves the endpoint never answers 500 only for fork < .glamsterdam. From Gloas the 500 branch is genuinely reachable, since getNodeChildren and payloadChain can both fail there, and the library does not yet state the store invariants that case would need."
+}
