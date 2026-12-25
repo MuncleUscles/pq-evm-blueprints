@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Sync committee seat rewards partition exactly by member and by the named-member filter",
+  "claim": "At EthLib@e01e5968, the sync committee rewards of the Beacon API conserve their seat ledger exactly under aggregation by member and under the request filter. A member's net reward (seatsReward) is the participant reward times the seats it signed minus the participant reward times the seats it did not sign. Summing the per-member rewards over any list that names each seat holder once gives the whole seat sum, the participant reward times the signed seats minus the participant reward times the unsigned seats, so aggregating seats by member neither drops nor double-counts a seat however many seats one member holds. Appending seat lists adds the per-member rewards and flipping every signature bit negates them; a validator holding no seat earns nothing, and a member's net reward lies between minus and plus the participant reward times the seats it holds. The endpoint answer (syncCommitteeRewards) coheres with the same ledger: the rewards it returns together with the per-member rewards of the committee members the request did not name sum to the per-member rewards of all committee members, and a request naming no validators returns that whole member sum. Clients reconciling a filtered sync committee rewards response against the full committee, or against the signed-seat count of the aggregate, may therefore account for every seat exactly once.",
+  "novelty": "Duplicate scan 24/12/2026 (github search_issues + search_code, repo:MuncleUscles/pq-evm-blueprints): 'seatsReward', 'seatReward', 'syncCommitteeRewards sum', 'sync seat reward partition', 'sync-seat-reward-partition' and 'sync committee rewards total' all 0 hits in search_issues; 'seatsReward', 'sync-seat-reward-partition' and 'syncCommitteeRewards' 0 hits in search_code. Upstream EthLib Consensus/Proofs/BeaconApi/Rewards.lean proves which members the answer names (syncCommitteeRewards_indices), that one entry's reward is its seatsReward (syncCommitteeRewards_reward), that the aggregate step moves a member balance by that amount (syncCommitteeRewards_balance) and a per-entry magnitude bound (syncCommitteeRewards_reward_lt), but no signed-minus-unsigned count formula for a member, no conservation of the seat sum under aggregation over the members, no append/flip laws, and no partition of the member sum by the named-member filter of a request. This submission proves those partition consequences from the pinned definitions, importing only EthLib.Consensus.BeaconApi.Rewards.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/BeaconApi/Rewards.lean seatReward/seatsReward/syncCommitteeRewards (pinned source)",
+      "relationship": "Pinned EthLib@e01e5968 source supplying the definitions characterized here. The definitions are prior work; the partition consequences are original to this submission."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/BeaconApi/Rewards.lean (upstream, in pin): syncCommitteeRewards_indices, syncCommitteeRewards_reward, syncCommitteeRewards_balance, syncCommitteeRewards_reward_lt",
+      "relationship": "Prior work on the named members, one entry's reward, the balance movement of the aggregate step and a per-entry bound. None states the signed-minus-unsigned count formula, member-aggregation conservation of the seat sum, append/flip laws, or the named/unnamed partition of the member sum; those are original here and proved from the definitions without importing the upstream Proofs module."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/Accessors.lean (upstream, in pin): mem_sortedSet, sortedSet_sorted",
+      "relationship": "Prior work that sortedSet names each index once. The member-aggregation conjunct here is stated for any duplicate-free list naming exactly the seat holders, so it applies to sortedSet by those upstream facts; this submission does not reprove them and does not import the Proofs module."
+    }
+  ],
+  "research_direction": "Beacon API sync committee rewards: exact seat-ledger partition by member and by the named-member request filter",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@e01e5968 Consensus/BeaconApi/Rewards.lean; seatReward pays the participant reward for a signed seat and charges it for an unsigned seat, seatsReward sums that over one member's seats, and syncCommitteeRewards maps seatsReward over the sorted member list, filtered to the named validators when the request names any. The seat sum therefore splits by signed count, by member, and by the named/unnamed filter. Duplicate scan 24/12/2026 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sync-seat-reward-partition.json",
+    "reproduce": "Run pnp check research/submissions/sync-seat-reward-partition.json --lean under the current Blueprints policy 6504cc88f7cc8deded79537d689cf04199d62fd8b2262e92f6ae7ae0ff33160c, Lean 4.36.0, EthLib@e01e5968. Select SyncSeatRewardPartition.result. Artifact SHA-256 6f6e843545355f570f515049b407f1917b67175a785cd01f47530e814b64ecb3."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): five-conjunct theorem covering the signed-minus-unsigned count formula for a member's sync committee reward, conservation of the seat sum under aggregation over any duplicate-free exact member list, append and signature-flip laws, the zero and magnitude bounds for a member, and the named/unnamed partition of the member sum for the syncCommitteeRewards endpoint answer, proved from the pinned definitions (single import EthLib.Consensus.BeaconApi.Rewards). Compiled green at EthLib@e01e5968, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "The member-aggregation conservation is stated for any duplicate-free list naming exactly the seat holders; instantiating it at the endpoint's sortedSet member list uses the upstream mem_sortedSet/sortedSet_sorted facts, which are prior work and are not imported or reproved here, so the endpoint conjunct itself partitions the sortedSet member sum by the named-member filter rather than restating that sum as the signed-seat total. Amounts are the pre-clamp seat ledger of seatsReward, before any balance stops at zero, exactly as the endpoint reports them. No implementation defect is claimed: the value is the exact accounting that lets a filtered response be reconciled against the full committee and the signed-seat count."
+}
