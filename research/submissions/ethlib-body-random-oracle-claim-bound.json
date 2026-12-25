@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The block-body binding bound, made usable: its query budget counted from the adversary and its own claims, not assumed of the whole experiment",
+  "claim": "Over ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Contribution.prEvent_bodyWins_le_of_bounded_claims concludes the same probability bound as the pinned EthLib.Execution.Network.RandomOracle.prEvent_bodyWins_le -- that two different bodies which keep their encodings pass one header with chance at most Q squared over 2^256 -- from hypotheses a caller can actually supply: a query bound q on the adversary itself, a bound p on the Patricia construction, a cap n on the number of entries of each trie the claimed bodies build, and a bound wq on the witness queries of each claim, giving Q = q + (2 * ((n + (p+1)) + ((n + (p+1)) + 1)) + wq). The pinned theorem instead assumes a query bound on bodyExperiment, the whole experiment including the extraction, which nothing in the pinned tree derives and which the generic EthLib.Cryptography.Merkle.RandomOracle.experimentWith_queryBound cannot supply here, because that lemma demands a uniform bound on the extraction of every claim and a body may be arbitrarily large. The chain proved here counts the calls structurally: one query per entry when preparing a trie's data (keys are hashed only in a secured trie), the construction, and one for the encoded root; hence one trie per transactions part and one per withdrawals part; exactly one for the ommers hash; and both body checks of the extraction.",
+  "novelty": "Every other random-oracle module in the pinned tree closes this loop and the bodies module does not. EthLib/Serialization/Proofs/Ssz/BranchRandomOracle.lean applies experimentWith_queryBound with extractBranches_queryBound, MultiproofRandomOracle.lean with extractMultiproofs_queryBound, Consensus/Proofs/DepositRandomOracle.lean with extractDeposits_queryBound, and the blob, data-column, sync-committee, finality and execution modules each with their own extraction bound. For bodies there is no extractBody query bound anywhere in the pinned tree, and prEvent_bodyWins_le has no consumer: a repository-wide grep finds the name only at its own declaration. So the headline result about block-body binding -- the collision-resistance argument that a post-quantum hash has to carry for the wire format -- stands on a hypothesis nobody can discharge. Two things were needed. First, a support-restricted replacement for experimentWith_queryBound: the extraction only has to be bounded on the claims the adversary can actually produce, which is what Contribution.isQueryBoundP_bodyExperiment proves, and which is the only form a body of unbounded size can satisfy. Second, the structural count itself, which the pinned tree does not have for any trie-building check: prepareDataM, rootM, indexedRootM, withdrawalsRootM, the three body checks and checkBodyM are each counted here from their own definitions.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Execution/Proofs/Network/BodiesRandomOracle.lean (pinned): prEvent_bodyWins_le, bodyExperiment, extractBody, queryBodyWitnesses, BodyWins, collision_of_extractBody.",
+      "relationship": "The theorem this result makes usable, and the definitions it counts. The pinned theorem assumes IsQueryBoundP (bodyExperiment adversary) outright; nothing in the pinned tree supplies that hypothesis, and the module proves no query bound of its own."
+    },
+    {
+      "reference": "EthLib/Cryptography/Proofs/Merkle/RandomOracle/Basic.lean (pinned): experimentWith_queryBound, prEvent_experimentWith_le.",
+      "relationship": "The generic bound for this experiment shape. It requires the extraction to be bounded uniformly over every claim, so it cannot be applied to bodies, whose size the adversary chooses; isQueryBoundP_bodyExperiment here weakens that to the claims in the support of the adversary."
+    },
+    {
+      "reference": "EthLib/Serialization/Proofs/Ssz/BranchRandomOracle.lean (extractBranches_queryBound), MultiproofRandomOracle.lean (extractMultiproofs_queryBound), EthLib/Consensus/Proofs/DepositRandomOracle.lean (extractDeposits_queryBound), BlobRandomOracle.lean, DataColumnRandomOracle.lean, LightClient/SyncCommitteeRandomOracle.lean, FinalityRandomOracle.lean, ExecutionRandomOracle.lean (pinned).",
+      "relationship": "The eight sibling modules that each prove an extraction query bound and apply experimentWith_queryBound with it. They are the pattern this result restores for bodies; none of them is about bodies, and each of their extractions is over a fixed-size structure, so each can use the uniform generic lemma that bodies cannot."
+    },
+    {
+      "reference": "EthLib/Serialization/Proofs/Ssz/RandomOracle.lean (pinned): combineM_queryBound, zeroRootM_queryBound, subtreeAtM_queryBound and its private isQueryBoundP_exceptT_bind.",
+      "relationship": "The nearest worked examples of counting calls through an ExceptT computation, for SSZ Merkle roots. They do not cover the Patricia trie path, and the ExceptT bind helper there is private, so the helpers proved here are not re-exports of theirs."
+    }
+  ],
+  "research_direction": "What the post-quantum collision-resistance arguments in the pinned tree actually assume, and which of those assumptions no caller can supply",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib's random-oracle argument for block-body binding, and the trie definitions it runs over",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions proved about: prEvent_bodyWins_le, bodyExperiment, extractBody, queryBodyWitnesses (EthLib/Execution/Proofs/Network/BodiesRandomOracle.lean); checkBodyM, checkTransactionsM, checkWithdrawalsM, checkOmmersM, transactionValues (EthLib/Execution/Network/Bodies.lean); rootM, prepareDataM, keyPathM, patricializeM (EthLib/Execution/Trie/Root.lean); indexedRootM, withdrawalsRootM, indexedEntries (EthLib/Execution/Blocks/Roots.lean).",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c named in the claim; a repository-wide grep for prEvent_bodyWins_le returns only its own declaration, and a grep for experimentWith_queryBound returns eight sibling modules that each supply an extraction bound while the bodies module supplies none, so the hypothesis is undischarged at the pin."
+      }
+    ],
+    "discovery_basis": "Screened the pinned random-oracle modules by what supplies each theorem's query-bound hypothesis rather than by subject. Every module that proves a probability bound in this shape also proves an extraction query bound, except the bodies module; reading the generic lemma showed why, since its uniform hypothesis over all claims cannot hold for a structure whose size the adversary picks. Counting the body check then followed its definition: both tries, the ommers hash, and one query per key of a secured trie."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-body-random-oracle-claim-bound.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-body-random-oracle-claim-bound.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: original Lean proof. The structural query count for EthLib's trie and body checks, a support-restricted experiment bound, and the resulting usable form of the pinned block-body binding theorem."
+  },
+  "limitations": "The witness queries of a claim enter as a hypothesis, wq, rather than being counted structurally: queryBodyWitnesses rebuilds both proofs at every index, so counting it needs a bound on getProofM and on the length of the witness list, which the pinned tree does not provide and which this result does not prove. The Patricia construction likewise enters as a bound p rather than a formula in the trie's depth. Both are honest parameters, not gaps in the conclusion: with any p and wq that hold, the probability bound follows, and the pinned theorem cannot be used at all without the whole-experiment hypothesis this result replaces. The entry caps are stated per claim, over the parts of each body the adversary submits, so they are satisfiable for any concrete adversary and vacuous for none."
+}
