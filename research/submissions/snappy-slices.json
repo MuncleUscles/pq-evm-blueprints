@@ -1,0 +1,102 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Decide when an accepted Req/Resp payload fits an ordered list of independent Snappy readers",
+  "claim": "For every successful EthLib decodePayload, remove the length prefix and the first stream identifier. SnappySlices.result recovers the unique list of tags and bodies with three-byte little-endian lengths encoding these remaining bytes. The output lengths read from compressed block preambles, uncompressed body lengths minus four checksum bytes, and zero for all other accepted tags sum to the payload size.\n\nFor each chunk in order, skip readers until the next one with room for both its wire and output bytes. Deduct both costs there and continue with the remaining capacity. Success is equivalent to the existence of any partition of the remaining raw bytes into one contiguous slice per reader where each slice fits its two limits and decodeFramesList succeeds with a fresh identifier prepended. In every such partition the decoded byte arrays concatenate to the original output. The equivalence quantifies over arbitrary ordered limits and includes idle readers and empty inputs.",
+  "novelty": "The converse starts from arbitrary raw byte cuts without assuming alignment or supplying decoded chunks. I invert the fueled decoder, prove uniqueness using only the wire format, and replay arbitrary groups after resetting the identifier. The uniqueness argument forces the chunk tables obtained separately at each reader to concatenate to the original table, even across padding, repeated identifiers and empty slices.\n\nThis justifies reducing the decoder problem to additive two-dimensional costs. For the exchange step, deleting the first chunk from a feasible suffix preserves its feasibility. Thus if a feasible assignment passed over a reader with enough space, the first chunk can move there and the rest keep their order. This yields a deterministic feasibility test using just the table and preambles. The contribution is the end-to-end equivalence for EthLib, including exact reconstruction.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/ReqResp/Encoding.lean#L99-L110",
+      "relationship": "decodePayload_ok gives a reader run with the exact declared output and no trailing bytes. This is the only entry assumption for the scheduling result."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Read.lean#L170-L184",
+      "relationship": "decodeFramesList_of_readFrames converts the consumed stream to a whole-stream decode."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Frame.lean#L25-L418",
+      "relationship": "I use the 24-bit length round trip, playback of a single chunk, and the stream identifier laws to reconstruct and replay a unique list of chunks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Block.lean#L275-L285",
+      "relationship": "decompressList_length_eq_declared identifies the output cost of a compressed chunk from its preamble."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4598",
+      "relationship": "The closest credited result locates where readFrames stops for a positive request and prescribed valid chunks. Here the chunks and cuts are unknown and a separate framed decoder runs on each slice."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5164",
+      "relationship": "This proposal describes the stopping boundary for a single reader. I consider all simultaneous byte cuts and two limits for each reader."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4362",
+      "relationship": "This proposal bounds the framed encoder overhead. The input here is any accepted payload, including chunks that an encoder need never choose."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3708",
+      "relationship": "This proposal analyzes the reader at zero need. In the planning problem an empty job and a nonempty slice producing no output differ in wire cost."
+    }
+  ],
+  "research_direction": "EthLib networking semantics for dividing ssz_snappy payloads across readers with separate limits on input and output bytes.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/ReqResp/Encoding.lean#L99-L110",
+        "title": "The contract of the Req/Resp payload decoder",
+        "authors": [
+          "ethereum/EthLib"
+        ],
+        "relationship": "decodePayload_ok gives a reader run with the exact declared output and no trailing bytes. This is the only entry assumption for the scheduling result.",
+        "priority_evidence": "EthLib source at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Read.lean#L170-L184",
+        "title": "Agreement of the stopping reader with the framed decoder",
+        "authors": [
+          "ethereum/EthLib"
+        ],
+        "relationship": "decodeFramesList_of_readFrames converts the consumed stream to a whole-stream decode.",
+        "priority_evidence": "EthLib source at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Frame.lean#L25-L418",
+        "title": "Snappy framing lemmas for lengths, chunks and identifiers",
+        "authors": [
+          "ethereum/EthLib"
+        ],
+        "relationship": "I use the 24-bit length round trip, playback of a single chunk, and the stream identifier laws to reconstruct and replay a unique list of chunks.",
+        "priority_evidence": "EthLib source at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Snappy/Block.lean#L275-L285",
+        "title": "The Snappy block preamble determines the length of a successful decode",
+        "authors": [
+          "ethereum/EthLib"
+        ],
+        "relationship": "decompressList_length_eq_declared identifies the output cost of a compressed chunk from its preamble.",
+        "priority_evidence": "EthLib source at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ],
+    "discovery_basis": "Inspected the pinned EthLib framing, block, reader and Req/Resp definitions and proofs. Searched the credited index by readFrames, decodeFramesList and decodePayload and searched Blueprints and upstream EthLib proposals for framing, chunk boundaries, partitioning and independent readers. The nearest results I found address one stopping reader or encoder size. Text and symbol searches can miss other formulations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/snappy-slices.json",
+    "reproduce": "Run pnp check research/submissions/snappy-slices.json --lean. Inspect SnappySlices.result together with unique, standalone, measured, first_fit, greedy, disassemble and exact_plan."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "With Codex I proved unique parsing, exact output pricing, the exchange step for ordered capacities and the equivalence with all successful byte partitions."
+  },
+  "limitations": "The theorem assumes successful payload decoding. Header arithmetic alone cannot validate a stream. Each reader uses the whole-stream decoder with a locally supplied identifier. Limits exclude that identifier and the initial varint and count bytes, without modeling memory peaks, scheduling time or speedup. Slices may be empty, readers cannot be reordered, and the fold decides feasibility without returning cut positions. No new protocol limits or parallel implementation are proposed."
+}
