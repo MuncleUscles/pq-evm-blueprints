@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The requests phase of a block ignores an observer's transaction hooks: only abort and observeSystemCall are read",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, five theorems fix how much of a `BodyObserver` the requests phase of a block actually reads. `checked_call_congr`: two observers that agree on `abort` and `observeSystemCall` make the same `checkedSystemCallWith` call, for every monad pair, block environment, pre-state, target and calldata. `read_request_congr` lifts that to one request contract and `read_requests_congr` to the whole fold over `requestContracts fork`, so `readRequestsWith` reads nothing of the observer beyond those two fields. The selected theorem `read_requests_indep_transaction_fields` is the consequence with no hypotheses: for every observer, every `observeTransaction` and every `onTransaction`, `readRequestsWith { obs with observeTransaction := observe, onTransaction := after } env body` equals `readRequestsWith obs env body`. Instrumenting transactions therefore cannot perturb the requests a block's request contracts return, whatever the hooks do. `read_requests_eq_none_observer` closes the loop at the concrete monads: an observer whose `abort` and `observeSystemCall` match `BodyObserver.none`'s reads exactly the requests that `readRequests` reads.",
+  "novelty": "`BodyObserver` is mentioned in none of the 1,946 tracked Proofs files at the pin, and so is `readRequestsWith`, `systemCallWith` and `applyBodyTransactionWith`; `checkedSystemCallWith` appears exactly once, as a `rw` inside `Proofs/Blocks/Unfold.lean`'s `checkedSystemCall_unfold`, which is the `BodyObserver.none` case. The whole observer-generic layer of the block body is therefore unproved: every pinned theorem about this fold is about the unobserved instantiation. Screened by `git ls-files`, not by a directory walk, because our own untracked scratch files sit inside the library's Proofs tree and were the only `BodyObserver` hits a plain recursive grep found. The nearest prior result is our own `RequestsRunShape.result`, which fixes the shape of a successful `readRequests` run; it is about the `.none` instantiation and says nothing about which observer fields the run reads. Submissions and artifacts were screened too, by grepping every artifact's embedded source for BodyObserver, observeTransaction, readRequestsWith and checkedSystemCallWith across every submissions and artifacts directory on this machine: five distinct records mention the family and three carry it in their source. Two use BodyObserver.none only; the third, the merged simulate-gas-replay, quantifies over an observer in the eth_simulateV1 filling pass with a compatibility hypothesis, and is listed in prior art.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd Proofs/Blocks/Unfold.lean, checkedSystemCall_unfold",
+      "relationship": "Unfolds the checked call for BodyObserver.none only. It exhibits the three ordered failure modes at that instantiation and fixes nothing about an arbitrary observer, so it neither states nor implies the independence proved here."
+    },
+    {
+      "reference": "Our own record ethlib-block-requests-are-per-contract-lists, RequestsRunShape.result",
+      "relationship": "Fixes the request lists of a successful readRequests run as the per-contract lists in contract order. Stated for the unobserved run; its limitations do not reach which observer fields the run consults. Disjoint from this record, which says nothing about the shape of the lists."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, all 1,946 tracked files under any Proofs path",
+      "relationship": "Screened by name for BodyObserver, readRequestsWith, checkedSystemCallWith, systemCallWith and applyBodyTransactionWith, with readRequests and readRequest as positive controls returning 11 and 9 files."
+    },
+    {
+      "reference": "PR 4903 (merged), artifact simulate-gas-replay, SimulateGasReplay.result, wallet 0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+      "relationship": "The nearest accepted work at the observer-generic layer: it quantifies over an arbitrary BodyObserver in the eth_simulateV1 call-filling pass and carries a compatibility hypothesis on observeTransaction as a side condition of a gas-accounting equality. It is about applyTransactionWith and fillCalls in the simulate RPC path, not the block's requests phase, and it assumes a property of an observer field rather than proving that two fields are never read. Disjoint in function and in shape."
+    }
+  ],
+  "research_direction": "Prove the same independence for the rest of the observer-generic block body, so instrumentation is transparent by theorem rather than by inspection.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scanned the pinned library for definitions whose names appear in no tracked proof file, kept the ones whose unobserved instantiation is heavily proved, and asked which part of the observer the general version actually reads."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-requests-phase-observer-independence.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to OBSREQUESTS.lean under the two imports the artifact names: lake env lean -DwarningAsError=false OBSREQUESTS.lean. It elaborates with no error; #print axioms on read_requests_indep_transaction_fields, read_requests_congr and read_requests_eq_none_observer reports [propext, Classical.choice, Quot.sound] and no sorryAx."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "The independence is of the two transaction fields only: the theorems say nothing about what changing `abort` or `observeSystemCall` does, and do not show that the dependence on those two is essential, which would need witness observers the statement cannot name. They are equalities of monadic values, so they carry no claim about which call fails first when one does, nor about the request lists themselves. The fold's shape and the EIP-7685 elision of empty-data lists are elsewhere. Only the requests phase is covered; `applyBodyTransactionWith` genuinely reads `observeTransaction` and `onTransaction` and admits no such law."
+}
