@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "FFG justification bit 1 exact dichotomy: previous-epoch link with churn or carried bit 0",
+  "claim": "For one justification step of the beacon chain (EthLib.Consensus.processJustificationAndFinalization, ethereum/EthLib@e01e5968, Consensus/Proofs/Transition/FfgJustification.lean) past the first two epochs, with the target-flag and pending-attestation vote facts and active stake above one and a half increments, bit 1 of the justification bits after the step is set only in one of two exact ways: either the previous epoch's test passed in this step and its supermajority link holds with churn (EthLib.Consensus.LinkWithChurn for the previous epoch, from the previous justified checkpoint to the checkpoint of the previous epoch at the recorded block root: twice the previous active set's stake is at most three times its link voters' stake plus twice the stake of that set outside the current active set), or bit 0 was already set before the step. Upstream bounds only the link of the epoch that replaces the current justified checkpoint, so when both tests pass it says nothing of the previous epoch, whose bit the finalization rules read; this closes that gap, from 1 bounded epoch link per step to the previous-epoch link as well. The carried-bit-0 case is sharp: it sets bit 1 with no previous-epoch test in this step, so bit 1 alone never implies the previous link unconditionally.",
+  "novelty": "Fresh GitHub PR search 2026-12-26 on pq-evm-blueprints: LinkWithChurn 0 hits, linkWithChurn 0 hits, justificationBits 1 hit (closed #5249, an FFG accountability submission not stating this bit dichotomy), processJustificationAndFinalization 16 hits, the open ones epoch-transition classifications, none bounding the previous-epoch link from bit 1. Upstream EthLib SOUNDNESS.md (Casper FFG section) records the gap verbatim in substance: linkWithChurn_of_test would give the bound for the previous epoch when both tests pass, whose bit the finalization rules read, and no theorem states that yet; processJustificationAndFinalization_linkWithChurn docstring likewise says when both epochs pass it says nothing of the previous one. Delta: from 1 epoch link bounded per justification step (only the epoch replacing the current justified checkpoint) to the previous-epoch link too, read exactly off bit 1 with the carried-bit-0 alternative made explicit, which is the bit the four finalization rules consume.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.processJustificationAndFinalization_linkWithChurn (Consensus/Proofs/Transition/FfgJustification.lean)",
+      "relationship": "Upstream bounds the link of the previous or current epoch, whichever replaces the current justified checkpoint, and its docstring states that when both epochs pass it says nothing of the previous one. This result bounds the previous-epoch link in exactly that both-pass case, read off bit 1."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.processJustificationAndFinalization_weighed",
+      "relationship": "Upstream weighs both target balances and gives the link bound for each recent epoch whose test passes, in balance terms. It does not read the justification bits, so a consumer holding only the post-step state cannot apply it; this result is the bit-level form finalization consumers need."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.weighJustificationAndFinalization_bits (Consensus/Proofs/Transition/EpochJustification.lean)",
+      "relationship": "Upstream reads bit 1 as previous test passed or old bit 0 set, in balance terms, without the stake bound. This result composes that reading with the weighed link bound to attach the previous-epoch LinkWithChurn conclusion to the first alternative."
+    },
+    {
+      "reference": "EthLib@e01e5968 SOUNDNESS.md, Casper FFG section",
+      "relationship": "SOUNDNESS.md records that the previous-epoch bound when both tests pass, whose bit the finalization rules read, is not stated by any theorem yet. This submission is that statement, with the carried-bit-0 alternative that the bit semantics force."
+    },
+    {
+      "reference": "pq-evm-blueprints closed #5249 (justificationBits mention)",
+      "relationship": "The only prior PR mentioning justificationBits; an end-to-end FFG accountability submission, not a previous-epoch link bound or bit dichotomy. LinkWithChurn itself has 0 prior PR mentions."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.LinkWithChurn and linkWithChurn_of_test",
+      "relationship": "LinkWithChurn is the upstream stake-bound predicate (supermajority up to the churn term) and linkWithChurn_of_test gives it for one passing test with counted attesters. Neither is stated for the previous epoch from the post-step bit; that instantiation, with its exact alternative, is the new content here."
+    }
+  ],
+  "research_direction": "Casper FFG justification soundness: the previous-epoch supermajority link read from justification bit 1.",
+  "provenance": {
+    "discovery_basis": "2026-12-26 blueprints/pqsig reserve scan under the tightened gate (pinned declaration as subject, named consumer, necessity/sharp content, quantified delta): SOUNDNESS.md Casper FFG section records the previous-epoch link bound as missing; dedup LinkWithChurn 0 PR, justificationBits only closed #5249. Local EthLib checkout is newer than pin e01e5968; FfgJustification.lean at the pin was checked via GitHub contents API and contains processJustificationAndFinalization_weighed, processJustificationAndFinalization_linkWithChurn and LinkWithChurn. Assembled form (imports plus source) compiled with lake env lean --trust=0 against the local EthLib build after lake build of the two imported modules, axioms propext/Classical.choice/Quot.sound only, proof uses only the two named upstream theorems, no match-splitter dependency. Reserve only: blueprints slots full (#5704/#5992), prepare run without PR or claim.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ffg-previous-epoch-bit-link-with-churn-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-ffg-previous-epoch-bit-link-with-churn-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Kernel-checked exact dichotomy for justification bit 1 after processJustificationAndFinalization: previous-epoch LinkWithChurn stake bound (with the recorded previous-epoch block root) or a previously set bit 0. Composes processJustificationAndFinalization_weighed, which weighs both epochs but whose link conclusion upstream only instantiates for the epoch replacing the current justified checkpoint, with weighJustificationAndFinalization_bits, which reads bit 1 as previous-test-passed or old bit 0. Root statement quantifies over pinned EthLib declarations only, zero self-definitions, no trivial conjunct leaves, bit access via Vector.get."
+  },
+  "limitations": "Scope is one justification step past the first two epochs (current epoch above GENESIS_EPOCH + 1, where the step is not the identity), under the same hypotheses as upstream processJustificationAndFinalization_linkWithChurn: target flags from Altair and pending attestations before it come from the vote set, and active stake exceeds one and a half effective-balance increments. The bound is LinkWithChurn, i.e. the supermajority bound up to twice the stake of the previous active set outside the current active set; bounding that churn term by the exit churn is not claimed. The carried-bit-0 disjunct is not excluded: it is the exact alternative the bit semantics allow."
+}
