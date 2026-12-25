@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The transaction pool methods extend a JSON-RPC server without shadowing any chain method, and fail only on their own parameters",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, six theorems on the pool-aware JSON-RPC server. The selected `answerPool_eq_answer`: for a request whose method is none of `txpool_status`, `txpool_content` and `txpool_contentFrom`, the pool-aware answer is literally the chain-only answer — same identifier, same outcome — for every chain view and every pool. `dispatchPool_isSome_iff` is the exactness that makes it tight: the pool layer answers those three methods and no other, so it extends the server without shadowing or reordering a single chain method. The other three fix the failure modes of the three pool methods themselves. `status_ok` and `content_ok`: with no parameter both return an answer, never an error, whatever the pool holds. `contentFrom_eq_map`: the answer for one sender is exactly the read of the address parameter carried through `Except.map`, so the only way that method fails is a parameter that does not read as an address — the pool contributes no failure of its own, at any size and whatever senders or nonces it holds.",
+  "novelty": "The pool-serving layer is at zero coverage. `dispatchPool`, `answerPool`, `servePool`, `poolSplitAtHead`, `PoolSplit`, `poolStatusJson`, `poolContentJson`, `poolContentFromJson`, `poolTransaction`, `pendingTransactionJson`, `byNonceJson` and `byAddressJson` each appear in 0 of the 1,946 tracked files under any Proofs path, and `Execution/Rpc/TxPool.lean` proves nothing in itself. `Proofs/Rpc/TxPool.lean` does exist, with 10 theorems, but every one is about `poolSplit` and `keepFirst` — that pending and queued are disjoint, that listed transactions are unique per sender and nonce, that pending nonces run without a gap. None reaches the layer that answers a request: that a pool-aware server leaves every chain method untouched is a property of the `Option` fallback in `answerPool`, not of the split, and it is stated nowhere. Screened by `git ls-files` rather than a directory walk, because untracked scratch files inside the library's own Proofs tree make a recursive grep report coverage that is not there, and separately against in-module theorems, because 54 of the 816 source modules prove their own laws.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd, Proofs/Rpc/TxPool.lean",
+      "relationship": "Covers poolSplit and keepFirst: disjointness of pending and queued, uniqueness per sender and nonce, gap-free pending runs. It is the layer below this one and is cited for it; it never mentions dispatchPool, answerPool, servePool or any of the JSON builders, and says nothing about which methods the pool layer answers."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, all 1,946 tracked files under any Proofs path, and the in-module theorems of all 816 source modules",
+      "relationship": "Screened by name for every definition of Execution/Rpc/TxPool.lean's serving layer: all return zero, and the source module proves nothing itself."
+    }
+  ],
+  "research_direction": "Fix the contents of the pool answer: that per-sender content projects the full content, and that the status counts what the content lists.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Tokenized every tracked proof file into one set, splitting dotted names into components so a qualified mention counts as coverage, listed each source module's definitions absent from it, dropped the modules that prove their own laws, and kept a serving layer whose endpoints both answer and refuse."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-txpool-methods-shadow-no-chain-method.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to POOLDISPATCH.lean under the import the artifact names: lake env lean -DwarningAsError=false POOLDISPATCH.lean. It elaborates with no error or warning; #print axioms reports [propext, Classical.choice, Quot.sound] for all six theorems, with no sorryAx. Non-triviality: the same statement of answerPool_eq_answer closes under neither simp_all nor grind, and dispatchPool_eq_none without its three hypotheses leaves the match unsolved."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "Nothing here is proved about the contents of a pool answer. That the per-sender content is the projection of the full content, and that the status counts exactly the transactions the content lists, both need the grouping by sender to partition the list, which is untouched: the JSON builders byNonceJson, byAddressJson and pendingTransactionJson appear in no statement. The non-shadowing law is about answerPool only; servePool and the batch path are not stated, though they reduce to it. The three method names are literal strings, so the result does not survive a rename in the schema. The failure analysis covers the pool methods' own parameters and says nothing about the chain methods that answerPool falls back to."
+}
