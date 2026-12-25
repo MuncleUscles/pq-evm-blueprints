@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8530 VRF reveal slot aliasing: one reveal at two aliased slots forces a leaf or climb collision",
+  "claim": "Over pinned EthLib, a VRF reveal of EIP-8530 opens a leaf of a tree of depth 32, so the climb in isValidVrfProof reads only the low 32 bits of the slot. For any root and any two different slots with the same low 32 bits, one reveal valid at both slots forces a collision: either the leaves of its secret at the two slots are equal, although the leaf inputs differ in the slot, or at some height two different current nodes hash with the same sibling to one parent. In particular, the honest reveal of a slot inside the tree, replayed at the slot 2^32 later under the same root, is valid only through such a collision. The tree depth is the exact frontier: inside it an honest reveal is valid, and past it no reveal crosses to an aliased slot for free; only the leaf commitment to the whole slot separates aliased slots.",
+  "novelty": "Upstream proves an honest reveal is valid for a slot inside the depth-32 tree and notes a later slot has a leaf committing to the whole slot, which no leaf of the tree does, but states no theorem about a reveal presented at an aliased slot. This result classifies that boundary exactly: the climb sides depend only on the low 32 bits, so validity at two different aliased slots is possible only through an explicit leaf collision or a same-sibling climb collision, extracted by induction over the branch. It is a cross-slot aliasing frontier for the PQ VRF root, not a restatement of honest validity or of same-slot reveal binding.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib pinned EthLib/Consensus/Proofs/HonestVrf.lean isValidVrfProof_computeVrfProof and computeVrfProof_zero",
+      "relationship": "Upstream proves the honest reveal of a slot below 2^32 is valid under the root of its seed, and that entry 0 of the reveal is the secret of the slot. It does not state what happens at a slot at or past 2^32, or at two aliased slots. This result uses honest validity only as one side and proves the aliased-slot collision dichotomy, which upstream does not state."
+    },
+    {
+      "reference": "pq-evm-blueprints PR 490 (merged, credited), EIP-8530 RANDAO reveal binding",
+      "relationship": "That result binds two accepted reveals of one proposer at one slot: they carry one secret or name a Keccak-256 collision. This result is cross-slot: one fixed reveal valid at two different slots with the same low 32 bits, for any root, forces a leaf collision between the two slot commitments or a same-sibling climb collision. No same-slot binding is restated."
+    },
+    {
+      "reference": "pq-evm-blueprints PR 3419 and PR 2347 (both closed, unmerged), honest VRF secret tree and secret derivation classifications",
+      "relationship": "Those classified the secret derivation, domain length classes, seed and index binding up to collision, and the 2^64 leaf index wrap. Neither states the depth-32 climb aliasing dichotomy: validity of one reveal at two slots agreeing on their low 32 bits, or the honest reveal replayed 2^32 slots later."
+    },
+    {
+      "reference": "pq-evm-blueprints PR 3921 (closed, unmerged), validator keys and VRF root fixed along chains",
+      "relationship": "That result fixes validator keys and the VRF root along chains and mentions isValidVrfProof and computeVrfProof in that setting. This result is about a single reveal and two aliased slots under an arbitrary root, with an explicit collision extraction over the branch; no chain statement is made."
+    }
+  ],
+  "research_direction": "EIP-8530 PQ VRF reveal aliasing frontier at the depth-32 tree boundary",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-way search 2026-12-19: bricks live index for pq-evm-blueprints (810 indexed; isValidVrfProof 1 match PR 3921 closed, computeVrfProof 2 matches, computeVrfLeaf and hashVrfChildren 1 match each, the credited PR 490), GitHub PR search open and closed on MuncleUscles/pq-evm-blueprints (computeVrfProof only PR 3492/3921 closed, isValidVrfProof PR 4005/490/3492, vrfLeaves PR 3419/2347 closed, no open PR on slot aliasing), credited slugs contain pq-vrf-reveal-binding (PR 490) but no aliasing slug, and pinned EthLib source, whose honest-validity theorem requires the slot below 2^32 and states no aliased-slot theorem. Closest items distinguished in prior_art. Rechecked 2026-12-25 via GitHub search on MuncleUscles/pq-evm-blueprints: open isValidVrfProof only this submission's own PR 4406, open hashVrfChildren and computeVrfLeaf none, merged isValidVrfProof only PR 490 and PR 3921, both distinguished in prior_art; credited slugs still contain pq-vrf-reveal-binding and no aliasing slug."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/blueprints-vrf-reveal-slot-alias-collision-frontier.json",
+    "reproduce": "Lean 4.36.0. Imports EthLib.Cryptography.Vrf, EthLib.Consensus.HonestVrf and EthLib.Consensus.Proofs.HonestVrf at EthLib pin e01e59681bcd8bafc31f57d379922995829e2a2c (VRF values are Bytes40 at this pin; aligned 2026-12-25 after the pin moved from 102cfcdc, where they were Bytes36). Theorem Contribution.vrf_reveal_slot_alias_exact. Locally verified with lean --trust=0, exit 0, axioms propext, Classical.choice and Quot.sound, against a replica: pinned Position, climb, ordered, node, siblings, path, VRF types, isValidVrfProof, computeVrfRoot and computeVrfProof copied in structure, SHAKE256 stubbed in computeVrfLeaf, hashVrfChildren and computeVrfSecret, and the upstream honest-validity and reveal-head theorems proved in the replica at their pinned signatures. The proof is generic in the stubbed functions and unfolds isValidVrfProof before the beq step, so no defeq search runs through the hash definitions. Hosted check against the real EthLib import graph is still required before submission."
+  },
+  "dependencies": [],
+  "attribution": {
+    "contributions": "Authored the aliased-slot collision dichotomy for EIP-8530 VRF reveals with AI assistance; definitions and upstream lemma signatures checked against pinned EthLib source.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x69d3f440CA63A7fbf33dE925b9eF38C442329F12"
+  },
+  "limitations": "The dichotomy is unconditional but does not rule out a collision: it shows validity at two aliased slots yields an explicit leaf or same-sibling climb collision, not that such validity is impossible, and it does not bound the cost of finding one. The second part replays the honest reveal exactly 2^32 slots later for a slot inside the tree; other aliased pairs are covered by the first part for an arbitrary root and reveal. Local compile used a replica with SHAKE256 stubbed, not the full EthLib import graph, and whether importing the upstream Proofs.HonestVrf module passes the track lint and baseline rules still needs the hosted check. Adjacent credited same-slot reveal binding exists (PR 490), so a jury may weigh family proximity despite the cross-slot statement."
+}
