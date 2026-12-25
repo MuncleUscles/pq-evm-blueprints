@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Engine defect: ExecutionPayloadBodyV2 decoder accepts a block access list with null withdrawals, a pairing no block can have",
+  "claim": "Defect at the pinned EthLib Engine API body reader (EthLib.Engine.bodyV2OfJson, the consensus-layer decoder of an engine_getPayloadBodiesByHash/ByRange V2 answer): it accepts {transactions: [], withdrawals: null, blockAccessList: \"0x00\"}, returning a body whose blockAccessList is present while withdrawals is none. Withdrawals are null only for a block before Shanghai (V1 step 5) and the block access list is non-null only from Amsterdam/Glamsterdam (V2 addition 1), so no block has this pairing. The theorem proves the concrete acceptance and the universal obstacle: every ExecutionPayloadBodyV2 with a present blockAccessList and withdrawals = none differs from StoredBody.toV2 s for every stored body s, i.e. the decoder returns bodies outside the image of EthLib's own V2 writer at every fork.",
+  "novelty": "No merged or open card states this defect: the merged payload-bodies cards classify the by-hash/by-range serving and pagination of the EL methods, and none examines the bodyV2OfJson reader or the withdrawals/blockAccessList fork pairing. The root defect is the missing cross-field fork-consistency check in the V2 body decoder, not a single-field length or codec classification.",
+  "prior_art": [
+    {
+      "reference": "Engine API: engine_getPayloadBodiesByHashV1 step 5 and V2 additions 1-2 (execution-apis).",
+      "relationship": "Withdrawals are null only before Shanghai; blockAccessList is null before Amsterdam and non-null only for Amsterdam-or-later blocks (or null when pruned), so a present blockAccessList with null withdrawals cannot occur."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #5731 payload-bodies V2-to-V1 projection frontier",
+      "relationship": "Proves projecting successful V2 serving answers to V1 gives the V1 answer; it does not examine the bodyV2OfJson decoder or the present-BAL/null-withdrawals pairing, which is unreachable from StoredBody.toV2."
+    }
+  ],
+  "research_direction": "Engine API soundness: ExecutionPayloadBodyV2 decoding in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/amsterdam.md#engine_getpayloadbodiesbyhashv2",
+        "title": "Engine API: engine_getPayloadBodiesByHashV2",
+        "relationship": "Normative source of the ExecutionPayloadBodyV2 fields and the blockAccessList null rule.",
+        "priority_evidence": "Execution API V2 body additions fix blockAccessList null before Amsterdam; V1 step 5 fixes withdrawals null only before Shanghai.",
+        "authors": [
+          "ethereum/execution-apis contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read pinned EthLib Engine/PayloadBodies.lean bodyV2OfJson and StoredBody.toV2 at e01e5968; the reader checks each field separately and never the fork pairing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-payload-body-v2-bal-without-withdrawals-accepted.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Engine.PayloadBodies']: timeout 180 lean --trust=0 on the bundle source against the pinned EthLib overlay (e01e5968) exits 0 with 0B diagnostics; #print axioms Contribution.result gives only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after slug and open/closed PR collision searches; stated and proved the present-blockAccessList/null-withdrawals acceptance at bodyV2OfJson and its unreachability from StoredBody.toV2 over pinned EthLib; verified locally with lean --trust=0 against the pin overlay and axiom audit."
+  },
+  "limitations": "Proves acceptance at bodyV2OfJson for one concrete body and unreachability of the whole present-BAL/null-withdrawals pairing from StoredBody.toV2; it does not claim a later consensus consumer must act on the impossible body, only that the decoder returns it."
+}
