@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Snappy emitCopies is byte-optimal: no split of a copy into EthLib copy elements is shorter than what it writes",
+  "claim": "SnappyCopyOptimal.result, over ethereum/EthLib at e01e5968, with no definition of its own in the statement. It holds for every offset, prior output out and copy length len. A copy element is EthLib's own copyOne (Encode.lean L41, 2 bytes, legal for a length of 4 to 11 at an offset below copyOneOffsetBound = 2048) or copyTwo (L53, 3 bytes, a length of at most maxCopyLength = 64). A split of len is a list of such elements whose lengths add up to len, written as pairs (short, n): copyOne offset n when short, else copyTwo offset n.\n(1) Lower bound over all splits: for every split ks of len that respects these ranges, (emitCopies offset out len).size <= out.size + (ks.flatMap fun k => if k.1 then copyOne offset k.2 else copyTwo offset k.2).length.\n(2) The same bound for every split of len into copyElement offset n (L66) with n <= maxCopyLength: no other choice of chunk lengths makes EthLib's own element writer shorter.\n(3) Attainment: emitCopies offset out len equals out followed by the bytes of one such split, each element copying 1 to 64 bytes. Its output is therefore itself a legal split, and the bound in (1) is the exact minimum.\nSo the split that emitCopies takes (64 bytes while 68 or more remain, then 60 if more than 64 remain, then the rest) costs exactly the fewest bytes any sequence of one-byte-offset and two-byte-offset copies of that length can cost, at every offset, including offsets 2048 and above where only copyTwo is legal. Consumer: compressLoop writes every match it finds through emitCopies (Compress.lean L99), so compress, and with it the devp2p (EIP-706), req/resp and gossip payload writers, never spends more bytes on a found match than any split of it into copies of that offset.\nAxioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "New here: a lower bound on the bytes of every split of a copy into EthLib's copyOne and copyTwo elements, by a counting argument. (a) A split with a short and b long elements covers at most 11a + 64b bytes, needs 4a <= len, and has short elements only below offset 2048. Writing len = 64q + r with 1 <= r <= 64, every such split costs at least 3(q+1) bytes, less 1 exactly in the discount case. (b) Attainment as a structural fact, not only a size: emitCopies' bytes are out followed by the concatenation of a legal split. (c) The corollary for copyElement splits. The attained size is credited #4508 (chongqianli7, 150), used as the declared dependency (SnappyEmitCopiesSizeFrontier.result, first conjunct); the same size was proved upstream after the pin as size_emitCopies (EthLib #6984). Neither compares emitCopies with any other split, and EthLib's docstring calls copyElement the shortest element for one length only, so neither says whether the whole split is the shortest. Duplicate search, titles and bodies of all PRs through #6028 (2026-12-25): emitCopies, copyElement, copyOne, copyTwo, Snappy copy, copy element, Snappy optimal/minimal, byte-optimal. Closed #2674 (closed by the open-PR cap, never judged) proves only that ceil(len/64) 64-byte chunks are the fewest chunks, which is count optimality, not byte optimality. Closed #2609 covers single elements, closed #4955 decoder spellings. No EthLib PR, open or merged, compares splits.",
+  "limitations": "The splits compared are those built from EthLib's two writers, copyOne and copyTwo, with the length and offset ranges EthLib documents for them. The format's four-byte-offset copy (five bytes) has no writer in EthLib, so it is not in the comparison; it is longer than copyTwo at every length, so it could not lower the minimum, but that is not proved here. The theorem is about one copy of one offset. It does not say that compress finds the best matches, or that splitting a match differently across literals and copies of other offsets could not be shorter. Which matches to take is a heuristic of the scan (hashSlot, matchLength), and nothing here bounds it. Offsets 0 and 65536 or more are allowed in the statement, but such elements do not decode to the intended copy. The bound holds there too, but it says nothing about legality. A copyTwo pair of length 0 is also admitted (copyTwo writes it as a one-byte copy); this only enlarges the compared class. The exact size is #4508's (and EthLib #6984's), not a new result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4508",
+      "relationship": "Credited seed and declared dependency (chongqianli7, 150): the exact size of emitCopies' output, its independence from the prior output, and the offset period. Its size formula is the upper half here; it has no comparison with other splits."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6984",
+      "relationship": "Upstream, merged after the pin: size_emitCopies and length_copyElement, the same exact size as #4508. Not restated as a result here; no lower bound over other splits."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Snappy/Encode.lean#L41-L93",
+      "relationship": "copyOne, copyTwo, copyElement and emitCopies with maxCopyLength and copyOneOffsetBound: the pinned definitions the statement quantifies over."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Snappy/Compress.lean#L99",
+      "relationship": "compressLoop emits each found match through emitCopies: the consumer of the optimality."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2674",
+      "relationship": "Closed (older pin 7e6e4b91): exact overhead and count optimality (ceil(len/64) 64-byte chunks are the fewest chunks). No byte comparison with splits that mix one-byte-offset and two-byte-offset elements."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2609",
+      "relationship": "Closed: single copy element laws, including which form is shorter for one element. No multi-element splits."
+    }
+  ],
+  "research_direction": "EthLib Snappy encoder: optimality of the copy split against every split into EthLib copy elements",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library: copyOne, copyTwo, copyElement, emitCopies and the compressor that calls them.",
+        "priority_evidence": "No theorem at the pin or on the pq and master heads after it compares emitCopies with other splits; #6984 gives only its own size."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4508",
+        "title": "Exact size frontier of Snappy copy emission",
+        "authors": [
+          "chongqianli7"
+        ],
+        "relationship": "Credited dependency; its exact size is the attained value.",
+        "priority_evidence": "Merged and credited (150)."
+      }
+    ],
+    "discovery_basis": "#4508 and EthLib #6984 give the size of emitCopies' own output, but neither asks whether another split could be shorter. A brute-force search over all splits up to 3000 bytes found none, which suggested the counting argument."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/snappy-emitcopies-byte-optimal.json",
+    "reproduce": "Run pnp check research/submissions/snappy-emitcopies-byte-optimal.json --lean (Policy v7, EthLib@e01e5968). The axioms of SnappyCopyOptimal.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-4508-62a7f7ff6e5b-bab912a9f124",
+      "use": "SnappyEmitCopiesSizeFrontier.result, first conjunct: the exact size of emitCopies offset out len, the value that every split is compared with.",
+      "importance": "It supplies the attained size. This bundle adds the lower bound over all splits and the structural attainment."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Statement, counting lower bound, attainment proof and submission written with Claude (Anthropic) for the PR author. The exact size is #4508's (chongqianli7); the Snappy writers are upstream's (EthLib contributors)."
+  }
+}
