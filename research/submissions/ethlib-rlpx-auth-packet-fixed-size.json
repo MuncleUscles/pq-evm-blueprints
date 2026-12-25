@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "An RLPx auth packet is 284 bytes plus its padding, whatever keys it carries, so EIP-8 padding is its only length and its cap is exactly 65253 bytes",
+  "claim": "Over pinned EthLib@e01e5968, RlpxAuthPacketSize.result, two halves of one law about makeAuth, the initiator's first handshake packet. First: whenever the initiator makes an auth packet for a recipient whose static public key is mul k generator, that packet is exactly 284 + padding.size bytes and its padding is under 65254 bytes. The size does not depend on the signature, the static or ephemeral keys, the nonce or the shared secret: the auth body is an RLP list of a 65-byte signature, a 64-byte public key, a 32-byte nonce and the version 4, each a byte string of a fixed length, so it is 169 bytes for every honest initiator, and ECIES adds its fixed 113 bytes of R, iv and tag. An observer therefore reads the padding length exactly off an auth packet, which is the quantity EIP-8 padding exists to vary. Second: once the key agreement and the signature are made, a padding of 65254 bytes or more is refused with exactly tooLarge (padding.size + 282), and nothing else in makeAuth can refuse: the RLP encoding of the body always exists, since its four items are short byte strings and a one-byte scalar, so the only refusals of makeAuth are the two cryptographic ones and this one size gate.",
+  "novelty": "Searched 2026-12-22 over the pull requests of MuncleUscles/pq-evm-blueprints through the GitHub search API for rlpx, makeAuth, handshake and auth padding, and over the pinned Proofs tree for size theorems about sealPacket and the handshake. The pinned tree has exactly one theorem about sealPacket, openPacket_sealPacket, a round trip that says nothing about sizes, and no theorem anywhere gives the size of an encoded auth or ack body or bounds the padding. The neighbouring submission 1720 classifies the RLPx ECIES surface by field counts, round trips and gates; it states no packet-size law and no padding bound, and its auth clause is the field structure at version 4. The four pinned handshake theorems that start from makeAuth, makeAuth_eq_ok, readAuth_makeAuth and the two session-agreement theorems, all assume that the initiator made a packet and prove nothing about when it can.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Proofs/Rlpx/Handshake.lean: makeAuth_eq_ok, openPacket_sealPacket",
+      "relationship": "The decomposition of a made packet that this law starts from, and the only pinned theorem about sealPacket, which is a round trip with no size."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Proofs/Rlpx/Ecies.lean: size_encrypt",
+      "relationship": "The fixed 113-byte overhead of a ciphertext, which this law composes with the fixed body size."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Rlp/Bound.lean: encode_bytes_size, encode_list_size, encode_list_exists_ok_of_size_le",
+      "relationship": "The RLP size and existence lemmas the fixed 169-byte body is computed from."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Networking/Rlpx/Handshake.lean: makeAuth, sealPacket, encodePublicKey",
+      "relationship": "The functions the law is about; encodePublicKey writes 64 bytes for every point, which is what makes the body size independent of the keys."
+    },
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/master/rlpx.md",
+      "relationship": "The RLPx handshake, whose auth-size field is two big-endian bytes, and EIP-8, which asks a sender to pad the body."
+    }
+  ],
+  "research_direction": "EthLib networking soundness: when the RLPx handshake can refuse, and what an honest packet looks like from outside",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A scan of the networking proofs for hypotheses that no theorem of the library concludes: every theorem about the initiator assumes that makeAuth returned a packet, and nothing says when it does. Reading makeAuth, three of its four steps can refuse, and the fourth, the RLP encoding, cannot, because each field is a byte string of a length fixed by its type. That also fixes the packet length."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlpx-auth-packet-fixed-size.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem RlpxAuthPacketSize.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The law is about the initiator. The ack packet has its own body, three fields rather than four, so its constant is not this one and is not proved here. The two cryptographic steps stay as they are: the key agreement refuses a recipient off the curve or at infinity, and RFC 6979 signing can exhaust its nonce candidates, so this is a frontier in the padding and not a proof that an honest initiator always succeeds. The recipient is written as mul k generator because the pinned size_encrypt is stated for a public key in that form. The size counts bytes, not RLP items: a sender that writes further fields past the four, which EIP-8 permits a reader to ignore, is outside makeAuth and outside this law."
+}
