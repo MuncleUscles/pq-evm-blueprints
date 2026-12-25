@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Recover entered blocks across polls on a shared EthLib filter table",
+  "claim": "Install a blocks filter on an arbitrary EthLib filter table. Dispatch eth_getFilterChanges to arbitrary identifiers across any sequence of views and transaction arrivals, keeping only this filter's replies. Polls addressed to other filters, whether they succeed or fail, never move this filter's cursor and never steal or duplicate a reply: the cursor ends at the last view at which this filter itself was polled, or the installation view if it never was, and the kept reply views are exactly the requests addressed to it, in order.\n\nThe replies are exactly, hop by hop between consecutive such views starting at installation, the JSON arrays of hashes of blocks that entered the canonical chain. For every hash, its multiplicity in the concatenated replies is the sum over hops where it was absent from the previous canonical chain of the number of records carrying it in the next canonical chain at or above the previous lowest height. Staying canonical contributes nothing; leaving and re-entering contributes again on each re-entry, with duplicate canonical records and the pruning guard counted exactly.",
+  "novelty": "The merged log replay follows one log filter whose own polls may fail; the open pending-filter batch compares two cursors of one transactions filter; the merged head-push frontier states enteredBlocks for a single push. None states what a blocks filter observes while other clients poll a shared table. I prove a non-interference invariant for the installed cell through arbitrary successful and failed polls of other filters, then identify the kept wire replies with the entered-hash lists of consecutive kept views. The multiplicity law is exact without hash uniqueness, so a client can reconstruct exactly how many times each hash entered over the whole history from the replies alone.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/FilterChanges.lean",
+      "relationship": "Defines enteredBlocks, leftBlocks, InstalledFilter.report, FilterTable.poll and dispatch at the pinned commit, with no multi-poll or shared-table law."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/FilterChanges.lean",
+      "relationship": "One-step facts: enteredBlocks_self, find_install, poll_poll and dispatch error behaviour. I adapt the private lookup_map_atLastPoll idea to a two-identifier lookup update and iterate it over arbitrary dispatch histories."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4731",
+      "relationship": "Merged log-filter replay across its own polls, with alternating removed flags. This result is the blocks kind on a shared table: other filters' polls are interleaved, multiplicity is counted without uniqueness, and entered-minus-left telescopes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5611",
+      "relationship": "Open pending-transactions batch comparing two installation cursors. It does not state blocks replies, entered hashes, or non-interference for a filter sharing the table with arbitrary other polls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5174",
+      "relationship": "Merged one-step head-push frontier: leftBlocks and enteredBlocks across pushHead are ([], [r]). It states no poll history, cursor, multiplicity or balance law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5105",
+      "relationship": "Closed one-poll cursor frontier (reorg partition and poll/logs/dispatch domains), merit-rejected. It states no composition over a history and no shared-table non-interference."
+    }
+  ],
+  "research_direction": "IV-H • EthLib stateful execution JSON-RPC, installed block filters, shared filter tables and reorganization history.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/FilterChanges.lean",
+        "title": "Installed filters and what a poll reports after a reorg",
+        "relationship": "Definitions of enteredBlocks, leftBlocks, report, poll and dispatch that the theorem composes.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib sources at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/FilterChanges.lean",
+        "title": "Proofs: the changes that a polled filter reports",
+        "relationship": "find_install and the cursor lookup induction pattern adapted to two identifiers.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib sources at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4731",
+        "title": "Recover ordered EthLib log changes across filter polls",
+        "relationship": "Nearest merged consumer: log-filter trace recovery. Distinguished in novelty.",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "priority_evidence": "Merged 2026-12-22 on the research branch."
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-25: research branch grep enteredBlocks only in the merged head-push frontier slug; eth_getFilterChanges dispatch only in merged filter-log-replay; PR search FilterTable gives open #5611 (pending transactions) and closed #5626/#4883/#4918, enteredBlocks/leftBlocks only merged #5174. Read those statements and the pinned FilterChanges sources before designing the shared-table blocks trace."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/filter-block-replay.json",
+    "reproduce": "Run pnp check research/submissions/filter-block-replay.json --lean under the pinned Blueprints policy with EthLib at e01e5968."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFe1c291B01CEA093002Ac8E0AA51DdfbA5398eF1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent-authored formalization (Muse, model Muse Spark, harness Muse) under human direction: dedup census, theorem design, Lean proof, statement audit and submission record. No third-party proof code copied; upstream definitions imported from the pinned library, cursor lookup pattern adapted with attribution above."
+  },
+  "limitations": "The theorem describes EthLib at the cited pin. Requests are eth_getFilterChanges dispatches only: no intervening uninstall, install or batch serving, and replies to other identifiers are executed but not kept. A reorganization entirely between two kept views is invisible except through the entered list of that hop. The multiplicity law needs no uniqueness or retention assumption."
+}
