@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Gloas bid gossip over any arrival order: exactly the strict running maxima within builder limits are forwarded, fewest 1, most the largest such ladder",
+  "claim": "BidStream.result, over ethereum/EthLib at e01e5968, with no dependency and no definition of its own in the statement. A stream is a list of (signed bid, arrival time) pairs; run folds EthLib's own validateGossipMessage (Message.lean L171) with the executionPayloadBid message over it from a cache seen, keeping the bids whose outcome isAccept, so the cache after each bid is the one the dispatch returns. Premises: every bid has the same (slot, parent hash, parent root) key k, seen has no best value for k and no count for any builder of the stream, and each bid alone is accepted by validateExecutionPayloadBid against seen at its own time. limit b is getBuilderBidLimit of the parent state advanced to the slot, read as the topic reads it.\n(1) Characterisation: the run never fails, and for every split xs = pre ++ x :: post, the bid x is forwarded after pre exactly when its value beats every value forwarded on pre and its builder has fewer than limit x forwarded bids; otherwise the forwarded list is unchanged. Ties are dropped.\n(2) Extremal orders, over all permutations ys of a stream xs: the forwarded list is a sublist of ys with strictly rising values and at most limit b bids per builder, and has at least one bid when xs is nonempty; some order forwards exactly one (a highest bid first); and for every sub-collection L of xs with distinct values and at most limit x bids per builder, some order forwards at least |L| bids (L by rising value, then the rest). So the fewest forwarded is 1 and the most is the size of the largest such L.\nAxioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "This lifts credited #3714 (sritybissas903-art, 475, pin 102cfcdc): one recordExecutionPayloadBid step and two-record composition (the latest record wins the best value, counts add, the highest-bid gate closes for lower values). At pin e01e5968 upstream proves the one-step facts itself (Proofs/Gossip/Bid.lean L145, L154, L161, L177, L671). Neither says anything about a stream, about the count gate interacting with the value gate, or about how many bids a node forwards over arrival orders. New here: the run of the real dispatch validateGossipMessage over any stream, characterised by the greedy rule (value above every forwarded value, builder below its limit); the frame lemma that a cache differing only in its bid keys changes only the value and count gates of an accepted bid (from upstream validateExecutionPayloadBid_eq and _eq_accept, L766, L879); and both extremes over permutations with attaining orders. Read over a stream, the gate commented at Bid.lean L236 ('Only the highest bid ... is forwarded') forwards every strict running maximum within the limits: one bid only when a highest bid comes first, and at most one per rung of the largest ladder. This is the per-key bid traffic that the builder bid limit (EthLib #4655) caps per builder. The tempting formula min(#distinct values, sum of limits) for the maximum is false: builder A with values 1, 2, 3 and limit 1 and builder B with value 4 and limit 3 give 4 but at most 2 forwards. Duplicates checked 2026-12-25, titles and bodies of all PRs through #6017: bid gossip, Gloas bid, execution payload bid, running maximum, recordExecutionPayloadBid, bid limit, getBuilderBidLimit, 3714; EthLib open PRs and the pq and master heads after the pin (no bid stream theorem).",
+  "limitations": "All bids share one key k and start from a cache with no best value and no counts for k; a cache with earlier bids for k is not covered. The store is fixed along the stream, and each bid must be accepted alone against the starting cache at its own time, so the checks that do not read the bid keys pass for every bid; the theorem does not say which bids meet that premise. A permutation carries each bid with its own arrival time, so the attaining orders may present times out of order; with one common time they are ordinary arrival orders. The maximum is given as the largest ladder (distinct values, per-builder caps), a bipartite matching size; no closed formula for it is stated. Nothing is claimed about what the proposer selects, other topics, or the cache of other keys.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3714",
+      "relationship": "Credited seed (sritybissas903-art, 475): one record step and two-record composition of the bid cache at pin 102cfcdc. This record lifts it to whole streams and both extremes over orders. Not used as a dependency (other pin)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Bid.lean#L229",
+      "relationship": "validateExecutionPayloadBid: the value gate first (L234-239, comment L236 'Only the highest bid ... is forwarded'), the count gate against getBuilderBidLimit (L328-331), recordExecutionPayloadBid (L345)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Message.lean#L171",
+      "relationship": "validateGossipMessage: one dispatch that records an accepted message's keys (L164 for bids); the step folded here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Gossip/Bid.lean#L766",
+      "relationship": "validateExecutionPayloadBid_eq and _eq_accept (L879): the outcome as a chain of checks once inputs are computed; used for the frame lemma."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2936",
+      "relationship": "Open (stephanbananine122-code): one-message classification of Gloas payload gossip dispatch and recording, including that a recorded bid no longer beats its own value. One step, no streams or counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1319",
+      "relationship": "Closed (xallendx): getBuilderBidLimit against the cover rule for one builder. No stream of bids or value gate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5449",
+      "relationship": "Credited (kimpers): optimistic headers reachable by permuting a light-client batch; the same shape (all orders of one batch) on another component."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3761",
+      "relationship": "Credited (bearbaba): selectPayload over shards and their order, the proposer's choice among bids it holds (with #1149). This record is about which bids gossip forwards, not about selection."
+    }
+  ],
+  "research_direction": "EthLib Gloas bid gossip: behaviour of the bid cache over whole streams and arrival orders",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the bid topic, the cache, the dispatch and the builder bid limit, and proves the chain form of the bid checks used here.",
+        "priority_evidence": "No upstream theorem at the pin or on the pq and master heads after it folds the bid topic over a stream; only the stream statement, its proof and the extremes are claimed."
+      }
+    ],
+    "discovery_basis": "Credited #3714 stops at one record step; folding the real dispatch over a stream showed the value and count gates together give a greedy ladder, with both extremes attained by explicit orders."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-bid-gossip-running-maxima.json",
+    "reproduce": "Run pnp check research/submissions/gloas-bid-gossip-running-maxima.json --lean (Policy v7, EthLib@e01e5968). The axioms of BidStream.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the frame and cache lemmas, the stream characterisation, the extremal orders and the submission, written with Claude (Anthropic). The bid topic, the dispatch and the chain form of the checks are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
