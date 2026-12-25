@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PQ upgrade keeps the stale end of an empty consolidation queue: a new consolidation waits behind nobody (EthLib@e01e5968)",
+  "claim": "SELECTED THEOREM `PqStaleConsolidationQueue.result`. Over EthLib@e01e5968, take any preset and config, any Heze state pre whose pending consolidation queue is empty, and its PQ upgrade post (upgradeToPq config pre = ok post). Queue any consolidation in post (queueConsolidation succeeds, giving after). Then there is an epoch, the exit epoch the source is given, such that: (1) it is no earlier than pre.earliestConsolidationEpoch, the old Heze end of the consolidation queue, however far in the future that is, even though nobody was waiting in the queue at the upgrade; (2) it is no earlier than the first epoch a consolidation may take (current epoch + 1 + MAX_SEED_LOOKAHEAD); (3) after records it as the new earliestConsolidationEpoch, so the next consolidation waits behind it too. (4) Reset comparison: changing only the stored earliestConsolidationEpoch of post to the current epoch, the same source balance, when it fits one epoch of consolidation churn, lands exactly at that first epoch, with exactly the churn minus the balance left. So the whole wait beyond the first epoch comes from the stale field the upgrade carries over. Hypotheses are satisfiable: a Heze state with an empty pending consolidation queue and earliestConsolidationEpoch far in the future (the state after a long consolidation queue has drained, since the churn queue only moves forward), upgraded to PQ, with a registered source consolidating into a compounding target. Downstream user: EIP-8530 upgrade implementers and EIP-7251 consolidation users -- the fix is to reset earliestConsolidationEpoch from the new registry in the upgrade and refill the consolidation churn, as the Electra upgrade does for its queues. Anchored upstream in upgradeToPq, queueConsolidation, earliestConsolidationEpoch, pendingConsolidations and computeConsolidationEpochAndUpdateChurn of EthLib@e01e5968.",
+  "novelty": "Credited #5230 proves the exit-queue version (upgradeToPq keeps earliestExitEpoch, later exits wait behind nobody) and its limitations state explicitly: 'The consolidation queue is carried over in the same way but is not treated.' This submission treats it. The consolidation queue is a different queue with its own churn limit (getConsolidationChurnLimit, independent of the exit churn), its own stored end (earliestConsolidationEpoch) and compounding targets; the fix is a different field. Closest neighbours checked full-text 2026-12-25: #5230 (merged, exit queue; consolidation explicitly not treated), #511 (merged, pending consolidations keep exit/withdrawal order across PQ and none can withdraw at the current epoch; no statement about the stored end delaying a new consolidation), #616 (merged, exact prefix-settlement ledger of processPendingConsolidations at PQ; the epoch sweep, not new queueing), #488 (merged, a queued consolidation removes and suppresses the source's PQ registration; no churn epoch), #832 (merged, closed form of computeConsolidationEpochAndUpdateChurn at a given PQ state; takes the stored earliest epoch as given, no upgrade carry-over, no empty queue). Independent addition: the upgrade carry-over of the stale consolidation end with an empty queue, the resulting lower bound on a new consolidation's exit epoch, its recording as the new end, and the exact reset comparison showing the wait is entirely the stale field. Adjacent is not coverage.",
+  "limitations": "First PQ state only: later PQ states are covered only through the recorded new end after one consolidation. No lower bound for the old earliestConsolidationEpoch is proved; it depends on how long the Heze consolidation queue was, and when it was short the delay is zero. The empty-queue hypothesis is on the Heze state; a non-empty queue legitimately delays new consolidations behind its entries (that order is #511). The reset comparison assumes the source balance fits one epoch of consolidation churn; a larger balance needs more epochs in both cases. The theorem is about the EthLib rules at e01e5968; the EIP-8530 text may carry the field the same way, in which case the defect is in the rules. No client was tested.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5230",
+      "relationship": "Merged exit-queue version: upgradeToPq keeps earliestExitEpoch and later exits wait behind nobody. Its limitations explicitly leave the consolidation queue untreated; this submission proves the consolidation version with its own churn and stored end. No proof text reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/511",
+      "relationship": "Merged: pending consolidations stay in exit and withdrawal order across the PQ upgrade and none can withdraw at the current epoch. No statement about the stored earliestConsolidationEpoch delaying a newly queued consolidation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/616",
+      "relationship": "Merged exact prefix-settlement ledger for processPendingConsolidations at PQ: the epoch sweep over the queue, not the epoch a new consolidation is given."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/488",
+      "relationship": "Merged: a queued consolidation removes and suppresses the source validator's PQ registration. No churn-epoch statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/832",
+      "relationship": "Merged closed form of computeConsolidationEpochAndUpdateChurn at a given PQ state, taking the stored earliest epoch as given. No upgrade carry-over or empty-queue consequence."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib.Consensus.Transition.UpgradePq (upgradeToPq, upgradePqFields), EthLib.Consensus.Transition.Requests (queueConsolidation), EthLib.Consensus.Churn (computeConsolidationEpochAndUpdateChurn, placeInChurnQueue)",
+      "relationship": "Upstream anchor: the upgrade fields carry earliestConsolidationEpoch and pendingConsolidations verbatim; queueConsolidation places the source through the consolidation churn queue."
+    }
+  ],
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-stale-consolidation-queue.json",
+    "reproduce": "Compile artifact source against EthLib@e01e5968 with the listed imports; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x94AF8e8a5c54168174C47e7b8e8F07065E675352",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: limitations mining of recent merged Blueprints records, closest-neighbour review of #5230/#511/#616/#488/#832, Lean formalization over EthLib@e01e5968, submission drafting."
+  },
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5230",
+        "title": "The upgrade to PQ lets every queued exit leave at once but keeps the end of the exit queue, so later exits wait behind nobody",
+        "authors": [
+          "pq-evm-blueprints contributor"
+        ],
+        "relationship": "Exit-queue stale-end defect; its limitations explicitly leave the consolidation queue untreated, addressed here.",
+        "priority_evidence": "Merged PR #5230 limitations explicitly state the consolidation queue is carried over the same way but not treated; checked 2026-12-25 against credited/open corpus and live search, closest #5230/#511/#616/#488/#832 read in full, none states the stale consolidation-end consequence."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "EthLib consensus transition: PQ upgrade, consolidation requests and churn queues",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Upstream definitions and churn/upgrade lemmas the proof builds on.",
+        "priority_evidence": "EthLib@e01e5968 upgradePqFields carries earliestConsolidationEpoch and pendingConsolidations verbatim (Transition/UpgradePq.lean); verified by reading the pinned source 2026-12-25."
+      }
+    ],
+    "discovery_basis": "Merged #5230 limitations name the consolidation queue as carried over but untreated; checked 2026-12-25 against credited/open corpus and live search, closest five read in full, none states this consequence."
+  },
+  "research_direction": "EthLib PQ migration bug-hunting: stale consolidation queue end delays new consolidations behind an empty queue (policy v7)."
+}
