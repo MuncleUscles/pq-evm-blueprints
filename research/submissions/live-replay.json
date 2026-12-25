@@ -1,0 +1,102 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Reconstruct the greatest compatible log prefixes from Beacon API liveness answers",
+  "claim": "LiveReplay.result is an exact feasibility test for a finite family of successful Beacon API liveness answers. Each query supplies an epoch, a request and an independent list of expected rows. The observations for that query concatenate one prefix of each source log. Each prefix length has lower and upper limits and must fit the log. A link (v,w,d) additionally requires cursor v to be at most cursor w plus d, where d is a natural number. Links may relate arbitrary queries or sources.\n\nStart each cursor at its upper limit clipped to the log prefix preceding the first record that would contradict a negative row. In each simultaneous pass replace each value by the minimum of its old value and all its incoming bounds evaluated on the old values. Run one pass per distinct left endpoint of a link. Check the resulting cursors against the lower limits, check that each request is nonempty and matches the returned indices in order, and look for a source witness for every positive row.\n\nThese checks succeed exactly when some legal prefixes reproduce every expected JSON object via livenessResponse and ApiEnvelope.toJson. On success the computed cursors themselves reproduce the objects and dominate every feasible choice component by component.",
+  "novelty": "A direct description of one answer leaves a choice of source for every positive row. The proof eliminates that search. I invert the wire objects, including decimal indices, to derive per-source ceilings from all the negative rows. Even through cycles, every feasible vector stays below every pass. A strict decrease in pass t requires t distinct target cursors. The preceding pass already lowered each earlier target to at most the new value, so the old value at the next target excludes it from that list. This proves termination at a feasible upper bound for the links without a bound on log size.\n\nA positive witness survives every extension from a feasible replay to this greatest vector. The negative ceilings ensure the extensions never turn on a false flag. Together these facts turn the standard difference-constraint method into an exact reconstruction theorem for the concrete EthLib endpoint, including repeated or reordered indices and overlapping sources.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Liveness.lean#L28-L58",
+      "relationship": "The endpoint takes an observation list and returns flags in request order. I solve for prefixes of several source logs from a family of prescribed wire answers."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/Encoding.lean#L115-L151",
+      "relationship": "ApiEnvelope.ofJson_toJson recovers the envelope from its JSON. I use it to isolate the row array in the converse direction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/Proofs/Json/Object.lean#L20-L34",
+      "relationship": "getObjVal?_mkObj retrieves the two distinct fields of every liveness row."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Codec/JsonLaws.lean#L64-L72",
+      "relationship": "readNat_str inverts the decimal validator index. Recovering all indices forces the request order and multiplicities."
+    },
+    {
+      "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/apis/validator/liveness.yaml",
+      "relationship": "The API permits the node to observe validators through several sources. The ordered log model and its cursor bounds are additional assumptions for an offline replay task."
+    },
+    {
+      "reference": "https://ocw.mit.edu/courses/6-046j-design-and-analysis-of-algorithms-spring-2015/0013aa51920e6d02da1e3630bdc678b3_MIT6_046JS15_writtenlec15.pdf#page=5",
+      "relationship": "I use the standard Bellman-Ford approach to difference constraints. I prove a pass count from distinct changing targets and connect its greatest solution to both directions of the actual JSON replay problem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5575",
+      "relationship": "The closest proposal characterizes a single liveness answer, its errors, epoch independence and order. Here observation prefixes are unknown and constraints relate the answers across queries and sources."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5101",
+      "relationship": "This credited result recovers committee positions from attester duty JSON. The inverse problem here concerns observation logs and the feasibility of several liveness responses at once."
+    }
+  ],
+  "research_direction": "EthLib consensus API proofs for replaying node observations across multiple sources and queries.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Liveness.lean#L28-L58",
+        "title": "EthLib Beacon API validator liveness",
+        "authors": [
+          "ethereum/EthLib"
+        ],
+        "relationship": "The endpoint takes an observation list and returns flags in request order. I solve for prefixes of several source logs from a family of prescribed wire answers.",
+        "priority_evidence": "EthLib source at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/Encoding.lean#L115-L151",
+        "title": "Round trip of a Beacon API envelope",
+        "authors": [
+          "ethereum/EthLib"
+        ],
+        "relationship": "ApiEnvelope.ofJson_toJson recovers the envelope from its JSON. I use it to isolate the row array in the converse direction.",
+        "priority_evidence": "EthLib source at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/apis/validator/liveness.yaml",
+        "title": "Beacon API getLiveness",
+        "authors": [
+          "ethereum/beacon-APIs"
+        ],
+        "relationship": "The API permits the node to observe validators through several sources. The ordered log model and its cursor bounds are additional assumptions for an offline replay task.",
+        "priority_evidence": "Operation getLiveness at the revision cited by the pinned EthLib liveness module."
+      },
+      {
+        "reference": "https://ocw.mit.edu/courses/6-046j-design-and-analysis-of-algorithms-spring-2015/0013aa51920e6d02da1e3630bdc678b3_MIT6_046JS15_writtenlec15.pdf#page=5",
+        "title": "Design and Analysis of Algorithms, lecture 15, Difference Constraints",
+        "authors": [
+          "MIT OpenCourseWare"
+        ],
+        "relationship": "I use the standard Bellman-Ford approach to difference constraints. I prove a pass count from distinct changing targets and connect its greatest solution to both directions of the actual JSON replay problem.",
+        "priority_evidence": "MIT 6.046J, Spring 2015, lecture 15 notes."
+      }
+    ],
+    "discovery_basis": "Read the pinned API definition, its JSON lemmas and the getLiveness operation. Searched the live brick index for livenessResponse, validator liveness, ApiEnvelope and difference constraints. Searched Blueprints and upstream EthLib pull requests for the endpoint and prefix replay and compared proposals #5575, #1226, #1972 and #2778. The nearest credited JSON reconstruction I found was #5101. Different terms or unpublished results could escape these searches."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/live-replay.json",
+    "reproduce": "Run pnp check research/submissions/live-replay.json --lean. Inspect LiveReplay.result and its lemmas answer, ceiling, distinct_targets, stable and dominates."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "With Codex I proved the JSON inversion, the prefix criterion, the distinct-target bound and both directions of the reconstruction test in Lean."
+  },
+  "limitations": "This is an offline model of best-effort observations. The logs, bounds and links are inputs. Progress over time requires the corresponding links. A cap on growth and a zero-cost reverse link enforce bounded forward progress. The result assumes no record eviction within a chosen prefix and covers successful JSON objects in Lean, without imposing log storage or retention requirements on clients. It gives no inference about actual validator participation, chain finality, serialization to bytes or implementation speed."
+}
