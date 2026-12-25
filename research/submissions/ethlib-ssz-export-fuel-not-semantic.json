@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The SSZ export's nesting budget is not semantic: a value read at any budget reads the same at MAX_NESTING, so 64 Python levels and 256 Lean ones agree",
+  "claim": "Over pinned EthLib@e01e5968, SszExportFuel.result. EthLib's SSZ export reads a Python value with Exports.valueOf MAX_NESTING, a budget of 256 levels of nesting, and its own note justifies that number by the converter on the Python side bounding the nesting at 64 levels first. That argument needs the reading to be independent of the budget, and nothing in the pinned tree proves it: the reader refuses when it runs out of fuel, and nothing ruled out a reader with more fuel taking a different branch or returning a different value. This law closes it. For every pair of budgets f and g with f at most g, every tagged Python value and every value: if the reader at budget f returns that value, the reader at budget g returns the very same value. The proof is by induction on the budget, with a list lemma carrying the step through the mapM that reads the elements of a seq, and the union case closing by the induction hypothesis. So the only effect of the budget is to refuse what nests deeper than it, the 64 levels the Python converter admits and the 256 the export passes never disagree on any value either accepts, and every caller of the export (serializeOf, deserializeOf and hashTreeRootOf all read values at MAX_NESTING) reads what a smaller sufficient budget would have read.",
+  "novelty": "Searched 2026-12-23 over the pull requests of MuncleUscles/pq-evm-blueprints through the GitHub search API for ssz export, MAX_NESTING, nesting too deeply and descOf valueOf, and over the pinned Proofs tree for any theorem naming valueOf, descOf or MAX_NESTING of the export layer. MAX_NESTING, Exports.valueOf and Exports.descOf appear in no pull request and nowhere in the pinned proof tree; the export filings that exist (2766, 2637, 2780, 2883, 2787) classify Beacon API exports and the fork digest, and none of them touches the SSZ type or value readers or their fuel. The pinned Ssz proofs are about the codec itself: serialization, merkleization and the descriptions, never the Python-facing reader.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Exports/Ssz.lean: valueOf, MAX_NESTING, serializeOf, deserializeOf, hashTreeRootOf",
+      "relationship": "The reader the law is about, the budget it is called with, and the three exported entry points that call it."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Exports/Ssz.lean: descOf",
+      "relationship": "The type reader, whose fuel this law does not cover; the same statement for it is the obvious companion and is left open."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Ssz/: Value, Desc",
+      "relationship": "The value and type languages the export reads into, whose own proofs say nothing about the reader."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/ssz/simple-serialize.md",
+      "relationship": "The SSZ specification the export serves; it places no bound on nesting, which is why the budget is the export layer own choice."
+    }
+  ],
+  "research_direction": "EthLib export layer: whether the fuel of a recursive reader changes what it reads",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The screen for caps the proof tree never mentions. MAX_NESTING is one, and unlike the others it is not a protocol limit at all: it is a fuel parameter the export chose, and its own docstring argues it is safe by appealing to a smaller bound on the Python side. That appeal is exactly a monotonicity claim, and no theorem stated it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ssz-export-fuel-not-semantic.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem SszExportFuel.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The law covers the value reader, not the type reader: descOf has sixteen branches and a let-bound field reader with two nested mapM calls, and its monotonicity is left open; readType calls it at the same budget, so the same question stands there. The law says nothing about which values are too deep: it does not characterise the budget at which a given value starts to be accepted, and it gives no depth function, so the frontier of the refusal is not here. It is about the reader only, so it says nothing about whether the Python converter really bounds nesting at 64, which is outside EthLib."
+}
