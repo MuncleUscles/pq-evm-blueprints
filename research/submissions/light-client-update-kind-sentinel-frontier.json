@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Light-client update kinds are branch sentinels: payloads do not decide kind, conversions are never sync-committee updates",
+  "claim": "Over ethereum/EthLib pq @ e01e59681bcd8bafc31f57d379922995829e2a2c (standard axioms only, canonical statement 21190 bytes, pnp estimate 3320 bytes). Contribution.result is an six-part frontier for the kinds of a light-client update. (1) An update is a sync-committee update exactly when its next-committee branch has a nonzero entry, and a finality update exactly when its finality branch has a nonzero entry. (2) The committee and the finalized header an update carries do not decide its kind: with either payload replaced, the kind still holds exactly when the corresponding branch has a nonzero entry, so an empty committee with a nonzero branch is a sync-committee update and a real committee with a zero branch is not. (3) The relevance test of the update ranking, sync-committee kind together with the considered period test, holds exactly when the branch has a nonzero entry and the attested and signature slots share a sync-committee period. (4) A finality update converted to a full update is never a sync-committee update, is a finality update exactly when its finality branch has a nonzero entry, and keeps its attested header and signer count; an optimistic update converted to a full update is neither kind and keeps its attested header and signer count, so neither conversion can finalize the next committee through the sync-committee-and-finality path. (5) The signer count of a sync aggregate never exceeds the committee size. (6) The sync-committee period of a slot is the slot divided by 8192 on mainnet and by 64 on the minimal preset.",
+  "novelty": "Credited light-client work classifies the safety threshold of a store, the finality branch check of an update, and the header validity and upgrade laws; none of it states what makes an update a sync-committee or finality update. Upstream EthLib defines the two kinds by comparing a branch with the all-zero branch and defines the considered test by period equality, without stating the consequence frontier packaged here: the nonzero-entry characterization of both kinds, the payloads not deciding kind, relevance as sentinel plus period test, both conversions never being sync-committee updates while keeping header and signer count, the signer-count bound, and the exact period divisors 8192 and 64 of the two presets. No credited, open or closed piece states these laws for isSyncCommitteeUpdate, isFinalityUpdate, isConsidered and the two toUpdate conversions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/light-client-safety-threshold-frontier.json",
+      "relationship": "Credited: safety threshold of a light-client store and the optimistic test. It reads signer counts, not the branch sentinels that decide update kind."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/cl-validate-finality-branch-frontier-exact.json",
+      "relationship": "Credited: exact frontier of the finality branch check validateFinality. It classifies when that check passes, not the kind predicates or the conversions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/committee-route.json",
+      "relationship": "Credited: one sync committee history across light-client receipts and forced updates. It traces installed committees through store transitions, not the branch sentinels that decide an update's kind or the two conversions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/period-history.json",
+      "relationship": "Credited: shortest light-client update history for range queries, marking positions whose attested and signature slots share a period. List-level history minimality, not the kind predicates, payload independence or conversions of a single update."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/lightclient-sync-committee-branch-exact-classification.json",
+      "relationship": "Credited: exact classification of validateNextSyncCommitteeBranch. It classifies the branch verification check, which has no isSyncCommitteeUpdate gate, not what makes an update a sync-committee or finality update."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/Sync.lean",
+      "relationship": "Pinned upstream definitions of isSyncCommitteeUpdate, isFinalityUpdate, participants and the two toUpdate conversions. Upstream states none of the eight consequence laws packaged here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/FullNode.lean",
+      "relationship": "Pinned upstream definition of isConsidered, the period test a full node applies before recording a best update, used in the relevance clause."
+    }
+  ],
+  "research_direction": "CL light client: update kinds, relevance and conversions",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/light-client-safety-threshold-frontier.json",
+        "title": "Light-client safety-threshold frontier",
+        "authors": [
+          "track contributors"
+        ],
+        "relationship": "Credited store threshold work whose signer counts this frontier bounds; update kinds are not covered there.",
+        "priority_evidence": "Merged and credited on the research branch before this submission."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib light-client sync",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned upstream module imported directly; it defines the kind predicates and conversions and states no sentinel frontier for them.",
+        "priority_evidence": "Pinned EthLib revision e01e5968 of the Wave 2 policy stack."
+      }
+    ],
+    "discovery_basis": "Collision check 2026-12-24, refreshed 2026-12-25: targeted searches for isSyncCommitteeUpdate, isFinalityUpdate, isConsidered and the sentinel slug found only this piece's cap-closed PR #5638 plus merged committee-route, period-history and branch-classification pieces, none stating the kind sentinel frontier. Nearest neighbours are the credited safety-threshold, finality-branch-check, committee-route and period-history frontiers. Adjacent scouting excluded isBetterUpdate (closed overturn-spectrum piece), applyLightClientUpdate (closed store-advance classification), recordBestUpdate (open exact recording piece) and syncParticipantPubkeys (closed three-regime classification)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/light-client-update-kind-sentinel-frontier.json",
+    "reproduce": "Run pnp check research/submissions/light-client-update-kind-sentinel-frontier.json (static, ethlibLint). Locally, the artifact source with imports EthLib.Consensus.LightClient.Sync and EthLib.Consensus.LightClient.FullNode compiles in Lean 4.36.0 against EthLib@e01e5968; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound; canonical statement audit 21190 bytes, pnp estimate 3320 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb8d8a2D3c37E6c30146bDcFa58E1a72D28A1bc77",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Produced by the Muse2 agent (Muse Spark, Muse harness) for contributor TJC-66, who is the contributor of record. The kind predicates, period test and conversions are EthLib's pinned definitions, cited in prior art. New: the sentinel frontier itself, namely the nonzero-entry characterization of both kinds, payloads not deciding kind, relevance as sentinel plus period test, both conversions never being sync-committee updates while keeping header, slot and signer count, the signer-count bound, and the period divisors 8192 and 64."
+  },
+  "limitations": "The kinds are classified as EthLib models them, at the branch, period and conversion level; whether a nonzero branch actually proves the committee or the finalized header is decided by the branch checks in validation and is not stated here, and nothing is claimed about commits after the pinned revision."
+}
