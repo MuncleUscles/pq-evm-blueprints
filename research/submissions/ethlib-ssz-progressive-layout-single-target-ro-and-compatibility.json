@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Single-target linear ROM layout separation, SHA-256 bridge, and compatible-union witness for EthLib EIP-7495 SSZ progressive containers",
+  "claim": "At EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, `SszProgressiveLayoutSingleTarget.result` proves two connected results on EIP-7495 progressive-container ROM layout separation. (1) For `s1 := .progressiveContainer a1 n1 f1` and `v1`: from any collision-free cache `c0` with successful honest-root replay `simulateQ c0.toPartialImpl (hashTreeRootM oracleHasher s1 v1).run = some (.ok rt)`, there exist 64-byte `a` (`2 * bytesPerChunk`) and `t : Hash32` with `mixinMessageM` replaying to `some (.ok (some a))` and `c0.toFn a = some t` such that every extension `c` replaying `extractLayouts ((s1, v1), s)` to `LayoutWins` (well-formed progressive containers with distinct active-field masks and equal roots) has a cached input `b` absent from `c0` (`c0.toFn b = none` and `c.toFn b = some t`, establishing cache membership absent from `c0` rather than necessarily a cache miss during replay). Qualified by collision-free finite `c0` and this successful honest-root replay, any `q`-query adversary whose output support has `hashBound <= M2` wins with probability at most `(q + 2 * M2 + 1) / 2^256`. From an empty cache with `s1.hashBound = some M1` and `Q2 := q + 2 * M2 + 1`, if the adaptive adversary obeys query count `<= q` and output-support `hashBound <= M2` uniformly over every `Except Err Bytes` first-phase result (including unreachable results), the two-phase winning probability `p0` satisfies `p0 <= (M1^2 + Q2) / 2^256`, stays strictly below the quadratic benchmark `(M1 + Q2)^2 / 2^256` whenever `0 < M1`, and satisfies `p0 < (2^(254 - 2*k))^-1` whenever `0 <= k < 128`, `M1 <= 2^k`, and `Q2 <= 2^(2*k + 1)`. (2) Under concrete `sha256Answers`, evaluating `extractLayouts ((s1, v1), (s2, v2))` returns the `LayoutOutcome` record `{ firstShape := s1, secondShape := s2, firstRoot := hashTreeRoot s1 v1, secondRoot := hashTreeRoot s2 v2 }` (a `LayoutOutcome`, not a `hashTreeRoot` value), and `LayoutWins` yields `findMixinCollision s1 s2 v1 v2 = some (a, b)` with 64-byte `a != b` and equal SHA-256 digests. Alongside this conditional bridge, there exists a concrete winning-layout witness `(s1, s2, v1)` under a constructed answer function mapping exactly two distinct inputs `a != b` to one target digest `t` that attains `LayoutWins`, forms a legal EIP-8016 two-option compatible union `(Desc.compatibleUnion [1, 2] [s1, s2]).wellFormed = .ok ()`, and has exact hash budgets `s1.hashBound = some 5` and `s2.hashBound = some 9`.",
+  "novelty": "Proves single-target linear adversary bounds `(q + 2 * M2 + 1) / 2^256` from a collision-free finite cache (qualified by successful honest-root replay) and `(M1^2 + Q2) / 2^256` from an empty cache in a two-phase fixed-target progressive-container experiment, together with strict dominance over the quadratic benchmark `(M1 + Q2)^2 / 2^256` and `2^-(254 - 2*k)` security ceilings. Unlike pinned `LayoutRandomOracle.lean:160-181` (unrestricted two-adversarial-layout selection where `Q` counts all experiment calls including repeats) and the closed unmerged `LayoutSeparationBudget` quadratic bound `(q + 4 * C + 2)^2 / 2^256`, this experiment fixes one honest progressive container first. Unlike the open fixed-target SSZ second-value bound (same-schema whole-value binding against a whole-tree target set of up to `n` honest digests, giving `n * (q + 20 * n) / 2^256`), this theorem isolates a single final 64-byte active-fields mixin digest target, eliminating the multiplicative `n` factor on adversary queries. It also bridges pinned `Codec/LayoutSeparation.lean` 64-byte collision extraction to `extractLayouts` under `sha256Answers` and certifies a single concrete winning-layout witness that also forms a legal EIP-8016 compatible union with hash budgets `5` and `9`.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/LayoutRandomOracle.lean",
+      "relationship": "Defines extractLayouts, LayoutOutcome, LayoutWins, and the unrestricted quadratic bound prEvent_layoutWins_le_two_pow where Q counts all experiment calls including repeats, contrasted here with a two-phase fixed-target experiment and a quadratic benchmark."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Codec/LayoutSeparation.lean#L234",
+      "relationship": "Proves deterministic 64-byte mixin collision extraction, bridged here to extractLayouts under sha256Answers and single-target cache extraction."
+    },
+    {
+      "reference": "https://github.com/PowerVANO/pq-evm-blueprints/blob/2995dcc5f4cf3fe8ba96fe1d67bf6d0b12b977d7/research/artifacts/ethlib-ssz-layout-separation-query-budget.json",
+      "relationship": "Closed unmerged LayoutSeparationBudget artifact proving a mixinMessageM query budget and quadratic (q + 4 * C + 2)^2 / 2^256 bound for unrestricted two-adversarial-layout selection, whereas this work fixes an honest progressive container first and isolates a single final-digest target for a linear adversary bound."
+    },
+    {
+      "reference": "https://github.com/webski101/pq-evm-blueprints/blob/cff771dfe355dccb02c6e0a3a41afafc8d7f901b/research/artifacts/ethlib-ssz-fixed-target-second-value-bound.json",
+      "relationship": "Open fixed-target SSZ second-value bound for same-schema whole-value binding using a whole-tree target set of up to n honest digests (n * (q + 20 * n) / 2^256), whereas this work proves cross-layout separation against a single final 64-byte mixin digest target ((q + 2 * M2 + 1) / 2^256 from cache and (M1^2 + q + 2 * M2 + 1) / 2^256 from empty cache)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Ssz/Type/Valid.lean",
+      "relationship": "Defines EIP-8016 compatible-union well-formedness and layoutsAgree, applied here to certify the concrete winning-layout witness pair."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7495",
+      "relationship": "Specification of SSZ progressive containers and active-fields bitvector mixing."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8016",
+      "relationship": "Specification of SSZ compatible unions over progressive container schemas."
+    }
+  ],
+  "research_direction": "Single-target fixed-target ROM layout separation, SHA-256 bridge, and compatible-union witness for EthLib EIP-7495 SSZ.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited EthLib e01e59681bcd8bafc31f57d379922995829e2a2c Ssz LayoutRandomOracle, LayoutSeparation, HashBound, and Valid."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ssz-progressive-layout-single-target-ro-and-compatibility.json",
+    "reproduce": "pnp check research/submissions/ethlib-ssz-progressive-layout-single-target-ro-and-compatibility.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized single-target ROM layout separation, SHA-256 bridge, and compatible-union witness in Lean 4.36.0 with AI assistance."
+  },
+  "limitations": "Classical random-oracle model with uniform 256-bit outputs for the two-phase fixed-target experiment (not QROM, unconditional SHA-256, or EthLib's unrestricted two-adversarial-layout experiment in `LayoutRandomOracle.lean:160-181`, where `Q` counts all experiment calls including repeats). The `(M1 + Q2)^2 / 2^256` comparison is a numerical quadratic benchmark on this two-phase experiment rather than an instantiation of `prEvent_layoutWins_le_two_pow` at `Q = M1 + Q2`. The deterministic cache-extraction step establishes cache membership absent from `c0` (`c0.toFn b = none` and `c.toFn b = some t`), not necessarily a cache miss occurring during replay. The finite-cache linear bound `(q + 2 * M2 + 1) / 2^256` requires a collision-free finite cache `c0` with successful honest-root replay `some (.ok rt)`. Starting from an empty cache still incurs an honest-phase collision term `M1^2 / 2^256` and quantifies the adversary query bound `q` and output-support `hashBound <= M2` uniformly over every `Except Err Bytes` first-phase result (including unreachable results). Under `sha256Answers`, `extractLayouts` returns a `LayoutOutcome` record (not a `hashTreeRoot` value) and bridges `LayoutWins` conditionally to pinned `Codec/LayoutSeparation.lean` 64-byte SHA-256 collision extraction, whereas the concrete compatible-union winning-layout witness uses a constructed colliding answer function rather than SHA-256 and does not assert bound tightness. All results apply to EthLib at commit e01e59681bcd8bafc31f57d379922995829e2a2c."
+}
