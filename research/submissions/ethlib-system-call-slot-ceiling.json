@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A system call's sixteen-slot reservoir is accounting, not capacity: its new storage slots are capped at 322, twenty times the margin EIP-8037 states",
+  "claim": "Over pinned EthLib@e01e5968, SystemCallSlotCeiling.result, one law about the state-gas meter of a block system call from Glamsterdam. EIP-8037 gives such a call a reservoir of 1566720 state gas, the price of sixteen new storage slots at 64 bytes and 1530 gas a byte, beside the 30000000 execution gas of EIP-4788. A charge of state gas past the reservoir is not refused: chargeState takes the remainder from execution gas and records it as the spill. For every chain of single-slot charges out of such a meter, written as any function from the index to the meter whose first point is StateGasMeter.start SYSTEM_TRANSACTION_GAS (systemReservoir fork) and whose every step is a charge of STORAGE_SET_STATE_GAS that succeeds, the law gives the meter at each point exactly: the reservoir holds the price of the slots left of the first sixteen, the spill is the price of the slots past them, and the execution gas has fallen by that same spill. From this the chain's length is capped: no such chain passes 322 slots, since after 322 the reservoir is empty and 36480 execution gas is left against a charge of 97920. So the sixteen-slot margin bounds what the call pays out of its reservoir, not what it may create: a system contract reaches twenty times that many new slots by spending the call's own gas.",
+  "novelty": "Searched 2026-12-23 over the pull requests of MuncleUscles/pq-evm-blueprints through the GitHub search API for reservoir, SYSTEM_RESERVOIR, system call state gas, state gas spill, system call storage slots, SYSTEM_MAX_SSTORES and sixteen slots, and over the pinned Proofs tree for SYSTEM_MAX_SSTORES_PER_CALL and systemReservoir. SYSTEM_MAX_SSTORES_PER_CALL, the constant this law is about, appears nowhere in the pinned proof tree: the library proves the meter's charge, refill, commit and rollback laws and the slot-surplus invariants of a transaction, and never asks how many new slots a budget buys. The earlier submission 3649, at the older pin 7e6e4b91 and closed, classifies the message and substate that systemMessage builds, the reservoir constant 1566720 among them; it is a law about what the envelope holds at the start and states nothing about a chain of charges, the spill, or any ceiling. The meter submissions 580, 2511, 3187, 4719, 4803 and 4838 are about the two-counter semantics, reversibility, nested lifecycle and the EIP-150 cap; none counts slots.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Evm/Gas/StateGas.lean: StateGasMeter.chargeState, start, SYSTEM_MAX_SSTORES_PER_CALL, STORAGE_SET_STATE_GAS",
+      "relationship": "The meter and the constants the law is about; chargeState is the step whose spill branch makes the margin soft."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Blocks/SystemCall/Message.lean: systemReservoir, SYSTEM_TRANSACTION_GAS, systemMessage",
+      "relationship": "The two budgets a system call starts with, which the ceiling is computed from."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Evm/Gas/Prices.lean: gasSchedule_of_glamsterdam_le",
+      "relationship": "The pattern for reading a schedule field under a fork hypothesis, which the reservoir value is read with."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3649",
+      "relationship": "Closed, at the older pin 7e6e4b91: classifies the system call envelope, the reservoir constant 1566720 included, with no chain of charges and no ceiling."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+      "relationship": "The reservoir model, which states the sixteen new storage slots as the margin of a system call, and the spill into execution gas."
+    }
+  ],
+  "research_direction": "EthLib state growth: what the EIP-8037 budgets actually bound for a system call",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A scan of the pinned library for definitions the proof tree never mentions. SYSTEM_MAX_SSTORES_PER_CALL is one of them, and it is a cap, which is the kind of constant worth asking after. Reading chargeState shows why nobody proved a cap from it: the charge spills into execution gas instead of refusing, so the sixteen slots bound an account and not a capacity, and the real ceiling is set by the two budgets together."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-system-call-slot-ceiling.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem SystemCallSlotCeiling.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "The law is about the meter. It takes a chain of single-slot charges as given and says what the meter holds along it; it does not prove that a run of a system contract charges exactly one STORAGE_SET_STATE_GAS for each new slot, which is the library's own slot-surplus material, nor does it exhibit a system contract that reaches 322 slots, which would need a code witness. The chain is charges only: a refill, a commit or a rollback in the middle changes the arithmetic and is outside the statement, as is any execution gas the contract spends on anything else, which lowers the ceiling. The fork hypothesis is Glamsterdam or later, where the reservoir is nonzero; before it the reservoir is 0 and every slot is paid from execution gas, a different arithmetic."
+}
