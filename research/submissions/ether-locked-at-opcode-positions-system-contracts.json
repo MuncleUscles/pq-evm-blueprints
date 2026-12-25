@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Ether never leaves the six system contracts on EthLib chains before Hegota (EIP-7002, 7251, 8282, 4788, 2935): the byte-level lock #5181 rejects all six",
+  "claim": "Theorem `EtherLockedAt.result` (one dependency, credited #5181; no definition of its own in the statement, which is written with BlockChain.Reaches, BlockChain.account, opcodePositions, Op.decode, delegatedAddress, keccak256 and the six CODE constants of EthLib@e01e5968). It has three parts.\n(1) General. Take a contract at A whose code hash is not the empty hash, whose state holds the code C under that hash, where C is not empty, is the only code with that hash, is no delegation indicator at any fork, and where no opcode position of C decodes to CALL, CALLCODE, DELEGATECALL, STATICCALL, CREATE, CREATE2 or SELFDESTRUCT. The positions are those of EthLib's opcodePositions, the scan that skips the data of each PUSH. Take any rule `allowed` that admits only blocks from Cancun to before Hegota. Then along every run chain.Reaches allowed chain': the balance of A never falls, A keeps its code hash, and the state still holds C under it. This is the theorem of #5181 with its premise on every BYTE of C moved to the opcode POSITIONS of C.\n(2) The six system contracts that EthLib's blocks call before Hegota meet the premises on the code, and each FAILS the byte premise of #5181: WithdrawalRequests.CODE (EIP-7002, 504 bytes), ConsolidationRequests.CODE (EIP-7251, 414), BuilderDeposits.CODE and BuilderExits.CODE (EIP-8282, 628 and 458), BeaconRoots.CODE (EIP-4788, 97) and HistoryStorage.CODE (EIP-2935, 83). Each starts with CALLER, PUSH20 0xff..fe, so its byte 2 is 0xff, the byte of SELFDESTRUCT, inside push data.\n(3) So an account that holds one of the six codes keeps every wei along every such run, under the same three premises on the state as in (1).\nReading: the fee paid with a withdrawal, consolidation or builder exit request, and the ether paid with a builder deposit, never leave the contract, whatever transactions, calls and system calls do. EIP-8282 says that these funds 'are permanently locked in the predeploy'; (3) proves it on EthLib's execution of the deployed bytes, for chains before Hegota. #5181 could not say this: its test rejects all six contracts.\nProof. The frame-run induction of #5181 over EthLib's run certificate RunBurns gets one more fact for the frames at A (OnB): the frame holds the jump destination flags of its code, and while it runs its pc is at an opcode position of the code or past its end. A message starts at pc 0. Each instruction keeps the code and the flags, and moves the pc by the width of its opcode, jumps to a valid destination or halts. So the opcode that a running frame at A decodes is the opcode of a position, hence none of the seven: the step is no SELFDESTRUCT, it sends no message (step_child_op of #5181), and it keeps OnB (onB_step_next). No lemma on the landing of calls or creations is needed, because such a frame never sends a message. The message, transaction, system call, block and chain lemmas of #5181 are restated with the new premise. The six scans are by decide +kernel.",
+  "novelty": "The gap is named by a credited record. #5181 writes in its limitations: '(2) The byte test is conservative: PUSH data containing one of the seven opcode bytes excludes a contract that could not actually run it; #1367's opcode-position invariant (PcBoundary.OnB) would admit these bytes in push data, not done here.' This record does it, and the gap is no corner case: all six system contracts that EthLib's blocks call before Hegota fall in it (part 2), so before this record no theorem said that their ether stays.\nEthLib at the pin has no theorem on the balance of a contract along chains. Its scan of the same six codes, supportedCode_CODE, is a check for its gas-meter theorems that allows the calls and SELFDESTRUCT; no theorem draws a conclusion about ether. Checked on 25 Dec 2026 past the pin: upstream master f88d2f47, pq f3019e95 and the pull request heads #7313 and #7314 have no such theorem either; their new Credited.lean and EoaEtherProvenance.lean are about accounts with NO code.\nOn this track, searched 25 Dec 2026: the evidence index (4027 entries, every status), the 1340 merged records, and the full record text at the heads of the pull requests without a verdict up to #5945. No record states an ether lock at instruction level, or any fact on the balance of these contracts. Nearest, see prior art: #5641 (credited 25 Dec 2026; storage, not balances) and #5776 (no verdict; byte test, Hegota messages).\nNot new: the invariant lemmas are a port of credited #1367 to this EthLib, and 9 lemmas of #5181 are restated with the new premise; limitation (6) gives the counts. New: the result on the six contracts (parts 2 and 3), which the byte test cannot give; the theorem at opcode positions for ether that it needs; the step lemma without call landing.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5181",
+      "relationship": "Credited dependency (1200 points) and the source of the gap: its limitation (2). 33 of its declarations are used as they are (listed under dependencies). Its frame-run induction and the 8 lemmas above it take the byte premise, so they are restated with the opcode-position premise."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1367",
+      "relationship": "Credited (413 points), at EthLib@7e6e4b91: the pc stays at an opcode position for any code, used there for SETCODEFROM. Its lemmas up to instruction_lands, and OnB, onB_startFrame and onB_of_lands, are ported here to EthLib@e01e5968. It cannot be a dependency: it imports EthLib.Execution.Proofs.Evm.Instructions.SetCodeFrom, a module that the pin no longer has. Its call and creation landing lemmas are not needed and not ported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5641",
+      "relationship": "Credited (650 points) at 12:57 UTC on 25 Dec 2026, by the wallet of #1367, while this record was being finished. It freezes the STORAGE of a code with no SSTORE, DELEGATECALL or CALLCODE instruction, with its own port of the same invariant. It has no statement on ether or on the system contracts. Nothing of it is used: the port here was made from #1367 before its verdict."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5776",
+      "relationship": "No verdict on 25 Dec 2026. An ether lock for single Hegota messages, with the byte test of #5181 plus APPROVE: other forks, and the byte test, so it cannot cover the six contracts either."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1360",
+      "relationship": "Our own credited record: a code with no SETCODEFROM byte is immutable along every chain; the two code conjuncts here are that conclusion restricted to Cancun..<Hegota, as #5181 notes for itself. Our #2723 lifted #1360 to opcode positions with the lemmas of #1367 and was rejected as a combination of the two. Part (1) here is a lift of that kind for ether; unlike #2723 it is needed for deployed contracts, parts (2) and (3)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Machine/JumpDest.lean#L55",
+      "relationship": "opcodePositions (L55), the scan in the premise. Upstream proves that the pc stays at an opcode position for SupportedCode, in its gas-meter proofs (Proofs/Evm/Logic/MeterReach.lean, SupportedCode at L110)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/SystemCall/WithdrawalRequests.lean#L81",
+      "relationship": "The six codes: CODE in WithdrawalRequests (L81), ConsolidationRequests (L76), BuilderDeposits (L75), BuilderExits (L63), BeaconRoots (L50) and HistoryStorage (L50), each with delegatedAddress_CODE, used here. Upstream proves what a call to each contract computes and writes, and nothing on their balance."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8282#locked-funds",
+      "relationship": "EIP-8282, Locked funds: the request fee, any overpayment and the principal of a deposit that the consensus layer does not credit 'are permanently locked in the predeploy'. EIP-7002 says of its contract: 'Overpaid fees are not returned to the caller.' Part (3) proves on EthLib's execution of the deployed bytes that nothing takes ether out of these contracts, the EIP-7251 contract and the two history contracts, on chains before Hegota."
+    }
+  ],
+  "research_direction": "EthLib run invariants over accepted blocks: ether locked in code with no instruction that moves it, and in the system contracts",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5181",
+        "title": "IV-H: ether sent to a contract whose code has no CALL-family, CREATE or SELFDESTRUCT byte is locked on every EthLib chain before Hegota, any blocks (PR #5181)",
+        "authors": [
+          "wallet 0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2"
+        ],
+        "relationship": "Credited dependency whose limitation (2) this record closes. The statement of part (1) is its statement with the premise moved from bytes to opcode positions.",
+        "priority_evidence": "Merged and credited on this track (1200 points) before this record was written; its limitation (2) names the gap and the tool, credited #1367 (413 points, wallet 0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC), whose lemmas are ported and not claimed. Claimed here: the theorem at opcode positions, the six system contracts as instances, and the proof that each fails the byte test."
+      }
+    ],
+    "discovery_basis": "Read the limitations of the credited run-invariant records of this track for gaps that name their missing tool. Decoded the six system contract codes of EthLib@e01e5968: none has one of the seven instructions at an opcode position, and each has between 22 and 132 bytes of the seven kinds in push data, so #5181 covers none. Search limits are in the novelty field. Not searched: papers; the statement is about EthLib's execution only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ether-locked-at-opcode-positions-system-contracts.json",
+    "reproduce": "pnp check research/submissions/ether-locked-at-opcode-positions-system-contracts.json --lean on the pinned Policy v7 verifier. Selected theorem: EtherLockedAt.result; one dependency, #5181; 8 imports. A run of scripts/verify_full_lean.py in the official image (protocol da044c0f, image open-math-full-lean-v7@sha256:25ea569a, policy 6504cc88, EthLib@e01e5968) on 25 Dec 2026 passes all six checkers, with axioms propext, Classical.choice, Quot.sound and no definition of its own in the statement. The verifier compiles #5181 and this source in one file; the compiler needs about 4 GB of the 8 GB limit. With the site's intake probe on, the statement has 3 parts and 0 fall. The bundle is 171637 bytes and the rendered statement 21131 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-5181-b0948da75ab3-fc1a5f351c6d",
+      "use": "Used directly from the namespace of #5181 (33 declarations): Held, NoMove, RunBurns.held, Safe, Safe.of_getAccount_eq, Safe.of_sameOutside, Safe.toSafe2, Safe.trans, Safe2, Safe2.of_getAccount_eq, Safe2.refl, Safe2.trans, StartOkL, contract_ether_locked, fields_prepareFirstFrame, getAccount_incorporate, getAccount_join, getCode_join, held_approveStep, held_of_getCode, held_prepareCreation, held_settleGas, isValidDelegation_false, locked_prepareFirstFrame, messageInstruction_some, safe_adoptClear, safe_foldlM_createEther, safe_moveEther, safe_settleGas, stepRules_held, stepRules_safe, stepRules_safe2, step_child_op. Restated with the opcode-position premise in place of the byte premise, which each of them takes: RunBurns.locked, locked_processMessage, locked_processCreateMessage, locked_processMessageCall, locked_runTransaction, locked_processTransaction, locked_systemCall, locked_applyBody, locked_stateTransition. Its selected theorem contract_ether_locked proves part (1) for a code with none of the seven bytes.",
+      "importance": "Part (1) is the statement of #5181 with a weaker premise, proved by its frame-run induction with one more fact carried along. Without it this record would have to prove again that no other frame, transaction, system call, withdrawal or request lowers the balance of the account."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the statement, the step lemma that needs no call landing, the lift of the frame-run induction, the scans of the six system contracts and the proof that they fail the byte test. Not ours: the 33 declarations of credited #5181 used as they are and the 9 of its lemmas restated here; the invariant lemmas ported from credited #1367; the definitions and theorems of ethereum/EthLib@e01e5968 (CC0-1.0)."
+  },
+  "limitations": "(1) Forks from Cancun to before Hegota, as in #5181. From Hegota, SETSELFDELEGATE and EIP-8141 APPROVE add ways to change code or pay; not covered. The two PQ registration contracts of EIP-8483, which blocks call from Hegota, are not covered either. In EthLib the system calls to the two builder contracts start at Glamsterdam, the last fork before Hegota. (2) STATICCALL is still excluded, although it moves no value; none of the six codes has one at an opcode position. (3) Uniqueness of the code under its hash is a hypothesis, and so are a nonempty code hash and the code stored under it, as in #5181. Parts (2) and (3) are about the six code constants of EthLib, for any account that holds one; that the addresses named in the EIPs hold these codes is their deployment and is not proved here. (4) The conclusion is that the balance never falls. Nothing is counted: not the fees paid in, and not what a builder deposit credits on the consensus layer. (5) The premise uses Op.decode where #5181 uses Op.ofByte at every fork; Op.ofByte filters Op.decode by fork, so they agree on a byte, which the bundle does not state as a lemma. (6) Much of the bundle is not new. Of the 125 declarations of PcBoundary in #1367, 52 are unchanged, 45 differ only in that the calls of its 7 tactic macros are written out (the static intake forbids macros), 3 are adapted, 25 are left out (the 7 macros among them) and 14 are added (a class, 9 instances and a lemma in place of one macro, and 3 lemmas). (7) The opcode-position invariant is proved here only for steps that send no message; the general step lemma of #1367, with calls and creations, is not ported. (8) No defect of EthLib is reported."
+}
