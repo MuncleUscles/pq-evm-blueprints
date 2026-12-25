@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib@e01e5968 QUIC frame assembly: exact payload frontier, greedy STREAM",
+  "claim": "Over pinned EthLib, let run be the iteration of the single-frame reader Frame.decodeList over a QUIC packet payload, one step per payload byte, finishing on an empty rest or decoding one frame and appending it to the recovered sequence. For every packet type and payload this assembly has an exact frontier. Success ends with an empty rest and recovers exactly a sequence of valid frames allowed in that packet type, each of type at most 30 and each having a canonical encoding, no longer than the payload, empty iff the payload is empty, with length equal to the payload length iff every frame is PADDING, PING or HANDSHAKE_DONE. Every frame except possibly the last is not a length-less STREAM, and a length-less STREAM in a successful sequence is its last frame; the payload splits into the nonempty chunks each frame actually consumed, and the first chunk starts with the first frame's type byte. An all-PADDING success is exactly a payload of zero bytes. Conversely any valid allowed frame sequence whose non-final frames are not length-less STREAMs is recovered from its flattened canonical encodings, and a payload succeeding in one packet type succeeds with the same frames in any packet type allowing all of them. In a 1-RTT packet a length-less STREAM encoding followed by arbitrary bytes absorbs all of them into its data exactly when the enlarged offset-plus-size stays below 2^62, and otherwise fails with frameEncoding. Failure localizes at the first bad frame: a valid allowed prefix is recovered from a consumed prefix, the remaining nonempty suffix is where decodeList fails with the same error, and that error is frameEncoding or protocolViolation of the type of a valid frame disallowed in the packet type, never a truncation error on a nonempty suffix. Successful 0-RTT payloads carry no ACK, CRYPTO, NEW_TOKEN, RETIRE_CONNECTION_ID, PATH_RESPONSE or HANDSHAKE_DONE, and an application CONNECTION_CLOSE in a successful payload forces the packet type to 0-RTT or 1-RTT. A packet payload is therefore accepted exactly as a sequence of valid frames permitted in that packet type, a length-less STREAM swallows the rest of the packet, and the first bad frame decides the connection error.",
+  "novelty": "Credited work classifies a single QUIC frame decode and states in its limitations that it does not classify multi-frame packet assembly, packet header parsing or cryptographic packet protection; closed work covers single-frame decode/encode precedence and the Frame.allowed table alone, and credited QUIC work otherwise covers the Initial key schedule, ACK ranges and header reading. Upstream proves single-frame recovery from a canonical encoding under a permits-following hypothesis, and that a decoded frame is valid and allowed. None of them states the payload as a whole. The independent addition is that whole-payload assembly law over arbitrary packet type and payload: the success characterization with count accounting and its sharp equality case, the actual consumed-chunk partition (successful chunks need not be canonical encodings, since varints may be nonminimal), recovery from flattened canonical encodings, the all-PADDING characterization, transport to another packet type, greedy length-less STREAM absorption with its exact 2^62 boundary, first-failure localization with the exact error census, and the 0-RTT exclusions and application CONNECTION_CLOSE restriction as consequences of successful assembly. That is the boundary a QUIC transport receiver meets after packet protection is removed, including the libp2p QUIC transport carrying consensus gossip.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4914",
+      "relationship": "Credited exact single-frame QUIC decode error frontier; its limitations expressly do not classify multi-frame packet assembly. This piece is that assembly layer: whole-payload success and failure, greedy STREAM absorption, split and padding composition, first-failure localization."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1906",
+      "relationship": "Closed single-frame decode/encode error precedence. This piece does not restate single-frame precedence; it classifies iterated decoding of a whole payload and where the first failure sits inside it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4761",
+      "relationship": "Closed exact Frame.allowed packet table. This piece does not restate the allowed table as an iff; packet-type restrictions appear only as consequences of a successful whole-payload assembly."
+    }
+  ],
+  "research_direction": "QUIC transport payload acceptance: multi-frame assembly, greedy length-less STREAM absorption, first-failure error census.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9000.html#section-12.4",
+        "title": "RFC 9000 Section 12.4: Frames and Frame Types",
+        "authors": [
+          "IETF"
+        ],
+        "relationship": "Defines which frames may appear in each packet type, the table Frame.allowed implements and successful assembly is shown to respect.",
+        "priority_evidence": "RFC 9000 was published in May 2021, before this formalization."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9000.html#section-19.8",
+        "title": "RFC 9000 Section 19.8: STREAM Frames",
+        "authors": [
+          "IETF"
+        ],
+        "relationship": "A STREAM frame without the LEN bit consumes the rest of the packet; the absorption and non-uniqueness laws are about exactly that rule.",
+        "priority_evidence": "RFC 9000 was published in May 2021, before this formalization."
+      }
+    ],
+    "discovery_basis": "Credited single-frame decode limitations name multi-frame packet assembly as unclassified; live collision search over credited, open and closed work for multi-frame, Frame.decodeList, packet assembly, QUIC frame, decodeFrames and permitsFollowingList found only the single-frame, allowed-table and header pieces, no whole-payload assembly law."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-quic-frame-assembly-frontier.json",
+    "reproduce": "Compile the artifact with Lean 4.36.0 --trust=0 against the pinned Policy v7 stack and audit QuicFrameAssembly.quic_frame_assembly_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the QUIC multi-frame packet assembly frontier for halihalibt."
+  },
+  "limitations": "Stated for pinned EthLib Frame.decodeList iterated over a list payload, one step per payload byte, for arbitrary packet type and payload. It does not classify packet header parsing, packet protection or AEAD, connection state, flow control, stream reassembly beyond the recovered frame sequence, sender or receiver roles, ACK-eliciting or loss recovery behavior, or which valid allowed sequences a sender may choose. Successful consumed chunks are not claimed to equal canonical encodings, since QUIC varints may be nonminimal; canonical recovery is stated separately. No claim about client implementations beyond the pinned model."
+}
