@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib protobuf message-append merge exact frontier: concatenation merges records, split exact at a parsing prefix, spanning sharp",
+  "claim": "For the pinned EthLib protobuf wire reader directly (ethereum/EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c: EthLib.Networking.Encoding.Protobuf.records), message concatenation is classified exactly, with no hypotheses. If two byte strings each parse as a message, their concatenation parses and its record list is the concatenation of the two record lists, in order: appending messages merges records, including groups, which must close inside the side that opened them. Conversely, if a prefix parses and the whole concatenation parses, the parse splits exactly at that boundary: the result is the prefix records followed by some suffix records, and the suffix alone parses to exactly those suffix records. So a record boundary is exactly where a message may be cut or joined. The boundary condition is sharp in both directions. A scalar record can span the cut: [8] alone is the varint unterminated error and [1] alone is the fieldNumber 0 error, yet [8, 1] parses to the single record field 1 with varint value 1. A group can span the cut: [11] alone is the truncated 1 0 error and [12] alone is the wireType 4 error, yet [11, 12] parses to the single record field 1 with group value. Neither side parsing is therefore not necessary for the concatenation to parse, and prefix parsing is exactly the condition that forces the split.",
+  "novelty": "No credited submission, indexed slug, or open/merged PR in this track states protobuf message concatenation, record-list merge under append, or the exact split of a concatenated parse at a parsing prefix (searches in provenance: protobuf append returns zero PRs). The nearest priors classify group closing inside one message (merged #3941), the encoding classification of single records (#1744), decoder first-failure precedence inside one message (#4940, #1664), the scalar wire frontier (#4536), reserved field numbers (#4583), and a gossip RPC decoder dropping earlier partial-message fields instead of merging occurrences at the application layer (#4935). None concatenates two messages at the wire reader, characterizes when the joined parse is the merge of the two parses, or shows the scalar/group spanning witnesses that make the boundary condition sharp.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #3941 (merged, credited): EthLib protobuf records group frontier exact: matching end iff and innermost nested closing",
+      "relationship": "Group start/end matching inside a single message. It does not append two messages, merge record lists, or split a concatenated parse at a prefix boundary; the present group witness only shows a group spanning the cut is the sharp case."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1744 (closed, not merged): Exact protobuf encoding classification for EthLib",
+      "relationship": "Encoding classification of records and values. No concatenation of two byte strings and no merge or split statement for the reader."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4940 (closed, not merged): Exact EthLib protobuf decoder frontier: key/scalar/record first-failure iff laws and stage masking",
+      "relationship": "First-failure precedence within one input. It does not state that two parsing inputs concatenate to the merged record list, nor the converse split at a parsing prefix."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1664 (closed, not merged): Exact protobuf record reading precedence",
+      "relationship": "Reading precedence for a single message. No append composition on either the success or the split side."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4536 (closed, not merged): Protobuf scalar wire frontier exact: wire-type refusal iff, fixed-width consumption, error taxonomy, encode inverse",
+      "relationship": "Scalar values of one record. It does not compose messages or classify the record boundary between two concatenated messages."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4583 (closed, not merged): EthLib protobuf reserved fields 19000-19999 are WellFormed and round-trip",
+      "relationship": "Reserved field numbers in single records. No message append, merge, or split frontier."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4935 (closed, not merged): EthLib gossip RPC decoder drops earlier partial-message fields instead of merging protobuf occurrences",
+      "relationship": "An application-layer gossip RPC defect about repeated field occurrences inside one decoded message. The present result is the wire-reader law itself: concatenation of two parsing messages merges their full record lists, with the exact converse split and spanning witnesses."
+    }
+  ],
+  "research_direction": "EthLib protobuf wire format (protocol buffers encoding guide, Message Structure) message-append merge and exact split frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Encoding/Protobuf.lean",
+        "title": "EthLib Protobuf: records, readRecord, skipGroup, readScalar, readKey, readVarint",
+        "relationship": "Defines the message reader whose append behaviour is classified: a message is a sequence of records, a group keeps no content and must close with its matching end tag, and the reader is the one behind gossipsub RPC and libp2p peer identity in EthLib.",
+        "priority_evidence": "Blob 84e474bfd4be077d10f2521a00d3fc8603a7d003 at the pinned EthLib commit.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/protocolbuffers/protocolbuffers.github.io/blob/7712b0c36f911534ef07b755900aa142efc39b9f/content/programming-guides/encoding.md",
+        "title": "Protocol Buffers encoding guide: Message Structure, Base 128 Varints, Length-Delimited Records, Groups",
+        "relationship": "Normative source of the tag-value record sequence that makes concatenation of two messages the merge of their records; EthLib Protobuf.lean cites the same guide at the same pinned revision.",
+        "priority_evidence": "Message Structure section: a message is a sequence of key-value records.",
+        "authors": [
+          "protocolbuffers contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Three-gate search on 2026-12-24: (1) credited ledger - research branch submissions listing (1189 slugs) and artifacts listing (1149 slugs) contain no message-append or append-merge slug and not this slug; the only protobuf slugs are the group, length-delimited reader and varint overflow frontiers; (2) bricks index - slug and keyword scan of the credited submissions/artifacts listings plus the 500 most recent open PR titles has no protobuf append/merge entry (no local bricks entry point; disclosed); (3) GitHub PR search (open+merged+closed) in MuncleUscles/pq-evm-blueprints: protobuf append 0, ProtobufMerge 0, code search records_append/ProtobufMerge/message-append-merge 0 on the research branch; slug returns 404 for both research/submissions and research/artifacts; the account has no other open PR on this track. Re-checked 2026-12-25 before resubmission: research submissions/artifacts slug both 404, PR search 'protobuf append' returns only the author's own closed invalid PR #5560, open PRs mentioning protobuf: 0, author's own open PRs in this track: 0. This resubmission repairs #5560's invalid cause only; the statement is unchanged."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-protobuf-message-append-merge-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-protobuf-message-append-merge-frontier.json --lean. Locally: Lean 4.36.0 --trust=0 exit 0 importing EthLib.Networking.Encoding.Protobuf (EthLib e01e5968), diagnostics empty, axioms [propext, Classical.choice, Quot.sound], no sorry/native_decide/bv_decide, pp.all root statement about 8.9KB. Repair of closed PR #5560 (terminal invalid, untrusted readScalar match equation): readScalar is never unfolded or pattern-matched; each wire value is characterized definitionally, and an environment scan of every proof term in the bundle namespace finds zero _private, match, hcongr, splitter, GetElem, or List.filter references."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x19Cba26820787c43b72f78dC67318864c1a448d5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the message-append merge and exact split statement directly over the pinned EthLib protobuf reader, proved it in Lean 4.36.0 against EthLib e01e5968, and ran the three-way novelty search."
+  },
+  "limitations": "The statement classifies concatenation and splitting of whole messages for the records reader; it does not reclassify single-record encoding, group nesting inside one message, or first-failure precedence, which are separate layers covered by the cited priors."
+}
