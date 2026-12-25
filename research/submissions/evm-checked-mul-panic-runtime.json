@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib checked multiplication with exact return and Panic(0x11) revert bytes at 75 and 89 gas",
+  "claim": "For the literal 70-byte runtime in CheckedMulPanic.result, take a fresh frame from Shapella onward with m.gas <= bound. Let a and b be the zero-padded calldata words at offsets 0 and 32. Execution ends without error exactly when a*b < 2^256 and m.gas >= 75. On success it returns the product as one 32-byte big-endian word, uses exactly 75 execution gas and preserves state and substate. If a*b >= 2^256 and m.gas >= 89, the final frame has the revert error, uses exactly 89 gas, preserves state and substate and carries exactly 36 bytes consisting of 0x4e487b71 followed by the 32-byte word 0x11. The no-success clause under overflow also follows from the equivalence. Below 89 gas on overflow the theorem makes no promise of a panic payload. This is a hand-written program. Its byte sequence is specified directly in the theorem.",
+  "novelty": "The result ties an arithmetic overflow condition to both terminal frames of a concrete bytecode program. The proof establishes the success result and constructs the entire 36-byte Panic(0x11) payload with two memory stores on the revert path. The respective 75 and 89 gas costs and the exact bytes are properties of runFrame. My #5565 already proves the same arithmetic criterion in fits_iff and constructs a four-byte FullMulDivFailed() error for a different contract. The checked multiplication program here returns a product or a selector plus a 32-byte argument. My #5547 proves a full-width product and uses a different output layout. The Solidity panic convention and arithmetic test are known. No claim is made to the first fixed revert payload or to compiler equivalence.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5565 by the same author",
+      "relationship": "The fullMulDiv proof includes fits_iff and a four-byte custom revert. Here a product overflow determines a 36-byte Panic(0x11) result, with byte-level and gas guarantees for a different program."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5547 by the same author",
+      "relationship": "The 29-byte program returns both words of the product. It has no overflow-dependent panic path."
+    },
+    {
+      "reference": "Same-author draft evm-trymul-runtime-exact-overflow-flag",
+      "relationship": "The first 16 bytes and three private arithmetic lemmas are shared. The draft returns two words without branching. The shared test is not claimed as a new result."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PRs #596 and #3632",
+      "relationship": "The canonical paymaster programs contain the Solidity panic selector and error code sequence. Their top-level goals concern ether movement or payment authorization."
+    },
+    {
+      "reference": "Lord-Bogdanoff, https://github.com/MuncleUscles/pq-evm-blueprints/pull/809 and https://github.com/MuncleUscles/pq-evm-blueprints/pull/795",
+      "relationship": "earlier runFrame execution proofs whose trace and gas pattern this proof follows for the straight-line part"
+    },
+    {
+      "reference": "Solidity documentation, Panic via assert and arithmetic overflow (error code 0x11)",
+      "relationship": "the panic encoding that the runtime reproduces"
+    }
+  ],
+  "research_direction": "EthLib EVM bytecode refinement of arithmetic branches with exact return data and gas",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+        "title": "EthLib opcode rules",
+        "relationship": "Supplies the JUMPI, JUMPDEST, MSTORE, RETURN and REVERT rules that the branch and both halts use.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned by the track policy at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Logic/LessGas.lean",
+        "title": "EthLib gas-monotone loop lemmas",
+        "relationship": "Supplies halted_of_specG and no_ok_of_specG, which lift the step specification to the interpreter loop.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned by the track policy at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://docs.soliditylang.org/en/v0.8.37/control-structures.html#panic-via-assert-and-error-via-require",
+        "title": "Solidity: Panic via assert and Error via require",
+        "authors": [
+          "Solidity contributors"
+        ],
+        "relationship": "Documents the Panic(uint256) encoding and the 0x11 arithmetic-overflow code that the runtime reproduces.",
+        "priority_evidence": "Published Solidity documentation for the 0.8 series."
+      }
+    ],
+    "discovery_basis": "The original search for the Panic selector, overflow checks, revert data and JUMPI rules covered PR heads through #5551. A follow-up compared #5547 and #5565 and identified panic code in canonical paymaster artifacts. This is a scoped comparison."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-checked-mul-panic-runtime.json",
+    "reproduce": "Run pnp check research/submissions/evm-checked-mul-panic-runtime.json --lean with the image pinned by the track. To reproduce the compiler step separately, assemble Candidate.lean with full_lean.bundle.assemble using Policy v7, then run Lean 4.36.0 with --trust=0 -DmaxHeartbeats=1000000 in the pinned EthLib and Mathlib environment."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "workflow": "Duet proof with local six-checker run, intake probe and official Docker check"
+    },
+    "contributions": "Duet wrote the hand-crafted runtime and the proofs of the branch, panic payload and gas. The same author's tryMul draft supplies mul_toNat, mul_eq_ofNat and arithmetic verbatim. The straight-line reasoning follows Lord-Bogdanoff's #809 and #795. These private lemmas are included locally. The bundle imports no previously credited artifact. Codex checked the prior work and revised the submission text. The proof bundle is unchanged."
+  },
+  "limitations": "The theorem covers one fixed 70-byte runtime from a fresh frame, at forks from Shapella on (PUSH0), with operands read from calldata offsets 0 and 32. It is not a theorem about solc output: a compiler emits a different instruction sequence around the same test, and nothing here claims byte equality with any compiler. The gas figures are for this program; no claim is made that they are optimal."
+}
