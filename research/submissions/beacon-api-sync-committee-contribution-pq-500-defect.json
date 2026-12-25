@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "BeaconApi.syncCommitteeContributionResponse omits fork < .pq guard and returns HTTP 500 on valid PQ requests (EthLib@e01e5968)",
+  "claim": "Over pinned ethereum/EthLib@e01e5968, SyncCommitteeContributionPqDefect.sync_committee_contribution_pq_internal_error_defect proves both an existential counterexample witness and a complete universal characterization showing that BeaconApi.syncCommitteeContributionResponse (ValidatorData.lean:280-289) and BeaconApi.produceSyncCommitteeContribution (ValidatorData.lean:221-247) omit the fork < .pq guard when sync committees are removed at Fork.pq (EIP-8530). First, the theorem exhibits a concrete minimal-preset PQ BeaconState at slot = 0 (where Uint64.addChecked state.slot 1 = .ok 1, so next-slot overflow does not occur), verified non-optimistic root, and valid subcommittee index 0 < SYNC_COMMITTEE_SUBNET_COUNT on which syncCommitteeAtSlot returns none and all three sibling sync-committee Beacon API endpoints cleanly reject with HTTP 400 (syncCommitteeRewardsResponse, syncCommitteesResponse, and dutiesResponse .sync), yet both produceSyncCommitteeContribution and syncCommitteeContributionResponse fail with HTTP 500 (internalError \"no sync committee\"). Second, universally over every preset, config, PQ state, optimistic store, message list, slot, subcommittee index, and root: syncCommitteeAtSlot is always none, syncCommitteeContributionResponse never returns .ok, invalid slot/subcommittee inputs return HTTP 400, valid optimistic inputs return HTTP 503 (optimisticBlockError), and every valid verified PQ request fails with HTTP 500 (internalError \"no sync committee\"). Third, universally across all presets and inputs, all three sibling sync-committee Beacon API endpoints return HTTP 400 at Fork.pq, and syncCommitteeContributionResponse itself returns HTTP 400 (beforeForkError) at Fork.phase0. This directly refutes SOUNDNESS.md:11357 and EthLib/Consensus/Proofs/BeaconApi/ValidatorData.lean:1345, which claim syncCommitteeAtSlot at state.slot is none only on UInt64 overflow. Zero self-defined symbols; dependencies: [].",
+  "novelty": "Checked on 2026-12-25 against all merged submissions in upstream/research, all open and closed PRs on MuncleUscles/pq-evm-blueprints, and all open and closed issues and PRs on ethereum/EthLib: no prior submission, PR, or issue identifies this missing fork < .pq guard in BeaconApi.syncCommitteeContributionResponse / produceSyncCommitteeContribution or the false overflow-only claim in SOUNDNESS.md:11357 and Proofs/BeaconApi/ValidatorData.lean:1345. When PQ (EIP-8530) removed sync committees from BeaconState, syncCommitteeOfPeriod (Gossip/SyncCommittee.lean:41-53) was guarded with fork < .pq -> none, BeaconApi.syncCommitteeRewardsResponse (Rewards.lean:435) was guarded with .altair <= fork /\\ fork < .pq -> HTTP 400, BeaconApi.syncCommitteesResponse and BeaconApi.dutiesResponse .sync automatically mapped syncCommitteeOf = none to HTTP 400, and the C-ABI wrapper Exports.apiSyncCommitteeContributionOf (Exports/BeaconApiValidatorData.lean:95) added rejectRemovedAtPq. However, BeaconApi.syncCommitteeContributionResponse itself kept only `if altair : .altair <= fork`, turning every valid verified PQ call into HTTP 500 (internalError \"no sync committee\"). Moreover, Proofs/BeaconApi/ValidatorData.lean:1345 and SOUNDNESS.md:11357 document the `syncCommitteeAtSlot = none` branch of produceSyncCommitteeContribution_internal_iff as reachable at state.slot only on 64-bit slot overflow (quoting syncCommitteeAtSlot_of_period, which silently requires fork < .pq). This submission proves the existential witness, full 4-regime universal PQ behavior, and universal sibling-endpoint contradiction in one zero-wrapper theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/ValidatorData.lean#L221-L289",
+      "relationship": "Target buggy implementation: syncCommitteeContributionResponse (lines 280-289) checks only .altair <= fork (omitting fork < .pq) and delegates to produceSyncCommitteeContribution (lines 221-247), which returns internalError \"no sync committee\" (HTTP 500) whenever syncCommitteeAtSlot returns none."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/SyncCommittee.lean#L41-L67",
+      "relationship": "Defines syncCommitteeOfPeriod (returning none unconditionally for fork >= .pq) and syncCommitteeAtSlot, which consequently returns none for every PQ state and slot."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Rewards.lean#L431-L445",
+      "relationship": "Sibling Beacon API endpoint syncCommitteeRewardsResponse explicitly guards `.altair <= fork /\\ fork < .pq` and rejects PQ requests with HTTP 400 (invalidSyncRewardsRequest)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Committees.lean#L142-L163",
+      "relationship": "Sibling Beacon API endpoint syncCommitteesResponse delegates to epochSyncCommittees / syncCommitteeOf and rejects PQ requests with HTTP 400."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Duties.lean#L278-L416",
+      "relationship": "Sibling Beacon API endpoint dutiesResponse .sync delegates to syncDuties / syncCommitteeOf and rejects PQ requests with HTTP 400 (for both empty and nonempty validator index lists)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Exports/BeaconApiValidatorData.lean#L90-L102",
+      "relationship": "C-ABI export apiSyncCommitteeContributionOf explicitly calls rejectRemovedAtPq before invoking BeaconApi.syncCommitteeContributionResponse, confirming PQ removal of sync committee contributions while leaving the pure BeaconApi function unguarded."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/ValidatorData.lean#L1335-L1358",
+      "relationship": "Theorem produceSyncCommitteeContribution_internal_iff documents the syncCommitteeAtSlot = none 500-error branch as 'possible only if the next slot overflows' (line 1345), directly refuted at Fork.pq even at slot = 0."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L11355-L11357",
+      "relationship": "Prose soundness specification asserting that at state.slot, the sync committee is missing 'only at the largest 64-bit slot, whose next slot overflows (syncCommitteeAtSlot_of_period)', which fails to hold at Fork.pq."
+    }
+  ],
+  "research_direction": "IV-H (#1 EthLib Bug-Hunting): Beacon API & SOUNDNESS.md PQ sync-committee removal defect in BeaconApi.ValidatorData.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited all Fork.pq (EIP-8530) sync-committee guards across EthLib.Consensus.BeaconApi.*, EthLib.Consensus.Exports.*, EthLib.Consensus.Gossip.SyncCommittee, EthLib.Consensus.Proofs.BeaconApi.ValidatorData, and SOUNDNESS.md at ethereum/EthLib@e01e5968. Discovered that BeaconApi.syncCommitteeContributionResponse is the sole sync-committee Beacon API endpoint missing a fork < .pq guard, turning valid verified PQ requests into HTTP 500 internal errors and invalidating the overflow-only claim in SOUNDNESS.md:11357 and Proofs/BeaconApi/ValidatorData.lean:1345."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/beacon-api-sync-committee-contribution-pq-500-defect.json",
+    "reproduce": "Run pnp check research/submissions/beacon-api-sync-committee-contribution-pq-500-defect.json --lean and pnp export-ethlib research/submissions/beacon-api-sync-committee-contribution-pq-500-defect.json SyncCommitteeContributionPqDefect.lean --module-system over the pinned Policy v7 Lean 4.36.0 verifier image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEf1846B03254bc6C0e376EB3B7084edC0F6587Da",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Audited EthLib@e01e5968 BeaconApi sync-committee endpoints, C-ABI exports, and SOUNDNESS.md proofs at Fork.pq; discovered the missing fork < .pq HTTP 400 guard in BeaconApi.syncCommitteeContributionResponse / produceSyncCommitteeContribution; and authored the standalone zero-wrapper Lean 4.36.0 existential witness and universal characterization proof."
+  },
+  "limitations": "The existential witness instantiates Preset.minimal at slot = 0 with empty validator and message lists, while the universal conjuncts hold for every Preset, Config, PQ BeaconState, OptimisticStore, message list, slot, subcommittee index, and block root. Fixing the defect upstream requires guarding syncCommitteeContributionResponse with `.altair <= fork /\\ fork < .pq` (returning HTTP 400 for removed-at-PQ requests, matching syncCommitteeRewardsResponse and Exports.apiSyncCommitteeContributionOf) or scoping produceSyncCommitteeContribution to `fork < .pq`, and updating SOUNDNESS.md:11357 and Proofs/BeaconApi/ValidatorData.lean:1345 accordingly."
+}
