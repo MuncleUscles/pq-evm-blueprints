@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "When two consecutive MCOPY instructions commute, including overlapping destinations and gas",
+  "claim": "For two consecutive 0x5e instructions in EthLib's interpreter from Dencun, exchanging the two stack triples admits successful paths to the same entire frame iff gas covers both word charges, both base charges and one four-range expansion, and three initial-byte tests pass. For a byte written by only one copy the other copy matters only if it writes that byte's source. At a shared destination each last writer reads through the preceding copy. The test compares those two origins in the initial memory, with zero padding. It permits arbitrary offsets, equal or unequal lengths, empty ranges, self-overlap and mutual interference.",
+  "novelty": "The closest result, #5880, compares successful schedules with a common snapshot under pairwise disjoint destinations. With two writers a later write can erase an earlier discrepancy, so the disjoint criterion cannot decide commutation. Here the observable is the same complete frame in both orders. The proof works backwards through both last-writer choices on a shared byte, isolating exactly which initial bytes must agree. It also establishes success from the initial gas alone. The two intermediate memory sizes can differ, but expansion prices telescope through each capacity to the same four-range charge. This yields a single test for a legal adjacent swap, without assuming either run succeeds.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5880",
+      "relationship": "Characterizes agreement with a single snapshot for successful schedules with disjoint destinations. We compare both orders with arbitrary destinations and derive the common success budget."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/236",
+      "relationship": "Fuses contiguous, equally translated ranges in a safe direction. Here both instructions remain and the two directions are compared."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/212",
+      "relationship": "Establishes overlap-safe implementation of a single copy by a directional loop. Here the interaction of two snapshot operations is essential."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1440",
+      "relationship": "Studies single-instruction cost and memory. We telescope both orders of expansion and compare whole two-step outcomes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/969",
+      "relationship": "Studies forwarding a source in an abstract pair of copies. We retain the operands and swap the two triples at interpreter level."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4382",
+      "relationship": "Composes writes with fixed input buffers. The input buffer of each second MCOPY depends on the first write."
+    }
+  ],
+  "research_direction": "IV-H: characterize adjacent MCOPY reordering at EthLib interpreter dispatch, extending the EIP-5656 memory-copy rule.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5656",
+        "title": "EIP-5656: MCOPY - Memory copying instruction",
+        "authors": [
+          "Alex Beregszaszi",
+          "Paul Dworzanski",
+          "Jared Wasinger",
+          "Casey Detrio",
+          "Pawel Bylica",
+          "Charles Cooper"
+        ],
+        "relationship": "Gas costs and Semantics specify per-copy pricing, source snapshots and growth of both ranges.",
+        "priority_evidence": "Final Core EIP created in 2021."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Instructions/MemoryData.lean",
+        "title": "EthLib MCOPY single-step laws",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Uses mcopyStep_cons and byteAtOrZero_mcopyStep with interpreter dispatch and the imported gas and memory lemmas.",
+        "priority_evidence": "The Policy v7 image pins this upstream source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5880",
+        "title": "Exactly when an EthLib MCOPY schedule implements parallel relocation from one snapshot",
+        "authors": [
+          "helvb"
+        ],
+        "relationship": "Characterizes agreement with a single snapshot for successful schedules with disjoint destinations. We compare both orders with arbitrary destinations and derive the common success budget.",
+        "priority_evidence": "The earlier public PR explicitly discusses the limitation of the disjointness assumption."
+      }
+    ],
+    "discovery_basis": "Searched the pnp bricks index, the research branch, blueprint PRs and EthLib open PRs for MCOPY, memory writes and commutation. Read the single-copy laws and the disjoint schedule argument. The general permutation problem and other implementations are outside this search."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-mcopy-swap.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-mcopy-swap.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe28f965CE8b57C4f15beB67505cA9CbD62110031",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "codex"
+    },
+    "contributions": "Codex derived the overlap criterion, proved the interpreter and gas statements in Lean and checked them locally for the contributor."
+  },
+  "limitations": "The Nat gas meter, initial word-aligned capacity and two consecutive active MCOPY bytes are required. The stacks already hold the two operand orders. This does not price a permutation of stack operands or prove that initial frames arise from a particular program. Success means two next steps to an identical frame. Failing paths need not agree on the failing instruction or intermediate state. This is a correctness criterion for reordering, not a gas saving or a protocol defect."
+}
