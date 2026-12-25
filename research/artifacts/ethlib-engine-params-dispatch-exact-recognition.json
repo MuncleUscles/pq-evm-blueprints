@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Engine.Exports.NewPayload",
+    "EthLib.Engine.Exports.ForkchoiceUpdated",
+    "EthLib.Engine.Exports.GetPayload",
+    "EthLib.Engine.Exports.GetBlobs",
+    "EthLib.Engine.Exports.PayloadBodies",
+    "EthLib.Engine.Proofs.Capabilities"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Engine\nopen EthLib.Engine.Exports\n\n/-- Whatever name a method's version was read from, that name determines the method's own\nbase name and version uniquely: no name can be read as a version of two different methods. -/\ntheorem methodVersion_owner_unique {name b1 b2 : String} {v1 v2 : Nat}\n    (h1 : methodVersion b1 name = some v1) (h2 : methodVersion b2 name = some v2) :\n    b1 = b2 ∧ v1 = v2 := by\n  have e1 := methodVersion_eq_some_iff.mp h1\n  have e2 := methodVersion_eq_some_iff.mp h2\n  exact versionedMethod_inj.mp (e1.1 ▸ e2.1)\n\n/-- `newPayloadVersion`, `forkchoiceUpdatedVersion`, `getPayloadVersion` and `getBlobsVersion`\nare pairwise exclusive on every method name: at most one of the four is ever `some` for a given\nname, so the dispatcher's first four `if`/`else if` arms never compete for the same request. -/\ntheorem params_dispatch_four_exclusive (name : String) :\n    ((newPayloadVersion name).isSome).toNat + ((forkchoiceUpdatedVersion name).isSome).toNat +\n      ((getPayloadVersion name).isSome).toNat + ((getBlobsVersion name).isSome).toNat ≤ 1 := by\n  unfold newPayloadVersion forkchoiceUpdatedVersion getPayloadVersion getBlobsVersion\n  rcases h1 : methodVersion \"newPayload\" name with _ | v1 <;>\n  rcases h2 : methodVersion \"forkchoiceUpdated\" name with _ | v2 <;>\n  rcases h3 : methodVersion \"getPayload\" name with _ | v3 <;>\n  rcases h4 : methodVersion \"getBlobs\" name with _ | v4 <;>\n    simp only [Option.isSome_none, Bool.toNat_false, Option.isSome_some, Bool.toNat_true] <;>\n    first\n      | decide\n      | exact absurd (methodVersion_owner_unique h1 h2).1 (by decide)\n      | exact absurd (methodVersion_owner_unique h1 h3).1 (by decide)\n      | exact absurd (methodVersion_owner_unique h1 h4).1 (by decide)\n      | exact absurd (methodVersion_owner_unique h2 h3).1 (by decide)\n      | exact absurd (methodVersion_owner_unique h2 h4).1 (by decide)\n      | exact absurd (methodVersion_owner_unique h3 h4).1 (by decide)\n\n/-- `bodiesMethod`'s own two internal branches never both match: a method name is never\nrecognized as both a by-hash and a by-range payload-bodies request. -/\ntheorem bodiesMethod_branches_exclusive {name : String} {v1 v2 : Nat}\n    (h1 : methodVersion \"getPayloadBodiesByHash\" name = some v1)\n    (h2 : methodVersion \"getPayloadBodiesByRange\" name = some v2) : False :=\n  absurd (methodVersion_owner_unique h1 h2).1 (by decide)\n\nend Contribution\n",
+  "theorem": "Contribution.methodVersion_owner_unique",
+  "dependencies": []
+}

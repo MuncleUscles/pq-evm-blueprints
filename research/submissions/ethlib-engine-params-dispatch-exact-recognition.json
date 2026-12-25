@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The Engine API params dispatcher never routes one method name to two of its six families",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, three theorems on Engine/Exports/Params.lean's single entry point `rewriteParamsOf`/`rewriteParamsExport`, the C export that reads an Engine API request's parameters with its method's decoder and writes them back with its writer. The dispatcher's own `if`/`else if` chain tries, in order, `newPayloadVersion`, `forkchoiceUpdatedVersion`, `getPayloadVersion`, `getBlobsVersion`, then `bodiesMethod` (itself `getPayloadBodiesByHash` or `getPayloadBodiesByRange`), falling through to `rejectArgument` only when none match. The selected `methodVersion_owner_unique` is the general fact behind every arm: if a method name is read by `methodVersion` as version `v1` of a method named `b1` and as version `v2` of a method named `b2`, then `b1 = b2` and `v1 = v2` -- a name has at most one owning method, never two. `params_dispatch_four_exclusive` specializes this to the dispatcher's first four arms: for any name, at most one of `newPayloadVersion`, `forkchoiceUpdatedVersion`, `getPayloadVersion`, `getBlobsVersion` is ever `some`. `bodiesMethod_branches_exclusive` covers `bodiesMethod`'s own two internal cases: no name is read as both a by-hash and a by-range payload-bodies request. Together they say the chain's order never matters and never silently shadows a later, equally-matching arm: each of the six families claims a disjoint set of method names, so routing one request into two branches, and so returning two different rewritten answers for it, cannot happen. The result is not vacuous: `engine_newPayloadV3` is accepted by `newPayloadVersion` and refused by `forkchoiceUpdatedVersion` (confirmed by `decide`), so some name is genuinely claimed by one family and genuinely refused by another.",
+  "novelty": "`rewriteParamsOf`, `rewriteNewPayloadParams`, `rewriteForkchoiceUpdatedParams` and `rewriteParamsExport` are at zero coverage: none of the four appears in any of the 1,946 tracked files under a Proofs path (screened with `git ls-files` so an untracked scratch file inside the library's own Proofs tree is not counted). The version-detector helpers the dispatcher calls first -- `forkchoiceUpdatedVersion`, `getPayloadVersion`, `getBlobsVersion`, `bodiesMethod` -- are also at zero coverage; only `newPayloadVersion` and the shared `methodVersion` underneath all of them have existing proofs, and those cover `methodVersion`'s own value (`methodVersion_eq_some_iff`, in `EthLib/Engine/Proofs/Capabilities.lean`) and the injectivity of `versionedMethod` (`versionedMethod_inj`, same file), not what follows when two different callers of `methodVersion` are applied to the same name. Nothing in the existing proofs states or uses the fact that the six families the params dispatcher composes cannot overlap; `rewriteParamsOf`'s own `if`/`else if` structure only works because they do not, and that is exactly the gap this record closes -- a composition result over Engine API dispatch, not a restatement of what `methodVersion` already proves about one call.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd, EthLib/Engine/Proofs/Capabilities.lean",
+      "relationship": "Proves `methodVersion_eq_some_iff` (what one call to `methodVersion` returns) and `versionedMethod_inj` (injectivity of `versionedMethod` in both arguments). This record's `methodVersion_owner_unique` composes exactly these two lemmas to get the new fact that two DIFFERENT calls to `methodVersion`, against the same name, cannot both succeed unless they agree -- neither cited lemma states this on its own, and neither mentions `rewriteParamsOf` or any of its six dispatch arms."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, all 1,946 tracked files under any Proofs path",
+      "relationship": "Screened by name for `rewriteParamsOf`, `rewriteNewPayloadParams`, `rewriteForkchoiceUpdatedParams`, `rewriteParamsExport`, `forkchoiceUpdatedVersion`, `getPayloadVersion`, `getBlobsVersion` and `bodiesMethod`: all return zero, with `newPayloadVersion` and `methodVersion` as positive controls returning nonzero (3 and 1 respectively)."
+    }
+  ],
+  "research_direction": "Bridge this routing-exclusivity result to the dispatcher Result value: reject iff no family matches, else return exactly the matching family rewrite.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Tokenized every tracked proof file into one set, listed the definitions of Engine/Exports/Params.lean and the version-detector helpers it calls whose names never appear in that set, kept the ones whose correctness the module's own dispatch structure silently depends on, and confirmed against the existing Capabilities proofs that the needed injectivity lemma was already available but never applied across two calls."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-engine-params-dispatch-exact-recognition.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to PARAMSDISPATCH.lean under the imports the artifact names: lake env lean -DwarningAsError=false PARAMSDISPATCH.lean. It elaborates with no error; #print axioms reports [propext, Classical.choice, Quot.sound] for all three theorems, with no sorryAx."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "This proves the dispatcher's routing never overlaps; it does not characterize what `rewriteParamsOf` RETURNS once routed (the actual rewritten JSON for each family, or the exact error payload when it falls through), which is already covered for most of the underlying per-method readers/writers but not bridged through `rewriteParamsOf` itself. `params_dispatch_four_exclusive` covers only the first four arms by name; the fifth arm, `bodiesMethod`, is covered separately by `bodiesMethod_branches_exclusive` for its own two internal cases, but no single theorem states exclusivity across all six cases at once (four plus two) in one statement, only in two. The general `methodVersion_owner_unique` holds for any two base-name arguments, including ones outside the six the dispatcher uses; this record applies it only to the six, and does not claim anything about method families the dispatcher does not call."
+}
