@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The whole headers answer at EthLib@e01e5968 fails only with no slot/parent root given and an empty store, and otherwise drops or duplicates no matching header",
+  "research_direction": "Priority 2, upstream-ready CL: a total characterization of a Beacon API answer builder at its exported entry point.",
+  "claim": "Over pinned EthLib@e01e5968 (pq branch), headersResponse_whole characterizes `EthLib.Consensus.BeaconApi.headersResponse`. (1) It returns `.error e` if and only if neither a slot nor a parent root is requested, the store has no head, and `e` is exactly that internal error: this is the only way `headersSlot` can fail, and every step after it is total, since every `BeaconBlockHeader` is sized (so `headerOf`'s root always computes) and every `HeaderResponse` is a lawful SSZ type (so its JSON always encodes). (2) Whenever it succeeds, there is a resolved slot for which the answer's header list is exactly the `mapM` of `headerOf` over `selectHeaders headers resolvedSlot parentRoot`, with the same length as that filtered list: no matching header is dropped, and none is duplicated.",
+  "novelty": "Screened on 2026-12-24 with `bricks --query headersResponse --track all`, `bricks --query headerResponse --track all` and `bricks --query headerOf --track all`: zero matches on every Lean track. EthLib/Consensus/Proofs/BeaconApi carries no theorem naming headersResponse, headersOf, headersSlot, selectHeaders or headerOf.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#5575, #5601, #5603, #5604",
+      "relationship": "Same genre, disjoint subject: those cover the liveness, block-root, pool and block-attestations endpoints of the Beacon API; this record is the headers endpoint."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/Containers/Misc.lean and Serialization/Proofs/Ssz/Typed/Root.lean (pinned library)",
+      "relationship": "Supplies the two totality facts this record composes (AlwaysSized for BeaconBlockHeader and SignedBeaconBlockHeader, and the generic hashTreeRoot_total and toApiJson_total lemmas); neither library file states or proves anything about the headers endpoint itself."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The same answer-builder gap screen used for the liveness and block-root records (every `Response`-named endpoint builder in BeaconApi against every theorem name in Proofs/BeaconApi, then a verifier-side `bricks` query on the survivors), then reading `headersSlot`, `selectHeaders` and `headerOf` to find the single point of possible failure and the two library totality lemmas that close every other step."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/headers-answer-whole.json",
+    "reproduce": "pnp check research/submissions/headers-answer-whole.json --lean on the pinned Policy v7 verifier. Four imports; axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stated and proved the two-part characterization: the exact failure condition, and the no-drop/no-duplicate content fact for every successful answer, by composing two generic library totality lemmas that no existing theorem applies to this endpoint."
+  },
+  "limitations": "The record does not give the answer's content in closed form, only that it equals `(selectHeaders headers resolvedSlot parentRoot).mapM (headerOf config store)` for the slot `headersSlot` resolves to: it does not further unfold `headerOf` or `HeaderResponse.toJson` into their JSON output, and it does not characterize `selectHeaders`'s own filtering beyond citing it by name. It does not address the two flags (`executionOptimistic`, `finalized`) that the source says come from the store outside this function."
+}
