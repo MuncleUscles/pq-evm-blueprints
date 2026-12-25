@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Both halves of a bounded SSZ tree are data-dependent: one call per level per data chunk, and that many different hash inputs in its expanded computation",
+  "claim": "Over pinned EthLib@e01e5968, two theorems of one development, with d = depthFor capacity. BoundedTreeDataCalls.result: merkleizing chunks into a tree of a declared capacity makes at most chunks.size * d + d * d oracle calls, where the pinned bound is boundedCalls capacity = 2 ^ d - 1, one call per inner node whatever the value holds; subtreeAtM answers a subtree entirely past the data with zeroSubtree, one call per level, so a padded tree never costs its node count. BoundedTreeDataCalls.sharedInputs: the expanded computation of that tree, CommitmentTree.bounded, holds 2 ^ d - 1 hash inputs but at most chunks.size * d + d * d DIFFERENT ones, because every subtree past the data repeats the inputs of the all-zero tree of its depth. SOUNDNESS.md says the count 'is loose in two ways: the rehash repeats the inputs of the root, and a nested type counts at every position up to the limit', that the figure at Q = 2^42 'needs a smaller bound on the calls of the experiment, which no theorem gives', and that a rehash 'that shares the all-zero subtrees would bring Q down to the size of the values, and is left for later'. These two give the rooting and the rehash sides of that sharing for a padded tree of plain nodes: for the Electra validator registry, with a capacity of 2^40 chunks, both drop from about 2^40 to about 40 per data chunk.",
+  "novelty": "Searched 2026-12-22 over the research artifacts and submissions on origin/research and over the pull requests of MuncleUscles/pq-evm-blueprints for call bounds and hash-input counts of SSZ merkleization, padded trees and zero subtrees. The only neighbouring submission, ssz-progressive-hasher-coherence, is about the EIP-7916 progressive tree agreeing with its abstract form, not about counts. Upstream, subtreeAtM_queryBound gives 2 ^ depth - 1 for every argument, rehash_queryBound charges the whole length of the message list, valueTreeAt_messages_length bounds that length by the count of the type, and Desc.hashBound counts a type and never a value: no theorem anywhere makes either count depend on the data a value holds, and none counts the hash inputs of an expanded tree up to repetition.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Ssz/RandomOracle.lean: subtreeAtM_queryBound, zeroRootM_queryBound, combineM_queryBound",
+      "relationship": "The node-count bound this result is incomparable to and sharper than for sparse values, and the per-level bound for an all-zero subtree that it exploits."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Proofs/Ssz/HashBound.lean: boundedCalls, Desc.hashBound",
+      "relationship": "The type-level count that discards the sharing, and the figure SOUNDNESS.md reports from it."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Serialization/Ssz/Merkle/Tree.lean: subtreeAtM, merkleizeBoundedUncheckedM",
+      "relationship": "The merkleization, whose own branch past the data is what makes the cost data-dependent."
+    },
+    {
+      "reference": "EthLib@e01e5968 SOUNDNESS.md, the SSZ section",
+      "relationship": "Records the two ways the count is loose and leaves the sharing of the all-zero subtrees for later."
+    },
+    {
+      "reference": "https://github.com/ethereum/consensus-specs/blob/dev/ssz/simple-serialize.md",
+      "relationship": "SSZ merkleization, which pads to the capacity of the type."
+    }
+  ],
+  "research_direction": "EthLib SSZ soundness: making the query bounds of the random-oracle experiments depend on the data a value holds rather than on the capacity its type declares",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Reading subtreeAtM: its first branch answers a subtree past the data with zeroSubtree, which zeroRootM_queryBound already bounds by its depth. So the exponential node count is paid only where data reaches, and since the data is a prefix of the leaves, one half of each node is either full or all zero. The pinned bound ignores this."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-ssz-bounded-tree-data-dependent-calls.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem BoundedTreeDataCalls.result over pinned EthLib@e01e5968; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "Both theorems are about a padded tree of plain nodes, so for a type whose elements nest they cover the padding and not the nested values, whose own roots and inputs still enter through the count of the type. The quadratic term is the triangle of the levels doubled, loose by a factor of two, and the shared inputs are counted once per boundary node rather than once overall, though the all-zero input of a level is the same everywhere. For a value whose data fills its capacity the pinned node count is the better bound. The sharing of the inputs bounds how many cache entries a rehash can add, which is what a birthday bound needs, but EthLib states that bound from a call count and has no lemma from a cache size, so turning this into a smaller Q for the pinned experiment needs that bridge, which is not proved here."
+}
