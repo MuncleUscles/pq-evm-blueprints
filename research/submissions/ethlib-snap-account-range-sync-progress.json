@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "title": "Accepted snap AccountRange pages cannot stall sync: at most N+1 rounds to the end, every account from the start collected, no page skips or invents one",
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "research_direction": "Snap sync progress: accepted AccountRange pages terminate and collect the whole range",
+  "claim": "SnapSyncProgress.result is stated over the pinned EthLib snap check verifyAccountRange and its RangeAnswer. Fix a secured state trie with N entries and root root', a starting account hash, a client successor step next (whenever a hash k lies above h, next h lies strictly above h and at or below k, as the numeric successor of a 32-byte hash does), and a peer answer function whose every reply the client accepts as .more or .toEnd, never .noState or an error. Then the client iteration that restarts each round at next of the last accepted account hash reaches, within at most N more-rounds, a round answering .toEnd or a round whose last account hash is maximal, so at most N+1 accepted rounds in all; every more-round is nonempty and its start strictly increases. Every accepted account in every round up to termination is a real trie account with the trie's full account body, lying between that round's start and last account; every trie account between a round's start and its last account (or anywhere from the start in a .toEnd round) is in that round, so no page skips or invents an account; and every trie account at or after the initial start is collected in some round up to termination. The only alternatives are the explicit collision searches of EthLib's range soundness: a findRangeCollision pair for some round and key, or a findPathCollision pair of the secured trie, each returned with an IsCollision proof. So a peer that keeps answering accepted .more pages cannot stall snap account sync or make it miss accounts: progress is forced by the check itself, at a rate of at least one new real account per round.",
+  "novelty": "EthLib already proves one accepted range is the trie between its ends (verifyAccountRange_sound) and that honest ranges pass (verifyAccountRange_complete), but no credited or open result iterates the check: credited #5198 bounds checkSubtree fuel, open #4160 classifies verifyRange entry gates, open #5694 classifies range-entry decoding, open #5459 treats one GetStorageRanges reply, and open #5543 is an empty-leaf witness. The independent addition is the iteration layer: joining per-round soundness with the entry gates (sorted, at or after the start, nonempty exactly when .more is forced to carry a new account) and the successor step to get a termination bound of N+1 accepted rounds, strict start increase, per-page exactness with no skipped or invented account, and end-to-end collection of every account from the start, with the collision alternatives kept explicit as searchable pairs rather than assumed away. The maximal-last terminal case is included because .more at the largest hash has no successor; even then collection is already complete.",
+  "limitations": "The peer is modelled as an answer function of the requested start whose replies are all accepted as .more or .toEnd; a peer answering .noState, an invalid page, or disconnecting is outside the statement, so this is an anti-stall guarantee for accepted pages, not a liveness guarantee against silent peers. The successor step is abstracted by its two order properties, which the numeric successor on 32-byte hashes satisfies; no concrete successor function is modelled. StorageRanges iteration, healing, and the limit hash (which verifyAccountRange does not read, so pages may overshoot it) are not covered. Collision alternatives are the upstream searchable pairs; the theorem does not assert Keccak-256 collision resistance.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-snap-account-range-sync-progress.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0). Local: Lean 4.36.0 compile of the artifact source against EthLib at e01e59681bcd via the compile throttle, plus claim-gate full suite with --track pq-evm-blueprints --priority writer --triviality-percent 25. Artifact imports EthLib.Execution.Proofs.Network.SnapRangeBinding and Mathlib list lemmas, no credited dependencies."
+  },
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: anonymous duplication search against pq-evm-blueprints credited, open and closed records; statement-level reading of the pinned EthLib snap range check, its soundness and completeness proofs and nearest neighbours; theorem design, Lean proof, compilation and submission packaging were performed by the agent; the pinned EthLib definitions are upstream work credited in prior_art.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686"
+  },
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Read the pinned verifyAccountRange check and RangeAnswer in SnapRange.lean, which does not read the limit hash, and its soundness theorem verifyAccountRange_sound: one accepted page is exact between its ends up to a searchable collision, but nothing iterates pages, so whether accepted .more pages must progress, terminate, and collect without gaps was open.",
+    "sources": [
+      {
+        "title": "EthLib snap range check and soundness (pinned e01e59681bcd)",
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/SnapRange.lean",
+        "priority_evidence": "Pinned verifyAccountRange, RangeAnswer and the note that the checks do not read the limit hash; SnapRangeBinding.lean verifyAccountRange_sound gives per-page exactness with explicit findRangeCollision and findPathCollision alternatives.",
+        "relationship": "Pinned definitions and per-page soundness imported; the iteration, termination bound and collection completeness are original to this contribution."
+      },
+      {
+        "title": "devp2p snap capability specification",
+        "authors": [
+          "ethereum devp2p contributors"
+        ],
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/execution/snap.md",
+        "priority_evidence": "GetAccountRange and AccountRange sections cited by the pinned EthLib SnapRange module: a peer answers ranges of accounts from a starting hash with a proof, and no signal says a range reaches the end, so the proof shows it.",
+        "relationship": "Normative protocol source for the paging the client iterates; it does not state a termination or no-gap guarantee for accepted pages."
+      }
+    ]
+  },
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints credited #5198, snap range check fuel exact: budget |left|+2 never runs out",
+      "relationship": "Closest credited snap-range result, but it bounds checkSubtree fuel inside one verifyRange call; it says nothing about iterating accepted AccountRange pages, progress, termination or collection."
+    },
+    {
+      "reference": "pq-evm-blueprints open #4160, verifyRange exact entry-gate frontier: unsorted/beforeStart/emptyValue precedence",
+      "relationship": "Classifies the entry gates of one range check and notes nonempty-proof acceptance is governed by upstream soundness/completeness; this contribution joins those gates across rounds to force progress and completeness."
+    },
+    {
+      "reference": "pq-evm-blueprints open #5459, snap/1 GetStorageRanges: when a server may send a page and what the client verifies",
+      "relationship": "One decoded storage reply, server side, with explicit collision alternatives; this contribution is the client-side account-range iteration over arbitrarily many accepted pages with a round bound."
+    },
+    {
+      "reference": "pq-evm-blueprints open #5694, snap range-entry and slim-account decoding exact first-failure taxonomy",
+      "relationship": "Decoding of entries and slim accounts only, explicitly not range-proof verification; no iteration, termination or collection statement."
+    },
+    {
+      "reference": "EthLib Execution.Proofs.Network.SnapRangeBinding verifyAccountRange_sound and SnapRangeComplete verifyAccountRange_complete (pinned)",
+      "relationship": "Upstream per-page soundness and honest-page completeness imported as the base layer; neither iterates the check nor bounds the number of accepted .more rounds a peer can force."
+    }
+  ]
+}
