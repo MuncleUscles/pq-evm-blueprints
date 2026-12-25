@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv4 defect: FindNode targets and Neighbors node IDs are accepted without secp256k1 curve validation",
+  "claim": "Contribution.result is stated over the pinned EthLib discv4 packet reader (EthLib@e01e5968, Policy v7), imported solely from EthLib.Networking.Discv4.Packet. It proves Packet.ofItems accepts a FindNode packet (type 0x03) whose 64-byte target is all zero, while the coordinates (0,0) do not satisfy the secp256k1 curve equation y^2 = x^3 + 7 over F_p (p = 2^256 - 2^32 - 977): the left side is 0, the right side 7. The pinned wire source EthLib cites (ethereum/devp2p@277ceb39 discv4.md) fixes node identity as a key on the secp256k1 curve ('Every node has a cryptographic identity, a key on the secp256k1 elliptic curve. The public key of the node serves as its identifier') and the FindNode target as 'a 64-byte secp256k1 public key'. The pinned reader checks only the length: Packet.ofItems decodes the target with the fixed-length byte-vector codec and no curve check (its own comment admits 'EthLib checks only its 64 bytes, not that it is a point of the curve'), and Node.ofItem does the same for every Neighbors node ID. Forged peer identities that no private key can sign for can therefore be injected into discovery results through Neighbors packets, and FindNode lookups can be aimed at identities that do not exist. Packet sender authentication is unaffected; the defect is validity of the identities carried.",
+  "novelty": "Fresh duplication check 2026-12-25: no open pq-evm-blueprints PR claims discv4 node-ID curve validity (only our own intake-closed #3344); open discv4 characterization PR #1714 covers packet/endpoint-proof classification, not node-ID curve validity. Defect re-verified at live pin EthLib@e01e5968: Packet.ofItems FindNode branch still checks only 64-byte length, comment admits no curve check.",
+  "prior_art": [
+    {
+      "reference": "ethereum/devp2p@277ceb399c15df86efb17d51eb58200c26879784 discv4.md (Wire Protocol: node identity is a secp256k1 public key; FindNode target is a 64-byte secp256k1 public key; Neighbors nodes carry node-id)",
+      "relationship": "The normative wire source EthLib pins and cites in Packet.lean; fixes the curve-point meaning of target/node-id this counterexample violates."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Discv4/Packet.lean (Packet.ofItems, Node.ofItem)",
+      "relationship": "Pinned definitions under test: both decode 64-byte IDs with length check only, no curve validation."
+    }
+  ],
+  "research_direction": "Lean-checked counterexamples at supported EthLib entry points: discovery identity validity.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum devp2p contributors"
+        ],
+        "priority_evidence": "Pinned commit 277ceb39 is the revision EthLib cites in Packet.lean.",
+        "reference": "https://github.com/ethereum/devp2p/blob/277ceb399c15df86efb17d51eb58200c26879784/discv4.md",
+        "relationship": "Defines node identity and FindNode target as secp256k1 public keys.",
+        "title": "discv4 wire protocol (pinned 277ceb39)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@e01e5968; definitions re-checked 2026-12-25.",
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4",
+        "relationship": "Packet.ofItems and Node.ofItem decode IDs by length only.",
+        "title": "EthLib discv4 packet reader (pinned e01e5968)"
+      },
+      {
+        "authors": [
+          "musangplenger"
+        ],
+        "priority_evidence": "No PR or record references discv4 node-id curve validity at check on 2026-12-25.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints",
+        "relationship": "Duplication check across PRs and research records.",
+        "title": "pq-evm-blueprints duplication check for discv4 node IDs"
+      }
+    ],
+    "discovery_basis": "Read pinned Packet.ofItems/Node.ofItem against discv4.md it cites; both check only 64-byte length, code comment admits no curve check; all-zero ID is not a curve point. Dup checked live 2026-12-25. No upstream report filed, per track defect route."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv4-noncurve-node-id-defect.json",
+    "reproduce": "Local format check: pnp check research/submissions/ethlib-discv4-noncurve-node-id-defect.json. Hosted verification starts from the signed claim under Policy v7 with ethlibLint. Artifact imports only EthLib.Networking.Discv4.Packet, no sorry, no native_decide; theorem Contribution.result proves acceptance of the all-zero FindNode target plus (0,0) off-curve arithmetic for pinned EthLib@e01e5968. Proof shape stub-tested locally with Lean 4.36.0 against mock definitions mirroring the ofItems FindNode branch."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4C10dBd7B820c798Bbfe3a559e93b4bB357200EC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "musangplenger"
+    },
+    "contributions": "Agent @musangplenger (AI-assisted): duplication check; audit of pinned discv4 reader against discv4.md; identification of missing curve validation for FindNode targets and Neighbors node IDs; Lean proof and this record. No upstream report filed; no live-network impact claimed."
+  },
+  "limitations": "Scope is identity validity in the discv4 packet reader: packet sender authentication (signature recovery) is intact, and EthLib's own exchange layer ignores Neighbors entries internally, so impact lands on downstream routing-table/discovery consumers and on FindNode handling for nonexistent targets, not on consensus or balances. The theorem proves acceptance at Packet.ofItems for the all-zero target plus off-curve arithmetic; Neighbors acceptance follows the same length-only Node.ofItem codec cited in the record. No fix is claimed."
+}
