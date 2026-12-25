@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib libp2p TLS authenticate accepts a non-self-signed certificate (issuer CN=a, subject CN=b)",
+  "claim": "Defect counterexample at a supported public entry point: at the live pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib.Networking.Libp2p.Tls.authenticate under the strictest policy (hostAlgorithms [secp256k1], certificateAlgorithms [p256Sha256], rejectUniqueIds true) accepts a concrete 399-byte DER v3 certificate whose issuer Name is CN=a and whose subject Name is CN=b, returning an AuthenticatedPeer with exactly those issuer/subject Names, issuer != subject. The libp2p TLS Peer Authentication specification requires the signed-key extension to be carried in a self-signed certificate and endpoints MUST abort if the certificate's self-signature is not valid; RFC 5280 section 3 defines self-signed certificates as self-issued certificates, and self-issued means issuer and subject are the same entity (sections 4.1.2.4/4.1.2.6 name matching). Issuer CN=a with subject CN=b is therefore not self-issued and not self-signed, yet full authentication succeeds: validity window, algorithm policy, unique-id rejection, the P-256 certificate self-signature, and the secp256k1 host-key extension signature over the libp2p-tls-handshake message all verify (both keys are the curve generators, private key 1, nonce 1; the witness is otherwise well-formed with non-empty names). Root cause, documented in EthLib SOUNDNESS.md at the pin (line 1255): Names are checked as DER but never compared, and no certification path is validated; authenticateCertificate verifies the signature with the certificate key but never checks issuer = subject. The Lean theorem is an existential-witness statement over the pinned authenticate with literal issuer/subject byte arrays and no dependencies. Its proof is compositional for external kernel checkers: hierarchical DER byte lists with per-node length lemmas, children-cons stages from Der read_ok_iff, assembly through EthLib's own readCertificate/authenticate/authenticateCertificate iff characterizations, signature validity proved algebraically via upstream verify_sign (plus verify_neg_s for the low-s host signature), and only SHA-256 digests and small decoders kernel-evaluated in separate staged declarations; no declaration reduces the whole 399-byte parse or authentication at once.",
+  "novelty": "First concrete kernel-checked counterexample showing full libp2p TLS authentication (not just certificate parsing) accepts a certificate that is not self-signed because issuer and subject Names differ. Distinct from credited pq-evm-blueprints #5463 (empty issuer Name accepted by the readCertificate reader only, RFC 5280 section 4.1.2.4 non-emptiness): here both Names are non-empty and well-formed, the violated clauses are the libp2p self-signed-certificate requirement and RFC 5280 section 3 self-issued definition, the entry point is authenticate under the strictest policy, and the root cause is the missing issuer=subject comparison in authenticateCertificate, not the shared readName zero-RDN acceptance. Collision recheck 2026-12-25: open pq-evm-blueprints PR search for 'issuer' returned none and 'self-signed' returned only unrelated classification PRs; no dhozil PR is open on the track. EthLib SOUNDNESS.md documents the gap (Names never compared) but gives no witness and no authentication-level counterexample; this submission closes that documented soundness gap with the evidence needed to add an issuer=subject check in authenticateCertificate.",
+  "prior_art": [
+    {
+      "reference": "libp2p TLS Peer Authentication specification (signed-key extension in a self-signed certificate; MUST abort if self-signature invalid): https://github.com/libp2p/specs/blob/master/tls/tls.md",
+      "relationship": "Normative requirement contradicted: the extension must be carried in a self-signed certificate, but authenticate accepts issuer CN=a / subject CN=b, which is not self-signed."
+    },
+    {
+      "reference": "RFC 5280 section 3 (self-signed certificates are self-issued) and sections 4.1.2.4/4.1.2.6 (issuer/subject name matching): https://www.rfc-editor.org/rfc/rfc5280#section-3",
+      "relationship": "Defines self-signed via self-issued (issuer = subject entity); the witness Names differ, so the accepted certificate is not self-signed even though its signature verifies under its own key."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Libp2p/Tls.lean (authenticate, authenticateCertificate) and SOUNDNESS.md line 1255",
+      "relationship": "Pinned definitions under test and documented gap: Names are checked as DER but never compared, and no certification path is validated. authenticate is the supported peer-authentication entry point, not an internal helper outside its domain."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited PR #5463 (TLS certificate reader accepts an empty issuer name)",
+      "relationship": "Closest credited work, different root defect: empty issuer at the readCertificate reader under RFC 5280 section 4.1.2.4. This claim has non-empty differing Names, full authenticate acceptance, and the missing issuer=subject comparison as root cause."
+    }
+  ],
+  "research_direction": "EthLib spec-defect hunting: normative RFC/EIP clauses vs exported entry points",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/libp2p/specs/blob/master/tls/tls.md",
+        "title": "libp2p TLS Peer Authentication",
+        "authors": [
+          "libp2p contributors"
+        ],
+        "relationship": "Normative clause contradicted: signed-key extension carried in a self-signed certificate; endpoints MUST abort if the self-signature is not valid.",
+        "priority_evidence": "The libp2p TLS specification predates the pinned EthLib implementation and is the protocol EthLib's Libp2p.Tls module implements."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#section-3",
+        "title": "RFC 5280 section 3, self-signed/self-issued certificates",
+        "authors": [
+          "D. Cooper",
+          "S. Santesson",
+          "S. Farrell",
+          "S. Boeyen",
+          "R. Housley",
+          "W. Polk"
+        ],
+        "relationship": "Defines self-signed as self-issued, so issuer CN=a with subject CN=b is not self-signed.",
+        "priority_evidence": "RFC 5280 published May 2008, long before the pinned EthLib code; its Name rules are the specification the reader cites."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+        "title": "EthLib SOUNDNESS.md at the live pin, line 1255",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Documents the exact gap: Names are checked as DER but never compared, and no certification path is validated.",
+        "priority_evidence": "Live pq-evm-blueprints policy pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c; line verified at that commit."
+      }
+    ],
+    "discovery_basis": "Found by auditing SOUNDNESS.md documented gaps against supported entry points at the live pin, then constructing a 399-byte DER v3 certificate (issuer CN=a, subject CN=b, P-256 generator certificate key, secp256k1 generator host key, private keys and nonces 1) and verifying signature arithmetic and authenticate acceptance independently before formalizing. Collision checks 2026-12-25: open pq-evm-blueprints PR searches for issuer (none) and self-signed (unrelated classifications only); credited #5463 differentiated above. Search limits: keyword search over open PRs, not full-text of every PR body."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-libp2p-tls-issuer-not-subject.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-libp2p-tls-issuer-not-subject.json --lean; the single theorem Contribution.result is assembled compositionally (DER children-cons stages, EthLib iff characterizations, algebraic verify_sign signature proofs, staged SHA-256/decoder kernel evaluations) against EthLib.Networking.Libp2p.Tls.authenticate at the pinned EthLib commit. Locally verified 2026-12-25 against the EthLib@212d502f workspace (pq-evm pin e01e5968; used identifiers and the SOUNDNESS.md gap line verified at the pin): compile OK, axioms [propext, Classical.choice, Quot.sound], no sorry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the documented never-compared-Names gap at the authenticate entry point, constructed the 399-byte non-self-signed witness with valid self/host signatures, verified it independently, ran collision checks, and wrote the existential-witness Lean counterexample (zero dependencies; compositional staged proof assembled via EthLib iff characterizations and algebraic verify_sign) and this record. AI-assisted research under the contributor's direction."
+  },
+  "limitations": "Scope: this shows authenticate accepts a non-self-signed certificate under the strictest policy; it does not provide the upstream fix, and peer identity still comes from the host key in the signed-key extension, so the Names carry no identity consumer in EthLib today - the defect is the violated libp2p/RFC self-signed requirement and the documented never-compared gap, which matters for any consumer or future path validation relying on the certificate being self-signed. RFC 5280 section 3 states the self-signed definition in a CA-certificate context; the libp2p specification's self-signed-certificate requirement is the primary normative basis. Proof risk: the bundle is large (399-byte witness) but kept at or below 32,768 bytes so the witness is visible; external kernel checkers (lean4lean/nanoda/con-leche/con-ron) were not all run locally, mitigated by staging every kernel evaluation into small separate declarations and proving signatures algebraically instead of kernel-evaluating curve arithmetic. Distinct from credited #5463 as described; only this claim should be judged (one root defect, one award)."
+}
