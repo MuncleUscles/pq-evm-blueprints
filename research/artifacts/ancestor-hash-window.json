@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Rpc.Call"
+  ],
+  "theorem": "AncestorWindow.ancestorWalk_length_le",
+  "dependencies": [],
+  "source": "namespace AncestorWindow\n\nopen _root_.EthLib.Base\nopen _root_.EthLib.Execution.Rpc\n\nset_option maxHeartbeats 1000000\n\n/-- The walk of ancestors gives at most as many hashes as the steps it is given. -/\ntheorem ancestorWalk_length_le (v : ChainView) (older : List Hash32) :\n    ∀ (n : Nat) (hash : Hash32) (canonical : List BlockRecord),\n      (v.ancestorWalk older n hash canonical).length ≤ n := by\n  intro n\n  induction n with\n  | zero => intro hash canonical; simp [ChainView.ancestorWalk]\n  | succ n ih =>\n    intro hash canonical\n    rw [ChainView.ancestorWalk]\n    simp only [List.length_cons, Nat.add_le_add_iff_right]\n    split\n    · exact ih _ _\n    · split\n      · exact ih _ _\n      · split\n        · rw [List.length_take]\n          exact Nat.min_le_left _ _\n        · simp\n\n/-- A call sees at most the 256 ancestors that BLOCKHASH may read, and no more than the block's own\nnumber.\n\n`headerEnvironment` hands this list to the block environment of the call, where BLOCKHASH reads it,\nso a longer list would let a call read a hash outside the window the rules allow. -/\ntheorem ancestorHashes_length_le (v : ChainView) (r : BlockRecord) :\n    (v.ancestorHashes r).length ≤ min 256 r.block.header.number := by\n  rw [ChainView.ancestorHashes]\n  rw [List.length_reverse]\n  exact ancestorWalk_length_le v _ _ _ _\n\n/-- The genesis block has no ancestors, so a call on it reads no block hash at all. -/\ntheorem ancestorHashes_of_genesis (v : ChainView) (r : BlockRecord)\n    (h : r.block.header.number = 0) : v.ancestorHashes r = [] := by\n  rw [ChainView.ancestorHashes, h]\n  simp [ChainView.ancestorWalk]\n\nend AncestorWindow\n"
+}
