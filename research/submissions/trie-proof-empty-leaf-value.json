@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Trie proof empty leaf value: verifyProof reports an empty-valued leaf as a present key that prepareData, verifyRange and the branch form all read as absent",
+  "claim": "Over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, theorem TrieProofEmptyLeafValue.trie_proof_empty_leaf_value exhibits a concrete discrepancy at the top-level EIP-1186 trie proof entry point, for every hash function and with no collision assumption. EthLib's invariant is that no stored trie value is empty, since an absent key is no entry at all: prepareData rejects the entry (empty key, empty value) with TrieError.emptyValue, and verifyRange rejects a single entry with an empty value at its start key with RangeError.emptyValue 0. Inside walk, an empty branch value is likewise read as none, the key not set, and indeed verifyProof for the empty key against the branch encoding d1 followed by seventeen 0x80 items, rooted at the hash of that encoding, returns ok none. But the leaf case of walk returns some value with no size check, so verifyProof for the same empty key against the leaf encoding c2 20 80 (hex-prefix 0x20 for the empty remaining path, empty value), rooted at the hash of that encoding, returns ok (some ByteArray.empty): the key is reported present with a value that no EthLib-built trie can store, that the range verifier rejects, and that the branch form of the same key reads as absent. The two node forms of one key therefore disagree about presence at the verifier boundary, against the shared normative contract stated in TrieError.emptyValue and enforced by prepareData, verifyRange and the branch case of walk itself.",
+  "novelty": "Novelty gate rechecked 2026-12-26 (first checked 2026-12-22, rechecked 2026-12-24): GitHub code search query 'verifyProof repo:MuncleUscles/pq-evm-blueprints' returned total_count 0 with incomplete_results false, and query 'emptyValue repo:MuncleUscles/pq-evm-blueprints' returned total_count 0 with incomplete_results false. Open pull request search for verifyProof returned total_count 4: PR 6012, an oversize inline child leaf at a branch root, a different discrepancy that is not about an empty value; PR 2711, an export classification that does not state that an empty-valued leaf is accepted as some empty value or compare it with prepareData, verifyRange or the branch form; and PR 5950 and PR 5951, positive light client work. Open pull request search for emptyValue returned total_count 2: PR 2448, a census of block-list roots, and PR 4160, a verifyRange entry-gate frontier, neither about the verifyProof leaf case. research/submissions/trie-proof-empty-leaf-value.json does not exist on the research branch; the slug has only ever appeared on our own rejected PR 4972 and PR 5543. Code search indexes the default branch, so the open-PR checks are the determining novelty evidence.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Trie/Proof.lean",
+      "relationship": "Pinned upstream definitions of verifyProof and walk; the leaf case returns some value unchecked while the branch case reads an empty value as none."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Trie/Root.lean",
+      "relationship": "Pinned upstream prepareData and TrieError.emptyValue, documenting and enforcing that no stored value is empty."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Trie/Range.lean",
+      "relationship": "Pinned upstream verifyRange, rejecting an empty entry value with RangeError.emptyValue."
+    }
+  ],
+  "research_direction": "EthLib execution trie proofs: the empty-value invariant must hold at the verifyProof leaf boundary as it does in trie construction and range proofs.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Trie/Proof.lean",
+        "title": "EthLib trie proof verification: verifyProof and walk",
+        "authors": [
+          "Ethereum Foundation"
+        ],
+        "relationship": "Defines the top-level proof verifier whose leaf case accepts the empty value.",
+        "priority_evidence": "Pinned upstream source at ethereum/EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c defines verifyProof and walk in EthLib/Execution/Trie/Proof.lean, with the branch empty-value check and no leaf empty-value check."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Trie/Root.lean",
+        "title": "EthLib trie root construction: prepareData and TrieError",
+        "authors": [
+          "Ethereum Foundation"
+        ],
+        "relationship": "Documents and enforces the no-empty-value invariant on trie construction.",
+        "priority_evidence": "Pinned upstream source at ethereum/EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c defines TrieError.emptyValue and prepareData in EthLib/Execution/Trie/Root.lean."
+      }
+    ],
+    "discovery_basis": "Bug-hunting discrepancy found by reading the pinned EthLib trie proof, root and range definitions against each other on 2026-12-22; novelty checked the same day by GitHub code search for verifyProof and emptyValue in MuncleUscles/pq-evm-blueprints, both zero hits, and open-PR search for verifyProof, one unrelated export PR. Code search indexes the default branch, so this is gate evidence, not absolute proof that no merged research lemma exists."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/trie-proof-empty-leaf-value.json",
+    "reproduce": "Hosted preflight on the PR (comment Open-Mathematics-Check), then the trusted worker re-checks the bundle against the pinned Policy v7 library (EthLib@e01e5968). The proof was repaired after the terminal verifier rejections of PR 4972 and PR 5543: each conjunct is now a separate helper lemma and the concrete RLP decodings are stepped through decodeItemsLoop one item at a time instead of unfolding the well-founded decoder with simp. Locally the repaired proof architecture was checked against a simplified stub model under Lean 4.36.0; the upstream proof itself is for the hosted check and worker to verify."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4620c0de539ecc81b74b7499a1e4b29d9a16f769",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "muse"
+    },
+    "contributions": "Found and formalized the empty-valued leaf discrepancy in the pinned EthLib trie proof verifier, with the branch, prepareData and verifyRange comparisons, written by an AI agent (Muse Spark via the Muse harness; no other model route was tried or failed in this session) operated by the PR author, who is the contributor of record."
+  },
+  "limitations": "The witness uses the empty key and a root defined as the hash of the witness encoding, for an arbitrary hash function; it does not exhibit a forgery against a root of a genuine EthLib-built trie, since such a trie never contains the empty-valued leaf. It shows the verifier boundary accepts and reports a present key with a value the rest of EthLib forbids, and that the leaf and branch forms of the same key disagree about presence."
+}
