@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Engine forkchoice: tree.size is the exact fuel of every chain walk, cycles included; a linear n-block tree misses its deepest valid block at fuel n-1",
+  "claim": "EngineChainFuel.result, over ethereum/EthLib at e01e5968, no dependency and no definition of its own in the statement. Six parts, every tree a PayloadTree (a TreeMap by hash) with arbitrary parent links, cycles allowed.\n(1) Fuel tree.size suffices. For every test, start hash and fuel >= tree.size, findOnChain tree test fuel start = findOnChain tree test tree.size start. So onChainOf, latestValidOnChain, latestValidHash, latestPow and the terminal check, which all walk at fuel tree.size (ForkchoiceUpdated.lean L117-149), give the answer of a walk with unlimited fuel.\n(2) It is sharp at every size. For any distinct hashes top, b1..bk and z, there is a tree of size k+1 whose chain from top is top :: [b1..bk], with no repeat at any fuel, where latestValidOnChain finds a block, but the same walk at any fuel below tree.size finds none. So no fuel below n works for all n-block trees, even acyclic ones.\n(3) chainOf holds every block the walk reaches at any fuel, so it is the set of all ancestors.\n(4) chainOf is the unlimited walk exactly when the parent links from the start have no cycle: (for all fuel >= tree.size, ancestors at fuel = chainOf) iff the walk has no repeat at any fuel.\n(5) onChainOf tree top hash = true iff hash is an ancestor of top at some depth.\n(6) Consumer. If the tree holds the head as a valid payload, the terminal check passes, the head is not below the known finalized block and the zero-hash check passes, then it answers VALID and applies the head exactly when the safe and the finalized hash are each zero or an ancestor of the head at some depth. So step 5 never answers -38002 because the fuel ran out.\nThe proof of (1) and (3): if an entry of a walk sits at index k >= tree.size, the first k+1 entries are held blocks, so two are equal (pigeonhole, ByHash.length_le_size). The walk after the later one repeats the walk after the earlier one, so the entry occurs at a smaller index. By induction every entry occurs below tree.size. For (4), a walk that ends before its fuel has no repeat. Two equal entries would start two ended walks from the same block, of different lengths. The witness inserts the blocks into an empty tree, each pointing to the next, the deepest to z, and only the deepest valid. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "The source states the bound only as a comment, ForkchoiceUpdated.lean L96: \"A chain without a cycle holds each block of the tree at most once, so this fuel suffices.\" No theorem at the pin or after it proves it, and the comment does not say what happens on a cycle. New here: the bound for every tree, cycles included, through the pigeonhole and walk-repeat argument. Also new: its sharpness at every size; chainOf as the set of all ancestors; the no-cycle iff; and onChainOf and step 5 of forkchoiceUpdated as true ancestry. Credited #4312 (goutao221, 150) proves facts at arbitrary fuel: prefix, length at most the fuel, the ended-or-full step, stability of an ended walk, hit and ended-miss permanence. It gives no fuel that suffices, and a full walk, which cycles always give, is not covered. EthLib #6965 (b921e919, merged after the pin) proves the same arbitrary-fuel lemmas upstream (length_ancestors_le, ancestors_prefix_of_le, ancestors_eq_of_length_lt, findOnChain_eq_some_of_le, findOnChain_eq_none_of_length_lt), with no size bound. This record proves its own copies of the prefix, length and stability helpers (a few lines each) and claims none of them. At the pin, the private InvalidDescent.length_le and InvalidDescent.latestValidOnChain (Engine/Proofs/Node/LatestValid.lean L76-110) count one repeat-free path of invalid blocks on a node's tree. That is the acyclic case for that path only; they say nothing about cycles, arbitrary tests or sharpness. Duplicates checked 2026-12-25, titles and bodies of all PRs: chainOf, findOnChain, tree.size, chain walk, fuel, forkchoice fuel, latestValidOnChain, onChainOf, PayloadTree, 4312, 6965. Also EthLib open PRs, and origin/pq and origin/master after the pin. Nearest: #4312, #4358 (closed, gate iffs at fixed fuel), #4612 (closed), #5424 (chain views on reachable nodes, acyclic).",
+  "limitations": "The bound is about the walk alone. It does not say the tree a node holds is acyclic. A cyclic tree's walks are still answered correctly (parts 1, 3, 5), but there chainOf is not the unlimited walk (part 4). The sharpness witness needs k+2 distinct hashes, so it covers trees of up to 2^256 - 1 blocks. Its test is the one latestValidOnChain uses; other tests may need less fuel on particular trees. Part 6 keeps the other five premises of forkchoiceUpdated_of_zeroOrOnChainOf: the head is held, it is valid, the terminal check passes, it is not below the known finalized block, and the zero-hash check passes. It does not treat step 2 (belowFinalized), only step 5. The prefix, length and stability helpers repeat known ground (#4312, EthLib #6965). Nothing is claimed about how a node builds its tree, or about newPayload.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4312",
+      "relationship": "Credited (goutao221): prefix, ended-or-full step, stability and permanence of the walk at arbitrary fuel, with no fuel that suffices. This record gives the exact fuel tree.size and its sharpness. Not used as a dependency."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/ForkchoiceUpdated.lean#L84",
+      "relationship": "ancestors (L84-93), chainOf (L95-97, comment L96 \"so this fuel suffices\"), findOnChain (L102), onChainOf, latestValidOnChain, latestPow (L117-149): the walks whose fuel tree.size is proved exact here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6965",
+      "relationship": "Merged after the pin (b921e919): proves the arbitrary-fuel lemmas of #4312 in Proofs/ForkchoiceUpdated.lean. No tree.size bound, no cycle case, no sharpness."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Proofs/Node/LatestValid.lean#L76",
+      "relationship": "Private InvalidDescent.length_le / latestValidOnChain: the pigeonhole for one repeat-free path of invalid blocks on a node's tree; the acyclic special case for that path."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Proofs/ForkchoiceUpdated.lean#L493",
+      "relationship": "forkchoiceUpdated_of_zeroOrOnChainOf and forkchoiceUpdated_valid (L346): step 5 of forkchoiceUpdated at fixed fuel, used for part 6; onChainOf_eq (L98) and findOnChain_eq (L61) used as is."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L9796",
+      "relationship": "L9796-9798: the step-5 chain membership and the latest valid block as the valid ancestor nearest the head, both read on chainOf at fuel tree.size; parts 3-6 show that chain is the full ancestry."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Base/Proofs/ByHash.lean#L55",
+      "relationship": "ByHash.length_le_size: distinct held hashes are at most the size of the map; the pigeonhole step."
+    }
+  ],
+  "research_direction": "EthLib Engine API: exact resource bounds of the forkchoiceUpdated chain walk, sufficiency with a sharpness witness",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the payload tree, the fuelled walks and forkchoiceUpdated, states the fuel bound only as a comment (ForkchoiceUpdated.lean L96), and proves the fixed-fuel bridges and step-5 lemmas used here.",
+        "priority_evidence": "The L96 comment is unproved at the pin and after it; #4312 and EthLib #6965 have no size bound. Only the bound, its sharpness, the no-cycle iff and the ancestry consequences are claimed."
+      }
+    ],
+    "discovery_basis": "Credited #4312 leaves the full walk open (a full walk may still grow), and the L96 comment asserts tree.size suffices only without a cycle. Testing it on cyclic trees showed the answers still settle at tree.size."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/engine-chain-walk-exact-fuel.json",
+    "reproduce": "Run pnp check research/submissions/engine-chain-walk-exact-fuel.json --lean (Policy v7, EthLib@e01e5968). The axioms of EngineChainFuel.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the pigeonhole and walk-repeat argument, the sharpness witness, the no-cycle iff, the ancestry and forkchoiceUpdated consequences and the submission, written with Claude (Anthropic). The walks, forkchoiceUpdated and the fixed-fuel lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
