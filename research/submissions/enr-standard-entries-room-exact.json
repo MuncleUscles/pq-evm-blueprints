@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib node records: all sixteen standard entries take at most 288 of the 300 bytes on mainnet, so 12 more bytes always fit, and at full width no more do",
+  "claim": "Theorem EnrRoom.standard_entries_room over EthLib@e01e5968, with no definition of its own in the statement. EIP-778 limits a node record to 300 bytes, and EthLib's writer makeRecordV4 refuses a longer one with tooLarge. (1) Take any configuration, epoch, private key and sequence number, and pairs that consist, in any order, of the consensus entries that consensusPairs writes, any IPv4 and IPv6 endpoints (endpointPairs), an optional eth entry, and any other entries that take X bytes in RLP. With S attestation subnets (S > 0) and a custody group count below 256, if ceil(S/8) + X is at most 20, the writer never answers tooLarge, and a record that it makes has at most 280 + ceil(S/8) + X bytes. (2) Both numbers are exact. If every entry is present at full width, from Fulu until PQ (custody count from 128, two-byte ports that differ between IPv4 and IPv6, sequence number and next eth fork from 2^56, S at least 9, a private key whose public key is not the point at infinity), every record made has exactly 280 + ceil(S/8) + X bytes, and when ceil(S/8) + X exceeds 20 the writer makes none. Mainnet has 64 subnets before PQ: the full record has 288 bytes and X can be up to 12. With no other entries the limit first binds at 161 subnets.",
+  "novelty": "Upstream proves that a record that was made or decoded has at most 300 bytes, always from the success of the writer or the decoder. Nothing says when the size check passes, so nothing tells whether the entries that EthLib can write fit together. This theorem says it for the three writers of entries in EthLib at once, with the exact size and the exact room for further entries. The room is small: at full width on mainnet a further entry of 13 bytes is already refused. Open #5437 and closed #4036 show that signV4, unlike makeRecordV4, has no size check, by a record with one long value; merged #3957 gives the order of the decoder's checks; closed #2804, #3168, #3220 and #3472 list which consensus keys are written at each fork. None gives the size of a record with real entries. No merged record, open PR or closed attempt found on 2026-12-23 does.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Enr/V4.lean",
+      "relationship": "makeRecordV4, with the size check studied."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Enr.lean",
+      "relationship": "consensusPairs: the eth2, attnets, syncnets, cgc and nfd entries."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Enr/Address.lean",
+      "relationship": "endpointPairs: the address and port entries."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Enr/V4.lean",
+      "relationship": "makeRecordV4_eq_ok: a record that was made decodes and verifies. No condition for success."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5437",
+      "relationship": "Open: signV4 has no size check. No size of a record with standard entries."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3957",
+      "relationship": "Merged: the decoder's first failure, size first. No size of a record."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3220",
+      "relationship": "Closed: which consensus keys consensusPairs writes at each fork. No size."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-778",
+      "relationship": "The 300-byte limit and the sorted keys."
+    }
+  ],
+  "research_direction": "Whether the standard entries of an Ethereum node record fit the 300-byte limit together, and what room is left",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read EthLib's writers of record entries on 2026-12-23 and saw that each is specified apart, while the 300-byte limit binds their sum. It summed the exact RLP sizes, proved both directions, and ran the writer in Lean on a mainnet record with all sixteen entries: 288 bytes, 300 with another entry of 12 bytes, and tooLarge 301 with one of 13. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/enr-standard-entries-room-exact.json",
+    "reproduce": "pnp check research/submissions/enr-standard-entries-room-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 7d280623680e35721fb3ba7450e26098e4444509c2f79cd2b7c505314e3137d9, bundle 10ab38f52a48ba2683ac76c7fca8e2a3993ab99f4acb92e9cbfc045d6c1dcafb; theorem EnrRoom.standard_entries_room; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the bound and proved the theorem."
+  },
+  "limitations": "(1) The writer can still fail for other reasons: pairs out of key order or repeated, or a signature that fails. Part (1) excludes only the size. Part (2) is about every record that the writer makes. That it makes the full mainnet record was run (288 bytes), not proved. (2) The full record needs a sequence number and a next eth fork of 8 bytes. With a sequence number of 6 bytes and a fork time of 4 bytes it has 282 bytes and 18 are left. (3) Nodes of the two layers usually publish separate records; the theorem covers a record that carries the entries of both. (4) The custody group count is below 256; the specification has 128 groups. (5) The sizes are for the v4 identity scheme. Every nonzero private key has a finite public key, so the premise on the key in part (2) excludes only the key zero; it is a premise because EthLib's proof about signing needs more memory than one required kernel has. (6) A longer value of the eth entry, which readers must accept, counts as other entries only if the node writes it as such; EthLib writes the fork ID alone."
+}
