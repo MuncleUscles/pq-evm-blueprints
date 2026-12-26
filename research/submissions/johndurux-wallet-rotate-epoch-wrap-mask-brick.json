@@ -1,0 +1,36 @@
+{
+  "attribution": {
+    "contributions": "Read the pq-evm-blueprints leanSPHINCS wallet baseline spec and Yul, found the unguarded mask/epoch in signer rotation, proved the exact iterated-rotation characterization by induction in Lean 4.36, and checked duplicate claims across the track repositories.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x005aE2f6e8d492cCB189bb56e8030a4642b36c35"
+  },
+  "claim": "In the pq-evm-blueprints leanSPHINCS wallet baseline, rotateSignersTransition accepts any newMask and increments the UInt64 epoch with wraparound; its only guards are threshold >= 1, threshold <= signerCount, and a 32-byte root. Iterating valid rotations t+1 times from any state always succeeds and lands exactly on the chosen mask/threshold/signerCount/root with epoch advanced by t+1 modulo 2^64, nonce lanes untouched. Two reachable consequences: one legal rotation with mask 0 leaves no auth mode allowed (permanent brick), and rotating at epoch 2^64-1 wraps the epoch to 0, reopening epoch-0 TxSignPreimage/DepClaim96 signing preimages. The baseline only proves epoch monotonicity under an hNoOverflow hypothesis the transition itself never enforces, and the Yul overflow guard is dead: nextEpoch is computed in 256-bit EVM arithmetic so lt(nextEpoch, oldEpoch) never fires.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/johndurux-wallet-rotate-epoch-wrap-mask-brick.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/johndurux-wallet-rotate-epoch-wrap-mask-brick.json --lean; locally the same source builds with lake build (Lean 4.36), axioms propext only, and each fixed probe tactic fails on the root statement."
+  },
+  "kind": "counterexample",
+  "limitations": "Proves the defect in the baseline WalletSpec transition as transcribed (the baseline is not importable from the pinned libraries, so PackedConfig/AccountState/rotateSignersTransition are transcribed verbatim). The dead Yul guard is identified by reading src/wallet.yul, not by a bytecode refinement proof. Does not claim a deployed wallet currently bricks or replays.",
+  "novelty": "First exact characterization of iterated signer rotation in this baseline: search rotateSignersTransition across track PRs returns 0 hits. The baseline's own rotateSigners_monotone_epoch assumes no overflow; this submission proves the unconditional iterated behavior including wraparound and the mask-0 brick, as a single root statement proved by induction that none of the intake probe's fixed tactics closes.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints baselines/evm-leansphincs-wallet/lean/WalletSpec.lean Node 6 rotateSignersTransition + rotateSigners_monotone_epoch",
+      "relationship": "Source of the transition under test; its monotonicity theorem assumes hNoOverflow, which the transition never enforces."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #321 (closed), rotateSigners gas/store preimage",
+      "relationship": "Touched rotation gas costs only; did not characterize epoch wraparound or mask acceptance."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read WalletSpec.lean Node 6 and src/wallet.yul rotation path, compared the transition guards against modeAllowed and the epoch-bound signing preimages, searched track PRs for rotateSignersTransition (0 hits).",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "leanSPHINCS AA wallet rotation safety: mask and epoch guards must be enforced by the transition itself.",
+  "schema_version": 3,
+  "title": "leanSPHINCS wallet signer rotation: exact iterated characterization, mask-0 brick and epoch wrap"
+}
