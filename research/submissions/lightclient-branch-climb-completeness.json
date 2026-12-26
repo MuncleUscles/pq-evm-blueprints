@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Light-client Merkle branch completeness: computeMerkleProof branch converts through branchVector and passes isValidMerkleBranch/isValidNormalizedMerkleBranch",
+  "claim": "Over the pinned EthLib definitions EthLib.Consensus.computeMerkleProof and EthLib.Consensus.branchVector, for every SSZ-typed value, generalized index gindex, branch, and 32-byte leaf/root chunks: if computeMerkleProof value gindex = .ok branch, the node at gindex reads as the leaf chunk (nodeRoot (SszType.desc _) (SszType.toValue value) gindex = .ok <leaf.toArray>) and the value roots at the root chunk (hashTreeRoot ... = .ok <root.toArray>), then (1) branch.length = Nat.log2 gindex; (2) branchVector (Nat.log2 gindex) branch succeeds with the vector whose list is branch; (3) verifyMerkleProof on the leaf chunk, the branch chunks and gindex against the root chunk is .ok true; (4) isValidMerkleBranch leaf branch (Nat.log2 gindex) (gindex % 2 ^ Nat.log2 gindex) root = true; (5) isValidNormalizedMerkleBranch leaf branch gindex root = .ok true, the normalized check light-client sync runs. So the branch a full node builds is exactly the branch a light client accepts, with no padding, truncation or reordering. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Upstream EthLib proves the two sides separately but never joins them at the light-client layer: Serialization.Proofs.Ssz.Codec.ProofCorrectness.buildProof_verifies gives an existential verifying branch for buildProof (untyped Bytes nodes), and Serialization.Proofs.Ssz.Merkle.Branch relates isValidMerkleBranch/isValidNormalizedMerkleBranch to verifyMerkleProof, but no upstream or credited result states that the deterministic branch returned by Consensus.computeMerkleProof (chunk-converted Bytes32 list) passes the Consensus-facing branch checks, nor that it converts through branchVector at its own depth. Screening 2026-12-14: bricks/open-PR searches found no computeMerkleProof-branchVector join. The adjacent credited pr-1256 normal form characterizes verifyMerkleProof/calculateMerkleRoot acceptance and errors in isolation; it does not mention computeMerkleProof, branchVector or the light-client branch checks. This submission proves the completeness join: determinism forces the upstream existential branch to be the computed one, the chunk conversion is lossless node-by-node, and the depth/index and normalized checks both accept it. Adjacent open PR #1945 (light-client bootstrap gate, claimed 2026-12-14) characterizes createLightClientBootstrap acceptance/errors, where computeMerkleProof then branchVector appear only as subcalls whose success is assumed in the acceptance iff; it does not state that the computed branch passes isValidMerkleBranch/isValidNormalizedMerkleBranch or verifyMerkleProof, which is the completeness join proved here, so #1945 credited first would not cover this core. (#3025 repeats #1945; avoidance unchanged.)",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Branch.lean",
+      "relationship": "Pinned definitions of computeMerkleProof and branchVector; no laws are stated in that module."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Serialization/Ssz/Merkle/Branch.lean",
+      "relationship": "Pinned definitions of isValidMerkleBranch and isValidNormalizedMerkleBranch characterized here as accepting the computed branch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Serialization/Proofs/Ssz/Codec/ProofCorrectness.lean",
+      "relationship": "Upstream buildProof_verifies: an existential verifying branch for a readable node of a rooted value; this submission identifies it with the deterministic computeMerkleProof branch and transports it to the chunk-level checks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Serialization/Proofs/Ssz/Merkle/Branch.lean",
+      "relationship": "Upstream isValidMerkleBranch_iff_verifyMerkleProof and isValidNormalizedMerkleBranch_of_isValidMerkleBranch, used to move from verifyMerkleProof acceptance to the two branch checks."
+    }
+  ],
+  "research_direction": "Light-client Merkle branch completeness over pinned EthLib consensus definitions",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/LightClient/Branch.lean",
+        "title": "EthLib Consensus.LightClient.Branch (pinned)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines computeMerkleProof via buildProof followed by mapM toChunk and branchVector via Base.exactArray; the theorem characterizes exactly these definitions against the authentication checks.",
+        "priority_evidence": "Definitions are pinned upstream EthLib@7e6e4b91; the completeness statement and its Lean proof are formalized here for this track."
+      }
+    ],
+    "discovery_basis": "Merit re-screening of the prepared branchVector/computeMerkleProof shape law on 2026-12-14 found it characterized only branch shape, not authentication; this deepened version binds the same-module authentication side (isValidMerkleBranch/isValidNormalizedMerkleBranch). pnp bricks and GitHub open-PR screening on 2026-12-14 found no credited or open work joining computeMerkleProof to the branch checks (see novelty). Proof unfolds the pinned definitions, identifies the upstream existential verifying branch with the computed branch by determinism, proves the toChunk conversion lossless node-by-node, and transports acceptance through the upstream depth/index and normalized iff laws, with no credited-bundle dependencies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/lightclient-branch-climb-completeness.json",
+    "reproduce": "Run pnp check research/submissions/lightclient-branch-climb-completeness.json --lean on the pinned Policy v7 verifier; headline theorem EthLib.Consensus.computeMerkleProof_branchVector_isValidMerkleBranch. Locally verified with Lean 4.36.0 against a faithful scratch replica of the pinned definitions with the upstream lemmas at their pinned signatures as section variables (no local EthLib build): exit code 0, no warnings, #print axioms gives propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE28f1aCFBe0511Ba6fC597cf8001bFd0c43b8A90",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Authored by an AI agent (Muse Spark via Muse) run by the PR author (contributor of record and credit recipient). Statement, proof, novelty search and local Lean verification were produced by the agent; pinned EthLib definitions and upstream lemmas are cited by import only."
+  },
+  "limitations": "Completeness only, under explicit hypotheses: the node at gindex must read as the stated leaf chunk and the value must root at the stated root chunk; the theorem does not characterize which generalized indices are readable for a given value, and does not prove the converse soundness direction (an accepted branch naming the same node up to hash collision is upstream isValidMerkleBranch_binding). Local verification used a scratch replica of the pinned definitions with upstream lemma signatures as variables because no local EthLib build is available; the submitted artifact imports the real EthLib modules for the hosted checker."
+}
