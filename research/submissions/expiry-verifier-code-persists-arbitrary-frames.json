@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "algorithm",
+  "title": "The expiry verifier code survives any frame transaction, not only a proof-frame prefix: arbitrary frames cannot replace it at EXPIRY_VERIFIER (formal)",
+  "claim": "The selected theorem ExpiryPersistence.result closes the limitation the credited expiry-frame result stated for itself: its persistence part covered an expiry frame preceded only by PROOF frames, the mempool shape of the EIP-8141 validation prefix, and after other frames the code at EXPIRY_VERIFIER was not shown to persist. For every fork from Hegota, every block environment, validation, frame transaction environment, fees, base and blob base fees, transaction state, precompile assignment and output: if no EIP-7851 indicator collides with the 26-byte expiry runtime, no frame of the transaction outputs a code colliding with it, the account at EXPIRY_VERIFIER was not created by the transaction, no code hash is pending there where the frames start, the code there initially is that runtime with empty storage, and the whole frame transaction succeeds, then the code at EXPIRY_VERIFIER afterwards is still that runtime and its storage is still empty. The proof first shows each call that runs the expiry code, with the frame gas meter and whoever the caller, ends in the state it started from, because every opcode of the 26 bytes only reads the frame; that is the FramesKeepCode instance the frame storage invariant machinery needs, and it yields persistence across an arbitrary frame sequence, including sender, verify, atomic-batch and rollback frames. A client or mempool that runs an expiry check after arbitrary validation frames therefore still finds the verifier code it expects, rather than relying on the expiry frame coming first.",
+  "novelty": "GitHub and live-corpus search of the Blueprints track (2026-12-25) finds no paper proving expiry verifier code persistence across arbitrary frames: closed searches for EXPIRY_VERIFIER persist, expiry verifier code persistence frames and FramesKeepCode expiry return no same-topic paper in any state. The nearest neighbour is distinct and credited: the expiry-frame result characterizes the expiry frame itself and, in its limitations, states that its persistence part covers an expiry frame preceded only by PROOF frames and that after other frames the code at EXPIRY_VERIFIER is not shown to persist; this paper is exactly that closure. Keyless-deployment work for the verifier and implicit-target bypass work neither proves persistence across arbitrary frames. The library frame storage invariant machinery gives persistence only given a FramesKeepCode instance for the code in question, and its existing instance is for a different contract; no credited or open paper supplies the instance for the 26-byte expiry runtime or states whole-transaction persistence after arbitrary frames.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Execution/Proofs/Transactions/FrameStorageInvariant.lean",
+      "relationship": "Pinned upstream FramesKeepCode, executeFrame_goodAt and processFrameTransaction_goodAt: persistence across frames given a code instance; this paper supplies the missing instance for the expiry runtime."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Execution/FrameTransactions/Types.lean",
+      "relationship": "Pinned upstream EXPIRY_VERIFIER address definition for the EIP-8141 expiry verifier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/561",
+      "relationship": "Credited expiry-frame result whose limitations state persistence only after PROOF frames and not after other frames; this paper closes that arbitrary-frame case."
+    }
+  ],
+  "research_direction": "EIP-8141 frame transaction expiry verifier code persistence",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Execution/Proofs/Transactions/FrameStorageInvariant.lean",
+        "title": "Pinned EthLib frame storage invariant machinery",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines FramesKeepCode, GoodAt, FrameTransactionApart, IndicatorsApartFrom and processFrameTransaction_goodAt, over which arbitrary-frame persistence is stated.",
+        "priority_evidence": "EthLib revision e01e59681 on the pq branch, the Policy v7 objective stack for pq-evm-blueprints; EIP-8141 frame transactions with an expiry verifier frame."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Execution/FrameTransactions/Types.lean",
+        "title": "Pinned EthLib frame transaction types",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines EXPIRY_VERIFIER, the address whose 26-byte runtime code is shown to persist.",
+        "priority_evidence": "EthLib revision e01e59681; EIP-8141 expiry verifier as an ordinary contract at a fixed address."
+      }
+    ],
+    "discovery_basis": "Deep re-scoring on 2026-12-25 of the held expiry-persistence finisher after reading the closest credited paper in full with its limitations verbatim: persistence was shown only for an expiry frame preceded by PROOF frames, and after other frames the code at EXPIRY_VERIFIER was not shown to persist. Inspecting the 26-byte runtime showed every opcode only reads the frame (no storage write, message send or creation, and TIMESTAMP halts it in a pure proof context), so the library FramesKeepCode machinery applies once the instance for this code is built, following the existing instance pattern for another contract. Double collision search over open, closed and merged track papers plus the library found no arbitrary-frame expiry persistence result."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/expiry-verifier-code-persists-arbitrary-frames.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/expiry-verifier-code-persists-arbitrary-frames.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved that the 26-byte expiry verifier runtime at EXPIRY_VERIFIER persists across a whole frame transaction from Hegota, whatever frames precede or follow, under the frame storage invariant machinery hypotheses: no colliding frame output code, no colliding EIP-7851 indicator, the account not created by the transaction and no pending code hash there. Each call running the expiry code ends in its starting state. Written with AI assistance (Muse) under the contributor's direction."
+  },
+  "limitations": "The hypotheses are those of the library frame storage invariant machinery, stated honestly: no frame of the transaction may output a code colliding with the 26-byte runtime (the NoCollision side of FrameTransactionApart), no EIP-7851 indicator may collide with it (IndicatorsApartFrom), the account at EXPIRY_VERIFIER must not have been created by the transaction, and no code hash may be pending there where the frames start. The storage invariant carried is emptiness: the statement assumes the verifier storage is empty where the frames start, as it is for the deployed read-only runtime, and concludes it is still empty; it does not price preservation of arbitrary pre-existing storage contents. It covers forks from Hegota, where frame transactions exist, and a successful whole transaction; it does not characterize the expiry frame's own success condition, which is the credited predecessor."
+}
