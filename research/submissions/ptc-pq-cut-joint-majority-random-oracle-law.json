@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib: exact joint random-oracle law for Heze and PQ-cut payload majorities",
+  "research_direction": "Consensus layer: quantify how cutting a payload committee changes majority decisions for fixed ballots.",
+  "claim": "Fix a nonempty ordered candidate array, an equally long array of balances at most the mainnet Electra cap M, a seed and a random oracle cache with every draw input of that seed fresh. Fix two maps from validators to optional Boolean ballots, a Boolean side, any event on pairs of Boolean outcomes and a flag for whether to include search failure. Run mainnet Heze querySearch in identity order for 512 seats. The outcomes test ptcMajority for that side with the first map on the full committee and the second map on its cutPtc to PQ.\n\n1. With failure excluded, at the full horizon the event probability is exactly the sum over 512-element subsets S of positions below 2^64 - 1 that give the event. Read S in increasing order, taking the candidate at each position modulo the array length. The side needs more than 256 matching votes overall and more than 16 in the first 32 for the respective outcomes to be true. Repeated seats count separately and silence matches neither side. At position i use the corresponding balance b_i and p_i = (floor(65535*b_i/M)+1)/65536. Each term multiplies p_i over S and 1-p_i over all skipped positions from zero through the last element of S.\n2. Setting the flag adds the exact failure probability, one minus the full sum without the event filter.\n3. For every n <= 2^64 - 1, restricting S in the successful part to positions below n gives a lower bound. The gap is zero at the full horizon and otherwise at most 2^511 times the product of 1-p_i/2 over i < n.\n4. If every balance is at least the mainnet activation minimum, at n = 61440 the smaller of that bound and 2^-129 applies. The error is therefore strictly below 2^-128 for any such event, including majority loss or gain for the chosen side (distinct from an opposing majority when silence is allowed).",
+  "novelty": "One stopping set determines both votes. Its last position fixes how many rejections to charge without constraining unused draws. I prove that the search accumulator follows the sorted accepted positions up to the overflow guard, then sum disjoint prefix events using the pinned fresh draw law. For truncation I weight every acceptance in a length n pattern by one half. Expanding the product over subsets bounds the probability of fewer than 512 acceptances without splitting draws into seat windows. A 96-draw block estimate gives the finite horizon. A one-seat candidate law does not retain the accepted order, and a bound on proposer search failures does not give probabilities for two overlapping electorates.",
+  "limitations": "This is a fresh-cache random oracle result, not a probability assertion for SHA-256. It starts at querySearch with fixed inputs and does not model the shuffle, validator registration, ballot delivery or changes of strategy after selection. The bound controls truncation error, not the size of the reversal probability. The finite sum need not be cheap to evaluate. The 512-to-32 cut is specific to pinned EthLib cutPtc rather than EIP-8530, which keeps committees whole.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Accessors/SearchRandomOracle.lean",
+      "relationship": "Defines querySearch and searchOfVerdicts and bounds failure by separate windows. This proof uses the same counter and fresh input semantics but classifies the full ordered stopping set."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Accessors/DrawProbability.lean",
+      "relationship": "Supplies the exact single draw acceptance probability for the 16-bit rule, not a committee outcome law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/6ca03141df977f219223c5e2bfd36f57f2709268/research/submissions/ethlib-balance-weighted-draw-exact-law-arbitrary-balances.json",
+      "relationship": "Evaluates a geometric series for the winning candidate in a one-seat search. I do not use that evaluation or require distinct validator indices."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9bd19082cfc04b9685b0ecf4885256a2107d78eb/research/submissions/pq-fixed-input-committee-recomputation.json",
+      "relationship": "Proves a deterministic prefix result across recomputation. Here the cut acts directly on one random committee, without a second search."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/11976f917a8f1a5ccdf03dc42012859c45ade155/research/submissions/ethlib-pq-silent-payload-seats.json",
+      "relationship": "Traces a silent-seat obstruction through the upgrade and the store. Here silence is an input to the vote count, and the output is a joint probability rather than a statement about a run."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I derived the stopping-set and truncation argument directly from the pinned search and voting rules. I checked related committee and draw records on the research branch and open work on voting and proposer search. This was not an exhaustive literature search."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ptc-pq-cut-joint-majority-random-oracle-law.json",
+    "reproduce": "Run pnp check research/submissions/ptc-pq-cut-joint-majority-random-oracle-law.json --lean with the pinned verifier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I developed the joint stopping law, its Lean proof and the finite truncation estimate with AI assistance."
+  }
+}
