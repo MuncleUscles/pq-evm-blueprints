@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Validators never outnumber the deposits a chain took in, at every EthLib fork up to PQ; a condition on deposit request indices keeps the registry below 2^32",
+  "claim": "Theorem `DepositCount.result` (no dependency; axioms propext, Classical.choice, Quot.sound; no definition of its own in the statement) over ethereum/EthLib@e01e5968, for every preset, config and signature checks. SOUNDNESS.md gives only in words why the Gloas floor theorems (FloorTrace.step and others) may assume `validators.data.size ≤ 2^40`: 'every validator comes from a deposit', the contract 'accepts at most `2^32 - 1` deposits in total', 'so the registry stays below `2^32` validators'. It names 'a limit on the index of each deposit request' as a possible strengthening. This theorem proves the count and the bound from either.\nThe statement gives two functions from the steps of a run, fixed by equations: `proven`, the deposit data that a block proves (before Heze), and `requested`, the deposit requests of its parent payload (from Gloas) or its own (Electra, Fulu); a slot gives []. (A) `data ∈ run.stepList proven ++ (run.stepList requested).map DepositRequest.depositData ↔ run.Deposit data`: these are the deposits that EthLib's Run.Deposit names.\nTake `run : Run config checks g last` from a Phase 0 genesis that `initializeBeaconStateFromEth1 config checks _ _ deposits phase0 = .ok g.state` builds. Write P for `deposits.size + (run.stepList proven).length`.\n(B) Counting law, at every fork of `last`, PQ included: `last.state.validators.data.size` plus the number of queued pending deposits d with `depositRegistryKey last.fork d.pubkey ∉ validatorKeys last.state` is at most P + `(run.stepList requested).length`. Each is paid for by a deposit of its own. No consolidation request, upgrade or PQ registration counts.\n(C) Bound, from either of two conditions. (i) Blocks only: P ≤ MAX_DEPOSIT_COUNT, `(run.stepList requested).Pairwise (fun one two => one.index < two.index)`, and each request of the run has P ≤ index < MAX_DEPOSIT_COUNT. (ii) Contract: `calls : List DepositCall` succeed in order from `DepositContract.empty`, `List.Forall₂ DepositCall.Carries calls carried`, and the genesis data followed by the proven and the requested data is a `Subperm` of `carried`. Then `last.state.validators.data.size ≤ MAX_DEPOSIT_COUNT` (2^32 - 1), so `< 2^32`, and `.glamsterdam ≤ last.fork → last.state.validators.data.size ≤ 2^40`, the premise in the form the upstream theorems take it.\nProof. A potential, load = validators + queued deposits for keys that the registry does not hold, with keys read in the registry form of the fork. One relation for all forks: if every registry key is its own registry form, then so after, and the load grows by at most k. A deposit of a block and a deposit request have k = 1. Every other operation, the epoch, the slot and each of the nine upgrades have k = 0. At the upgrade to PQ the registry keeps its size, every key becomes the request form of a leanXMSS key, and a queued deposit for a registry key is renamed to the new key of its validator, so it still does not count. (i) is list arithmetic on (B).",
+  "novelty": "The gap is EthLib's: SOUNDNESS.md L9608 at the pin, still verbatim on 26 Dec 2026 at master e4b35123 (L10667) and pq 83ce0c26 (L10986): 'The state transition does not carry the deposit contract [...] so the transition alone does not prove the premise'. L9616 names a possible strengthening, 'a limit on the index of each deposit request'; condition (i) is such a limit, read on the blocks of a run, and the premise is derived from it. At the pin and at both heads no theorem bounds the registry by a number of deposits, and MAX_DEPOSIT_COUNT occurs only in the proofs on the deposit contract and the deposit tree.\nNearest upstream: Run.registryLoad_le bounds validators plus ALL pending deposits by a weighted sum that doubles deposits and adds every consolidation request, which the deposit contract does not limit, so it cannot give this bound. Here only deposits count, each once. By Run.depositsWitnessed (before PQ only) and Run.pubkeysDistinct_or_legacyKeyCollision keys come from deposits and are distinct, so before PQ a bound on validators.size follows by counting keys; that part alone would be a combination. From PQ counting keys fails: a validator registered before PQ holds a key from its PQ registration, not from a deposit (case (c) of credited #555). New here: the potential that survives the rewrite of the keys, the count through the upgrade to PQ, the pending deposits pass with counts, and the bound from request indices.\nOn this track, searched 26 Dec 2026: the evidence index (4289 entries, every status), the 1461 merged records, and the full text at the 809 open pull request heads up to #6232. No record counts the registry against the deposits taken in or uses MAX_DEPOSIT_COUNT on a run. Three bound growth by rate, not by deposits: #5523 and #5861 (credited), #5568 (rejected); open #6214 uses #5523 up to a slot horizon. Also near: #555, #5204, #5771, #5883.\nNot new: the argument in words (EthLib's) and the shape of the pass (EthLib's private Kept pass, as in #555).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L9600-L9616",
+      "relationship": "The source of the gap, L9600 to L9616: the premise of at most 2^40 validators from Gloas 'reflects a bound that lies outside the beacon state', and 'the transition alone does not prove the premise'. Part (B) is its sentence 'every validator comes from a deposit' as a count; (C)(ii) is its conclusion under a hypothesis on the contract; (C)(i) follows L9616. L9609 to L9615 show that the floor fails without the premise."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/Totality/RegistryLoadChain.lean#L112",
+      "relationship": "Run.registryLoad_le, the nearest upstream theorem (see novelty): validators plus all pending deposits, weighted by 2 before Electra, grow by at most blockLoadBound per block (each deposit, twice from Electra, each deposit request and each consolidation request). It serves totality within VALIDATOR_REGISTRY_LIMIT."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/RegisteredDeposits.lean#L739",
+      "relationship": "Run.depositsWitnessed (before PQ only): each registry key is the key of a deposit of the genesis or of the run. Its helper pass Kept is private; the pass here has its shape and carries a count. With Run.pubkeysDistinct_or_legacyKeyCollision (ValidatorKeysPq.lean L343) it bounds validators.size before PQ by counting keys. Run.Deposit, Step.Deposit and BlockDeposit (L47 to L66) are what part (A) ties `proven` and `requested` to."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DepositContract/Deposit.lean#L294",
+      "relationship": "exists_hashTreeRoot_of_foldlM_deposit: calls that succeed in order from the empty contract carry at most MAX_DEPOSIT_COUNT deposit data. Used in (C)(ii) for the cap. Upstream connects it to no state of the consensus transition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5523",
+      "relationship": "Credited (475 points) on 25 Dec 2026. On the mainnet preset: a genesis has at most 2^32 validators, and registry room (EthLib's AnchorRegistryRoom, a growth estimate per epoch) holds from any anchor up to epoch 2,074,273,977, with no assumption on deposits. It has a horizon and gives 2^40. Here: every preset, no horizon, the bound 2^32, under a condition on the request indices or on the contract; and the count (B) with no hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/555",
+      "relationship": "Credited (475 points), at EthLib@7e6e4b91: from PQ each registry key is the registry form of a deposit key, the legacy key of an accepted BLS deposit, or the key of a Heze registration. It says where keys come from and gives no count: its case (c) keys come from registrations. It ports the same private pass. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5204",
+      "relationship": "Credited (325 points): the queue of partial withdrawals stays within its limit along runs. Its part on Gloas withdrawals keeps the room of the validator registry as a condition (its limitation 2). Part (C) here gives that room."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/Apriori/Ceiling.lean#L3373",
+      "relationship": "FloorTrace.step, with FloorTrace.event_any_fork and FloorTrace.step_general_of_route: the theorems that take the premise `.glamsterdam ≤ y.fork → y.state.validators.data.size ≤ 2 ^ 40`, the form of the last conjunct of (C). 61 proof files of EthLib contain the text `validators.data.size ≤ 2 ^ 40`."
+    }
+  ],
+  "research_direction": "EthLib run invariants from genesis: the validator registry counted against deposits, and the bound from the deposit contract",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L9600-L9616",
+        "title": "ethereum/EthLib SOUNDNESS.md at e01e5968, lines 9600 to 9616: the registry premise of the Gloas floor theorems and the deposit contract",
+        "authors": [
+          "The authors of ethereum/EthLib"
+        ],
+        "relationship": "The paragraph gives in words why the registry stays below 2^32 validators (each validator comes from a deposit, the contract accepts at most 2^32 - 1 deposits, a second deposit to a known key also takes a slot), says that the transition alone does not prove the premise, and names a limit on the index of each deposit request as a possible strengthening. This record proves that reasoning in Lean on EthLib's transition and deposit contract model.",
+        "priority_evidence": "The text is in EthLib at the pinned commit e01e5968, before this record was written, and EthLib has no theorem for it at the pin or at its master and pq heads of 26 Dec 2026. Claimed here: the counting law (B) at every fork, with the potential that makes it provable through the upgrade to PQ, and the two exact conditions under which (C) holds. Not claimed: the argument in words."
+      }
+    ],
+    "discovery_basis": "Read the gap sentences of SOUNDNESS.md at the pin that are still verbatim at upstream master and pq, and chose the one whose missing proof is a run invariant. Found that counting keys cannot work from PQ, because the upgrade rewrites every key, and looked for a count that every step keeps. Read the paragraph to its end: its last line names the limit on request indices, which became condition (i). Sent the bare statement through the official verifier before writing the proof. Search limits are in the novelty field. Not searched: papers and client code; the statement is about EthLib only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/validators-never-outnumber-deposits-registry-below-2-32.json",
+    "reproduce": "pnp check research/submissions/validators-never-outnumber-deposits-registry-below-2-32.json --lean on the pinned Policy v7 verifier. Selected theorem: DepositCount.result; no dependency; 11 imports. A run of scripts/verify_full_lean.py in the official image (protocol da044c0f, image open-math-full-lean-v7@sha256:25ea569a, policy 6504cc88, EthLib@e01e5968) on 25 Dec 2026 passes all six checkers, with axioms propext, Classical.choice, Quot.sound and no definition of its own in the statement. With the site's intake probe on, the statement has 1 parts and 0 fall. The source has 1287 lines, the bundle is 70554 bytes and the rendered statement 24359 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the statement, the potential and the relation, the count through the pending deposits pass, the Electra, Gloas and PQ upgrades and the genesis, the bound from request indices and the link to the deposit contract. Not ours: the argument in words (EthLib's SOUNDNESS.md), the shape of the pass (EthLib's private Kept pass), and the definitions and theorems of ethereum/EthLib@e01e5968 (CC0-1.0) that the proof uses."
+  },
+  "limitations": "(1) Part (C) needs one of two hypotheses that the transition does not prove. (i) reads the blocks of the run: the indices of its deposit requests rise, start at or after the count of genesis and proven deposits, and stay below MAX_DEPOSIT_COUNT. EthLib's transition reads a request's index only to record the first one in Electra, and checks none of this. It holds when the requests are the events of one deposit contract in order and the proven deposits are the events before them. Credited #5883 shows that at Electra and Fulu an accepted block's requests are the deposit contract's logs on EthLib's execution layer; it is not used here and gives no count. (ii) is the link to EthLib's model of the contract. Part (B) needs neither. (2) Nothing here is about the contract at the mainnet address or its real calls. (3) The bounds are not shown to be attained. A deposit for a registered key, with a bad signature, or for a builder takes a slot and makes no validator. (4) At Gloas `proven` still lists `body.deposits`, as EthLib's BlockDeposit does, although EthLib reads none from Gloas; this loosens the count, and (i) then asks more. (5) Before PQ the bound on validators.size alone also follows from two upstream theorems by counting keys (see novelty). (6) Runs are EthLib's Run from a Phase 0 genesis built from deposits: checked blocks, and slot steps with every upgrade. Nothing is stated for other start states. (7) The premise `≤ 2^40` is proved in the form that the upstream theorems take it; none of them is applied here (FloorTrace.step has more premises). (8) (i) follows from (B) by list arithmetic. The pass has the shape of EthLib's private Kept pass; the lemmas for steps that keep the registry and the queue are routine. (9) No defect of EthLib is reported."
+}
