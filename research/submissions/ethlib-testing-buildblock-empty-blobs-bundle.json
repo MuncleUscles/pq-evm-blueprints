@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Engine defect: testing_buildBlockV1 returns an empty blobsBundle for a block carrying blob versioned hashes",
+  "claim": "Defect at the pinned EthLib testing method (EthLib.Engine.buildBlockResult, the result builder of testing_buildBlockV1): for every fork, built payload and payload form of its block, when the block carries blob versioned hashes the method still returns success with the engine_getPayload result JSON of a stored payload whose blobsBundle is empty (no blobs, commitments or proofs), because the transactions arrive in payload form without blob sidecars. The theorem proves that exact empty-bundle result, that the empty bundle fails the pinned validateBlobs bundle check against the block's hashes at every trusted setup, and that no engine_getPayload call at version 3 or later can ever return that stored payload. execution-apis testing_buildBlockV1 returns the getPayload-style result whose blobsBundle must hold the blobs, commitments and proofs of the payload's blob transactions, so a successful result pairing blob hashes with an empty bundle is a spec mismatch a test harness consuming the bundle cannot use.",
+  "novelty": "No merged or open card states this defect: quoted-phrase searches for buildBlockResult and testing_buildBlockV1 hit only the merged no-internal-error card #5526 and the first-failure intake classification #4666, and the research tree has no buildblock slug. The merged payload-ID card covers the forkchoiceUpdated/engine_getPayload retrieval path; this is the distinct testing_buildBlockV1 entry point, which returns success directly with the empty bundle instead of failing retrieval.",
+  "prior_art": [
+    {
+      "reference": "execution-apis testing_buildBlockV1.yaml (commit 074c220) and engine Cancun/Prague getPayload blobsBundle rules",
+      "relationship": "The testing build result is the getPayload-style object; its blobsBundle holds one blob, commitment and proof per blob versioned hash of the payload's blob transactions."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged engine-testing-no-internal-error (#5526)",
+      "relationship": "Proves testing methods give no internal error on served views; it does not examine the blobsBundle contents of the build result."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged ethlib-engine-payload-id-unretrievable-blob-build",
+      "relationship": "Proves a forkchoiceUpdated-issued payload ID is unretrievable after a blob build because the stored bundle is empty; it does not cover testing_buildBlockV1, whose result is returned directly and silently pairs blob hashes with an empty bundle."
+    }
+  ],
+  "research_direction": "Engine API soundness: testing_buildBlockV1 result construction in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/074c220c6a19b89f5c75642c23a44e036c35a60c/src/testing/testing_buildBlockV1.yaml",
+        "title": "execution-apis: testing_buildBlockV1",
+        "relationship": "Normative source of the testing build method and its getPayload-style result object including blobsBundle.",
+        "priority_evidence": "The method result carries executionPayload plus blobsBundle; the bundle arrays answer the blob transactions of the payload.",
+        "authors": [
+          "ethereum/execution-apis contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read pinned EthLib Engine/Testing.lean buildBlockResult at e01e5968; it hard-codes bundle := empty lists while the built block may carry blob versioned hashes, and its own docstring notes the bundle does not match the blob transactions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-testing-buildblock-empty-blobs-bundle.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Engine.Testing','EthLib.Engine.Proofs.GetPayload']: lean --trust=0 on the bundle source against the pinned EthLib overlay (e01e5968) exits 0; #print axioms Contribution.result gives only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after quoted-phrase and research-tree slug collision searches; stated and proved the empty-blobsBundle result of buildBlockResult, its validateBlobs failure and its engine_getPayload unreachability over pinned EthLib; verified locally with lean --trust=0 against the pin overlay and axiom audit."
+  },
+  "limitations": "Quantifies over every built payload whose block has a payload form and nonempty blob versioned hashes, which includes every blob-carrying block testing_buildBlockV1 can build; it does not construct a concrete chain view realizing such a build."
+}
