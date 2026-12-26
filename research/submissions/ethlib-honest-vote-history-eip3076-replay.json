@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "construction",
+  "title": "Replaying an honest fork-choice validator's votes gives an EIP-3076 record exact for fresh signing duties",
+  "claim": "Fix any EthLib honestForkChoice execution, an honest validator v and the world after n events. Assume getAttestationDueMs returns an offset strictly below the slot duration. There is one list L of exactly the vote data attributed to v by statements in sent messages. Each datum occurs once. Source epochs never decrease and target epochs strictly increase. For every public key K and every function R from vote data to signing roots, there is a file F with four properties.\n1. Starting with the anchor state's genesis validators root and no entries, signAttestations R K accepts L and returns F.\n2. For every vote of v in the view of v, AttestationSignerCovers holds for R and K with F.toMinimal as the starting file and no further steps.\n3. For all vote data d and roots r, checkAttestation on F.toMinimal with key K, source and target epochs from d, and signing root r succeeds if and only if every old vote in L has source epoch at most the source epoch of d and target epoch strictly below the target epoch of d. This rejects every repeat, including one with the original root.\n4. For every d, MaySign at this event for v and d together with d not in L is equivalent to the following conditions together: v has a committee assignment for the slot of d, the event time is that slot's attestation deadline, the store has the protocol genesis time and is UpToDate for this time and view, HonestVoteData holds for this store, slot, committee and d, and the compact check passes for d with root R(d). The result includes empty histories.",
+  "novelty": "The pinned signer theorem and the extension to more import cases start from successful checks and a coverage premise. Here the execution supplies a log on which all checks succeed, and the compact file itself supplies coverage. First sends and MaySign.eq allow at most one new datum per event. Earlier deadlines order the targets. The nonviable fallback work already identifies how source order controls surround votes for increasing targets. Applying the duty rule to each first appearance excludes ties and decreasing sources. Consequently the two independent maxima computed by toMinimal come from the same last vote. Every earlier vote lies strictly below its target. This gives the converse to the import bounds for the replay and separates repeat refusal from the other duties. At SOUNDNESS.md line 7668 the integration is conditional on those duties. At line 7669 coverage follows for the reconstructed history only.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L7663-L7673",
+      "relationship": "Describes the coverage assumption for HonestSigner and why unrelated source and target maxima can break it. The ordered replay rules out that mismatch for this history."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3fd87b84563e3b45779f4f32d9af2468c3dcfd9d/research/submissions/slashing-protection-minimal-import-rom.json",
+      "relationship": "Extends coverage to minimal starts and later imports but assumes the run accounts for the view. The import law at https://github.com/MuncleUscles/pq-evm-blueprints/blob/d1f30d05a122d1c67f1b65a0800a69c0a8bc6230/research/submissions/ethlib-slashing-protection-import-canonical.json proves convergence under reordering, splitting and repetition. We derive a successful replay and coverage from the execution and prove the compact check plus the other duties equivalent to MaySign for fresh votes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/7ba85ed00d22959d944b1069b9d6009f1b7832be/research/submissions/honest-vote-own-premise-from-model.json",
+      "relationship": "Establishes earlier signing permission for individual votes in the view. The replay needs a single ordered list of all distinct data in sent messages."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/839240db0dbd6e24c153bbc267c8cd6333ba1450/research/submissions/honest-vote-nonviable-fallback.json",
+      "relationship": "Proves the earlier target and source order criterion in the fallback analysis. The new use is to maintain the history through every event and identify both compact limits with one vote."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/HonestEquivocators.lean#L316-L375",
+      "relationship": "EthLib uses Execution.sent_or_maySign to prove that no pair of sent votes from an honest validator is slashable. Our event-by-event replay invariant orders all distinct votes by first appearance and proves that signAttestations accepts the list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/SlashingProtection.lean#L1125-L1148",
+      "relationship": "EthLib's attestationsOf_toMinimal shows that compaction retains exactly the key's epoch limits without a signing root when those limits exist. Our invariant shows that both limits come from the same last vote in every nonempty replay, yielding the exact check against the whole history."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/052433f06274a09c2fb263952d9355cf1c306423/research/submissions/eip3076-slashing-protection-gate-exact-law.json",
+      "relationship": "Characterizes the general check with its minimum bounds and repeat exception. The replay gives bounds against every historical vote and an equivalence for fresh duties."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/c0eeded2b47190e0e6c2a60b118ad3585e141733/research/submissions/ethlib-slashing-protection-record-recheck-frontier.json",
+      "relationship": "Analyzes an immediate recheck after one raw insertion. This result uses the minimal record after the entire replay, where signing roots no longer permit repeats."
+    }
+  ],
+  "research_direction": "EthLib consensus: relate the fork-choice signing rule to EIP-3076 slashing protection",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the pinned network and signer definitions with the coverage question in SOUNDNESS.md and searched the local research history for related vote and interchange results. I developed the replay invariant and proof directly against EthLib. This search does not establish priority outside those sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-honest-vote-history-eip3076-replay.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-honest-vote-history-eip3076-replay.json --lean with the pinned Policy v7 verifier for theorem result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the statement, Lean proof and comparison with prior work with AI assistance."
+  },
+  "limitations": "This is a reconstruction in the honest fork-choice model. It does not identify an arbitrary imported file or a live database with the reconstructed history. The key labels one validator's votes. The theorem does not authenticate signatures, prove that the other duties hold or require a permitted vote to be sent. Repeat refusal follows from the strict target bound, without a claim that a reachable event permits an identical repeat."
+}
