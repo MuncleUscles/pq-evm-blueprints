@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv4: a forged address with no endpoint proof draws at most 56 bytes more than it sends, under 1.5 times, and both bounds are attained",
+  "claim": "Theorem Discv4Amplification.discv4_unproven_amplification_exact over EthLib@e01e5968, with no definition of its own in the statement. discv4 runs over UDP, so an attacker can send a query from the forged address of a victim and have the answer sent there. The endpoint proof exists to stop this. (1) Take any node, any state of its peers, any time from 2^24 on, and any datagram that EthLib's decode accepts from an address of 4 or 16 bytes at which its signer has no endpoint proof. The node sends back at most one packet, a Pong. Encoded under any key, with an expiration below 2^32, that Pong has at most 44 bytes more than the datagram for IPv4 and 56 more for IPv6, and at most 157/113 (IPv4) or 169/113 (IPv6) of its bytes, so less than 1.5 times. The datagram may carry anything that decode allows: a hash and signature by any key, trailing bytes, extra list items, addresses of any length. (2) All four bounds are attained at once: the Ping with empty addresses and zero ports, in version 4, encodes to exactly 113 bytes, and once decode reads it back, the Pong that a node with a sequence number of 8 bytes sends to it has exactly 157 or 169 bytes. The bound is per datagram and holds in every state, so it adds up over any traffic.",
+  "novelty": "SOUNDNESS.md calls EthLib's pongAt_of_step the amplification bound. That theorem says who gets the large answers, Neighbors and ENRResponse: a key that signed a matching Pong in the last 12 hours. It says nothing about what everybody else gets, and gives no number of bytes. This theorem gives that number, for the bytes on the wire, with the worst case. The proof needs both codecs: a lower bound on every datagram that decode accepts as a fresh Ping (it stops at the end of the first RLP item and ignores extra items, so the size of the datagram is not that of its Ping), and an upper bound on every Pong. The TCP port of the Ping is echoed in the Pong, so it cancels; the fresh expiration costs the attacker 5 bytes. Open #1714 and #2153 classify receive and the packet codec, and closed #4141 and #4477 state that only a proven peer gets Neighbors or a record; none states a size. No merged record, open PR or closed attempt found on 2026-12-23 bounds the bytes that discv4 sends to an unproven address.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4/Exchange.lean",
+      "relationship": "receive and proven, the functions studied."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4/Packet.lean",
+      "relationship": "encode and decode, whose sizes are bounded."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv4/Exchange.lean",
+      "relationship": "receive_ping and receive_expired (used); pongAt_of_step: who gets the large answers, with no byte count."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Rlp/Bound.lean",
+      "relationship": "Sizes of RLP strings and lists (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1714",
+      "relationship": "Open: classifies the discv4 codec and receive, with the rule that only proven senders get Neighbors and ENRResponse. No reply size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2153",
+      "relationship": "Open: the exchange state machine: proof window, packet splitting, runs. No reply size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4477",
+      "relationship": "Closed: the 12-hour window and the proven-only answers. No reply size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5316",
+      "relationship": "Open: Ping accepts IP addresses of any length. The worst case here uses empty ones."
+    }
+  ],
+  "research_direction": "How many bytes EthLib's discv4 node can be made to send to a forged address, against the bytes spent",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read EthLib's discv4 exchange on 2026-12-23. The module says that the endpoint proof guards against amplification, and the upstream theorem behind it counts no bytes. The agent computed the smallest fresh Ping that decode accepts and the largest Pong, proved both sides, and ran a signed example in Lean: 113 bytes in, 157 and 169 out. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv4-unproven-address-amplification-exact.json",
+    "reproduce": "pnp check research/submissions/discv4-unproven-address-amplification-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash d4226773789e6b451b4f8c3cb87cf7eb0210189ddebaebf8ed0c4a953f3c0466, bundle d8703812dba807aee08d77cee56728455ff7e736f282edeb9c98d1a41b2b5cb4; theorem Discv4Amplification.discv4_unproven_amplification_exact; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the extremal packets and proved the theorem."
+  },
+  "limitations": "(1) Sizes are those of the discv4 packet; UDP and IP headers, the same in both directions, are not counted. (2) The time is at least 2^24 and the node's expiration below 2^32, as for UNIX times from July 1970 to February 2106. (3) The sender must have no proof at the address: a peer with a proof can draw Neighbors packets, which this result does not bound. The proof is per key and IP address, as in EthLib. (4) Part (2) takes as premises that the Ping encodes and that decode reads it back. EthLib proves the second from the first (decode_encode); it is a premise here only because one of the required kernels runs out of memory on that proof. The example that was run meets both. (5) The node's own Pings, and how often it answers, are not modelled: EthLib has no rate limit for discv4."
+}
