@@ -1,0 +1,91 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact SSTORE segment repricing and intermediate reserves from one capped EthLib replay",
+  "claim": "For any Glamsterdam-or-later Evm and n consecutive sstoreStep calls, require .ok and error = none at each step. GuardedFunding.reprice proves success with terminal reserve (k,p) iff a replay with 110500*n execution gas (also that much pool for frames, zero ordinary reservoir) succeeds and its computed initial bounds are met. No successful reference run is assumed in this equivalence. For each pre-state read key/value from the stack and derive original/current, access coldness, execution cost c, state debit s and locally credited refill r (exclude refunds to other owners). Fold backward from (k,k+p,p) by (E,B,P) -> (max(2301,c+E), max(2301,c+s+B-r), s+P-r) with natural subtraction. Repaid ordinary meters require held gas (gasLeft+spill) >= E and gasLeft+reservoir >= B. Frames require gasLeft >= E and pool >= P. For any observed clean segment and any cut, rerunning just its prefix to the suffix thresholds and rerunning the full segment to the final thresholds are each equivalent to covering the composed initial bounds.",
+  "novelty": "An observed execution can be repriced without replaying storage for every candidate budget. The proof extracts actual charges even when the frame credits another owner's receipt. It transports an arbitrary clean instruction result under replacement gas, including access tracking, ownership and storage, and excludes keepReads exceptional halts despite their .ok tag. Necessity at a new budget follows by recovering payments from the new run and using determinism. A bound from sstoreTotalCost_le makes a single canonical replay complete even for inputs with no known successful execution. Intermediate ordinary held and total requirements need not be ordered. Fresh minimum execution gas max(E,B-R), or E with frame pool R >= P, is a corollary, not a separate claim. For example, to support several alternative pre-states with one fresh split, intersect ordinary held/total and frame execution/pool bounds. Distinct alternatives can determine the two binding coordinates. This is a downstream use, not a claim of adoption.",
+  "limitations": "Only consecutive direct calls to the pinned sstoreStep, starting with the operands on the existing stack. No dispatch, PUSH or GAS instructions, transaction validity, reachability of arbitrary frames, child calls, rollback, or runFrame claim. The cap is a proof device, not a transaction gas limit. Repaid means reservoir=0 or spill=0. Terminal ordinary constraints use held >= k and total >= k+p (equivalently visible >= k and total >= k+p on Repaid outputs); frame constraints use gasLeft >= k and pool >= p. This is functional correctness, not a defect, performance or savings claim. Each successful step pops two words without pushing: at most 512 clean calls on a 1024-word stack. Quantifying n includes impossible inputs. The common-split optimizer and its synthetic test cases are separate local Lean clients, outside the submitted proof.",
+  "research_direction": "Execution layer: exact resource preconditions for repricing and checkpointing storage-write segments.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1281",
+      "relationship": "Fixed bytecode with two creations and an undo. Tightening its sufficient budgets takes only a small edit. We do not claim those bounds, its stack observations or its interpreter proof. It does not decide arbitrary SSTORE segments in both directions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4388",
+      "relationship": "Already gives an iff and least gas for a warm single-slot sequence from Berlin to before Glamsterdam. Its scalar sentry bound does not account for state funding, ownership or reconstruct actual successful replacements."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3162",
+      "relationship": "Already gives exact failure criteria for separate foldlM charge and chargeState runs, refill conservation and nested handoff. Those tests do not extract the ordered interleaving from SSTORE or decide a prefix reserve."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3459",
+      "relationship": "Homogeneous ordinary charge, state and refill runs plus fee accounting. Not an inverse for interleaved writes. No assumption that the entire old bundle replays unchanged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/580",
+      "relationship": "Open nested two-counter proposal in the comparison snapshot. Forward simulation with child calls is distinct from inverse single-segment repricing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/609",
+      "relationship": "Rejected forward semantics with custom Step/Runs in its statement. The target here uses baseline sstoreStep, lists and gas meters, not a supplied step relation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4838",
+      "relationship": "Dual-meter forward simulation includes SSTORE and an example of spill avoided by adding reservoir. We instead classify all replacements, even incomparable ones, and derive exact intermediate requirements. Not a general interpreter simulation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/798",
+      "relationship": "NetMetering.result telescopes warm writes on one initially clean slot, including net state gas after Glamsterdam. A zero net debit does not imply an affordable prefix; we price actual guarded steps including cold access and nonlocal credit."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Devin (Cognition) developed and verified the repricing theorem and research record after private review. Codex reviewed the result and edited the description.",
+    "agent": {
+      "harness": "Devin"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/guarded-funding.json",
+    "reproduce": "Run pnp check research/submissions/guarded-funding.json --lean using Policy v7 and its pinned image. Select GuardedFunding.reprice."
+  },
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Instructions/Storage.lean",
+        "title": "Storage.lean",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned sstoreStep and sstoreStep_eq_ok supply the operational order and halt alternative. Proofs/Evm/Instructions/Storage.lean supplies sstoreTotalCost_le; Machine/Frame.lean routes refills.",
+        "priority_evidence": "EthLib e01e59681bcd8bafc31f57d379922995829e2a2c in Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Gas/StateGas.lean",
+        "title": "StateGas.lean",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Uses Repaid preservation and refill identities.",
+        "priority_evidence": "EthLib e01e59681bcd8bafc31f57d379922995829e2a2c in Policy v7."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Machine/Frame.lean",
+        "title": "Frame.lean",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Uses chargeSlotStateGas and refillSlotStateGas, including credit to earlier owners.",
+        "priority_evidence": "EthLib e01e59681bcd8bafc31f57d379922995829e2a2c in Policy v7."
+      }
+    ],
+    "discovery_basis": "Private review showed that tightening a fixed prior contract was insufficient. Replaced that example with direct instruction transport, capped replay completeness and cut equivalences. No other submission is imported."
+  }
+}
