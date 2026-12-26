@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib eth/72 Cells frontier: a shape-failing Cells answer still consumes its pending GetCells and is accepted by receiveEth (formal)",
+  "claim": "Exact cross-entry frontier for the PeerDAS cell exchange at the pinned EthLib entry points (EthLib@e01e5968, EthLib.Execution.Network.receiveEth and Message.checkCellsResponse): for every fork schedule, head number and timestamp, fork, active eth session whose only pending request is GetCells i rq rm, and every Cells answer with the same request ID i, if checkCellsResponse blobs for that request and answer fails with any CellsError e (mask not a subset of the request mask, unrequested or out-of-order hashes, wrong group or blob count, wrong cell count or cell size, under the EIP-8070 eth/72 Cells rules), then receiveEth on that answer still returns exactly .ok with the session unchanged except pendingRequests emptied, and verdict accept. So session acceptance of a Cells answer is decided by request-ID matching alone and never by the cell-shape check: a caller that runs only receiveEth consumes the pending GetCells and accepts shape-invalid cells, and must run checkCellsResponse itself to reject them.",
+  "novelty": "Closed #1029 classifies the checkCells first errors and closed #4502 classifies verifyCells first failure, while closed #4624 gives the receiveEth refusal taxonomy and closed #5591 the session request FIFO order. None composes the two pinned entry points: this states that every checkCellsResponse failure, of any CellsError kind, is invisible to receiveEth when the Cells answer repeats the pending GetCells request ID, with the exact resulting session (pending request consumed, nothing else changed) and accept verdict.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1029",
+      "relationship": "checkCells exact first-error taxonomy; does not state what receiveEth does with a shape-failing Cells answer or its pending GetCells."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4502",
+      "relationship": "verifyCells first-failure classification for cell proofs; does not compose the shape check with session acceptance."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4624",
+      "relationship": "receiveEth refusal-cause taxonomy; does not isolate a Cells answer that fails checkCellsResponse yet is accepted."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#5591",
+      "relationship": "Session request prefix admission and FIFO order; does not state the Cells shape-failure acceptance equation."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4567",
+      "relationship": "Cell openings membership/count frontier; different object from session acceptance of a shape-failing answer."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2228",
+      "relationship": "Cells request classification (notAnswer origin and mask containment); does not compose a shape failure with receiveEth acceptance."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2170",
+      "relationship": "Eth response serving-check classification including cells; does not state pending-GetCells consumption by receiveEth."
+    }
+  ],
+  "research_direction": "EthLib PeerDAS eth/72 cell exchange: session acceptance versus Cells shape-check exact frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Session.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines receiveEth, EthSession and pending-request removal at the pinned commit.",
+        "priority_evidence": "Policy v7 objective #2 priority: PeerDAS (EIP-8479) and Hegota EL entry points; eth/72 Cells exchange of EIP-8070 at the pinned EthLib session entry point.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Message.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines Message.checkCellsResponse and Message.answers at the pinned commit.",
+        "priority_evidence": "Policy v7 objective #2 priority: PeerDAS (EIP-8479) and Hegota EL entry points; eth/72 Cells exchange of EIP-8070 at the pinned EthLib session entry point.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Cells.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines checkCells and CellsError for the EIP-8070 eth/72 cell exchange at the pinned commit.",
+        "priority_evidence": "Policy v7 objective #2 priority: PeerDAS (EIP-8479) and Hegota EL entry points; eth/72 Cells exchange of EIP-8070 at the pinned EthLib session entry point.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Local hunt 2026-12-27 (direction C, PeerDAS/Network top-level entries): receiveEth removes the oldest pending request a response answers and accepts it without running the per-message content check, so a Cells answer failing checkCellsResponse with any CellsError still consumes its sole pending GetCells and is accepted with no other session change; root statement qualified to EthLib.Execution.Network.receiveEth and Message.checkCellsResponse."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-cells-response-shape-failure-session-accept-frontier.json",
+    "reproduce": "pnp check research/submissions/ethlib-cells-response-shape-failure-session-accept-frontier.json --lean; locally assembled with import EthLib.Execution.Network.Session and compiled with Lean 4.36.0 exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEa638907C9eC408546aE074B2E933b08268D7f27",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the exact boundary statement and proof in core Lean over the pinned EthLib declarations."
+  },
+  "limitations": "The statement is the single pending GetCells case in an active session, for a Cells answer repeating its request ID and failing checkCellsResponse for the given blob counts. It does not state that the shape check is redundant for a caller that runs it, nor anything about cell-proof verification (verifyCells), which sits outside both entry points composed here."
+}
