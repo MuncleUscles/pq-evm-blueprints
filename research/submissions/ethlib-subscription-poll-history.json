@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Reconstruct EthLib filter batches and checkpoints from multiplexed subscription JSON",
+  "claim": "PushPoll.subscription_poll_history predicts every response and the complete resulting FilterTable of any contiguous page of eth_getFilterChanges batches from SubscriptionTable.notifications. Start with installed filters at a common view and aligned pending arrival counts. Every round polls exactly the watched filter IDs, in any order with repeats. For each ID choose a subscription key naming exactly one matching stream that round. A successful table emission is the only success premise. Decode each params.subscription and keep its params.result in order, taking the hash field of headers and full pending transactions and preserving whole logs and bare hashes. The first call for a filter in the batch consumes its list. Later calls return empty arrays. A missing request ID consumes without replying, an explicit null gets a reply, and a wholly silent batch produces none. For every skip and count the actual server fold from the initial table updated at the preceding observation gives precisely these JSON responses and the direct end checkpoint. Only watched cursors advance. Taking the full page gives the entire execution.",
+  "novelty": "This gives a replay oracle between the two EthLib JSON interfaces over all three filter kinds. The proof recovers ordered per-key lists after flattening the shared emission, proves the JSON hash reads for all header and pending transaction shapes, and derives every poll and state update without assuming polling succeeds. Two filters may use the same stream while consuming independently. Request IDs may repeat. Checkpoints require only the original table and one observation, so verifying a page does not require executing earlier batches.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Subscribe.lean#L28-L39",
+      "relationship": "The single-kind logs lemma connects pushes to Filter.changes. The table membership result at L254 gives provenance of one object. I derive ordered projections and compare a stateful JSON consumer."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4813",
+      "relationship": "Proves two pending intervals and two-subscription order. I decode the shared stream and prove the filter-server outcome for an arbitrary sequence of mixed batches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5611",
+      "relationship": "Compares two pending cursors within an arbitrary batch, including silent calls. I predict complete replies from subscription objects and derive page boundary tables."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4731",
+      "relationship": "Reconstructs one block’s logs across successful polls. Here the source is the JSON pushed by an arbitrary successful table, including other streams."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5884",
+      "relationship": "Tracks one block filter across dispatches. I project actual newHeads objects alongside logs and both pending modes through FilterTable.serve."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5626",
+      "relationship": "Covers a repeated poll at a fixed point. I use the empty-repeat law inside a first-occurrence rule for an interleaved batch of explicit and silent calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4456",
+      "relationship": "Preserves a handler’s existing outputs under batch repartition. I reconstruct them from a separate interface and resume over changing observations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5300",
+      "relationship": "Studies subscription lifecycle requests. Here subscriptions produce data and the consumer is the stateful filter server."
+    }
+  ],
+  "research_direction": "Prove that multiplexed execution RPC pushes determine filter polling histories and exact restart states",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Subscribe.lean#L28-L39",
+        "relationship": "The single-kind logs lemma connects pushes to Filter.changes. The table membership result at L254 gives provenance of one object. I derive ordered projections and compare a stateful JSON consumer.",
+        "title": "Proofs of RPC subscription semantics",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Upstream Lean theorem at the pinned EthLib commit."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5611",
+        "relationship": "Compares two pending cursors within an arbitrary batch, including silent calls. I predict complete replies from subscription objects and derive page boundary tables.",
+        "title": "Locate the single reply that can differ between pending filter cursors",
+        "authors": [
+          "kimpers"
+        ],
+        "priority_evidence": "Earlier public PQ EVM Blueprints submission #5611."
+      },
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/074c220c6a19b89f5c75642c23a44e036c35a60c/src/eth/subscribe.yaml#L9-L19",
+        "title": "eth_subscribe notification objects",
+        "authors": [
+          "Ethereum execution-apis contributors"
+        ],
+        "relationship": "Specifies the subscription envelope, log removal flag, headers and two pending forms used for matching streams.",
+        "priority_evidence": "Execution API revision 074c220 cited by the pinned model."
+      },
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/074c220c6a19b89f5c75642c23a44e036c35a60c/src/eth/filter.yaml#L69-L79",
+        "title": "eth_getFilterChanges",
+        "authors": [
+          "Ethereum execution-apis contributors"
+        ],
+        "relationship": "Specifies the three poll result forms and the interval since the previous poll.",
+        "priority_evidence": "Execution API revision 074c220 cited by the pinned model."
+      }
+    ],
+    "discovery_basis": "I read the pinned methods, filter, subscription, request and writer code and supporting Lean lemmas. I searched open and closed public PQ EVM Blueprints PRs for the entry points, JSON batches, polls, intervals and notification ordering. See also #4918 for cursor updates, #5528 for the whole-table success boundary and #4735 for the earlier version of #4813. I found no earlier ordered cross-interface history and checkpoint result. The search is limited to indexed public work and the inspected source tree."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-subscription-poll-history.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-subscription-poll-history.json --lean in the pinned environment. See PushPoll.subscription_poll_history and the private lemmas for_stream, projected_report, run_query, simulate, history and restart. Sole source import EthLib.Execution.Proofs.Rpc.Subscribe."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex with evgk formulated and checked the Lean JSON projection, mixed filter correspondence, batch simulation and checkpoint theorem. It uses the pinned EthLib definitions and lemmas directly. Earlier submissions are cited for context and comparison."
+  },
+  "limitations": "This proves EthLib's execution model at e01e5968. It assumes aligned initial cursors, successful whole-table pushes and nonempty batches covering a fixed watched set at each observation. Receipt streams may coexist but have no matching poll kind. Pending arrivals are intended to grow by append. The equality uses the model's count cursors. No network delivery, raw text, installation, missed transitions or failed emissions are modeled. Batch order and removal order follow EthLib's choices. Other implementations may order events differently."
+}
