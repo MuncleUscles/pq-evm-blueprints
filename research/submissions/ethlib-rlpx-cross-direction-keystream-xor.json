@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib RLPx defect: egress and ingress share one AES-CTR keystream, so cross-direction ciphertext XOR equals plaintext XOR",
+  "claim": "Defect in pinned EthLib RLPx session framing (EthLib.Networking.Rlpx.Secrets.egress/ingress and crypt): both directions of one session start AES-256-CTR under the same aes-secret at the same all-zero counter block, so the counter block repeats under one key across directions, against the uniqueness condition of NIST SP 800-38A section 6.5 that pinned EthLib.Cryptography.Aes.ctr itself states. The theorem proves the exact consequence for every session secrets value and every pair of equal-length plaintexts: the bytewise XOR of the egress ciphertext with the ingress ciphertext equals the bytewise XOR of the two plaintexts. Knowing one direction's plaintext at any position (for example the fixed RLPx frame header) therefore recovers the other direction's plaintext at that position with no key, so the two directions do not have independent confidentiality.",
+  "novelty": "No merged, open or closed card states this: quoted-phrase searches for Secrets.egress and Secrets.ingress return 0, 'same keystream' returns 0, and the research tree (1,429 artifacts) has only ethlib-rlpx-frame-stream-roundtrip for RLPx framing. The deriveSecrets cards (#4460/#4776) classify secret derivation and role swap of MAC states; they do not state the cross-direction cipher-stream XOR law or its known-plaintext consequence.",
+  "prior_art": [
+    {
+      "reference": "NIST SP 800-38A section 6.5 (CTR mode), as cited in pinned EthLib.Cryptography.Aes.Ctr",
+      "relationship": "CTR is secure only if no counter block repeats under one key across all messages; here the initial counter and key repeat across the two session directions."
+    },
+    {
+      "reference": "ethereum/devp2p rlpx.md Framing/MAC and Known Issues, as cited in pinned EthLib.Networking.Rlpx.Frame",
+      "relationship": "Normative source of the frame cipher; the pinned Secrets.egress docstring itself notes both directions use the same keystream. This card formalizes the exact XOR law and known-plaintext recovery that follow."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged ethlib-rlpx-frame-stream-roundtrip and deriveSecrets cards #4460/#4776",
+      "relationship": "Roundtrip and secret-derivation classification; neither states the cross-direction keystream-reuse XOR equality."
+    }
+  ],
+  "research_direction": "RLPx transport confidentiality: frame cipher stream separation between session directions in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md#framing",
+        "title": "devp2p rlpx.md: Framing",
+        "relationship": "Normative source of RLPx framing and the frame cipher.",
+        "priority_evidence": "Each direction has one cipher stream; pinned EthLib starts both at the same key and zero counter.",
+        "authors": [
+          "ethereum/devp2p contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read pinned EthLib Networking/Rlpx/Frame.lean Secrets.egress/ingress at e01e5968; both set aesKey from aesSecret and counter to Vector.replicate 16 0, differing only in MAC state."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlpx-cross-direction-keystream-xor.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Networking.Rlpx.Frame','EthLib.Cryptography.Proofs.Aes.Ctr']: lean --trust=0 on the bundle source against the pinned EthLib overlay (e01e5968) exits 0; #print axioms Contribution.result gives only propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after quoted-phrase and research-tree slug collision searches; stated and proved the cross-direction keystream XOR law over pinned EthLib RLPx Secrets/crypt and Aes.xorKeystream; verified locally with lean --trust=0 against the pin overlay and axiom audit."
+  },
+  "limitations": "Quantifies over every Secrets value and equal-length plaintext pair at the crypt stream level, which is exactly the stream writeFrame/readFrameAt use from the initial state; it does not model MAC forgery or handshake derivation."
+}
