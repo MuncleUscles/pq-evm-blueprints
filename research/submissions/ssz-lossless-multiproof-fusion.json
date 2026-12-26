@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Lossless fusion of SSZ multiproofs at mixed depths with exact witness savings",
+  "claim": "Suppose EthLib verifyMerkleMultiproof accepts two SSZ openings A and B for the same root. For a claim list X, let D_X be sharedPaths X with X removed, the distinct strict ancestors below the root. Form J by removing duplicates from A followed by B and deleting the indices in D_A or D_B. This keeps exactly the claims with no claimed strict descendant in either request. The height of J is H = max(gindexHeight A, gindexHeight B). getHelperIndices succeeds for A, B and J. Let F_X count claims plus those helpers. Regardless of the collision search result, F_J + 2 + |D_A intersection D_B| = F_A + F_B and F_J <= F_A + F_B - 2. The count is in 32-byte chunks. For these openings, findMultiproofMessageCollision = none if and only if some opening for J passes verifyMerkleMultiproof for that root, uses only input index and chunk pairs, and recovers every input pair. Specifically, for every original claim or helper at index i with value v, rebuild.go with sszNodeHash on the fused multiproofNodes at height H returns some v at gindexPosition H i.",
+  "novelty": "Unlike an antichain union, mixed-depth SSZ fusion can replace a claim with strict descendants from the other request. The overlap binding theorem compares common claims. Fusion needs agreement wherever both rebuilds reach, even if one side stores a node the other computes. The search stops at a collision. If it returns none, it descends through every node both sides expand. This gives a common partial assignment whose boundary consists of supplied pairs, so fusion needs no state fetch. Conversely, replay from recovered pairs forces agreement back through both original rebuilds. The refined paths are the union of the input paths. Counting two children per expanded node gives the exact saving at mixed depths, including the contribution of the root.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Merkle/MultiproofBinding.lean",
+      "relationship": "Defines the common-height search and proves binding for overlapping claims. It does not construct a fused proof or establish recovery of helpers."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Merkle/Multiproof.lean",
+      "relationship": "Proves verification given an assignment with parent equations across a finite tree. Here the inputs are accepted proofs, not a tree."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Merkle/MultiproofSize.lean",
+      "relationship": "Defines sharedPaths and proves an exact size formula for claims at one depth. The fusion count allows different depths within each input."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ca7e389f890f9fd4851da74480db60194335d0b1/research/submissions/ethlib-ssz-multiproof-antichain-exact.json",
+      "relationship": "Classifies valid claim lists. Here the proof checks the refined list directly and accounts for the payload of each removed claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ca7e389f890f9fd4851da74480db60194335d0b1/research/submissions/ethlib-multiproof-overlap-binding-probability.json",
+      "relationship": "Bounds the probability of conflicting common claims in an oracle model. Fusion is a deterministic equivalence for two particular accepted proofs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/post-quantum-signatures/blob/483fd72da98ed68b6611ea98d47159d6b4cd557c/research/submissions/merkle-proof-union.json",
+      "relationship": "JoinProof.combine allows any pure hash at fixed height but requires A union B to be an antichain. Here J refines strict cross-request ancestors at mixed SSZ depths. For inputs accepted by verifyMerkleMultiproof, lossless fusion exists iff findMultiproofMessageCollision = none. It recovers even superseded claims and all helpers at maximum height. Counting sharedPaths gives F_J + 2 + |D_A intersection D_B| = F_A + F_B."
+    }
+  ],
+  "research_direction": "Combining independently verified SSZ Merkle witnesses for consensus data without access to the full state",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I derived the mixed-depth refinement and the two directions of the recovery criterion directly from the pinned EthLib verifier, helper frontier and search. No external proof or credited bundle was ported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ssz-lossless-multiproof-fusion.json",
+    "reproduce": "Run pnp check research/submissions/ssz-lossless-multiproof-fusion.json --lean with the pinned Policy v7 verifier and Lean 4.36.0 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the statement, proved the refinement, replay and counting results in Lean, and prepared the submission with AI assistance."
+  },
+  "limitations": "The theorem concerns two accepted SSZ multiproofs for one root. It neither assumes a full underlying tree nor shows that the root represents a particular state. The search compares only these two rebuilds and gives no general hash security guarantee. The count excludes index metadata and does not measure computation time."
+}
