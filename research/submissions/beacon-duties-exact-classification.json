@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib Beacon API duties entry",
+  "claim": "For EthLib at the pinned revision, BeaconDutiesExact.result classifies the top-level Beacon API duties entry (frontier: the duties endpoints in EthLib/Consensus/BeaconApi/Duties.lean), for cur the current epoch. checkDutyEpoch succeeds exactly when epoch <= cur+1 and cur+MIN_SEED_LOOKAHEAD+1 < epoch+EPOCHS_PER_HISTORICAL_VECTOR (the randao-mix buffer still holds the seed), else invalid-epoch 400. Each single duty first resolves the validator: an unknown index gives invalid-index 400, masking the assignment; then an assignment failure maps through dutyError (epoch-too-far gives invalid-epoch, aggregate-at-infinity gives internal error 14, i.e. 500), an unassigned attester gives none, and an assigned attester/sync/PTC validator gives exactly the stated fields (committee index/length, committees at slot, position in committee and slot; sync seats; PTC slot). Sync seats are exactly the committee positions whose key equals the validator key, so a key may hold several seats. Pre-Fulu epochProposers rejects any epoch other than the current one with invalid-epoch; from Fulu it accepts exactly cur <= epoch <= cur+MIN_SEED_LOOKAHEAD and returns the proposer-lookahead slice starting at (epoch-cur)*SLOTS_PER_EPOCH of length SLOTS_PER_EPOCH, else invalid-epoch; a single proposer duty carries the proposer's key, index and start-plus-offset slot. Sync duties reject an empty index list with empty-indices 400 and propagate a sync-committee period error unchanged; PTC duties reject an empty list, and after checkDutyEpoch passes reject an epoch before the previous epoch or before GLOAS_FORK_EPOCH with invalid-epoch and a repeated index with 400 Repeated validator index, in that order. dependentRoot is the genesis root when epoch < lag, and otherwise the block root at start(epoch-lag)-1 with rootError mapping slot-out-of-range to invalid-epoch. dutiesResponse for proposer V2 uses dependent-root lag 0 up to FULU_FORK_EPOCH and 1 after it, for PTC lag 0 at GLOAS_FORK_EPOCH and 1 otherwise, with no version/optimistic/finalized metadata; sync duties before Altair and PTC duties before Gloas give the before-fork 400.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query attesterDuty proposerDuties syncDuty ptcDuty checkDutyEpoch dutiesResponse): all six identifiers had 0 hits across the six track research artifacts/submissions and local proofs. This is the top-level Beacon API duties entry, not a standalone helper: it pins the epoch-window checks, validator-first masking, assignment error mapping, duty fields, proposer lookahead slice, PTC window/repeat order and dependent-root lags that decide the duties a validator client receives.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/BeaconApi/Duties.lean EthLib/Consensus/BeaconApi/Committees.lean EthLib/Consensus/HonestValidator.lean EthLib/Consensus/Proposers.lean",
+      "relationship": "Defines checkDutyEpoch, attesterDuty, epochProposers, proposerDuties, syncSeats, syncDuty, syncDuties, ptcDuty, ptcDuties, dependentRoot and dutiesResponse at the pinned revision; the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib Beacon API duties top-level entry: epoch windows, validator-first check order, duty fields, proposer lookahead, dependent-root lags",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/BeaconApi/Duties.lean",
+        "title": "EthLib Beacon API duties definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the attester/proposer/sync/PTC duty types and endpoints, checkDutyEpoch, dependentRoot and dutiesResponse at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/beacon-duties-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/beacon-duties-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact Beacon API duties classification for EthLib, including the checkDutyEpoch two-bound window, validator-first masking, dutyError/rootError mapping, attester/sync/PTC field equations, sync-seat membership characterization, Fulu proposer-lookahead slice with exact epoch range, PTC window-before-repeat order, dependent-root genesis/read cases and proposer-V2/PTC lag selection, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned duties definitions only at the stated branches; it does not prove committee/PTC assignment or proposer-lookahead contents, pre-Fulu proposer success, list-endpoint success equations beyond the stated empty/period/window/repeat checks, sync/PTC unassigned-none, attester/proposer-V1/sync response envelopes, duty JSON encodings, or start-slot overflow branches of dependentRoot/proposerDuties."
+}
