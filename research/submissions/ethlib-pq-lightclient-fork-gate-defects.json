@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib post-PQ light-client fork-gate defects: ReqResp.Validity and BeaconApi.LightClient accept removed PQ responses and chunks (formal)",
+  "claim": "PqLightClientForkGateDefects.result (0 self-definitions in the statement, dependencies [], ethlibLint clean, axioms propext, Classical.choice, Quot.sound) over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c (pq branch). At Fork.pq, EthLib removes sync committees and all four BLS light-client protocols across ReqRespProtocol.removedAt? (Messages.lean:127-132), ReqRespProtocol.versions (Messages.lean:150-151), ReqRespProtocol.typedAt (Chunk.lean:60-61), forkChunkBounds/decodeChunkAtFork (Chunk.lean:113-140), Config.gossipTopics (Topics.lean:180-184), LightClientError.beforePq (Sync.lean:237-238), createLightClientBootstrap/createLightClientUpdate (FullNode.lean:115-160), and BeaconApi.bootstrapFor (LightClient.lean:56-79). Two top-level modules omit the upper bound fork < .pq and check only .altair <= fork, producing two provable cross-layer contradictions: (1) EthLib.Consensus.ReqResp.Validity.lightClientDigestMatches (Validity.lean:271-279) accepts .pq slots with their scheduled .pq fork digest, so isValidLightClientUpdatesByRangeResponse (Validity.lean:289-299) and isValidLightClientBootstrapResponse (Validity.lean:329-336) return true on .pq responses for the exact scheduled .pq digest that decodeChunkAtFork rejects with .error (.bounds (.notAtFork ... .pq)). (2) EthLib.Consensus.BeaconApi.LightClient.checkUpdateFork (LightClient.lean:220-226) and decodeUpdateChunksFrom (LightClient.lean:252-285) omit fork < .pq, so checkUpdateFork returns .ok (), encodeUpdateChunk and encodeUpdateChunks emit SSZ chunks stamped with the scheduled .pq fork digest, and decodeUpdateChunks round-trips them back to .ok [Sigma.mk .pq update], even though createLightClientBootstrap, createLightClientUpdate, BeaconApi.bootstrapFor, and decodeChunkAtFork unconditionally reject .pq. The theorem proves both a universal characterization over arbitrary presets (SYNC_COMMITTEE_SIZE < 1048576), configs, genesis roots, post-PQ epochs, pre-PQ exchange forks, and updates/bootstraps, and a concrete existential bug witness on Preset.minimal for every genesisValidatorsRoot and trailing chunk payload.",
+  "novelty": "Identifies and formally proves two live, unfixed post-PQ fork-gate omission defects across EthLib.Consensus.ReqResp.Validity and EthLib.Consensus.BeaconApi.LightClient against EthLib@e01e5968 (verified still unfixed on upstream ethereum/EthLib pq on 2026-12-26). Both defects are real cross-layer soundness/conformance contradictions at top-level entry points under valid caller preconditions (digestsIdentify config gvr = true, scheduled non-FAR_FUTURE PQ epoch), neither is noted in SOUNDNESS.md, and both have 1-line upstream fixes (adding && fork < .pq to lightClientDigestMatches, checkUpdateFork, and decodeUpdateChunksFrom). Prior light-client submissions on pq-evm-blueprints classify gossip validation, header upgrades, state-layout gindexes, and per-signature-slot uniqueness; none identifies or proves these post-PQ ReqResp.Validity or BeaconApi.LightClient fork-gate omissions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ReqResp/Validity.lean#L271-L336",
+      "relationship": "Pinned defective definitions: lightClientDigestMatches (L276) checks only .altair <= config.consensusForkAtEpoch epoch without < .pq, causing isValidLightClientUpdatesByRangeResponse (L289) and isValidLightClientBootstrapResponse (L329) to accept .pq responses."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/LightClient.lean#L56-L291",
+      "relationship": "Pinned defective definitions: checkUpdateFork (L223) and decodeUpdateChunksFrom (L269) check only .altair <= fork without < .pq, contradicting bootstrapFor (L56-L79) in the same file."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ReqResp/Chunk.lean#L60-L140",
+      "relationship": "Sibling PQ gate: ReqRespProtocol.typedAt (L60-L61), forkChunkBounds (L113-L123), and decodeChunkAtFork (L131-L140) enforce chunkFork < .pq via removedAt? and return .error (.bounds (.notAtFork ... .pq))."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/FullNode.lean#L115-L160",
+      "relationship": "Sibling PQ gate: createLightClientBootstrap (L120) and createLightClientUpdate (L155-L157) enforce LightClientError.beforePq and reject .pq with .error (.forkNotSpecified .pq)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/87adea89/research/submissions/gossip-lightclient-validation-exact-classification.json",
+      "relationship": "Merged light-client submission classifying gossip light-client update validation in Consensus/Gossip/LightClient.lean; does not address post-PQ fork-gate omissions in ReqResp/Validity.lean or BeaconApi/LightClient.lean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/87adea89/research/submissions/one-chain-one-light-client-update-per-signature-slot.json",
+      "relationship": "Merged light-client submission proving uniqueness of full-node light-client updates per signature slot (SOUNDNESS.md L11527); assumes updates derived by createLightClientUpdate and does not uncover the post-PQ ReqResp.Validity or BeaconApi.LightClient fork-gate omissions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/87adea89/research/submissions/ethlib-lightclient-state-layout-gindex-exact-classification.json",
+      "relationship": "Merged light-client submission classifying stateForkAtSlot and generalized indices; disjoint from ReqResp response validation and BeaconApi SSZ update chunk encoding/decoding at Fork.pq."
+    }
+  ],
+  "research_direction": "EthLib post-PQ consensus soundness and cross-layer fork-gate conformance across ReqResp and BeaconApi",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ReqResp/Validity.lean#L271-L336",
+        "title": "EthLib Consensus ReqResp Validity lightClientDigestMatches and response validators (e01e5968)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned target module containing Defect 1 (missing fork < .pq guard at L276).",
+        "priority_evidence": "Audited at pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c and verified unfixed on ethereum/EthLib pq branch on 2026-12-26; zero prior PRs or issues on MuncleUscles/pq-evm-blueprints or ethereum/EthLib."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/LightClient.lean#L220-L291",
+        "title": "EthLib Consensus BeaconApi LightClient checkUpdateFork and SSZ chunk codec (e01e5968)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned target module containing Defect 2 (missing fork < .pq guards at L223 and L269).",
+        "priority_evidence": "Audited at pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c and verified unfixed on ethereum/EthLib pq branch on 2026-12-26; compiled locally with lean --trust=0 -DwarningAsError=true and verified with leanchecker."
+      }
+    ],
+    "discovery_basis": "Cross-layer audit of all .altair <= fork gates across EthLib/Consensus/{LightClient,ReqResp,BeaconApi,Gossip} following the PQ removal of sync committees (LightClientError.beforePq, ReqRespProtocol.removedAt?, Config.gossipTopics, BeaconApi.Rewards.syncCommitteeRewards). Found that ReqResp/Validity.lean:276 and BeaconApi/LightClient.lean:223,269 omitted the fork < .pq upper bound and are not noted in SOUNDNESS.md."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-lightclient-fork-gate-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pq-lightclient-fork-gate-defects.json --lean (Policy v7, EthLib@e01e5968). Locally verified with lake env lean --trust=0 -DwarningAsError=true and leanchecker; axioms of PqLightClientForkGateDefects.result are strictly [propext, Classical.choice, Quot.sound], 0 self-definitions in statement, 0 ethlibLint violations, 0/2 IntakeProbe conjuncts fallen."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x64Fd8122a56C09a6219C515d9261817D31E97Dd6",
+    "contributions": "JoshMelton, with Antigravity agent: discovered both post-PQ light-client fork-gate omissions in EthLib.Consensus.ReqResp.Validity and EthLib.Consensus.BeaconApi.LightClient, verified non-duplication and live upstream status on 2026-12-26, and authored the universal and existential Lean 4.36.0 proof and submission metadata over pinned ethereum/EthLib@e01e5968.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    }
+  },
+  "limitations": "This formal counterexample characterizes the missing fork < .pq upper bounds in EthLib.Consensus.ReqResp.Validity.lightClientDigestMatches and EthLib.Consensus.BeaconApi.LightClient.{checkUpdateFork,decodeUpdateChunksFrom} against EthLib's own PQ light-client removal gates (ReqResp.Chunk, ReqResp.Messages, Gossip.Topics, LightClient.FullNode, BeaconApi.bootstrapFor). The universal clause assumes SYNC_COMMITTEE_SIZE < 1048576 so serialized LightClientUpdate payloads stay below 2^32 bytes (satisfied by mainnet 512 and minimal 32). It does not audit other BeaconApi sync-committee endpoints (such as Duties, Committees, or Submit) or modify upstream EthLib directly."
+}
