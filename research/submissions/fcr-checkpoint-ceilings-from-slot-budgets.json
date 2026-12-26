@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Derive both fast-confirmation stake ceilings from bounded slot histories",
+  "claim": "Fix an honestForkChoice execution with arbitrary fixed signature checks and honest set J. Take a consensus fork (fork.consensus = fork) at or after Gloas. The anchor block and state have the same slot. getForkchoiceStore succeeds on them and every member of J starts with that store. Write A for the anchor state's current epoch and C for 2 * 10^17 Gwei. Assume HonestStoreEpochsBounded through time last with horizon H, H strictly before any next consensus fork, H <= A + epochs <= endEpoch and budget <= C. Assume ChainConditions for start, step, budget, epochs and endEpoch, step.Covers for the block limits, positive minimum attestation inclusion and validator withdrawability delays, and an effective balance increment at most the minimum activation balance. Require ChainHolds at the anchor with first epoch A and zero blocks, AnchorRegistryRoom through H, CommitteeWindowsFit, ProposerScoreFits at C and HeadWeightsFit at C.\n\nFor every honest store at an event of time <= last, whenever getCurrentSlot returns t, assume a slot cost function exists. Its deposit and load sums over slots strictly after the anchor through t must each fit the corresponding step allowance. Every held block at this fork other than the anchor must satisfy BlockBounded and have blockSpend at most its slot cost in both fields. For each held block state q at this fork require SignersAtEnds and SlotBacklogsBounded for t minus q.slot steps from q.\n\nThen (1) CheckpointStakeCeiling holds at C through last: every successful honest checkpoint read at this fork has active stake at most C. (2) CheckpointHeadWeightCeiling holds at C through last: at each such justified checkpoint read, every set of active validators or known equivocators weighs at most C. (3) At each honest store through last, getHead succeeds if the anchor parent is absent, getFilteredNodeTree succeeds, the justified checkpoint read returns a state at this fork and ActiveEquivocatorsRegistered holds for that state and store.",
+  "novelty": "Parent induction to build a ChainReaches witness for each held state is standard, as is using a justified-state balance bound to prove that getHead succeeds. The new step is to bound both components of each branch's spend, deposits and load, from per-slot budgets. Slots strictly increase along a branch, so each child uses a fresh slot in both sums. Competing blocks on other branches do not consume that branch's allowance. A separate induction over forward handlers proves a clock invariant for every cached checkpoint, not just the justified one: its epoch never exceeds the store's current epoch. This bounds the empty slots from the last held block to the cached state. Applying the remaining allowance over those slots bounds the whole registry's effective balance. For a bounded history on one fork from Gloas onward, this derives both ceilings assumed by confirmedRoot_covers: CheckpointStakeCeiling for all successful honest checkpoint reads and CheckpointHeadWeightCeiling for justified reads. The latter discharges the supply premise identified in SOUNDNESS.md:6934 by covering known inactive equivocators as well as active validators.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L6930-L6937",
+      "relationship": "The fast confirmation walk assumes the two ceilings. The document distinguishes known inactive equivocators from active stake and notes that no protocol rule caps stake."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/Totality/ChainRun.lean#L56-L143",
+      "relationship": "ChainHolds.of_chainReaches transports bounds over one chain with a spend witness. Here the witnesses and their spend bounds follow from the store and the slot budgets."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/Checkpoints.lean#L1468-L1478",
+      "relationship": "The cache origin theorem provides a block state and possible slot advance. It does not bound every cache key by the current slot's epoch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/HeadTotality.lean#L621-L649",
+      "relationship": "The registry sum bounds each weak-head weight. The proof derives that sum bound for cached states and uses getHead_exists_of_gloas in the same file."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/ConfirmedCallStep.lean#L1729-L1794",
+      "relationship": "The confirmation theorem consumes supply and ceiling. This result establishes those two inputs under finite history bounds, not the other safety premises."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/ethlib2060-pq-fast-confirmation-safety-given-quorum-drift.json",
+      "relationship": "The merged PQ safety result retains both ceilings as assumptions. This theorem derives them without a quorum drift hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/ethlib-active-equivocators-registered-on-reachable-stores.json",
+      "relationship": "That result addresses registration up to evidence alternatives. Here registration remains local to the head conclusion, while slot budgets give the stake bounds."
+    }
+  ],
+  "research_direction": "Consensus fork choice: discharge the fast confirmation stake bounds from finite histories of honest stores.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Developed the proof from the local target specification and the pinned EthLib handler, clock and chain definitions. Checked the pinned library, the research baseline and relevant open titles for overlap. This was not an exhaustive literature search. No external proof was ported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fcr-checkpoint-ceilings-from-slot-budgets.json",
+    "reproduce": "Run pnp check research/submissions/fcr-checkpoint-ceilings-from-slot-budgets.json with the pinned policy and Lean image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the statement, Lean proofs and explanation with AI assistance."
+  },
+  "limitations": "This is a finite, single-fork bound. The anchor must meet the chain bounds and leave registry room. The history, signer, backlog and configuration conditions are assumptions, not consequences of block validity alone. Only the head conclusion requires the four local store conditions. The theorem does not bound global ether supply, establish block admission or prove fast confirmation safety by itself."
+}
