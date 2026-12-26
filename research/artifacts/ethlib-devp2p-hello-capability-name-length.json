@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Networking.Devp2p.P2p",
+    "EthLib.Networking.Proofs.Devp2p.P2p"
+  ],
+  "source": "namespace Contribution\nopen EthLib.Serialization.Rlp\nopen EthLib.Networking.Devp2p\n\nprivate def badHello : Hello :=\n  { protocolVersion := 5\n    clientId := ⟨#[103, 101, 116, 104]⟩\n    capabilities := [⟨⟨#[97, 98, 99, 100, 101, 102, 103, 104, 105]⟩, 1⟩]\n    listenPort := 0\n    nodeId := ⟨#[\n121, 190, 102, 126, 249, 220, 187, 172, 85, 160, 98, 149, 206, 135, 11, 7, 2, 155, 252, 219, 45, 206, 40, 217, 89, 242, 129, 91, 22, 248, 23, 152, 72, 58, 218, 119, 38, 163, 196, 101, 93, 164, 251, 252, 14, 17, 8, 168, 253, 23, 180, 72, 166, 133, 84, 25, 156, 71, 208, 143, 251, 16, 212, 184], by decide⟩ }\n\nprivate def badMessage : Message := .hello badHello\n\nprivate def badData : ByteArray :=\n⟨#[\n  248, 86, 5, 132, 103, 101, 116, 104, 204, 203, 137, 97, 98, 99, 100, 101, 102, 103, 104, 105,\n  1, 128, 184, 64, 121, 190, 102, 126, 249, 220, 187, 172, 85, 160, 98, 149, 206, 135, 11, 7,\n  2, 155, 252, 219, 45, 206, 40, 217, 89, 242, 129, 91, 22, 248, 23, 152, 72, 58, 218, 119,\n  38, 163, 196, 101, 93, 164, 251, 252, 14, 17, 8, 168, 253, 23, 180, 72, 166, 133, 84, 25,\n  156, 71, 208, 143, 251, 16, 212, 184]⟩\n\nprivate def badFrame : ByteArray := ⟨#[128]⟩ ++ badData\n\nprivate lemma enc_data : encode badMessage.toItem = .ok badData := by decide +kernel\nprivate lemma enc_id : encode (Item.scalar 0) = .ok ⟨#[128]⟩ := by decide +kernel\nprivate lemma enc_frame : encodeMessage false badMessage = .ok badFrame := by\n  unfold encodeMessage\n  rw [show Message.id badMessage = 0 from rfl]\n  simp only [Bool.false_and]\n  rw [enc_id, enc_data]\n  rfl\n\ntheorem result :\n    ∃ (frameData : ByteArray) (h : Hello),\n      decodeMessage false frameData = Except.ok (.hello h) ∧\n      h.capabilities = [⟨⟨#[97, 98, 99, 100, 101, 102, 103, 104, 105]⟩, 1⟩] := by\n  refine ⟨badFrame, badHello, ?_, rfl⟩\n  exact decodeMessage_encodeMessage enc_data (by decide) enc_frame\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
