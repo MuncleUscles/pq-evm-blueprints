@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv5: cross-challenge handshake replay fails at receivePacket unless ECDSA/SHA-256 breaks, and deriveKeys binds keys (SOUNDNESS L3961)",
+  "claim": "Discv5ReplaySoundness.result, over ethereum/EthLib at e01e5968 with zero dependencies and zero self-definitions in the statement, closes both halves of SOUNDNESS.md L3961 (discv5 cross-challenge replay rejection via id-signature and session-key challenge binding). Part 1 proves every makeWhoareyou call yields a 63-byte challengeData and that two WHOAREYOU challenges are equal iff their (maskingIv, nonce, idNonce, enrSeq) tuples coincide. Part 2 proves end-to-end replay rejection at receivePacket: if a handshake packet bytes opened under challenge c1 (openHandshake node.staticKey c1 node.nodeId pk bytes = .ok rec1), and node receives bytes at endpoint while holding a pending challenge ch with ch.challengeData = c2 != c1 and knowing pk (node.publicKeyOf rec1.srcId = some pk), then either receivePacket node rand now state endpoint bytes = (state, []) (rejecting the replay with state unchanged and no answer) or the decoded ECDSA signature (r, s) verifies on both distinct transcripts in1 != in2, constructively yielding one of three explicit breaks: (a) a SHA-256 collision (idSignatureHash c1 eph node.nodeId = idSignatureHash c2 eph node.nodeId) or exact +Fn.modulus wrap, (b) explicit discrete-log recovery of pk (exists d : Fn, Point.mul d Point.generator = pk and (e1 + e2 + 2*r*d.val) % Fn.modulus = 0), or (c) the small-r wrap r + Fn.modulus < Fp.modulus. Part 3 proves challenge-salt binding of deriveKeys (RFC 5869 HKDF-SHA-256): for any shared secret, nodeIdA, nodeIdB, and distinct equal-length challenges c1 != c2 of at most 64 bytes (covering all 63-byte WHOAREYOU challenges), equal SessionKeys constructively produce a 256-bit SHA-256 collision, and equal 16-byte initiatorKey values alone constructively produce a 128-bit SHA-256 prefix collision. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Closes SOUNDNESS.md at e01e5968 L3959-3961: receiveHandshake_eq_self_iff shows that a replay after a new challenge is ignored iff openHandshake fails, and SOUNDNESS.md explicitly notes that why it fails to open rests on the id-signature (signed over the old challenge and checked against the new) and on the session keys (which depend on the challenge data), and that no theorem shows it. Neither EthLib@e01e5968 nor upstream master/pq proves this reduction. The new proofs establish: (1) 63-byte length and full 4-tuple injectivity of makeWhoareyou challengeData; (2) the secp256k1 two-message ECDSA reduction (verify_two_hashes) lifting a single (r, s) verifying on two distinct transcripts to a SHA-256 mod-n collision, explicit discrete-log recovery of the peer static key pk via opposite rebuilt curve points, or r + n < p, composed end-to-end with openHandshake and receivePacket; and (3) a constructive two-stage HMAC/HKDF-SHA-256 outer-pad collision reduction for deriveKeys on equal-length salts up to 64 bytes (both full 256-bit collision for SessionKeys equality and 128-bit prefix collision for initiatorKey equality). Duplicate search across all 1,292 merged research submissions, 200 open pq-evm-blueprints PRs, and ethereum/EthLib PRs (queries: discv5, receiveHandshake, idVerify, 3961, deriveKeys) found only error-precedence classifications (ethlib-discv5-handshake-first-failure-exact, #1841, #1848, #1678, #1815), nonce-wrap counting (discv5-nonce-repeat-after-wrap), and Python-boundary codecs (#5836, #5837); none addresses cross-challenge replay soundness or deriveKeys collision binding.",
+  "limitations": "Part 2 assumes the peer static public key is held in node.publicKeyOf rec1.srcId = some pk (matching receiveHandshake_eq_self_iff when the node knows the peer key); the fallback ENR recordKey path is not analyzed separately. In Part 2, the small-r regime r + Fn.modulus < Fp.modulus (width p - n < 2^129) is left as an explicit disjunct rather than bounded probabilistically, since the proof is deterministic without a random-oracle idealization. In Part 3, equal-length challenges of at most 64 bytes are required because RFC 2104 pads shorter keys with trailing zero bytes (so keys differing only by trailing zeros share a blockKey, and keys over 64 bytes are hashed first); Part 1 shows every makeWhoareyou challenge has exact length 63 <= 64, discharging this hypothesis for all valid WHOAREYOU challenges. AES-128-GCM tag unforgeability under distinct initiator keys is not modeled here (Part 3 establishes key separation up to a 128-bit SHA-256 prefix collision).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3959-L3961",
+      "relationship": "The explicit open gap closed here: no theorem shows why a replayed handshake fails to open under a new challenge from the id-signature and challenge-dependent session keys."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv5/Node.lean#L560",
+      "relationship": "Upstream receiveHandshake_eq_self_iff reduces replay rejection to failure of openHandshake under the new challenge; this theorem discharges the openHandshake failure via ECDSA and SHA-256."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Ecdsa/Curve.lean#L406",
+      "relationship": "Upstream Curve.Laws.verify_eq_true_iff and Point.exists_eq_mul_generator provide the group-equation characterization of secp256k1 ECDSA verification used in the two-message reduction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Hash/Hkdf.lean#L173",
+      "relationship": "Upstream Hkdf.hkdf_hashLen_mul and Hmac.blockKey_of_le/xorPad_getElem give the exact 32-byte HKDF expansion and HMAC pad structure used in the deriveKeys collision reduction."
+    },
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv5/discv5-theory.md#handshake-steps",
+      "relationship": "Normative discv5 specification defining WHOAREYOU challenge-data, id-signature-input, and HKDF session-key derivation salted by challenge-data."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-discv5-handshake-first-failure-exact.json",
+      "relationship": "Closest merged discv5 submission: classifies error precedence of acceptHandshake and initiateHandshake; does not address cross-challenge replay rejection, two-message ECDSA reduction, or deriveKeys collision binding."
+    }
+  ],
+  "research_direction": "EthLib SOUNDNESS.md gaps: cryptographic replay soundness and session-key binding of the discv5 handshake",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library defining discv5 Node/Handshake/Identity/Session, secp256k1 ECDSA laws, and HKDF/HMAC proofs, and explicitly naming the missing cross-challenge replay theorem at SOUNDNESS.md L3961.",
+        "priority_evidence": "All three reductions (WHOAREYOU challenge injectivity, receivePacket/idVerify two-message ECDSA break reduction, and deriveKeys HKDF/HMAC SHA-256 collision binding) are newly formalized and proved here."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md at e01e5968 L3959-3961 explicitly states that no theorem shows why a handshake replay fails to open under a new challenge from id-signature and session-key dependence on challengeData; verified unclosed on EthLib origin/master and origin/pq and unclaimed across pq-evm-blueprints research and open PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv5-replay-challenge-soundness.json",
+    "reproduce": "Run pnp check research/submissions/discv5-replay-challenge-soundness.json --lean (Policy v7, EthLib@e01e5968). Discv5ReplaySoundness.result depends only on propext, Classical.choice, and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8237538BA9e26FB210ae665E649CcEeB5671F6C8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gemini-3-pro",
+      "harness": "antigravity"
+    },
+    "contributions": "Formalized and proved Discv5ReplaySoundness.result (makeWhoareyou challenge size/injectivity, two-message secp256k1 ECDSA reduction composed with openHandshake and receivePacket, and HKDF/HMAC-SHA-256 collision binding for deriveKeys) and prepared the submission with Antigravity (Gemini). Upstream discv5, ECDSA, and HKDF definitions and base lemmas are from ethereum/EthLib."
+  }
+}
