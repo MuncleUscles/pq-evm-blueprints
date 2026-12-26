@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib libp2p TLS authenticate accepts a non-self-issued certificate (issuer CN=a, subject CN=b)",
+  "claim": "Defect counterexample at a supported public entry point: at the live pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib.Networking.Libp2p.Tls.authenticate under the strictest policy (secp256k1 host keys only, P-256/SHA-256 certificate signatures only, unique identifiers rejected) at now=1767225600 accepts a concrete 399-byte DER v3 certificate and returns an authenticated peer whose certificate issuer Name is CN=a while its subject Name is CN=b. The certificate is therefore not self-issued, hence not self-signed: libp2p TLS Peer Authentication requires the libp2p extension to be carried in a self-signed certificate and endpoints to abort if the certificate's self-signature is not valid, and RFC 5280 section 3 defines self-signed certificates as self-issued certificates, where issuer and subject are the same entity (section 4.1.2.4/4.1.2.6 name fields). EthLib checks only that the signature verifies under the certificate's own key (authenticateCertificate); no code path compares issuer and subject. EthLib SOUNDNESS.md documents this open gap: 'Names are checked as DER but never compared, and no certification path is validated.' The witness is otherwise fully valid for this authenticator: serial 1, matching inner/outer ecdsa-with-SHA256 algorithm identifiers with absent parameters, UTCTime validity 2025-01-01 to 2049-12-31, P-256 certificate key, exactly one libp2p public-key extension with a secp256k1 host key whose low-s signature over 'libp2p-tls-handshake:' || SPKI verifies, and a valid self-signature over the TBSCertificate. Both names are non-empty, so this is a different defect, location and fix from the empty-issuer reader defect credited in pq-evm-blueprints PR #5463 (readCertificate/readName non-emptiness); the fix here is an issuer=subject comparison in authenticateCertificate. SOUNDNESS.md also notes 'Nothing in Lean shows that authentication can succeed'; this is a kernel-checked successful-authentication witness. The Lean theorem is an existential-witness statement with no dependencies. Its proof is staged for external kernel checkers: DER reads are proved one sibling at a time through EthLib's own read_ok_iff characterization and assembled through readCertificate_eq_ok_iff and authenticateCertificate_ok_iff; the two ECDSA verifications are algebraic via EthLib's completeness theorems Secp256r1.verify_sign and Secp256k1.Ecdsa.verify_sign (private key and nonce 1, host signature in low-s form via verify_neg_s); only the two SHA-256 digests and small scalar/byte equalities are decide +kernel stage declarations. No declaration reduces the whole authentication at once.",
+  "novelty": "No open pq-evm-blueprints PR claims this root defect: rechecked 2026-12-25, open-PR search for 'issuer' on the track returns no open PRs, and 'issuer subject'/'self-issued' searches return no twin; the only issuer-family claims are our own #4833/#5109/#5463 (empty issuer Name in the reader, credited 900), a different defect with both witness names non-empty here. Open TLS-certificate characterization PRs (#2281, #4913, #5595, #5650, #5720, #5778) do not claim issuer/subject comparison. Upstream ethereum/EthLib open search for tls/certificate/issuer returns no open fix (read-only check; nothing filed upstream). EthLib's authenticate_ok_iff and authenticateCertificate_ok_iff characterize exactly which checks success requires and thereby expose the missing name comparison, but do not flag the libp2p/RFC 5280 violation or give a successful-authentication witness; SOUNDNESS.md documents the gap as open. This submission closes that documented gap with the first concrete kernel-checked counterexample at the authenticate entry point, which is the evidence needed to add the issuer=subject check.",
+  "prior_art": [
+    {
+      "reference": "libp2p TLS specification, Peer Authentication and Libp2p Public Key Extension: https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/tls/tls.md#peer-authentication",
+      "relationship": "Normative requirement contradicted: the extension is carried in a self-signed certificate and endpoints MUST abort if the certificate's self-signature is not valid. The accepted certificate is signed under its own key but is not self-issued."
+    },
+    {
+      "reference": "RFC 5280 section 3 (self-signed certificates are self-issued certificates) and sections 4.1.2.4/4.1.2.6 (issuer/subject Name): https://www.rfc-editor.org/rfc/rfc5280#section-3",
+      "relationship": "Defines self-issued as issuer and subject being the same entity, so a self-signed certificate must have matching issuer and subject names. The witness names CN=a and CN=b differ."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Libp2p/Tls.lean (authenticate, authenticateCertificate) and SOUNDNESS.md libp2p TLS certificates section",
+      "relationship": "Pinned definitions under test and the documented open gap: 'Names are checked as DER but never compared, and no certification path is validated.' authenticate is the supported entry point consumed by authenticatePeer and QUIC handshake authentication."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5463 (empty issuer Name accepted by readCertificate, credited) and open TLS characterization PRs #2281/#4913/#5595/#5650/#5720/#5778",
+      "relationship": "Closest track work. #5463 is the reader-level empty-issuer defect (RFC 5280 4.1.2.4 non-emptiness, fix in readName/readCertificate); this claim is the authentication-level missing issuer=subject comparison with both names non-empty. The characterization PRs do not claim this defect."
+    }
+  ],
+  "research_direction": "EthLib spec-defect hunting: normative RFC/libp2p clauses vs exported entry points",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/tls/tls.md#peer-authentication",
+        "title": "libp2p TLS Peer Authentication",
+        "authors": [
+          "libp2p contributors"
+        ],
+        "relationship": "Normative clause contradicted: peer authentication uses a self-signed certificate carrying the libp2p extension, with abort on invalid self-signature.",
+        "priority_evidence": "The pinned EthLib Tls.lean header cites this exact libp2p TLS commit (dbb98ec) for peer authentication."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#section-3",
+        "title": "RFC 5280 section 3",
+        "authors": [
+          "D. Cooper",
+          "S. Santesson",
+          "S. Farrell",
+          "S. Boeyen",
+          "R. Housley",
+          "W. Polk"
+        ],
+        "relationship": "Self-signed certificates are self-issued certificates; issuer and subject are the same entity. The witness issuer CN=a differs from subject CN=b.",
+        "priority_evidence": "RFC 5280 published May 2008, long before the pinned EthLib authenticator; its certificate fields are what Tls.lean cites."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Libp2p/Tls.lean",
+        "title": "EthLib libp2p TLS authenticator at the live pin",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned source of authenticate/authenticateCertificate under test; SOUNDNESS.md at the same pin documents that names are never compared.",
+        "priority_evidence": "Live pq-evm-blueprints policy pin EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, verified in the local clone."
+      }
+    ],
+    "discovery_basis": "Found by auditing SOUNDNESS.md documented gaps against supported entry points at the live pin, then constructing a fully valid libp2p certificate (P-256 certificate key and secp256k1 host key both with private key 1, nonce 1 signatures, host signature in low-s form) differing only in issuer/subject names, and confirming authentication succeeds. Collision checks 2026-12-25: track open-PR searches for issuer/issuer subject/self-issued/tls certificate (no twin; nearest own #5463 empty-issuer), upstream EthLib open tls/certificate/issuer search (no open fix). Search limits: title/keyword-level scans, not full-text of every PR body."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-authenticate-issuer-ne-subject.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-tls-authenticate-issuer-ne-subject.json --lean; the single theorem Contribution.result is assembled from per-sibling DER read stages (EthLib read_ok_iff), EthLib's readCertificate_eq_ok_iff and authenticateCertificate_ok_iff, algebraic ECDSA completeness (Secp256r1.verify_sign, Secp256k1.Ecdsa.verify_sign, verify_neg_s), and two decide +kernel SHA-256 digest stages, against EthLib.Networking.Libp2p.Tls.authenticate at the pinned EthLib commit. Locally verified 2026-12-25 against the EthLib@212d502f workspace (pq-evm pin e01e5968 differs only cosmetically in the touched modules, including the der/liftDerError rename, which the bundle avoids naming): compile OK warning-free, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the documented never-compared-names gap at the authenticate entry point, constructed the fully valid 399-byte non-self-issued witness certificate, ran collision checks against open track PRs and upstream EthLib, and wrote the existential-witness Lean counterexample (zero dependencies; DER stages via read_ok_iff, ECDSA stages algebraic via EthLib completeness theorems, SHA-256 digests as decide +kernel stages) and this record. AI-assisted research under the contributor's direction."
+  },
+  "limitations": "Scope is the authenticate entry point under the strictest policy at one valid time; it does not provide the upstream fix. Names carry no identity consumer in libp2p TLS (the peer ID comes from the host key), so the practical impact is spec non-conformance of the self-signed-certificate requirement rather than peer impersonation; significance should be judged on the documented-gap closure and the first successful-authentication witness. This is distinct from #5463 (empty issuer in the reader): both names here are non-empty and the missing check is issuer=subject comparison in authenticateCertificate. Only this claim should be judged (one root defect, one award)."
+}
