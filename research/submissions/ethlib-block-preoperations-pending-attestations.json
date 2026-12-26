@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Block pre-operations keep pending attestations before Altair",
+  "claim": "Contribution.result is a kernel-checked theorem about the pinned EthLib@e01e5968 consensus transition step stateBeforeOperations, the state that a block's operations read. For every preset, fork, config, signature checks, execution engine, state, block and input, if stateBeforeOperations config checks engine state block = .ok input, then for every before : fork < .altair, input.previousEpochAttestations before = state.previousEpochAttestations before and input.currentEpochAttestations before = state.currentEpochAttestations before. The theorem covers every successful pre-operations run without extra hypotheses. The proof uses stateBeforeOperations_ok to expose the public StateBeforeOperationsRun: before Altair the parent-payload stage and the execution stage are the identity, the header stage equals the state with only latestBlockHeader replaced (processBlockHeader_eq), the RANDAO stage only replaces randaoMixes (processRandao_eq), and the deposit-vote stage only replaces eth1Data and eth1DataVotes (processEth1Data_eq). Each stage preserves both pending-attestation lists, and composing the equalities gives the result. This supplies the public statement missing from the pinned soundness notes at line 8694, which say the pre-operations steps keep the pending-attestation lists that pre-Altair attestations read but the existing theorem does not state it; together with AttestationReadsKept it describes the attestation read set on both sides of Altair.",
+  "novelty": "The pinned EthLib@e01e5968 SOUNDNESS.md at line 8694 explicitly names the gap: from Altair, AttestationReadsKept covers everything the attestations read, but before Altair they also read the pending-attestation lists, which the pre-operations steps keep while the theorem does not state it. No theorem in EthLib@e01e5968 states that stateBeforeOperations or stateBeforeOperations_honestBlock preserves previousEpochAttestations or currentEpochAttestations. Searches of the live pq-evm-blueprints evidence index (4221 entries), the last 400 credited records, and 793 open PR titles found no hit for pendingAttestation, previousEpochAttestations or currentEpochAttestations; stateBeforeOperations has only credited record #2548, which classifies the four fork regimes and first failing stage, not pending-list preservation; the only open PR mentioning pending attestations is #2909, which classifies standalone recordPendingAttestation's append and full error, not what stateBeforeOperations keeps; honestBlock has #3780 and #471, neither about pending lists; AttestationReadsKept has only rejected #1708. The result is a protocol-level transition theorem that closes the pre-Altair attestation-read gap for every successful stateBeforeOperations without new definitions or assumptions.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Consensus/Transition/StateTransition.lean: stateBeforeOperations (lines 246-272)",
+      "relationship": "The pinned transition step under test. It runs the parent payload from Gloas, the block header, the execution part from Bellatrix, the RANDAO reveal and the deposit vote before Heze. Our theorem characterizes the pending-attestation fields of its successful result."
+    },
+    {
+      "reference": "EthLib@e01e5968 Consensus/Proofs/HonestBlockInput.lean: AttestationReadsKept (lines 180-216) and stateBeforeOperations_honestBlock (lines 888-934)",
+      "relationship": "The pinned consumer theorem states agreement on fields read from Altair onward and explicitly omits the pre-Altair pending lists. Our theorem states the missing pending-list preservation for every successful stateBeforeOperations, so it applies to the state that stateBeforeOperations_honestBlock returns."
+    },
+    {
+      "reference": "EthLib@e01e5968 SOUNDNESS.md line 8694",
+      "relationship": "Explicitly names the missing statement: before Altair attestations also read the lists of pending attestations, which the steps keep but the theorem does not state. Contribution.result provides that public theorem."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited record #2548 (Exact classification of EthLib CL pre-operations block transition)",
+      "relationship": "Classifies the fork regimes and ordered stage failures of stateBeforeOperations. It does not state that the reached state keeps previousEpochAttestations or currentEpochAttestations, nor connect to attestation reads."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #2909 (Exact classification of EthLib CL block transition pending attestation recording)",
+      "relationship": "Concerns standalone recordPendingAttestation inside processAttestation (which pending list is appended and the full error). Our theorem concerns what the pre-operations stages keep before Altair, not recording an attestation."
+    },
+    {
+      "reference": "pq-evm-blueprints evidence index (4221 entries), last 400 credited records, and 793 open PR titles",
+      "relationship": "Duplicate search for pendingAttestation, pending attestation, previousEpochAttestations, currentEpochAttestations, stateBeforeOperations, honestBlock and AttestationReadsKept found zero records for pending-list preservation and only the adjacent records listed above."
+    }
+  ],
+  "research_direction": "Protocol-level pre-operations transition invariants and completion of the attestation read set before and after Altair",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the live pq-evm-blueprints evidence index (4221 entries), last 400 credited records, and 793 open PR titles for pendingAttestation, pending attestation, previousEpochAttestations, currentEpochAttestations, stateBeforeOperations, honestBlock and AttestationReadsKept; read EthLib@e01e5968 Consensus/Transition/StateTransition.lean, Consensus/Proofs/Transition/Block.lean, Consensus/Proofs/HonestBlockInput.lean and SOUNDNESS.md around line 8694. Found the explicit missing pending-attestation statement, proved it for every successful stateBeforeOperations via the public StateBeforeOperationsRun decomposition and block-step equality lemmas, and verified Contribution.result in Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-block-preoperations-pending-attestations.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-block-preoperations-pending-attestations.json --lean in the pinned pq-evm-blueprints Policy v7 environment, or prepend the artifact's import to its source and compile with lake env lean in the pinned full-lean image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Formulated the pending-attestation preservation theorem for stateBeforeOperations; used the public StateBeforeOperationsRun decomposition and the header, RANDAO and deposit-vote equality lemmas; assembled and verified Contribution.result in Lean 4.36.0 with only propext, Classical.choice and Quot.sound."
+  },
+  "limitations": "The theorem states only the preservation of the two pending-attestation lists by stateBeforeOperations before Altair; it does not restate AttestationReadsKept fields, prove the whole block transition, or discharge the totality hypotheses of stateBeforeOperations_honestBlock. Novelty checking used the index snapshot, last 400 credited records and open PR titles, not full bodies of all PRs."
+}
