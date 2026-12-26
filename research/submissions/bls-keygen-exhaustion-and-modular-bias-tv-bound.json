@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact exhaustion power law, 16-attempt bracket, and modular-bias total-variation formulas for EthLib BLS12-381 keyGen",
+  "research_direction": "BLS12-381 key generation soundness in EthLib: 16-attempt exhaustion probability and modular-reduction total-variation distance",
+  "claim": "Theorem Contribution.result over EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c and VCVio@de1c84d6a948a3f7f6b379d94dd4358904188b34 proves, for any discrete measurable spaces on Fr and Except BlsError Fr, five exported conclusions for EthLib BLS12-381 key generation (KEYGEN_L = 48 bytes, KEYGEN_ATTEMPTS = 16, scalar modulus Fr.modulus, N = 256^KEYGEN_L = 2^384). Let u48 be the uniform distribution on Vector UInt8 KEYGEN_L, accept map a 48-byte block okm to none if (Fr.ofNat (ByteOrder.ofBE okm.toList)).val = 0 and some sk otherwise, toRes lift none to .error .keyGenNoKey and some x to .ok x, proj := Except.map (fun sk : SecretKey => sk.1), model attempts := toRes <$> FirstSuccess.runWith u48 accept attempts, p0 := (((N - 1) / Fr.modulus + 1 : Nat) : ENNReal) * ((2 : ENNReal)^384)^(-1), q := N / Fr.modulus, rem := N % Fr.modulus, denom := q * (Fr.modulus - 1) + (rem - 1), tvCond := ((rem - 1) * (Fr.modulus - rem)) / ((Fr.modulus - 1) * denom), p0R := (q + 1) * ((2 : Real)^384)^(-1), tailC := (q * (Fr.modulus - rem)) / denom, and unif := uniformOn { x : Fr | x != Fr.zero }. (1) Deterministic trace equivalence: for all ByteArray inputs ikm, keyInfo, salt and every attempts : Nat, there exists okms : Fin attempts -> Vector UInt8 KEYGEN_L matching each (i + 1)-th SHA-256 salted Hkdf.expand output (with salt iteratively hashed by Sha256.hash before Hkdf.extract and Hkdf.expand) such that proj (keyGenLoop ikm keyInfo salt attempts) equals toRes (FirstSuccess.indexed (m := Id) accept attempts okms).output, and whenever 32 <= ikm.size, salt = KEYGEN_SALT, and attempts = KEYGEN_ATTEMPTS, proj (keyGen ikm keyInfo) equals the same output. (2) Exhaustion power law: for every attempts : Nat, Pr[r <- model attempts | r = .error .keyGenNoKey] = p0^attempts. (3) Sharp 16-attempt exhaustion bracket: Pr[r <- model KEYGEN_ATTEMPTS | r = .error .keyGenNoKey] belongs to Set.Ioo ((2 : ENNReal)^4078)^(-1) ((2 : ENNReal)^4077)^(-1). (4) Exact conditional total-variation distance: for every attempts >= 1, (Measure.comap Except.ok (cond evalDist[model attempts] (Set.range Except.ok))).statDist unif = tvCond, independent of attempts. (5) Exact unconditional total-variation distance: for every attempts >= 1, evalDist[model attempts].statDist (Measure.map Except.ok unif) = tvCond + p0R^attempts * tailC.",
+  "novelty": "EthLib SOUNDNESS.md section A1 (lines 13009-13015) notes that EthLib caps BLS keyGen (and ERC-2333 KeyDerivation via keyGen) at 16 total attempts rather than the unbounded IETF loop, leaving the exhaustion probability and modular-reduction bias unproved. Pinned EthLib/Cryptography/Proofs/Bls/KeyGen.lean (lines 26-123) establishes the output-length formula KEYGEN_L = 48, short-IKM rejection, HKDF expansion totality, single-step keyGenLoop recurrences for zero and nonzero outputs, and deterministic outcome and error-code classification, but gives no probabilistic exhaustion or statistical-distance analysis. Pinned EthLib/Cryptography/Proofs/ModReduction.lean (lines 26-53) already proves generic unconditioned modular-reduction fiber counts and total-variation distance b * (p - b) / (p * N) on ZMod p (applied in Proofs/Bls/HashToFieldUniform.lean to 64-byte Fp reduction), without zero-rejection conditioning or bounded attempt loops. Pinned VCVio/OracleComp/Constructions/FirstSuccess/Measure.lean (lines 169-172) already proves the abstract exhaustion power law failureMass_runWith_eq_pow for FirstSuccess.runWith, without computing the 48-byte big-endian Fr zero-fiber mass, the concrete 16-attempt bracket, or the conditional and unconditional total-variation distances on Except BlsError Fr. We connect keyGenLoop and keyGen deterministically to FirstSuccess.indexed via the injective SecretKey-to-Fr projection over SHA-256 salted HKDF outputs, compute exact 48-byte Fr fiber counts via a bijection to Fin (256^48) and Nat.count_modEq_card, derive exact ProbComp exhaustion and acceptance masses without enumerating 2^384 vectors, certify the sharp 16-attempt bracket (2^(-4078), 2^(-4077)) via private norm_num inequalities, and prove pushforward TV invariance via Except.toOption to obtain the exact conditional and unconditional total-variation distances from uniform on nonzero Fr.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+      "relationship": "Section A1 (lines 13009-13015) identifies EthLib's 16-attempt cap on BLS keyGen and ERC-2333 key derivation as an unquantified divergence from the unbounded specification loop."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Bls/KeyGen.lean",
+      "relationship": "Defines KEYGEN_SALT, KEYGEN_L = 48, KEYGEN_ATTEMPTS = 16, keyGenLoop, and keyGen (reused by KeyDerivation.lean for ERC-2333), hashing the salt with SHA-256 and reducing each 48-byte HKDF output modulo Fr for at most 16 attempts."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Bls/KeyGen.lean",
+      "relationship": "Proves the KEYGEN_L = 48 formula, short-IKM rejection, HKDF expansion totality, single-step keyGenLoop zero and nonzero recurrences, and deterministic outcome classification, without probabilistic exhaustion or total-variation bounds."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Bls/HashToFieldUniform.lean",
+      "relationship": "Applies the generic unconditioned reduction law in Proofs/ModReduction.lean to 64-byte modular reduction modulo Fp for hash-to-field, without zero-rejection conditioning, bounded attempt loops, or total-variation distance on nonzero Fr."
+    },
+    {
+      "reference": "https://github.com/Verified-zkEVM/VCVio/blob/de1c84d6a948a3f7f6b379d94dd4358904188b34/VCVio/Algorithms/FirstSuccess/Basic.lean",
+      "relationship": "Provides FirstSuccess.indexed and FirstSuccess.runWith (whose abstract failure power law appears in FirstSuccess/Measure.lean), used here to link deterministic keyGenLoop traces to the probabilistic VCVio model."
+    },
+    {
+      "reference": "https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-bls-signature-04#section-2.3",
+      "relationship": "IETF BLS signature specification defining KeyGen with L = 48 bytes and repeated SHA-256 salt updates until a nonzero Fr scalar is found (reused by ERC-2333 hkdf_mod_r)."
+    },
+    {
+      "reference": "https://github.com/xallendx/pq-evm-blueprints/blob/9c8e6803d26e0dfa0f5412075c44b42bb23cf971/research/submissions/ethlib-bls-keygen-attempt-threshold.json",
+      "relationship": "Proves deterministic attempt-threshold stability for EthLib BLS keyGen (that raising the cap past the first successful attempt preserves the key), without probabilistic exhaustion bounds or total-variation distance formulas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9577ed16e4f37c25bc0de1b2236b21b2e618af82/research/submissions/kzg-batch-challenge-mod-r-reduction-bound.json",
+      "relationship": "Counts exact 32-byte SHA-256 reduction fibers modulo Fr (2 or 3 preimages) for KZG batch challenges, without zero-rejection conditioning, bounded attempt caps, or total-variation distance formulas."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c SOUNDNESS.md section A1, EthLib/Cryptography/Bls/KeyGen.lean, KeyDerivation.lean, Proofs/Bls/KeyGen.lean, Proofs/ModReduction.lean, and Proofs/Bls/HashToFieldUniform.lean together with Verified-zkEVM/VCVio@de1c84d6a948a3f7f6b379d94dd4358904188b34 FirstSuccess and DiscreteTVDistFintype to formally quantify keyGen exhaustion and modular-reduction total-variation distance."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bls-keygen-exhaustion-and-modular-bias-tv-bound.json",
+    "reproduce": "pnp check research/submissions/bls-keygen-exhaustion-and-modular-bias-tv-bound.json --lean"
+  },
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the deterministic trace equivalence, exact exhaustion power law, sharp 16-attempt exhaustion bracket, and exact conditional and unconditional total-variation distance formulas in the idealized uniform-block model in Lean 4 with AI assistance."
+  },
+  "limitations": "(1) The probabilistic model idealizes the sequence of up to attempts 48-byte Hkdf.expand outputs across SHA-256 salt updates as independent uniform 48-byte draws in VCVio rather than proving pseudorandomness of HMAC-SHA-256 or SHA-256. (2) Conclusion 1 establishes exact deterministic equivalence between keyGenLoop/keyGen (projected injectively from SecretKey to Fr) and FirstSuccess.indexed on the concrete HKDF outputs, while replacing those outputs with uniform random draws is a standard idealized-KDF modeling assumption. (3) The results establish model-specific exhaustion probabilities and statistical-distance formulas for keyGen (and ERC-2333 hkdf_mod_r via keyGen), not cryptographic security guarantees for downstream signing, aggregation, or side-channel resistance."
+}
