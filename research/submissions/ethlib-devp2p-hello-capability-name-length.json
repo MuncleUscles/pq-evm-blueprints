@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib devp2p Hello decoder accepts a nine-character capability name, past the eight-character ASCII limit (rlpx.md Capability Messaging)",
+  "claim": "Contribution.result, over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c (pq branch), is a closed existential witness with no hypotheses and no contributor-defined symbol in its statement. It exhibits an 89-byte uncompressed p2p message frameData and a Hello h such that decodeMessage false frameData = .ok (.hello h), where h.capabilities is one capability whose name has the nine ASCII bytes [97,98,99,100,101,102,103,104,105] (\"abcdefghi\") and version 1, and every other Hello field is well formed: protocolVersion 5, clientId \"geth\", listenPort 0, and nodeKey the 64-byte uncompressed secp256k1 generator point. devp2p rlpx.md at pinned commit 9a2eb4d5b9f652063eb28e55753fb877a311e07d, Capability Messaging, states: \"A capability is identified by a short ASCII name (max eight characters) and version number.\" EthLib's Capability/Hello RLP readers check only field count and types, never the eight-character ASCII limit: SOUNDNESS.md records \"Not checked: the source limits the name to eight ASCII characters.\" The top-level message decoder (the core of the exported eth_devp2p_decode_message endpoint) therefore accepts a Hello whose capability entry is not a valid capability. The proof constructs the exact canonical RLP bytes and uses EthLib's decodeMessage_encodeMessage; axioms are propext, Classical.choice and Quot.sound.",
+  "novelty": "On 2026-12-26 I searched the merged research/submissions and artifacts on origin/research@3ba978e, all 795 open pq-evm-blueprints PR titles and bodies, and upstream ethereum/EthLib pq head 13d5fc7848fbba9ffa2859c159440dd1fdf18fa3 plus open upstream issues/PRs for capability name, eight ASCII, max eight characters, Capability.ofItem, Hello.ofItem and decodeMessage. No merged or open record claims acceptance of a capability name longer than eight bytes or non-ASCII; upstream ethpq and EthLib pq have no open issue or fix for it (P2p.lean differs only in documentation at pq head). Adjacent records are disjoint: merged devp2p-same-identity-hello-acceptance-exact proves the session's same-identity disconnect behavior, not RLP capability-name validation; open PR #1674 abstracts RLP and Snappy results and proves message decode precedence around them without imposing the ASCII/eight-character name constraint; open PR #2415 classifies session export dispatch with names already decoded; closed PR #5573 targeted the different unbounded listenPort field and failed verification with no credit. The pinned SOUNDNESS.md explicitly notes the missing check, and this is the first kernel-checked concrete accepted Hello witness.",
+  "limitations": "The witness targets the message decoder over an uncompressed p2p Hello frame; it does not require the peer-side RLPx handshake or model how a deployed client reacts after decoding. It proves acceptance of a nine-character ASCII name (the first admitted length past the specification's eight-character maximum) and the same reader also imposes no ASCII restriction; no separate non-ASCII witness or upstream fix is claimed. The other Hello fields are made valid to isolate the name check.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md#capability-messaging",
+      "relationship": "Normative source: a capability is identified by a short ASCII name (max eight characters) and version number; the accepted capability name has nine ASCII characters."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Devp2p/P2p.lean#L69-L79",
+      "relationship": "Pinned reader under test; Capability.ofItem checks only that the RLP list has two fields and records the note that the eight-ASCII-character source limit is not checked."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3750-L3790",
+      "relationship": "Documents the p2p message decoding contracts and the missing capability-name check."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1674 (open): Exact devp2p p2p message decode precedence",
+      "relationship": "Adjacent decoder-order classification that abstracts RLP/Snappy by their results; it states no capability name length or ASCII acceptance defect."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5573 (closed unmerged): Hello listenPort unbounded",
+      "relationship": "Different Hello field (listenPort) and no credited result; does not mention capability name length or ASCII."
+    }
+  ],
+  "research_direction": "EthLib devp2p protocol parser validation bug-hunting: Hello capability name against rlpx.md Capability Messaging",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned definitions and readers under test: Capability.ofItem, Hello, decodeMessage and Message.ofItem.",
+        "priority_evidence": "The pinned source and SOUNDNESS.md note predate this work; the concrete frame, existential theorem and kernel proof are new."
+      },
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md#capability-messaging",
+        "title": "devp2p RLPx specification, Capability Messaging and Hello (0x00)",
+        "authors": [
+          "ethereum/devp2p contributors"
+        ],
+        "relationship": "Normative definition of a capability's short ASCII name with maximum eight characters, cited by the pinned P2p.lean module.",
+        "priority_evidence": "Pinned commit 9a2eb4d is the exact source linked at the top of EthLib/Networking/Devp2p/P2p.lean."
+      }
+    ],
+    "discovery_basis": "Audited the non-proof decoder comments and SOUNDNESS.md at EthLib@e01e5968; the Capability.ofItem comment states the eight-ASCII-character limit is not checked. Constructed a canonical RLP Hello frame with otherwise valid fields and a nine-byte ASCII capability name, proved decodeMessage accepts it via decodeMessage_encodeMessage, and checked dedup against merged/open PRs and upstream EthLib."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-devp2p-hello-capability-name-length.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-devp2p-hello-capability-name-length.json --lean or compile against pinned EthLib@e01e5968 with Lean 4.36.0 --trust=0 -DwarningAsError=true; the artifact was also checked with all six local checkers (leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron). Axioms of Contribution.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfd809cF4e8059Ad575C5DA46E18236C1a9a2A812",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "DeepSeek-V4.1-Flash",
+      "harness": "opencode"
+    },
+    "contributions": "Found the documented unchecked capability-name constraint in pinned EthLib, constructed the canonical RLP Hello witness with otherwise valid fields, proved decodeMessage accepts the nine-character capability name, ran local six-checker verification, and wrote the artifact and submission record."
+  }
+}
