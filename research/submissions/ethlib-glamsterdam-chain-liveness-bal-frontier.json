@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Glamsterdam execution liveness and BAL frontier: permanent deadlock at gasLimit <= 11989, inductive next-block existence above the BAL floor",
+  "claim": "Over pinned EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, EthLibGlamsterdamLiveness.result proves a two-sided characterization of execution-layer liveness at Glamsterdam. Part I (Permanent Deadlock): for any chain whose last recent block has gasLimit <= 11989, no Glamsterdam block (for any state, transactions, withdrawals, header, or checkSeal flag) passes stateTransition. Because GasLimit.checkGasLimit enforces strict inequality gasLimit < parentGasLimit + floor(parentGasLimit / 1024), any child header has gasLimit <= 11999 and EIP-7928 itemLimit .glamsterdam gasLimit = floor(gasLimit / 2000) <= 5, whereas the six distinct Glamsterdam system contracts force itemCount bal >= 6. Part II (Inductive Next-Block Liveness): for any chain whose last recent block is at London..Glamsterdam with hashable header, bounded next block number and base fee, valid excess blob gas (< 2^64), and state satisfying HasCodes, NoncesFit, all six EIP system contract bytecodes deployed (EIP-4788, EIP-2935, EIP-7002, EIP-7251, EIP-8282 BuilderDeposits and BuilderExits), and RequestQueue.Bounded on all four request queues, for any valid timestamp, coinbase, prevRandao, beacon root, slot number, extraData (<= 32 bytes), and list ws of at most 16 withdrawals with balance room, if 2000 * (6861 + ws.length) <= parent.header.gasLimit < 2^256, then there exists an empty Glamsterdam block with those exact header choices and withdrawals that passes stateTransition with checkSeal = true, preserves every state invariant inductively, appends cleanly to chain.addBlock, and has a hashable header.",
+  "novelty": "Merged PR #5788 proved execution-chain liveness from Pectra up to the last fork before Glamsterdam under parent.header.gasLimit >= 5000, stopping before Glamsterdam because EIP-7928 block access list item caps, EIP-8037 dual-meter state gas, and EIP-8282 builder request contracts change both the failure mode and the proof structure. Part I proves that the >= 5000 threshold from #5788 fails at Glamsterdam and identifies the exact unconditional deadlock threshold parent.header.gasLimit <= 11989 (where no Glamsterdam block can ever be accepted). Part II proves inductive next-block liveness at Glamsterdam by introducing a kernel-checked storage-only opcode purity predicate (storageOnlyCode) verified on all six system contract bytecodes, lifting EIP-8037 dual-meter system calls via Reaches.followsMeter to bound per-call cold storage accesses by lowGas / 2100, propagating a quantitative AccessListBuilder invariant through all six system calls and up to 16 withdrawals (including 0-wei empty-account destruction), and bounding both the EIP-7928 itemCount (<= 6861 + ws.length) and RLP hashability of the resulting BAL, header, withdrawals, and state trie.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5788",
+      "relationship": "Merged: proves execution-chain liveness from Pectra up to the fork before Glamsterdam under parent.header.gasLimit >= 5000. Explicitly excludes Glamsterdam; our Part I proves permanent deadlock for gasLimit <= 11989 at Glamsterdam and our Part II extends inductive next-block liveness to Glamsterdam across EIP-7928 BALs, EIP-8037 dual-meter system calls, and EIP-8282 builder contracts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6076",
+      "relationship": "Open: proves that at Glamsterdam a payload already built from the proposer's forkchoice update passes the envelope check. Assumes a built payload rather than proving next-block existence through execution-layer stateTransition or the BAL gas-limit deadlock frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6195",
+      "relationship": "Open: bounds EIP-7928 simulated block access indices within 32 bits under calldata floor budgets. Does not prove stateTransition deadlock or full next-block existence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4779",
+      "relationship": "Closed: characterizes BlockAccessList.check on an abstract access list in isolation, without coupling to system-contract execution footprints or full stateTransition liveness."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/NeverAborts.lean",
+      "relationship": "Proves stateTransition_eq_error_invalid (no aborts on sound states), which does not rule out every block being invalid or prove existence of an accepted Glamsterdam block."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/AccessListComplete.lean",
+      "relationship": "Proves stateTransition_accessList_namesAccount_systemContracts, which our Part I composes with systemContracts_addresses_nodup and GasLimit.checkGasLimit to establish the unconditional deadlock at parent.header.gasLimit <= 11989."
+    }
+  ],
+  "research_direction": "Completes execution-layer liveness and sharp EIP-7928 BAL gas-limit boundary analysis at Glamsterdam in EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "priority_evidence": "Searched open, merged, and closed pq-evm-blueprints PRs on 2026-12-26 for Glamsterdam liveness, deadlock, itemLimit, itemCount, and never locks. Merged #5788 stopped strictly before Glamsterdam with gasLimit >= 5000; open #6076 covers envelope checks on already-built payloads; no PR proves Glamsterdam BAL deadlock or inductive Glamsterdam stateTransition liveness.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-7928",
+        "title": "EIP-7928: Block-Level Access Lists",
+        "authors": [
+          "Toni Wahrstaetter",
+          "Dankrad Feist",
+          "Francesco D'Amato",
+          "Jochem Brouwer"
+        ],
+        "relationship": "Defines block access list construction, hashing, and the item cap floor(gasLimit / 2000) that causes deadlock at gasLimit <= 11989 and must be bounded in Part II."
+      },
+      {
+        "priority_evidence": "Searched open, merged, and closed pq-evm-blueprints PRs on 2026-12-26 for Glamsterdam liveness, deadlock, itemLimit, itemCount, and never locks. No prior PR bridges EIP-8037 dual-meter system calls to EIP-7928 BAL item counts for full Glamsterdam next-block existence.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-8037",
+        "title": "EIP-8037: State Creation Gas Cost Increase",
+        "authors": [
+          "Maria Silva",
+          "Carl Beekhuizen",
+          "Toni Wahrstaetter"
+        ],
+        "relationship": "Introduces dual-meter state gas at Glamsterdam, requiring lifting single-counter system-contract proofs via Reaches.followsMeter."
+      },
+      {
+        "priority_evidence": "Searched open, merged, and closed pq-evm-blueprints PRs on 2026-12-26 for Glamsterdam liveness, deadlock, itemLimit, itemCount, and never locks. No prior PR closes full Glamsterdam stateTransition liveness across all six system contracts including EIP-8282.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-8282",
+        "title": "EIP-8282: Builder Deposit and Exit System Contracts",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Adds the fifth and sixth Glamsterdam system contracts (BuilderDeposits and BuilderExits) whose checked system calls and bounded queues are preserved inductively in Part II."
+      },
+      {
+        "priority_evidence": "Searched open, merged, and closed pq-evm-blueprints PRs on 2026-12-26 for Glamsterdam liveness, deadlock, itemLimit, itemCount, and never locks.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Blocks/Transition.lean",
+        "title": "EthLib Execution Layer Block State Transition",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines stateTransition, applyBody, and BlockAccessList checks formalized in EthLibGlamsterdamLiveness.result."
+      }
+    ],
+    "discovery_basis": "Searched open, merged, and closed pq-evm-blueprints PRs on 2026-12-26 for Glamsterdam liveness, deadlock, itemLimit, itemCount, and never locks. Merged PR #5788 stopped strictly before Glamsterdam with gasLimit >= 5000; open #6076 covers envelope checks on already-built payloads; no PR proves Glamsterdam BAL deadlock or full Glamsterdam stateTransition liveness."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-glamsterdam-chain-liveness-bal-frontier.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-glamsterdam-chain-liveness-bal-frontier.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized and verified over pinned EthLib@e01e5968 with Lean 4.36.0 and Policy v7 (ethlibLint: true)."
+  },
+  "limitations": "Applies specifically to fork = .glamsterdam (not Hegota). Part I is sharp at parent.header.gasLimit <= 11989; Part II uses a conservative gas-derived upper bound 2000 * (6861 + ws.length) <= parent.header.gasLimit (at most 13,754,000 gas for ws.length <= 16, well below mainnet 36M-60M limits), leaving the intermediate band 11990..13721999 (which depends on exact queue storage layout) open. The constructed block carries no transactions; liveness of arbitrary user transactions and consensus-layer acceptance are outside scope."
+}
