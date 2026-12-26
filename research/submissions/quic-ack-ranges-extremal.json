@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib QUIC ACK frames are a one-to-one code for finite packet-number sets, and their range count is the fewest intervals any cover of the set needs",
+  "claim": "AckSet.result, over ethereum/EthLib at e01e5968, with no dependency and no definition of its own in the statement. The acknowledged set of an ACK frame a is EthLib's own ackedRanges a (Proofs/Quic/Frame.lean L176): n is acknowledged when some (largest, smallest) pair of it has smallest <= n <= largest. Well formed means Frame.Valid (Frame.ack a) (Quic/Frame.lean L124), which every decoded frame meets (valid_of_decodeList).\n(1) One-to-one: two well-formed ACK frames that acknowledge the same natural numbers have the same Largest Acknowledged, the same First ACK Range and the same list of (Gap, ACK Range Length) pairs. Only ACK Delay and the ECN counts can differ.\n(2) Exact count and lower bound: for every well-formed frame, ranges.length + 1 equals the number of n < 2^62 that are acknowledged while n + 1 is not, so the count depends only on the set. Every list L of intervals [lo, hi] of naturals whose union is exactly the acknowledged set has at least ranges.length + 1 intervals. The frame's own ranges are such a list, so the frame uses the fewest intervals possible.\n(3) Every set is reached: for every nonempty finite set S of naturals below 2^62 and every ACK Delay and ECN field, there is a well-formed ACK frame with these fields that acknowledges exactly S. EthLib's encodeList encodes it, and decodeList recovers it, with any trailing bytes, in every packet type that allows it.\nSince a well-formed frame acknowledges only numbers from 0 (upstream valid_ack_iff) to Largest Acknowledged < 2^62, EthLib's ACK frames, up to delay and ECN, are in bijection with the nonempty finite sets of packet numbers below 2^62, and each frame has one range per maximal run of its set. Corollary of (2) and (3): a nonempty finite set S below 2^62 can be acknowledged by one well-formed frame with at most k additional ranges iff S has at most k + 1 maximal runs; a receiver that caps its ACK ranges needs no other test.\nAxioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "This lifts credited #3621 (Valeria758, 325), which classifies the validity predicate ackRangesValid alone: valid iff the total descent fits, composition over append, sharpness. It says nothing about which packet numbers a frame acknowledges, whether two frames can acknowledge the same set, or how many ranges a set needs. Upstream EthLib at the pin defines ackedRanges and proves only that a frame is valid iff no acknowledged number is negative (valid_ack_iff, L217); the pq and master heads after the pin add only the total-descent form (EthLib #6957, the port of #3621), and SOUNDNESS L1360-1363 describe only that check. New here: (a) injectivity, by peeling the top run: the largest number fixes the gap, the unacknowledged number just below each run fixes the range length, and the rest follows by induction; (b) the run-top count with a lower bound against every interval cover, not only against frames; (c) surjectivity onto all finite sets below 2^62 by an explicit run decomposition, carried through EthLib's encoder and decoder via upstream decodeList_encodeList. Duplicates checked 2026-12-25, titles and bodies of all PRs: QUIC ACK, ACK frame, ack ranges, ackedRanges, ackRangesValid, acknowledged set, packet number ranges, 3621; EthLib PRs (#2449 defines ackedRanges, #6957 total descent); our runs. Nearest: #4914 (decode error order), #5946 (multi-frame assembly), neither about acknowledged sets.",
+  "limitations": "The statement is about the ACK frame codec only. EthLib has no loss detection or ACK processing: the caller supplies acknowledgements (SOUNDNESS.md L1349), and packetNumberWidth takes the largest acknowledged number from the caller as an argument. The theorem shows that the set a caller derives from a decoded frame determines the frame, and that any set can be sent. It says nothing about which set a correct receiver should send. Packet numbers are naturals below 2^62, as the Varint fields force; the empty set has no ACK frame, since every frame acknowledges Largest Acknowledged. ACK Delay and ECN counts are carried unchanged and not interpreted. The count in (2) is stated as a filter over List.range (2^62), a closed form in terms of the set, not an algorithm.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3621",
+      "relationship": "Credited seed (Valeria758, 325): exact frontier of ackRangesValid (total descent, append, sharpness) at pin 7e6e4b91. This record works with the acknowledged set rather than validity alone. Not a dependency (other pin; the result is upstream as EthLib #6957)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Quic/Frame.lean#L163-L178",
+      "relationship": "ackedRangesFrom and ackedRanges: EthLib's map from an ACK frame to its (largest, smallest) ranges, the semantics used here. Upstream proves about it only valid_ack_iff (L217) and its decode corollaries (L235, L305)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Frame.lean#L40",
+      "relationship": "ackRangesValid and Frame.Valid for ACK (L124): the well-formedness the theorem assumes. Gap + 2 between ranges leaves one unacknowledged number between runs, the fact that makes the code one-to-one."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Quic/Frame.lean#L244",
+      "relationship": "decodeList_encodeList and decodeBody_encodeBodyList (L97): used to carry the attaining frame through EthLib's encoder and decoder."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L1349",
+      "relationship": "SOUNDNESS: the caller supplies acknowledgements for packetNumberWidth; L1360-1363 describe valid_ack_iff. No line states injectivity or minimality of the ACK encoding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4914",
+      "relationship": "Credited (Lachesis44): single QUIC frame decode error order. Covers when an ACK frame decodes, not what it acknowledges."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5946",
+      "relationship": "Open (halihalibt): multi-frame payload assembly. Different question; no acknowledged sets."
+    }
+  ],
+  "research_direction": "EthLib QUIC ACK frames: the acknowledged-set code, its injectivity, minimality and surjectivity",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the ACK frame, its validity, ackedRanges, the encoder and decoder, and proves the round trip used here.",
+        "priority_evidence": "No upstream theorem at the pin or on the pq and master heads after it states injectivity, the run count or surjectivity of ackedRanges; only those and their proofs are claimed."
+      }
+    ],
+    "discovery_basis": "Credited #3621 stops at validity. Reading ackedRanges showed each additional range starts two below the previous smallest, so runs are separated, which makes the set determine the frame and fixes its range count."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/quic-ack-ranges-extremal.json",
+    "reproduce": "Run pnp check research/submissions/quic-ack-ranges-extremal.json --lean (Policy v7, EthLib@e01e5968). The axioms of AckSet.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the injectivity, run-count, cover lower bound and run-decomposition proofs, and the submission, written with Claude (Anthropic). The ACK frame, ackedRanges, validity and the codec round trip are upstream's (EthLib contributors); the validity frontier is #3621's.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
