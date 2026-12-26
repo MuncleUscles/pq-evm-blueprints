@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Beacon API block-rewards and block-value acceptAll exports crash with HTTP 500 overflow on valid Altair blocks (SOUNDNESS L11692)",
+  "claim": "Over pinned ethereum/EthLib@e01e5968, BlockRewardsAcceptAllBug.result proves a three-conjunct cross-function bug theorem on real Preset.minimal and Config.minimal at Fork.altair showing that hardcoding SignatureChecks.acceptAll in Exports.apiBlockRewardsOf (BeaconApiRewards.lean:74-95) and Exports.apiConsensusBlockValueOf (BeaconApiProduce.lean:34-55) is unsound and crashes on valid imported blocks. First, it exhibits an unconditional existential witness (checks, parentState, advanced, post, signed, rewards, envelope, value) where signed carries two valid-33-level-Merkle-proof deposits to the same new public key ⟨Vector.replicate 48 0⟩ with all-zero signatures Vector.replicate 96 0 and amounts 2^64 - 1 and 1: under checks, processSlots = .ok advanced, full stateTransition ... true = .ok post (both invalid-signature deposits are legitimately skipped), BeaconApi.blockRewards = .ok rewards, BeaconApi.blockRewardsResponse = .ok envelope (HTTP 200), and BeaconApi.consensusBlockValue = .ok value; yet under SignatureChecks.acceptAll, Deposit 0 falsely registers a phantom validator with balance 2^64 - 1 and Deposit 1 overflows UInt64 in increaseBalance, causing BeaconApi.blockRewards = .error (.accessor (.arith .overflow)), BeaconApi.blockRewardsResponse = .error (BeaconApi.internalError \"no block rewards\") (HTTP 500), and BeaconApi.consensusBlockValue = .error (.accessor (.arith .overflow)). Second, it proves this exact divergence universally for every SignatureChecks and non-zero proposer public key that can sign messages and rejects all-zero deposit signatures (including SignatureChecks.bls for any valid keypair via Signatures.verify_sign). Third, it proves unconditionally that SignatureChecks.bls.verify pk msg (Vector.replicate 96 0) = false for every public key and message. This negatively settles SOUNDNESS.md:11692 ('The export checks no signature and accepts every payload, and no theorem carries the result to that setting'): no such theorem can exist because deposit proof-of-possession verification is a state-transition branch rather than a block-validity gate. Zero self-defined symbols in statement; dependencies: [].",
+  "novelty": "Checked on 2026-12-26 against all merged submissions in upstream/research, all open and closed PRs on MuncleUscles/pq-evm-blueprints, and all open and closed issues and PRs on ethereum/EthLib: no prior submission, PR, or issue exhibits this cross-function SignatureChecks.acceptAll soundness failure or negatively settles SOUNDNESS.md:11692. Prior PRs #2577/#2776 classified the export wrappers under fixed acceptAll, and PRs #4516/#5496 analyzed blockRewards under a single consistent SignatureChecks setting (matching EthLib's blockRewards_error_of_forwardReachableWith). None observed that apiBlockRewardsOf and apiConsensusBlockValueOf swap sound signature checks for SignatureChecks.acceptAll on the false justification 'The block was imported, so no signature is checked', whereas applyPendingDeposit branches on deposit signature validity rather than rejecting the block — turning a valid zero-reward imported block into a phantom-validator creation and UInt64 balance overflow (HTTP 500) during reward computation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Exports/BeaconApiRewards.lean#L74-L95",
+      "relationship": "Target buggy export: apiBlockRewardsOf unconditionally hardcodes SignatureChecks.acceptAll on the false docstring claim 'The block was imported, so no signature is checked'."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Exports/BeaconApiProduce.lean#L34-L55",
+      "relationship": "Second target buggy export: apiConsensusBlockValueOf unconditionally hardcodes SignatureChecks.acceptAll on the same false premise."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/Operations.lean#L547-L629",
+      "relationship": "Root-cause state-transition branch: processDeposit / applyDeposit / applyPendingDeposit skips validator creation when depositSignatureAccepted returns false rather than rejecting the block, so acceptAll diverges by registering a phantom validator and overflowing increaseBalance."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Rewards.lean#L527-L587",
+      "relationship": "Target Beacon API entry points blockRewards and blockRewardsResponse: re-run processOperations under caller-provided checks and map any TransitionError (including overflow) to HTTP 500 internalError \"no block rewards\"."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Produce.lean#L42-L50",
+      "relationship": "Target Beacon API entry point consensusBlockValue: delegates directly to blockRewards and propagates its arithmetic overflow error."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L11683-L11692",
+      "relationship": "Open soundness gap negatively settled by this theorem: line 11692 states 'The export checks no signature and accepts every payload, and no theorem carries the result to that setting.'"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4516",
+      "relationship": "Prior result proving imported block rewards fail only by overflow under a single consistent checks setting; our counterexample shows switching from sound checks to SignatureChecks.acceptAll triggers a deposit-balance overflow on a valid zero-reward block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5496",
+      "relationship": "Prior result bounding mainnet block rewards under a single consistent checks setting; our counterexample proves the cross-checks soundness break induced by the exports' hardcoded SignatureChecks.acceptAll."
+    }
+  ],
+  "research_direction": "IV-H (#1 EthLib Bug-Hunting): Cross-function SignatureChecks.acceptAll soundness failure in BeaconApi block rewards and consensus block value.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited EthLib@e01e5968 BeaconApi exports and SOUNDNESS.md:11692 for places where SignatureChecks.acceptAll is hardcoded under the assumption that imported blocks need no signature checks. Cross-referenced with Transition/Operations.lean:547-629, where deposit proof-of-possession failure is a non-fatal state-transition branch, and constructed both an unconditional existential witness and a universal characterization over every sound SignatureChecks (plus unconditional SignatureChecks.bls zero-sig rejection) showing full stateTransition acceptance yet acceptAll overflow / HTTP 500."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-block-rewards-accept-all-deposit-overflow.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-block-rewards-accept-all-deposit-overflow.json --lean and pnp export-ethlib research/submissions/ethlib-block-rewards-accept-all-deposit-overflow.json BlockRewardsAcceptAllBug.lean --module-system over the pinned Policy v7 Lean 4.36.0 verifier image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEf1846B03254bc6C0e376EB3B7084edC0F6587Da",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the cross-function SignatureChecks.acceptAll soundness defect in Exports.apiBlockRewardsOf and Exports.apiConsensusBlockValueOf via applyPendingDeposit branching, negatively settling SOUNDNESS.md:11692, and authored the standalone sorry-free Lean 4.36.0 existential witness, universal SignatureChecks characterization, and SignatureChecks.bls zero-signature rejection proof."
+  },
+  "limitations": "Because Exports/BeaconApiRewards.lean and Exports/BeaconApiProduce.lean declare their export wrappers in a non-exposed public section (not @[expose] public section), the theorem states the divergence directly at their immediate single-line callees BeaconApi.blockRewards, BeaconApi.blockRewardsResponse, and BeaconApi.consensusBlockValue on Preset.minimal and Config.minimal at Fork.altair. To keep the exported proof closure compact for all six independent Policy v7 kernel checkers (avoiding the >300 MiB BLS12-381 pairing soundness closure of Signatures.verify_sign), the theorem proves (1) an unconditional existential witness, (2) the universal counterexample over every sound SignatureChecks and non-zero proposer key (directly instantiable with SignatureChecks.bls via EthLib's Signatures.verify_sign), and (3) unconditional rejection of all-zero signatures by SignatureChecks.bls. Fixing the defect upstream requires passing real SignatureChecks (e.g. SignatureChecks.bls) or a verify flag into apiBlockRewardsOf and apiConsensusBlockValueOf."
+}
