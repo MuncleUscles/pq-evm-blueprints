@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A snap sync of the accounts, page by page from untrusted peers, gives exactly the state behind the root in EthLib, or names a Keccak-256 collision",
+  "claim": "Theorem SnapAccountSync.snap_account_sync_exact_state over EthLib@e01e5968, with no definition of its own in the statement. A client knows a state root and takes AccountRange pages from any peers. The first page starts at the zero hash, each passes verifyAccountRange against the root and is not the empty reply, each next page starts at the least hash above the last account of the page before it, and the client stops at a page whose check shows the end of the trie. Let the root be the stateRoot of an EthLib state. Then: (1) the accounts of all pages, in full form with nonce, balance, storage root and code hash, are a permutation of the entries of that state under the hashes of their addresses. So no account is missing, none is added, none is changed and none comes twice, even across page borders. (2) They come by strictly increasing hash. (3) The client takes at most one page more than the state has accounts, so peers that send valid pages cannot keep it busy for ever. Otherwise EthLib's own searches return a Keccak-256 collision: findRangeCollision on one of the pages, or findPathCollision on two addresses of the state. The alternative is a pair returned by a named search, not the bare existence of a collision.",
+  "novelty": "EthLib's verifyAccountRange_sound speaks of one page and one hash: between the ends of the page, the page and the trie agree. A sync is a sequence of pages, and no theorem in EthLib and no record says what the sequence gives. The gap is real, since a page says nothing of hashes past its last account, and whether the trie goes on after a page is a flag that EthLib's soundness theorem explicitly does not interpret. The new part is an invariant over the chain of pages, by induction from the last page back: from the start of a page on, the remaining pages agree with the trie at every hash. It gives completeness, exactly-once delivery across borders and the page bound, none of which follows from one page. Linking one page to the state of a node is routine and was judged so in #4784; here it is a step and not the result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Network/SnapRangeBinding.lean",
+      "relationship": "verifyAccountRange_sound: agreement of one page with the trie at one hash (used for each page)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/SnapRange.lean",
+      "relationship": "verifyAccountRange, the check that the client runs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/State/Root.lean",
+      "relationship": "stateRoot_eq_ok_iff and stateEntries_nodup: the entries of a state (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4784",
+      "relationship": "Not accepted: restates the one-page theorem for the entries of a state. No sequence of pages."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5459",
+      "relationship": "Open: one StorageRanges reply between a server and a client. It treats one decoded reply only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5148",
+      "relationship": "Open: the one-reply StorageRanges theorem for the storage of an account."
+    }
+  ],
+  "research_direction": "What a client of the snap protocol holds after a whole sync from untrusted peers, in EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent mapped the wire and client modules of EthLib against the text of all merged records and the open PRs on 2026-12-23. All snap records and all EthLib theorems on ranges treat one answer. It asked what a client can conclude at the end of a sync, and proved the invariant over chained pages. It read the verdict on #4784 before writing this record, and refreshed the list of open PRs after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/snap-account-sync-exact-state.json",
+    "reproduce": "pnp check research/submissions/snap-account-sync-exact-state.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 7042974d263ddf508d09ab65c144571415fc24a5e6cb3afa855e40a02123ee3e, bundle f1b0cac03db729288b36ace6d9cf1e85799353a8570602d288af9f5dad070388; theorem SnapAccountSync.snap_account_sync_exact_state; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the invariant and proved the theorem."
+  },
+  "limitations": "(1) One root for the whole sync. A client that changes its pivot during the sync must heal the difference, which is not modelled. (2) Accounts only: each comes with its storage root and code hash, but the storage and the code are fetched and checked apart. (3) Termination counts pages that pass; it says nothing of peers that stay silent or send invalid pages. (4) The start of the next page is given by its order property; that adding one to the last hash gives it is not shown. (5) That honest peers can always supply such pages is EthLib's completeness theorem for one page and is not repeated here."
+}
