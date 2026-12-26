@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Each released builder payment in EthLib takes exactly one place, in order, in the recorded withdrawal lists or the waiting queue",
+  "claim": "EthLib proves that a run releases each builder payment at most once; released means that its withdrawal joins the queue of builder pending withdrawals. Its SOUNDNESS.md then says: \"A later payload then pays that withdrawal; no theorem here states that the queue drains.\" `BuilderQueue.builderPayments_served_once` follows every entry, in the queue at the start or joining at any later step, to one place in the lists of expected withdrawals that the chain records, or in the last queue.\nSetting: a preset with MAX_WITHDRAWALS_PER_PAYLOAD >= 2, any configuration and signature checks, any `Run` of slots and signed blocks from a state at Gloas or later. room = MAX_WITHDRAWALS_PER_PAYLOAD - 1 (15 at mainnet). Each block with a full parent records one list of expected withdrawals. The waiting queue of a step is the queue after all that joins in the step and before anything is taken. The builder part of a list is its first min(room, length of the waiting queue) withdrawals. A withdrawal matches an entry with the same builder index, address and amount.\n(1) Conservation and order. The first queue, followed by all that joins during the run, is a list `taken` followed by the last queue, and `taken` matches the builder parts of the lists one for one, in order. No entry is skipped, repeated or overtaken. This holds across the upgrades to Heze and PQ.\n(2) Exact place, whenever an entry joins. If an entry has p entries before it in the waiting queue of some step, and e lists were recorded before that step, then list e + p / room (from 0) has a matching withdrawal at offset p % room. If the run has no such list, the entry is in the last queue, room places further to the front for each list since. This also holds across the upgrades.\n(3) Identity. Assume a positive payment quorum, at least two slots per epoch, EthLib's `PaymentFacts` at the start (proved there at the upgrade to Gloas and on runs from genesis), a validator and a builder registry of at most 2^40 entries each at the end, and no crossing into PQ (`PqUncrossed`). Then what joins is, one for one, the withdrawals of a list `released` of distinct slots, as EthLib's `PaymentChain` tracks them. Each payment that reaches the quorum at an epoch end is in it, at a place below q + SLOTS_PER_EPOCH and not below q in the waiting queue, for q entries before the slot. For a block with a full parent, the parent's payment is in it, at place q for q entries before the block, when `PaymentInWindow` holds, or when `slotPaymentPosition` is none and `PaymentOpen` holds.\nSo each payment released in the run has one place. For example, by (2) and (3), at mainnet a payment that reaches the quorum while the queue is empty is in one of the next three lists, if they follow.",
+  "novelty": "EthLib and #2847 track releases into the queue, while #1326 bounds builder accounts before PQ. #4793, #4503 and #4882 address the conditions for release. #4401 proves consecutive charged indices and matching withdrawal roots for accepted envelopes. None of them says in which list, or how often, a queued payment appears. Our result tracks each queue entry to a position in a recorded builder prefix or in the final queue. Identifying new entries with distinct released slots additionally requires the hypotheses of (3), including `PqUncrossed`.\n#5904 (open) is nearest. It proves that in each step some entries join and a removed prefix matches the first recorded withdrawals, and that an entry at place p < f*room of the first queue has a match once f blocks with a full parent have passed. Neither the FIFO order nor that deadline is claimed as new. There, what joins and how many are removed is existential, and the deadline is an upper bound for the first queue only. Here, what joins is read from the states of the run and, under the hypotheses of (3), identified with distinct released payments, the number taken is exact, and an entry has an exact list and offset whenever it joins.\nOthers. #579 is the rule for one block: the prefix that one sweep takes, with its errors. #4604 (not accepted) splits the queue at the count of one such computation. #3051 bounds the backlog inside one epoch at the mainnet preset and one fixed fork. #501 orders two settlements in a row and leaves the later withdrawals open. #3682 is the balance side of one withdrawal step.\nUpstream lemmas on releases and `PaymentChain` are used as they are; that no payment is released twice is upstream's result. The one-block facts are re-proved here; nothing is taken from the records above.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5904",
+      "relationship": "Open. Same pinned EthLib and queue. A FIFO prefix property for each step and an upper bound for a match of an entry of the first queue. What joins is existential and is not tied to payments; no exact list or offset."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PaymentReleaseRun.lean",
+      "relationship": "Upstream `PaymentRun` and `PaymentChain`: a run releases no payment twice. Paid means there that the withdrawal joins the queue. Used in part (3)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4401",
+      "relationship": "Charged withdrawal indices are consecutive, and from Gloas a block with a full parent charges the list that it records. An accepted envelope has the same withdrawal root as the expected list. The theorem does not associate individual queue entries with their positions in the recorded builder prefix."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1326",
+      "relationship": "A bid is never charged twice before PQ: the total queued for a builder is at most its starting account and its own bids. About joining the queue."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2847",
+      "relationship": "Withdrawals that join the queue match the bids of distinct earlier blocks, through PQ. It says that it does not show that a bid is paid."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/579",
+      "relationship": "Exact rule for one block: the prefix of the queue that one sweep takes, its numbering and its errors. No statement about a run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3051",
+      "relationship": "In one epoch, at the mainnet preset and a fixed fork: builder backlog at most q - 14f after f blocks with a full parent. No list or position."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4793",
+      "relationship": "From votes to the quorum, and the release of the payment into the queue at the end of the epoch. Part (3) takes that quorum as given and goes on from the release."
+    }
+  ],
+  "limitations": "One place for each payment is a place in the lists or in the last queue. The theorem does not claim that blocks with a full parent occur, so it gives no bound in slots or time, and no unconditional statement that the queue empties.\nThe lists are the withdrawals that the state records as expected. For a delivered payload, `verifyExecutionPayloadEnvelope` compares the hash tree root of its withdrawals with the root of that list; this is not repeated here, and equality of the lists is not claimed. No transfer or credit on the execution layer is proved, and solvency is not claimed.\nEntries with equal fields are told apart only by their place; there is no global identifier. (3) matches the entries that join during the run with released slots, not those of the first queue. Behind its builder part a list may also hold a sweep withdrawal of a builder's balance, which is no entry of the queue; (1) counts only the builder parts.\n(3) does not cover a run that crosses into PQ, where the upgrade recomputes the pending payments; (1) and (2) do. It takes the quorum as a hypothesis (`ReachesQuorum`), and bounds the place of such a payment by the SLOTS_PER_EPOCH entries that can join at one epoch end.\nMAX_WITHDRAWALS_PER_PAYLOAD = 1 is excluded, since the sweep then keeps the only place. Runs that start before Gloas are not covered. The theorem is about EthLib's model at the pinned commit.",
+  "research_direction": "EIP-7732 in EthLib: from the release of a builder payment to its place in the recorded expected withdrawals",
+  "attribution": {
+    "contributions": "AI-assisted. Claude Opus 5.6 in Claude Code selected the target, searched prior work, designed the statement, wrote the Lean proof, ran the checks and drafted this record, at the direction of the contributor. The consensus model and its transition lemmas are by the EthLib contributors.",
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "Claude Code"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/builder-withdrawal-queue-drain.json",
+    "reproduce": "Run pnp check research/submissions/builder-withdrawal-queue-drain.json --lean with the pinned pq-evm-blueprints configuration. The declaration is BuilderQueue.builderPayments_served_once."
+  },
+  "dependencies": [],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/f3019e95394d82d553fafcda7884127636f3487f/SOUNDNESS.md#L14514",
+        "title": "EthLib soundness notes: proposer payment and the builder pending withdrawals",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "States the gap that the theorem closes. One sentence is quoted.",
+        "priority_evidence": "Commit f3019e95394d82d553fafcda7884127636f3487f of branch pq."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7732",
+        "title": "EIP-7732: Enshrined Proposer-Builder Separation",
+        "authors": [
+          "EIP-7732 authors"
+        ],
+        "relationship": "Defines builder payments and the order of withdrawals in a payload.",
+        "priority_evidence": "The EIP as formalized in EthLib@e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PaymentFactsRun.lean",
+        "title": "EthLib: facts on the builder payments along runs",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Gives `PaymentFacts` from Gloas on, and the pattern by which steps extend a `PaymentChain`.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/Withdrawals.lean",
+        "title": "EthLib: processWithdrawals and the sweep",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Lemmas on the withdrawal step, used in the proof.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ],
+    "discovery_basis": "Read SOUNDNESS.md at the pin and at the newest pq commit and found the sentence that the queue is not proved to drain. A first version gave exact places for the first queue only. After #5904 was published, the statement was extended to all entries that join, and tied to the released payments."
+  }
+}
