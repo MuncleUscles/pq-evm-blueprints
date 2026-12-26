@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Every EthLib call and creation, and every transaction before Glamsterdam, pays at least 25.5 gas per Keccak-256 block KECCAK256 absorbs; exact at 544k bytes",
+  "claim": "Theorem KeccakWork.keccak_work_paid over EthLib@e01e5968, with no definition of its own in the statement. Its first hypothesis only names an observer: obs is any function equal, at every gas meter, to the one written out. It acts at a step that succeeds and goes on to a next frame: if the opcode at the program counter decodes to KECCAK256, it adds Keccak.blockCount RATE_256 of the size word (the second stack word), that is size/136 + 1, to a count of blocks, and 1 to a count of instructions. Every other event keeps the pair. The runs are EthLib's observed runs (RunObserver, the hook of its tracers) in the state monad of the pair, from (0, 0). (1) At any fork and with any lawful gas meter (the one counter up to BPO5, the meter of EIP-8037 from Glamsterdam, or any other), every call (processMessageWith from any state, substate and meter) that returns a frame and a pair (P, N) has 51*P + 9*N + 2*(gas held at the end) <= 2*(gas held by the start meter). (2) The same holds for every creation (processCreateMessageWith). Both cover the whole run: nested calls of every kind, creations and code deposits, reverts, exceptional halts, precompiles. (3) Every transaction that EthLib processes (processTransactionWith; any block, transaction, precompile map and lifted rules) at a fork before Glamsterdam has 51*P + 9*N <= 2*(gasBeforeRefund - intrinsicGas): twice the gas it used before its refund, less its intrinsic gas. (4) The rate is exact per instruction: on the one-counter meter, a KECCAK256 step that succeeds on a range needing no growth of memory lowers the gas by some c, and 2*c = 51*blocks + 9 exactly when its size is a multiple of 544 bytes (lcm of 32 and 136); the bundle's lemma perm_law gives 2*c >= 51*blocks + 9 at every size, which (1) uses. Reading: a block of the sponge costs at least 25.5 gas, and the base price of 30 pays the padding block of each instruction with 4.5 to spare. So g gas buys at most floor(2g/51) blocks: 657,930 at the EIP-7825 cap of 2^24 (arithmetic on (1), not part of the theorem). Proof: a potential 51*P + 9*N + 2*gasHeld over the observed run. A step that goes on lowers the gas held, and KECCAK256 lowers it by its whole price, which pays 51*blocks + 9. A step that sends a message keeps the gas of its frame between caller and message, and the resumed caller holds at most the gas of the caller and of the child (EthLib's charges of the CALL family, CREATE, CREATE2). An induction on the gas of the message carries it through every child. For (3), the first frame holds at most the gas limit less the intrinsic gas (prepareFirstFrame, allocateGas), and gasUsed subtracts the gas left.",
+  "novelty": "EthLib proves that the gas of a frame pays for what the frame stores: logs (LogsPaid), state gas (StatePaid, SlotSurplusRun), memory (MemoryBound). Those potentials work because the paid-for object lives in the frame. Work that is only computed, such as the Keccak-f calls of KECCAK256, is not in any frame, so none of them applies. EthLib's tool for what an observer records, process_inv_of_frames, keeps an invariant of the record alone and cannot relate it to gas. This record couples the two: an induction over the observed run in which the observer's record and the gas of the frames form one potential, through every message, revert, halt, creation and deposit, for every lawful meter. The constant is not routine either. The per-word price (6 gas per 32 bytes) and the sponge rate (136 bytes per block) give 25.5 gas per block only in the limit; the padding block that every input pays makes the exact law 51*blocks + 9 <= 2*price, and it is tight exactly at multiples of 544 bytes. EthLib's QueryBound.lean (isChargeBound_keccak256With) shows that Keccak-256 of n bytes makes at most one permutation call per block, blockCount RATE_256 n of them; with it, the theorem bounds the permutation calls of KECCAK256 by gas, which is the work a prover of Keccak-heavy blocks must budget. A search on 2026-12-25 of merged records, open PRs, closed PRs (gh, all states) and the evidence index of the track for Keccak-f, permutations, KECCAK256, blocks and work against gas found no such bound. Credited #737 gives the exact gas of one KECCAK256 after a copy, closed #5287 inverts the price of one KECCAK256, and credited #5124 bounds log bytes by gas; none speaks of the work of hashing or of a run.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/ObserveFrames.lean",
+      "relationship": "process_inv_of_frames: an observed run keeps an invariant of the observer's record alone. It cannot relate the record to gas; this record proves the coupled induction it lacks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/LogsPaid.lean",
+      "relationship": "Potential factor*log weight + gas held over unobserved runs: logs live in the frame. The child-step gas facts here follow its call and creation lemmas with the zero price."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Hash/Keccak/QueryBound.lean",
+      "relationship": "isChargeBound_keccak256With: Keccak-256 of n bytes makes at most blockCount RATE_256 n permutation calls. Not used in the proof; it turns blocks into permutation calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/737",
+      "relationship": "Credited: exact gas of KECCAK256 after CALLDATACOPY or CODECOPY on one frame. One instruction, gas only, no work count, no run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5124",
+      "relationship": "Credited: receipts of valid blocks fit gas used / 8 (log bytes paid by gas). Stored data, not computation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/634",
+      "relationship": "Credited: gas held plus memory price never rises in a frame. Memory of one frame, not observed work across messages."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5287",
+      "relationship": "Closed: the exact gas budget of one KECCAK256 on w words from empty memory (an inverse of its price). One instruction, gas only, no block count and no run."
+    }
+  ],
+  "research_direction": "Computation that EVM gas pays for in EthLib: Keccak-f work of KECCAK256 against gas, over calls, creations and transactions",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Looked for a cost that gas is meant to pay for and that EthLib does not tie to gas. Logs, state, memory and block size are tied (EthLib, #5124, #634, #5938); computed work is not, because it leaves no trace in the state. Compared the price of KECCAK256 with EthLib's Keccak.blockCount, found the exact law 51*blocks + 9 <= 2*price with equality at multiples of 544, then built the observed-run potential over EthLib's RunObserver and lifted it to transactions before Glamsterdam."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/keccak256-blocks-paid-by-gas.json",
+    "reproduce": "pnp check research/submissions/keccak256-blocks-paid-by-gas.json --lean at the declared track pin (EthLib@e01e5968)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the statement and the constant, designed the observed-run potential, and proved it."
+  },
+  "limitations": "(1) Only KECCAK256 instructions are counted. CREATE2 also hashes its init code (at the same 6 gas per word), a code deposit hashes the code, CREATE hashes its address, and a transaction hashes outside the EVM (signatures, tries); none of these is counted. (2) Part (3) covers transactions before Glamsterdam only. From Glamsterdam, parts (1) and (2) still hold for every message with the two-dimensional meter, but the gas a transaction uses also moves through the state gas reservoir, and that step is not formalized here. Blocks are not covered: before Glamsterdam the gas of a block is counted after refunds. (3) Parts (1) to (3) are upper bounds. Part (4) gives equality only per instruction: a whole run also pays for the operands of each KECCAK256 (at least 2 gas each), so no run reaches 51*blocks + 9*instructions = 2*gas used exactly. (4) blocks counts what the sponge absorbs (EthLib's blockCount, n/136 + 1); that each block is one Keccak-f[1600] call is EthLib's QueryBound.lean (at most one per block), not part of this theorem. (5) The observer records only steps that succeed; a KECCAK256 step that runs out of gas halts the frame and is not counted, which only weakens the count of work actually done."
+}
