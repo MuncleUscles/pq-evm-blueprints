@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Phase 0 weak-subjectivity period omits balance top-up max term (formal)",
+  "claim": "For pinned EthLib, in the large-balance branch 230*T < 320*t of phase0PeriodEpochs, the returned epochs equal the validator-set churn term N*(320*t-230*T)/(600*delta*(2*t+T)) alone. The balance top-up term 230*N/(600*Delta) never enters a max, so whenever the top-up term exceeds the churn term the result is strictly below max(churn, topups). Witness at mainnet-like parameters N=1048576, t=24, T=32, delta=16, Delta=512: EthLib returns 436 epochs, the top-up term is 785 epochs, and with the same 256-epoch withdrawal delay added to both the periods are 692 vs 1041 epochs, a 349-epoch gap. The general identity and strict inequality are proved for all UInt64 inputs in that branch.",
+  "novelty": "Spec-mismatch defect, not a routine identity: the Phase 0 rule takes max(epochs for validator-set churn, epochs for balance top-ups) in this branch, and EthLib's own module documentation says Phase 0 bounds the change by churn and by top-ups and that before Electra it counts validators and top-ups, yet the implementation returns the churn term alone (source comment: 'So EthLib takes the churn alone'). A checkpoint aged between the two periods is stale under EthLib and within-period under the rule. No open, closed or merged PR states this omitted max term; adjacent records classify the exact closed form/error taxonomy of the same function or give mainnet values without comparing against the top-up term.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1454",
+      "relationship": "Merged exact ok-iff closed form and error taxonomy for phase0PeriodEpochs; characterizes EthLib's own output, does not state the omitted top-up max term."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1898",
+      "relationship": "Open exact error taxonomy (overflow/division-by-zero) for balanceChurnPeriod and phase0PeriodEpochs; does not compare against the top-up term."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1079",
+      "relationship": "Closed mainnet-value characterization; its N=1000000,t=24 example gives the churn value without mentioning the larger top-up term."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3765",
+      "relationship": "Merged Electra balance-churn period; different fork rule, no Phase 0 top-up term."
+    }
+  ],
+  "research_direction": "CL weak-subjectivity spec conformance over pinned EthLib: exact defect witnesses where a documented term of the period rule is omitted",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read EthLib Consensus/WeakSubjectivity.lean at the pinned revision; module docs promise churn and top-ups, the branch comment admits taking churn alone. Dedup checked with gh search over open+closed+merged PRs in pq-evm-blueprints and pq-theory for weak subjectivity, phase0PeriodEpochs and balance top-ups (only exact-form/taxonomy/mainnet-value records, none stating the omitted max). Witness arithmetic verified independently; proof checked locally with Lean 4.36.0 against pinned EthLib."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-weak-subjectivity-phase0-topup-max-omitted.json",
+    "reproduce": "Extract the artifact source, prepend the bundle import EthLib.Consensus.Proofs.WeakSubjectivity from pinned EthLib, and check Contribution.result with Lean 4.36.0 (lake env lean). Concrete values evaluate by decide; the general identity uses the pinned phase0PeriodEpochs_eq_ok closed form."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x860D4c13540f17A3Af9f65D65Ca001048152FfDd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the omitted top-up max term in the pinned EthLib Phase 0 weak-subjectivity branch, constructed the mainnet-like witness (436 vs 785 epochs), proved the general churn-only identity and strict gap, and checked dedup against open/closed/merged PRs."
+  },
+  "limitations": "The shorter EthLib period is conservative for safety; the defect is interoperability/liveness (rejecting checkpoints the rule accepts), not a safety break. The branch is pre-Electra Phase 0. The deviation is acknowledged in a source comment, so merit rests on the module documentation promising top-ups and on the concrete 349-epoch gap at realistic parameters."
+}

@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.WeakSubjectivity"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus\n\n/-- Defect: in the large-balance branch (`230 * T < 320 * t`), the Phase 0\nweak-subjectivity epochs returned by `phase0PeriodEpochs` equal the\nvalidator-set churn term alone. The balance top-up term\n`230 * N / (600 * Delta)` never enters a `max`, so whenever the top-up\nterm exceeds the churn term the result is strictly below\n`max churn topups`. At mainnet-like parameters (1048576 validators,\naverage balance 24, largest balance 32, churn 16, deposits 512) the\nreturned value is 436 epochs while the top-up term is 785 epochs, a gap\nof 349 epochs once the same withdrawal delay is added to both. -/\ntheorem result :\n    phase0PeriodEpochs 1048576 24 32 16 512 = .ok 436 ∧\n    230 * 1048576 / (600 * 512) = 785 ∧\n    256 + 436 < 256 + max 436 785 ∧\n    (∀ (N t T delta Delta epochs : UInt64),\n      phase0PeriodEpochs N t T delta Delta = .ok epochs →\n      230 * T.toNat < 320 * t.toNat →\n      epochs.toNat\n          = N.toNat * (320 * t.toNat - 230 * T.toNat)\n            / (600 * delta.toNat * (2 * t.toNat + T.toNat)) ∧\n      (N.toNat * (320 * t.toNat - 230 * T.toNat)\n            / (600 * delta.toNat * (2 * t.toNat + T.toNat))\n          < 230 * N.toNat / (600 * Delta.toNat) →\n        epochs.toNat\n          < max (N.toNat * (320 * t.toNat - 230 * T.toNat)\n              / (600 * delta.toNat * (2 * t.toNat + T.toNat)))\n            (230 * N.toNat / (600 * Delta.toNat)))) := by\n  refine ⟨by decide, by decide, by decide, ?_⟩\n  intro N t T delta Delta epochs hok hbranch\n  have hclosed := phase0PeriodEpochs_eq_ok hok\n  rw [ite_eq_left hbranch] at hclosed\n  refine ⟨hclosed, fun hlt => ?_⟩\n  omega\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
