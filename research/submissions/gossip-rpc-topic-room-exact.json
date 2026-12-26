@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossipsub: any accepted message, published alone, fits one RPC with a topic of up to 1011 bytes; at the compressed bound a 1012-byte topic never fits",
+  "claim": "Theorem GossipRoom.gossip_rpc_topic_room_exact over EthLib@e01e5968, with no definition of its own in the statement. The consensus networking specification bounds every gossipsub RPC by max(max_compressed_len(MAX_PAYLOAD_SIZE) + 1024, 1 MiB), the 1024 bytes being room for framing, and EthLib's decodeRpc refuses a longer RPC before reading it. With the 10 MiB payload cap the compressed bound that the payload check allows is 12,233,418 bytes and the RPC limit 12,234,442 (the values of credited #1635). (1) Take any data that EthLib's gossip payload check decodePayload accepts, under any type bound, and any topic of at most 1011 bytes in UTF-8. The RPC that publishes this one message, as EthLib's encoder writes it, is read back whole by decodeRpc. (2) The 1011 is exact: with data of exactly the compressed bound and a topic of 1012 bytes or more, decodeRpc refuses the RPC as too long, against the limit of that bound plus 1024. At the extreme the RPC has exactly 12,234,442 bytes, the limit itself: the protobuf keys and lengths of the RPC and the message take 13 of the 1024 bytes. This count follows from the lemma rpc_size of the bundle; the statement itself gives only the two sides, acceptance and refusal.",
+  "novelty": "Credited #1635 gives the value of maxMessageSize and its 1 MiB floor, a formula on numbers; it says nothing about what an RPC holds. Upstream decodeRpc_encode takes as a premise that the encoding fits the limit, and size_add_le_maxMessageSize_of_decodePayload shows that accepted data leaves 1024 bytes; neither says whether the protobuf framing of a message fits in those bytes. This theorem answers that with the exact room for the topic, so the extreme RPC lands on the limit to the byte. Closed #3882 gives the frontier of decodePayload, and closed #1812, #4505 and #4935 and open #1619 classify how decodeRpc reads fields. None counts the bytes of an RPC. Closed #5282 states that a mainnet RPC longer than 12,234,442 bytes is refused; it does not say which messages reach that length. No merged record, open PR or closed attempt found on 2026-12-23 bounds the size of a gossipsub RPC that carries a message.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Rpc.lean",
+      "relationship": "decodeRpc, Rpc.encode and Message.encode, the functions studied."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Payload.lean",
+      "relationship": "decodePayload, whose accepted data the theorem takes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Gossip/Rpc.lean",
+      "relationship": "decodeRpc_encode and decodeRpc_tooLong (used): read back when the encoding fits, refused when it does not."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Gossip/Payload.lean",
+      "relationship": "maxMessageSize_eq and size_add_le_maxMessageSize_of_decodePayload (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1635",
+      "relationship": "Credited: the value of maxMessageSize and its 1 MiB floor. No RPC encoding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3882",
+      "relationship": "Closed: when decodePayload accepts. No RPC."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5282",
+      "relationship": "Closed (to rework): every mainnet RPC longer than 12,234,442 bytes is refused with tooLong. It does not say which messages reach that length."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/ReqResp/Encoding.lean",
+      "relationship": "maxMessageSize: the worst-case compression of the cap plus 1024 bytes of framing, at least 1 MiB."
+    }
+  ],
+  "research_direction": "Whether the framing allowance of Ethereum's gossipsub message limit fits the protobuf of a maximal message, and with how much room",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read EthLib's gossipsub RPC codec on 2026-12-23 and saw that the 1024 bytes of the limit are described as framing room with no proof that the framing fits. It counted the protobuf bytes of one published message, proved both directions, and ran it in Lean: an RPC with 12,233,418 bytes of data and a topic of 1011 bytes has 12,234,442 bytes and reads back, and with 1012 bytes it is refused. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-rpc-topic-room-exact.json",
+    "reproduce": "pnp check research/submissions/gossip-rpc-topic-room-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 073bc31f7b45959c732a8bdf105f9b68e6b24be291fd2a9206426d353df9b686, bundle 071dd8ac6ff3eb5d75776c4d12efba87acaa56dff262e1e7cb6ad3459a23a2a8; theorem GossipRoom.gossip_rpc_topic_room_exact; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the bound and proved the theorem."
+  },
+  "limitations": "(1) The RPC publishes one message and carries nothing else; subscriptions or control messages in the same RPC take from the same room. (2) Topics are any strings. Ethereum's topics are far shorter: the longest without a subnet has 63 bytes, and one with a subnet has at most 66, so real messages leave more than 900 bytes of the allowance unused. These lengths are computed, not part of the theorem. (3) Part (2) is stated for data of exactly the compressed bound. Whether a Snappy block that decodePayload accepts can have that many bytes is not part of the theorem. (4) The payload cap is the 10 MiB of the network configuration. (5) The varint length prefix of each RPC on a stream is not counted, as in EthLib's check."
+}
