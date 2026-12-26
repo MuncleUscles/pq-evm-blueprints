@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "With no sync committee seat, a 32 ETH validator can be offline for 150 days while mainnet finalizes, lose under 0.25 ETH and keep its voting weight",
+  "claim": "Over pinned EthLib@e01e5968. OfflineCost.result follows one validator over any number of epochs of a chain from genesis, on one fork from Altair on. No epoch ends in an inactivity leak. The validator is unslashed, one miss does not push its starting inactivity score past the recovery rate (on mainnet, a score of at most 12), and it is no source of a pending consolidation. Between epoch transitions only steps of the upstream VoterStep occur: no slashing, withdrawal or missed sync committee signature of its key. No premise is made on its attestations. (1) Its balance, counted up to its largest effective balance, falls by at most the sum over the epochs of floor(14b/64) + floor(26b/64), with b its base reward; no inactivity penalty is added. (2) If it starts funded and that sum is within the downward hysteresis band, its effective balance does not end lower. (3) On the mainnet preset with at least 30 million ETH active, a 32 ETH validator loses at most 7,380 Gwei per epoch for up to 33,750 epochs (150 days, under 0.25 ETH), and still has an effective balance of 32 ETH. (4) The bound is exact in the rewards step for an eligible validator with no flag and a zero score.",
+  "novelty": "Upstream effectiveFall_le (one epoch) and cohortFloor (many) hold for any vote but charge the score bias in every epoch. cohortFloor also takes an increment and the downward band: its comment gives 30.6 of 32 ETH after 100 epochs with one sync seat; without a seat the loss here is under 0.001 ETH. New here: the inactivity penalty is zero in every epoch, since justification never lowers the finalized epoch; the loss is the source and target weight of the base reward and is attained; an induction over epochs, slots and blocks keeps the effective balance itself; the mainnet figures. Closest merged: #5510 (a timely voter loses no balance in one epoch transition), whose walk through the epoch stages is reused, as is that of voterEpoch_processEpoch; #659 determines the score along a history. A search of PR titles and texts for offline, outage and downtime found no such bound.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/InactivityLeakVoter.lean",
+      "relationship": "voterEpoch_processEpoch: one leak epoch of a voter that is timely loses nothing. The walk through the epoch stages follows its proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5510",
+      "relationship": "A timely voter loses no balance in one epoch transition, in a leak or not. This result removes the premise on votes, adds the loss, and runs over many epochs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/RewardDeltas.lean",
+      "relationship": "getFlagIndexDeltas_getD and getInactivityPenaltyDeltas_getD_of_altair give the deltas at one state; used here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/AccountablePq/PqEntryCohortFloor.lean",
+      "relationship": "cohortFloor: a floor of effective balances over a window, with penalties at a score that grows by the bias each epoch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/BalanceCappedBlock.lean",
+      "relationship": "VoterStep and voterSteps_kept: the steps between epoch transitions; used here."
+    }
+  ],
+  "research_direction": "EthLib consensus: guarantees to stakers on rewards and penalties",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the leak theorems of EthLib with the reward deltas on 2026-12-26: the cost of absence was bounded in a leak only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-offline-validator-cost.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-offline-validator-cost.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "All states lie on one fork, so the stretch crosses no upgrade. VoterStep excludes slashing of the validator, withdrawal and consolidation requests of its key, queued partial withdrawals and withdrawable stake. It also asks that each current sync committee member with its key signs, so an offline validator must hold no seat before PQ; the penalty of a seat is not bounded here. The 150 day figure assumes 30 million ETH active at each epoch end. Rewards forgone are not counted. Part (4) concerns the rewards step, not a whole epoch."
+}
