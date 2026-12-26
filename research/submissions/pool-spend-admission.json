@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "PqPrivacyPool8288 spend admission: the guard chain is its first firing guard, and the #43 profile/root gates close the toy-profile and forged-root drains",
+  "claim": "PqPrivacyPool8288.spend2In2Out (main 9e7961b711) evaluates seven guards in a fixed order, and the theorem proves the deployed chain is the first firing guard, with the two #43 gates necessary for acceptance and the two documented drain paths rejected. Guards: (1) historicalRoots[merkleRoot] == 0 or != epoch -> InvalidMerkleRoot (L175-176); (2) nf0 == nf1 -> DuplicateNullifierInput (L177); (3) nullifiers[nf0] or nullifiers[nf1] -> NullifierAlreadySpent (L178); (4) feeValue > totalPoolBalance -> InsufficientPoolBalance (L179); (5) verifier.verifiedProfileId() < 1 -> InsufficientSoundnessProfile (L196, slot 0x828a); (6) verifier.verifiedCommitmentRoot() != expectedCommitmentRoot -> InvalidCommitmentRoot (L197, slot 0x828b); (7) the claim-authorisation branch -> InvalidBatchWitness or ClaimNotApproved (L199-213, one predicate here). Model: a Spend carries the historical-root mapping, the nullifier mapping, the balance and the verifier cache; the cache is the four EIP-1153 slots 0x8288..0x828b with PROFILE_M1_TOY = 0, PROFILE_MCA_128 = 1, PROFILE_JOHNSON_128 = 2; a transaction is a list of verifier calls from empty transient storage; verify8288BatchProfile stores only profiles 1 and 2 on proof success, verifyWhirOpeningPure writes nothing, verify8288BatchCommitted checks whirProof[0:32] against expectedRoot0 before delegating. PoolSpendAdmission.result proves: (A) spendErr s = firstErr (guards s): the deployed if-chain reports the first guard that fires, with guards listed in source order; (B) an accepting spend is exactly the state where all eight comparisons hold, written as hist(root) != 0, hist(root) = epoch, nf0 != nf1, both nullifiers unspent, fee <= balance, 1 <= profileId, root0 = pinned and the branch accepting; (C) acceptance implies 1 <= profileId and root0 = pinned, the two gates #43 requires of a stateful consumer; (D) a transaction whose only WHIR check is verifyWhirOpeningPure at profile 0 leaves the cache untouched, so with all four pool-state guards passing the spend still reverts InsufficientSoundnessProfile (toy-profile downgrade closed); (E) a batch verified at profile 1 whose Round-0 root r differs from the pinned root caches r, so the spend reverts InvalidCommitmentRoot (forged root0 closed); (F) at deployed parameters an accepting spend exists at profile MCA-128, so the predicate is not vacuous. Supporting lemmas in the same bundle: err_*_iff states, for each of the seven codes, that the code is reported exactly when its guard fires and all earlier guards do not (so no later guard masks an earlier failure); committed_root_mismatch shows verify8288BatchCommitted reverts before any store on a root mismatch; last_batch_governs shows a second successful batch overwrites root0, so the last successful batch governs and a pinned-then-other sequence cannot authorise; witnesses gives the rejecting toy-profile spend as well.",
+  "novelty": "Searched every research/submission, research/note and research/artifact on research 612ab540 and all open PR titles on 2026-12-14 for the pool's spend admission. No credited or open record formalises spend2In2Out's guard chain, its first-failure order or the #43 profile/commitment-root gates. The credited pq-privacy-pool-8288-conservation record proves trace invariants with approval taken as an oracle and its limitations say it does not establish end-to-end statement binding (PR #43) or feeRecipient binding (PR #53). The credited pool-spend-gas-envelope record prices a spend. pool-recipient-binding is a non-formal note about the pre-#53 recipient flaw. carry-pool-frontier proves the append cache. The credited leanpcs-8288-statement-forgery record is a non-formal argument that the verifier itself accepts any statement; it motivates the pool-side gates, which are the subject here. A closed unmerged PR (#301) refined the two claim-authorisation branches; that statement is not claimed here, the branch enters as one predicate. What is new is the state-machine refinement of the deployed guard chain to one exact predicate, the first-firing-guard equality with the per-code exactness lemmas, the reachability of the two documented attack transactions (toy-profile pure check, forged root0 batch), last-write-wins on the four cached slots, and an in-kernel accepting witness at profile 1. This is a bounded search, not a proof of global novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9e7961b711cdc0b6e96bc3632f641ea35b154080/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+      "relationship": "The modelled contract at the pinned main commit: spend2In2Out L162-232 with the guard chain L175-179, the #43 gates L195-197 and the two claim branches L199-213; encodeSpendDepClaim96 L136-156; isClaimApproved L109-118. All line references are to this pinned commit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9e7961b711cdc0b6e96bc3632f641ea35b154080/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The verifier side of the cache: slots 0x8288..0x828b (L26-29), PROFILE_M1_TOY/MCA_128/JOHNSON_128 (L31-33), the stores of verify8288BatchProfile L175-180, verify8288BatchCommitted root check L194, verifyWhirOpeningPure L200-209. The theorem transcribes the store, revert and no-store behaviour of these entry points."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/612ab5406f2e5659657bee7c9eb4586470806b82/research/submissions/pq-privacy-pool-8288-conservation.json",
+      "relationship": "Credited: proves conservation, nullifier monotonicity and _insertLeaf over traces with claim approval taken as an oracle; its limitations name the end-to-end statement binding (PR #43) as unproved. This record supplies the pool-side admission refinement that record assumes; its trace invariants are not re-claimed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/612ab5406f2e5659657bee7c9eb4586470806b82/research/submissions/pool-spend-gas-envelope.json",
+      "relationship": "Credited: exact gas envelope of a spend, with pool soundness declared out of scope. No overlap with the admission predicate proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/612ab5406f2e5659657bee7c9eb4586470806b82/research/submissions/pool-recipient-binding.json",
+      "relationship": "Credited non-formal note about the pre-#53 payout-recipient flaw; it argues from source and execution and does not touch the guard chain, the profile gate or the commitment-root gate proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/612ab5406f2e5659657bee7c9eb4586470806b82/research/submissions/carry-pool-frontier.json",
+      "relationship": "Credited: append and cache carry refinement for the same contract. This record is about admission before any insertion; the Merkle results are independent."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/612ab5406f2e5659657bee7c9eb4586470806b82/research/submissions/leanpcs-8288-statement-forgery.json",
+      "relationship": "Credited non-formal argument that the verifier accepts any depsHash and statement, which is why a stateful consumer must gate on profile and committed root. This record formalises the pool-side gates that argument recommends."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/301",
+      "relationship": "Closed unmerged PR by the same author that refined the two claim-authorisation branches. This record does not restate that refinement: the branch enters as a single predicate and the subject is the admission chain and the #43 gates."
+    }
+  ],
+  "research_direction": "PqPrivacyPool8288 spend admission: the deployed guard chain is one exact predicate, and its order and the two #43 gates are what stop the documented drains.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9e7961b711cdc0b6e96bc3632f641ea35b154080/baselines/evm-leanpcs-verifier/contracts/PqPrivacyPool8288.sol",
+        "title": "PqPrivacyPool8288.sol (pq-evm-blueprints baseline) at main 9e7961b7",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The seven guards are transcribed as Bool predicates in deployed order; the acceptance set, the revert codes and the two #43 gates are the deployed statements.",
+        "priority_evidence": "On main before this submission; the contract file is unchanged since f1196683 (PR #111). Read at 9e7961b7 on 2026-12-14."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/9e7961b711cdc0b6e96bc3632f641ea35b154080/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "title": "LeanPcs8288Verifier.sol (pq-evm-blueprints baseline) at main 9e7961b7",
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "relationship": "The four transient slots, the profile constants and the store, revert and no-store behaviour of the verifier entry points are transcribed into one state machine.",
+        "priority_evidence": "On main before this submission; the verifier file is unchanged since f1196683. Read at 9e7961b7 on 2026-12-14."
+      }
+    ],
+    "discovery_basis": "Read PqPrivacyPool8288.sol L92-232 and LeanPcs8288Verifier.sol L24-209 at main 9e7961b7; grepped every research submission, note and artifact for the pool guard names, the #43 gates and the verifier slots, and searched open PR titles for pool spend, 8288 admission and verifiedProfileId. Limits: the search covers names and phrases, not every formalisation that might imply a guard fact indirectly; no unmerged branch other than the author closed PR #301 was inspected."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pool-spend-admission.json",
+    "reproduce": "Assemble the v2 bundle source in namespace B_<sha256(artifact)> (verifier full_lean.bundle.assemble), compile with Lean 4.36.0 --trust=0 (imports: [], no warnings), and print the axioms of B_<hash>.PoolGate.result (propext, Quot.sound); an environment diff against the imports-only baseline leaves only B_<hash> names. The hosted isolated 6-checker run started by the signed claim is the authoritative check; pnp check --lean needs the Docker image and was not available locally."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA61B91ac218a0053eB4c2873CDE990833A440B1f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Authored the state-machine model of the verifier cache and the pool guard chain, the exact acceptance predicate, the first-firing-guard equality and the seven per-code exactness lemmas, the toy-profile and forged-root reachability results, last-write-wins on the cached root, and the in-kernel witness at profile 1; checked the bundle locally with Lean 4.36.0."
+  },
+  "limitations": "Arithmetic and state-machine model, not EVM execution: words are Nat, keccak, calldata, gas and the WHIR algebra are abstract, and the two claim-authorisation branches are collapsed into one predicate. The admission predicate allows any profileId >= 1 on an arbitrary state; reachable stores are 1 and 2, and the gate is the deployed '< 1', so a profile above 2 is never produced but is not excluded by the predicate alone. indexApprovedClaims is omitted from the call model because it writes only the claim index and cannot change the four cached slots. Nullifier writes, the fee transfer, _insertLeaf and storage gas belong to the credited conservation and gas records; the 96-byte claim encoding and recipient binding are credited elsewhere and are not re-proved. No WHIR soundness and no cryptographic security claim: the record only shows that the pool refuses toy profiles, unmatched commitment roots and non-accepting claims."
+}
