@@ -1,0 +1,107 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact MCOPY gas and instruction budgets for broadcasting one byte",
+  "claim": "For n positive bytes starting at b in allocated, word-aligned-size memory with b+n at most 2^256, let k be the least natural exponent with n ≤ 2^k. A fixed sequence of operand triples can fill this interval with its original first byte for every initial memory of the given size, preserving the other bytes and capacity, iff the instruction cap is at least k and initial gas is at least 3(k + min(k,5) + floor((n−1)/32)). Both minima are attained together by the same native mcopyStep schedule. For 97 bytes this takes 7 copies and 45 gas.",
+  "novelty": "Test the schedule on a single nonzero byte. Each snapshot can at most double a cover of its descendants and can add at most its length in new locations. Charge the first five nonempty copies one rounded word apiece even though together they can reach only 32 positions. Thereafter every paid word adds at most 32 positions. This gives a joint lower bound even with scratch, overlapping writes and zero lengths. Prefix doubling with a shortened final copy meets it. The Lean proof checks U256 operands, the actual Nat-meter deductions, the absence of growth for the witness and the outside byte frame. This supplies an exact decision rule for a code generator choosing MCOPY-only fill schedules.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/212",
+      "relationship": "halihalibt — Directional simulation of one snapshot. Here a sequence can reread previously modified memory."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/236",
+      "relationship": "halihalibt — Fuses two equally translated copies. The present optimization quantifies over every sequence of operand triples."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/235",
+      "relationship": "halihalibt — Accounts for a given batch. The new lower bound counts how many output positions can acquire a unique initial marker."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5880",
+      "relationship": "helvb — Tests when disjoint outputs match a shared snapshot. A broadcast deliberately propagates data through intermediate writes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5988",
+      "relationship": "chiron0 — Compares the last writer in two execution orders. The support estimate here bounds arbitrary schedules from the required output."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6912",
+      "relationship": "tcoratger — Provides forward rules for writes within memory. We use the pinned single-step laws directly and prove a converse against all schedules."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1440",
+      "relationship": "A single MCOPY success and gas classification does not optimize a repeated fill."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/4846",
+      "relationship": "A known-region overlap rule licenses one copy. It does not constrain how quickly a marker can spread."
+    }
+  ],
+  "research_direction": "EIP-5656 native EVM instruction refinement and resource bounds",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5656",
+        "title": "MCOPY - Memory copying instruction",
+        "authors": [
+          "Alex Beregszaszi",
+          "Paul Dworzanski",
+          "Jared Wasinger",
+          "Casey Detrio",
+          "Pawel Bylica",
+          "Charles Cooper"
+        ],
+        "relationship": "Defines the snapshot, word rounding and growth rules for one copy.",
+        "priority_evidence": "The EIP specifies the instruction, price and overlap behavior."
+      },
+      {
+        "reference": "https://arxiv.org/abs/1708.03558",
+        "title": "Comparison of LZ77-type Parsings",
+        "authors": [
+          "Dmitry Kosolobov",
+          "Arseny M. Shur"
+        ],
+        "relationship": "Earlier-occurrence parsing provides context for repeated doubling. Our lower bound admits arbitrary in-place overwrites and applies rounded opcode charges.",
+        "priority_evidence": "The paper compares parsing with and without overlapping occurrences."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5880",
+        "title": "MCOPY schedules and parallel relocation",
+        "authors": [
+          "helvb"
+        ],
+        "relationship": "Tests when disjoint outputs match a shared snapshot. A broadcast deliberately propagates data through intermediate writes.",
+        "priority_evidence": "Public Blueprints PR #5880 records this earlier claim."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5988",
+        "title": "Gas and overlap criterion for swapping two MCOPY steps",
+        "authors": [
+          "chiron0"
+        ],
+        "relationship": "Compares the last writer in two execution orders. The support estimate here bounds arbitrary schedules from the required output.",
+        "priority_evidence": "Public Blueprints PR #5988 records this earlier claim."
+      }
+    ],
+    "discovery_basis": "Compared the pinned EthLib MemoryData laws with public Blueprints and EthLib contributions and earlier-occurrence parsing. Developed the support bound and attaining schedule independently. No credited artifact is imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mcopy-seed-broadcast.json",
+    "reproduce": "Run pnp check research/submissions/mcopy-seed-broadcast.json --lean with the pinned Blueprints v7 verifier and Lean 4.36.0. Check McopySeedBroadcast.mcopy_fill_iff."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAbfc1b8Bd5dd1a9C3383cf60c9388f35558B9BAD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Al Amin (alaminvyn) owns the contribution. Codex developed the mathematics and Lean proof and performed local validation. A separate Codex reviewer checked correctness and merit. Prior work is credited in the source list.",
+    "agent": {
+      "harness": "Codex",
+      "workflow": "Lean proof, pinned replay and independent review"
+    }
+  },
+  "limitations": "This is an opcode-level result on allocated memory. Each call receives a fresh three-word operand stack. Stack setup, fork dispatch, code size, execution of a complete contract and competing opcodes are outside the price. The minimum is for a uniform schedule over all input contents. A particular memory may already contain the desired bytes."
+}
