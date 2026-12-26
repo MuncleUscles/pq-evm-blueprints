@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Evm.ProtocolVerifiers"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nnamespace RejectAllVerifier\nopen EthLib.Base\nopen EthLib.Execution.Evm\nopen EthLib.Execution.FrameTransactions\n\ntheorem result (address : Address) (input : ByteArray) (gas : Nat) :\n    proveProtocolInput ProofVerifiers.rejectAll address input gas = true ↔\n      address = SECP256K1_VERIFIER ∧ 3000 ≤ gas ∧\n        ∃ key msg proof, secp256k1InputParts input = some (key, msg, proof) ∧\n          secp256k1Verifier key msg proof = true := by\n  have hne : LEANSPHINCS_VERIFIER ≠ SECP256K1_VERIFIER := by\n    intro h\n    have h19 := congrArg (fun a : Address => a[19]'(by omega)) h\n    rw [show LEANSPHINCS_VERIFIER[19]'(by omega) = 0xa3 from rfl,\n      show SECP256K1_VERIFIER[19]'(by omega) = 0xa1 from rfl] at h19\n    exact absurd h19 (by simp)\n  by_cases hsec : address = SECP256K1_VERIFIER\n  · subst hsec\n    simp only [proveProtocolInput, protocolVerifierGas, SECP256K1_VERIFIER_GAS,\n      ite_true]\n    constructor\n    · intro h\n      rw [Bool.and_eq_true] at h\n      refine ⟨trivial, by simpa using h.1, ?_⟩\n      cases hp : secp256k1InputParts input with\n      | none => rw [hp] at h; simp at h\n      | some parts =>\n        obtain ⟨key, msg, proof⟩ := parts\n        exact ⟨key, msg, proof, rfl, by rw [hp] at h; exact h.2⟩\n    · rintro ⟨-, hgas, key, msg, proof, hp, hv⟩\n      rw [hp]\n      simp [hgas, hv]\n  · by_cases hlean : address = LEANSPHINCS_VERIFIER\n    · subst hlean\n      have hrej : ∀ a b c, ProofVerifiers.rejectAll.leanSphincs a b c = false :=\n        fun _ _ _ => rfl\n      simp [proveProtocolInput, protocolVerifierGas, hne, leanSphincsVerifier, hrej]\n    · simp [proveProtocolInput, protocolVerifierGas, hsec, hlean]\n\nend RejectAllVerifier\n",
+  "theorem": "RejectAllVerifier.result",
+  "dependencies": []
+}
