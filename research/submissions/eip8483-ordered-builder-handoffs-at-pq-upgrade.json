@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8483: which ordered builder key handoffs reach the PQ upgrade?",
+  "claim": "For any preset and configuration, start in Heze (.hegota) with PqRegistrationsDistinct for the validator and builder registrations. Suppose processParentPqRegistrations succeeds. Assume additionally that any two builder requests in the batch name the same owner (builder BLS public key) if and only if they request the same 40 bytes. Senders may differ. Suppose upgradeToPq succeeds from a Heze state with exactly the resulting builder registration array. Pick any request in the batch and any index where the upgrade input has a builder with that owner key. Assume the requested bytes differ from every builder's derived legacy key in the upgrade input. The builder at that index after the upgrade has those bytes as its XMSS public key if and only if either the initial builder registrations already contain that owner and data together, or the batch contains a nonempty subsequence in order with the following properties. Its first request asks for data absent from all initial builder registrations. Its last request names the chosen owner. For each selected request, the first matching builder in the initial registry exists, has withdrawable epoch FAR_FUTURE_EPOCH and has the source address as its execution address. For each consecutive pair, the first owner initially holds the data requested by the second.",
+  "novelty": "A request can arrive too early, then succeed on retry after other builders move. The criterion handles chains of arbitrary length within the preset's payload limit (1,024 builder PQ registration requests on mainnet). It uses no intermediate states or assumed writes. The proof tracks two facts together for each prefix. If a row enters or leaves, its owner has a chain. Conversely, every chain ends at an owner whose target is installed. The second direction must account for a target that is occupied even after a chain reaches its initial holder. Uniqueness of initial data identifies that holder, uniqueness of current owners identifies its row, and exclusivity of requests for each target rules out a different recipient. The fixed target per owner keeps an installed pair in place on retries. This connects the actual validator and builder folds to the key at the same index after migration, rather than a fixed sequence of swaps or a lookup on a given final array.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PqRegistrationContracts.lean",
+      "relationship": "Supplies the checked single-request contract. It tests occupancy in the state at that step, not in the initial registrations."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PqRegistrations.lean",
+      "relationship": "Supplies the frame, provenance and uniqueness lemmas used here. Its two-request impossibility and three-request swap results concern fixed schedules. The two-row rotation result rules out exchanging two occupied values in either order of two requests. Here, when the requested binding is initially absent, an ordered chain starting with an initially free value is necessary and sufficient for the chosen builder to receive that key at upgrade. Two-row rotation: https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/builder-pq-two-row-rotation.json"
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/UpgradePq/Builders.lean",
+      "relationship": "Gives the per-index migration rule and selection of a unique eligible row. The boundary result compares migration with and without one eligible Heze request. Here the upgrade input carries the whole batch's resulting registrations. We prove that the requested key appears at the chosen index if and only if the initial binding exists or an ordered handoff chain reaches the owner. Boundary result: https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/pq-boundary-registrations-discarded.json"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8483-occupied-key-handoff.json",
+      "relationship": "Compares two orders of two validator requests. Here multiple builders can release data in sequence, with other attempts between them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8483-builder-last-unreserved-registration.json",
+      "relationship": "For one builder the other reservations stay fixed. Here the other builders can release the very values that block a request."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8483-builder-registration-batch-first-change-replay.json",
+      "relationship": "For one common target, at most one change occurs. This result permits multiple targets and characterizes a chosen final binding rather than replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8483-builder-registration-projection.json",
+      "relationship": "Replays a compatible partition of requests. This criterion follows dependencies within a group without replaying the selected requests. Fold provenance traces each new row to a matching request, but a matching request can arrive too early. We show that a requested binding absent initially is present after the fold if and only if an ordered chain reaches its owner. Fold provenance: https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8483-registration-fold-provenance.json"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/pq-registration-shadowed-fiber-aliasing-exact.json",
+      "relationship": "Analyzes shadowed rows and selected keys at migration. The question here is which ordered requests produce an eligible binding in the first place."
+    }
+  ],
+  "research_direction": "Consensus: ordered EIP-8483 builder registrations and key migration at the post-quantum fork",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The question came from our local search for an order criterion for builder handoffs. I checked the pinned EthLib request and migration rules and related merged records on the research branch. I developed the prefix invariant and proof directly against EthLib, without porting a proof or importing a submission. This search does not establish priority outside those sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8483-ordered-builder-handoffs-at-pq-upgrade.json",
+    "reproduce": "Run pnp check research/submissions/eip8483-ordered-builder-handoffs-at-pq-upgrade.json --lean with the pinned policy and verifier image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the ordered certificate, proved both directions and connected the registration phase to the upgraded builder key with AI assistance."
+  },
+  "limitations": "This is a conditional result about the consensus transitions. It assumes success and carry-over of the builder registration array, not a run connecting the states. Validators run before builders. The pairing condition excludes competing owners for a target and changes of target by one owner. The queried bytes must not be a legacy key at migration. A match need not mean the chosen attempt wrote anything. The theorem does not check proofs of possession, establish control of a signing key or recommend key reuse."
+}
