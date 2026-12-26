@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 FRAMEPARAM at every frame boundary: exactly which refills survive rollback",
+  "claim": "For any fork, block environment, prior gas use, state, frame transaction and precompile mapping, assume checkFrameInclusion succeeds on the block chain ID. Assume processFrameTransaction succeeds with the resulting validation, environment, fees and state, the block base and blob gas prices and that mapping. For n frames, one history gives all of the following. For 0 <= k <= n, runFrames from the transaction start on the first k frames returns R(k) with k receipts and no pending refills. R(n) has the output receipts. At each j < n, if raw receipt a(j) has skipped status it equals skippedReceipt and refill map d(j) is empty. Otherwise executeFrame at j from R(j) with transient storage cleared returns a(j) and d(j) as its receipt and refill map. For i < k, retain i at k exactly if i succeeded and no failure j with i < j < k has all atomic batch flags from i through j-1 set. Receipt i keeps its raw status and execution gas through settlement. If retained, it keeps its logs and has raw state gas minus the sum of d(t) at i for retained i < t < k, with absent entries zero and subtraction floored at zero. Otherwise logs are empty and state gas is zero. For k < n the frameCall entry view and substate at k give FRAMEPARAM reads at i for 0x05, 0x0A and 0x0B equal to the 256-bit words for the status code, execution gas and state gas at that cut. The amounts of state gas at n sum to the settlement state gas.",
+  "novelty": "The merged replay and approval proof already reconstructs loop states for arbitrary continuations, even mid-batch. The new result computes each receipt's balance from surviving refills at any cut and proves the corresponding FRAMEPARAM entry reads. Trailing atomic flags locate the saved checkpoint, where the same formula holds. If an unflagged closer fails, rollback removes the batch's refill terms even for pre-batch receipts. The inclusion bound puts each query index within one word.",
+  "limitations": "Conditional on successful inclusion and processing in EthLib. The theorem does not prove that any admitted transaction reverses a positive refill. Entry reads use the data frameCall constructs even for a skipped index. This does not assert opcode execution or describe later reads inside a frame. The proof uses outcome maps without identifying the storage writes behind them or ruling out truncation.",
+  "research_direction": "Hegota EIP-8141 execution: live frame receipts, atomic rollback and state gas settlement",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/e20631d9bdb1971a07c4670519237f5477c8d6cf/EIPS/eip-8141.md#state-gas-attribution-and-refills",
+      "relationship": "EIP-8141 specifies how rollback restores prior state gas. The theorem computes each prefix balance."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Transactions/FrameProcess.lean#L402-L544",
+      "relationship": "FrameProcess defines the loop and settlement. In https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/FrameGasBound.lean#L212-L336 runFrames_capped maintains a checkpoint invariant on receipt gas caps and processFrameTransaction_stateGas equates settled state gas with the final receipt sum. Neither gives individual balances at arbitrary cuts."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/FrameContext.lean#L148-L176",
+      "relationship": "Defines frameParam on one view. This proof obtains its inputs at each boundary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/frame-audit.json",
+      "relationship": "frame-audit reconstructs complete batch boundaries and resumption. https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-failed-batch-resumption.json proves exact rollback, skipped receipts and suffix resumption after an ordinary frame fails in an open batch. Here even cuts before a later failure have exact per-receipt sums."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/frame-introspection-invariants.json",
+      "relationship": "Proves monotonicity for a refill in a fixed view, not reads across restorations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/frame-apply-refunds-receipt-netting-exact-classification.json",
+      "relationship": "Classifies applyRefunds on a supplied map. Here the loop determines which maps still contribute."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-frame-receipt-discipline.json",
+      "relationship": "Receipt discipline gives final alignment and status constraints. The merged approval proof at https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-frame-tx-replay-approval-warm-journal.json already reconstructs loop states for arbitrary continuations, including mid-batch checkpoints. Here the surviving-refill formula gives each receipt's balance at any cut and the corresponding FRAMEPARAM reads."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-frameprocess-exact-semantics.json",
+      "relationship": "Covers dispatch, rollback and settlement bounds rather than the surviving refills at each read."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Derived the index formula from the pinned loop independently of earlier proof bundles. No external port."
+  },
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the statement, prefix reconstruction and checkpoint proof with AI assistance. EthLib supplies the execution model."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-frameparam-surviving-refills.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-frameparam-surviving-refills.json --lean with the pinned Policy v7 image and Lean 4.36.0. The theorem is result."
+  }
+}
