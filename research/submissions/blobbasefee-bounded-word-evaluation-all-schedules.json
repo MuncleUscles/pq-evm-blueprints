@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "BLOBBASEFEE word and overflow decision in 896 steps for every schedule",
+  "claim": "For every fork from Dencun, every gas meter and every EVM frame whose block has no blob gas price override, let x be the 64-bit excess blob gas and F the update fraction of the block schedule. For natural numbers d = min(F, x*x + 1), n = min(x, 192*d) and q = fakeExponentialLoop n d 896 1 d 0 divided by d with rounding down, put W = 2^256. (1) The block fee b satisfies min(W, b) = min(W, q). (2) The normalized term accum 1 n d 896 is zero. (3) For every natural k < 896, the sum of terms 0 through k, the product of term k with n, and the divisor d*(k+1) are each below 2^512. (4) The environment table selects a BLOBBASEFEE step with the following behavior whenever the meter accepts the base charge and the stack has room. If q < W, the step succeeds with the returned gas, pushes q as a 256-bit word and advances the program counter by one, leaving all other fields unchanged. Otherwise it returns wordOverflow with b.",
+  "novelty": "After listing the mainnet cutoffs, EthLib states in SOUNDNESS.md: \"A blob schedule that a chain sets itself has no such evaluation.\" An overflow threshold alone would not give a bounded evaluation of every fitting word. Unlike the merged blob-base-fee-bounded-along-runs result, the bound here counts terms of the fee computation, not blocks or payments. I prove that two caps preserve exactly the observation needed by BLOBBASEFEE. When F exceeds x*x, the term after F and x is zero and the quotient is one, also at F = x*x + 1. At n = 192*d, term k covers k+1 through index 144. The discarded remainder therefore costs at most one copy of the term: (k+1)*a_(k+1) >= 191*a_k for k < 144. Since 191^144 >= 2^256 * 144!, term 144 alone forces overflow. Monotonicity covers all larger inputs. The caps give d < 2^128 and n <= 192*d, so the termination bound is at most 384 + 128 + 384. The product bound uses 2^128 * 3^192 * 2^64 < 2^512. The dispatch proof uses the resulting capped equality rather than assuming a word fits.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L13016-L13021 and https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L13076-L13091",
+      "relationship": "EthLib chooses wordOverflow for a block value at least 2^256 where the opcode specification leaves the outcome open. It gives exact mainnet cutoffs but notes that custom schedules lack such an evaluation. The proof preserves the overflow decision rather than reducing the fee modulo 2^256."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Fees/BlobBaseFee.lean#L164-L319 and https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Fees/BlobBaseFeeBound.lean",
+      "relationship": "EthLib proves the mainnet overflow thresholds. I use its partial-sum identities for the loop recurrence, monotonicity and termination bounds. Its 128-bit bound assumes a small fraction and at most 46 fractions of excess. Here the normalized loop fits in 512 bits for every schedule."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Instructions/EnvironmentData.lean#L181-L238",
+      "relationship": "The two instruction lemmas take a comparison of the original fee with the word limit. I derive the outcome from the bounded quotient instead."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/ab15ef231550cb202792fa99e16e821ba10fbc7b/EIPS/eip-4844.md#helpers and https://github.com/ethereum/EIPs/blob/ab15ef231550cb202792fa99e16e821ba10fbc7b/EIPS/eip-7892.md#blob-base-fee-computations",
+      "relationship": "The integer exponential rounds down at each step and uses the current block schedule. EthLib models the update fraction as an arbitrary positive natural number."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/ab15ef231550cb202792fa99e16e821ba10fbc7b/EIPS/eip-7516.md#specification",
+      "relationship": "The opcode returns the blob base fee for two gas. The overflow outcome here describes EthLib, not a rule added to the EIP."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/ethlib-eip4844-blob-fee-exponential-accuracy.json and https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/ethlib-blob-base-fee-frontier.json",
+      "relationship": "The first result bounds approximation error. My private lemma fee_eq_one specializes the merged fee-one frontier's fee_eq_one_of: when x*x < F, x < F and integer division gives x*x/F = 0. The new contribution is the two-cap equivalence and a uniform 896-step evaluator for the BLOBBASEFEE word or overflow decision across all schedules."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/blob-base-fee-bounded-along-runs.json",
+      "relationship": "BlobFeeAlongRuns.result bounds the price of one blob in accepted blocks with positive blob gas use and propagates a safe fee along runs without custom schedules. It neither computes the word nor handles both instruction outcomes. The present theorem includes custom schedules and overflowing frames, with no premise on block history or payment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/ethlib-reserve-excess-threshold-dichotomy.json",
+      "relationship": "That result locates the reserve switch for updating the excess. Here the excess is an input and the comparison is with the word limit."
+    }
+  ],
+  "research_direction": "EthLib SOUNDNESS characterization of BLOBBASEFEE for chain-configured blob schedules",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I developed the Lean proof from the proposed normalization and integer bound for this target, using the pinned EthLib recurrence and its proved bounds. I checked the pinned files, related merged submissions, open track titles and relevant upstream activity. This was not an exhaustive literature search. I imported no submission or external proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/blobbasefee-bounded-word-evaluation-all-schedules.json",
+    "reproduce": "Run pnp check research/submissions/blobbasefee-bounded-word-evaluation-all-schedules.json --lean with the pinned Policy v7 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I formalized the two caps, the integer growth estimate, the uniform step and width bounds, and the connection to the EVM instruction with AI assistance."
+  },
+  "limitations": "The 896 steps and 512-bit bounds concern the normalized integer loop, not the original computation or the representation of the input fraction. The quotient decides overflow but need not equal the full diagnostic fee on overflow. The theorem describes environment dispatch after a successful charge with stack space. It does not assert that a chain reaches overflow, verify machine code or establish that the bounds are optimal."
+}
