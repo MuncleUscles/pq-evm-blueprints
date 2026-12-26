@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A light client follows consecutive sync committee rotations from a validated beacon run",
+  "claim": "Take a deposit-initialized, launch-valid Genesis and a Run with BLS checks. Use an ordered fork schedule and one fork from Altair up to but excluding PQ. Assume lawful SSZ projection of its beacon state and nonzero logs bloom size, sync committee size, both maximum committee counts per slot, PTC size and epochs per sync period. Each selected block is scheduled at that fork and occurs with its validated post-state in this run. The node holds the anchor block and its state under the trusted root of the block.\n\nFor any n, take successful createLightClientUpdate outputs for i = 0 through n from selected signature, attested and finalized blocks with the corresponding signature and attested states. All three slots lie in the anchor period plus i. The first finalized slot exceeds the anchor slot. Each finalized slot is at most its attested slot, which precedes its signature slot. The latter is at most the local slot read by computeSlotAtTimeMs at the given millisecond time from the genesis time converted to milliseconds. At the epoch of the slot before signing, the signature post-state version agrees with the configured version. Require a nonzero finalized checkpoint root in the attested post-state, both finality and committee branches present, a nonempty next committee and participation by at least two thirds of the committee seats, not necessarily distinct validators.\n\nBeaconApi.bootstrapFor serves a bootstrap and initializeLightClientStore starts one store sequence. Each processLightClientUpdate with BLS and the genesis validators root succeeds on the preceding store. Its finalized slot strictly advances, its finalized header equals both the packet header for finality and the light client header of the selected finalized block, and no best update remains cached. Current and next committees equal the complete corresponding committees of the attested post-state. After the first packet each new current committee equals the preceding next committee. Each reading in milliseconds strictly exceeds 1000 times MIN_GENESIS_TIME plus the resulting finalized slot times SLOT_DURATION_MS.",
+  "novelty": "I connect Genesis c .bls and a single Run c .bls to one client trace. BeaconApi.bootstrapFor serves the trusted block's bootstrap to initializeLightClientStore. Starting in the anchor period, I prove that processLightClientUpdate c .bls applies each createLightClientUpdate output to the preceding store. The induction identifies the committee and signing root checked in the run with those selected by the client. Both SyncCommittee records match the attested post-state, including aggregatePubkey. The first update fills the initially unknown next committee, and each consecutive period rotates that committee into the current role and installs its successor. No novelty is claimed for key-summing equivalence or SSZ gindex/Merkle-path facts already proved in SyncAggregateKeys.lean, DirectSafety/Signatures.lean, LightClient/Containers.lean, and LightClient/FullNode.lean. private G1.toPoint and sized_of_hashTreeRoot helpers are used solely to keep the serialized export under the 6,000,000-node policy cap (invoking those upstream declarations alongside Run.syncCommittee_aggregate exceeds 6,950,000 nodes).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/LightClientBootstrap.lean and https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/ethlib-light-client-store-init-exact.json",
+      "relationship": "EthLib proves bootstrap existence, validity and header checks. The merged result classifies store initialization, including failures. Here the stored anchor starts the trace of updates."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/Signatures.lean#L1136-L1261",
+      "relationship": "syncAggregateCalls_fastAggregateVerify gives BLS acceptance on the participant keys of a nonempty run call. CheckSite.syncAggregateCall_message identifies its parent-root message and domain. Neither links the call's committee and signing root across periods to the store's signatureCommittee and the client's syncCommitteeSigningRoot."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/SyncAggregateKeys.lean#L129-L171",
+      "relationship": "fastAggregateVerify_signers_of_syncParticipantPubkeys and its syncAggregateVerify counterpart transfer acceptance from the optimized block check to the participant keys in committee order, including repeated seats."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/SyncCommitteeProvenance.lean#L1466-L1719",
+      "relationship": "Supplies aggregate key correctness and the seat list laws within and across periods. The client needs equality of entire committees."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/LightClient/Sync.lean",
+      "relationship": "The single-call equations give the validation conditions and effects of application. I discharge those conditions for packets produced along one run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/one-chain-one-light-client-update-per-signature-slot.json",
+      "relationship": "Establishes uniqueness for production on one chain. It does not prove that a client processes the resulting updates."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/committee-route.json",
+      "relationship": "Traces committee provenance through receipts and forced updates. Here the source is a validated beacon run and every chosen receipt succeeds and advances finality."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/LightClient/Containers.lean#L103-L229 and https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/LightClient/FullNode.lean#L53-L65",
+      "relationship": "Containers proves lightClientGindices_eq and the BeaconState.nodeRoot lemmas for the two committees and finalized checkpoint root. FullNode proves computeMerkleProof_isValidNormalizedMerkleBranch for branches built from a sized state."
+    }
+  ],
+  "research_direction": "IV-G consensus: connect the beacon transition, full node update production and light client application across sync committee rotations.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the pinned run, production and client interfaces with the merged uniqueness and receipt history statements. I developed the cross-period induction directly over EthLib without importing a research bundle or porting an external proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-light-client-honest-run-committee-continuity.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-light-client-honest-run-committee-continuity.json --lean with the pinned Policy v7 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I formulated and proved the run-to-client induction and checked the scope and comparisons with AI assistance."
+  },
+  "limitations": "Conditional on a trusted anchor and successful full node production with the stated timing, finality and participation. The theorem does not establish that such blocks arrive, choose a canonical chain, prove signature security, cover skipped periods or cross a fork change."
+}
