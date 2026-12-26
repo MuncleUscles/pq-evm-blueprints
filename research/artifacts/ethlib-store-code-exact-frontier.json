@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.State.Tracker"
+  ],
+  "source": "namespace StoreCodeFrontier\n\nopen EthLib.Execution.State\n\ntheorem result (tx : TransactionState) (code : ByteArray) :\n    (tx.storeCode code).getCode\n        ((EthLib.Cryptography.Hash.Keccak.keccak256 code :\n          EthLib.Base.Hash32)) = .ok code ↔\n      code = .empty ∨\n        (EthLib.Cryptography.Hash.Keccak.keccak256 code :\n          EthLib.Base.Hash32) ≠ EMPTY_CODE_HASH := by\n  obtain ⟨hash, hhash⟩ : ∃ hash : EthLib.Base.Hash32,\n      hash = (EthLib.Cryptography.Hash.Keccak.keccak256 code :\n        EthLib.Base.Hash32) := ⟨_, rfl⟩\n  rw [← hhash]\n  by_cases h : hash = EMPTY_CODE_HASH\n  · have hget : (tx.storeCode code).getCode hash = .ok .empty := by\n      simp [TransactionState.getCode, h]\n    rw [hget]\n    constructor\n    · intro hok\n      left\n      exact (Except.ok.inj hok).symm\n    · rintro (rfl | hne)\n      · rfl\n      · exact absurd h hne\n  · have hget : (tx.storeCode code).getCode hash = .ok code := by\n      unfold TransactionState.getCode\n      split\n      · rename_i h1\n        exact absurd h1 h\n      · unfold TransactionState.storeCode\n        rw [← hhash]\n        simp [h]\n    rw [hget]\n    exact iff_of_true rfl (Or.inr h)\n\nend StoreCodeFrontier\n",
+  "theorem": "StoreCodeFrontier.result",
+  "dependencies": []
+}
