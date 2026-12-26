@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Proofs.Kzg.Verify",
+    "EthLib.Cryptography.Proofs.Kzg.Binding"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Cryptography.Kzg\nopen EthLib.Cryptography.Bls (Fr)\n\nset_option autoImplicit false\n\ntheorem result {s : TrustedSetup} {τ : Fr} (hs : s.WellFormed τ)\n    {blob : Blob} {poly : Polynomial}\n    (hblob : blobToPolynomial blob = .ok poly) :\n    ∃ C P,\n      blobToKzgCommitment s blob = .ok C ∧\n      computeBlobKzgProof s blob C.bytes = .ok P ∧\n      verifyBlobKzgProof s blob C.bytes P.bytes = .ok true ∧\n      BlobOpeningValid τ blob C.bytes P.bytes ∧\n      ∀ commitment proof,\n        verifyBlobKzgProof s blob commitment proof = .ok true ↔\n          BlobOpeningValid τ blob commitment proof := by\n  obtain ⟨C, P, hC, hP⟩ :=\n    exists_blobToKzgCommitment_computeBlobKzgProof hs hblob\n  refine ⟨C, P, hC, hP, verifyBlobKzgProof_computeBlobKzgProof hs hC hP,\n    blobOpeningValid_computeBlobKzgProof hs hC hP,\n    fun commitment proof => ⟨fun h => ?_,\n      fun h => verifyBlobKzgProof_of_blobOpeningValid hs h⟩⟩\n  obtain ⟨poly', C', P', hpoly, hC', hP', himpl⟩ :=\n    verifyBlobKzgProof_eq_ok_true h\n  obtain ⟨c, hrC⟩ := represents_of_validateKzgG1Point hC'\n  obtain ⟨w, hrP⟩ := represents_of_validateKzgG1Point hP'\n  exact ⟨poly', C', c, P', w, hpoly, hC', hrC, hP', hrP,\n    (verifyKzgProofImpl_iff hs hrC hrP _ _).mp himpl⟩\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
