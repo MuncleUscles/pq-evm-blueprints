@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The Engine API error-object export is exact: its code table is complete and sound, and the object a caller gets does not depend on which error carries the code",
+  "research_direction": "Priority 2, upstream-ready CL: the fault discipline an export layer shows its caller, where the core is proved and the boundary is not.",
+  "claim": "Over pinned EthLib@e01e5968, one theorem settles the C-ABI export that turns an Engine API error code into the JSON error object a response carries (`EthLib/Engine/Exports/Errors.lean`), a module with no theorem of its own and no mention anywhere in either Proofs tree. The export looks the code up in `engineErrors`, a list holding one error per constructor whose field values are arbitrary, and its own docstring justifies that by saying the fields do not reach the error object. That is proved here: for EVERY Engine API error, `errorObjectOf` of its code returns exactly the JSON text of that error's own `rpcErrorJson (toRpcError)`, so the arbitrary representative the lookup finds is indistinguishable from the error the caller actually had. The lookup is complete (every error's code is found) and sound (a found error has the code asked for), and its domain is exactly the seven codes 32602 and 38001 to 38006. No Engine API error carries code 0, the code the export convention reserves for an argument that does not read, so the export's rejection is a sound and complete test for a code no error has, in both directions and with the message it carries. Two facts the library states as comments rather than theorems are also proved: no Engine API error has code 32000, which is the stated reason the data member can be null, and every error's data member is indeed `some null`.",
+  "novelty": "Screened on 2026-12-25 per definition over the whole pinned tree. `engineErrors`, `engineErrorOfCode`, `errorObjectOf` and `errorObjectExport` have ZERO mentions across the 10.7 MB of `EthLib/Execution/Proofs` and `EthLib/Engine/Proofs`, and `Engine/Exports/Errors.lean` carries no theorem of its own. `EthLib/Engine/Proofs/Jwt.lean` and the other Engine proofs never touch the error table. Screened against the 1,274 records filed on this track: zero hits for any of these names. What makes it substantive rather than a lookup-table exercise: the export picks an ARBITRARY representative of each code, with `Vector.replicate 8 0` for a payload ID and the empty string for a reason, and is correct only because the error object happens to depend on nothing but the constructor. The module asserts that in a docstring and proves nothing, and the same is true of the `-32000` claim in `Engine/Json.lean`, which is the stated justification for the data member. `EthLib/Base/Exports/Result.lean` reserves code 0 for an unreadable argument and then concedes that some error types use code 0 too, so the separation is a per-type property; no theorem in the tree mentions `toResult` or `rejectArgument`, and this record settles it for EngineError. NOT A RESTATEMENT, AND MEASURED, with three negative controls that each fail to compile. Writing 38007 for 38002 in the domain clause leaves an unsolved goal at the forkchoice-state case, so the seven codes are exactly right. Writing `none` for `some null` in the data clause leaves `False` at every constructor. And writing 38001 for 32000 in the reserved-code clause leaves `False` at the unknownPayload case, so the exclusion of 32000 is a real exclusion and not a vacuous one.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Engine/Exports/Errors.lean (engineErrors, engineErrorOfCode, errorObjectOf, errorObjectExport)",
+      "relationship": "Pinned source of every definition in the statement. The module defines all four and proves nothing about any of them; none is mentioned anywhere in either Proofs tree at this pin. Its docstring asserts the representative-independence this record proves."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Engine/Json.lean:297,:314 (EngineError.message, EngineError.toRpcError) and EthLib/Engine/Payload.lean:155,:207 (EngineError, EngineError.code)",
+      "relationship": "Source of the error type, its codes and the object it becomes. The comment at toRpcError states that only -32000 carries data and that no Engine error has that code, which is the justification for the null data member; this record proves that statement rather than assuming it, and nothing in the tree had proved it before."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Base/Exports/Result.lean (Result, ExportError, toResult, rejectArgument, UnreadArgument)",
+      "relationship": "Source of the convention the record settles for this error type. Its docstring reserves code 0 for an argument that does not read and then admits that some specification error types use code 0 as well, so the reservation is a per-type property. No theorem in the tree mentions toResult or rejectArgument."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A per-definition census over the non-Proofs Execution and Engine trees ranked theorem-free modules by Proofs-tree mentions of their definitions; Engine/Exports/Errors.lean came back at zero, and reading it showed the lookup relies on an arbitrary representative and justifies that in a docstring."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/engine-error-object-export-exact.json",
+    "reproduce": "pnp check research/submissions/engine-error-object-export-exact.json --lean on the pinned Policy v7 verifier. One import, EthLib.Engine.Exports.Errors; axioms [propext, Classical.choice, Quot.sound]; no sorry; longest line 99 characters. The three negative controls are not part of the artifact: write 38007 for 38002 in the domain clause, none for some null in the data clause, and 38001 for 32000 in the reserved-code clause; each then fails under the same tactic script."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Ran the census that found the module, saw that its correctness rests on an arbitrary representative, proved the eight parts including the two claims the library leaves as comments, and measured all three negative controls."
+  },
+  "limitations": "The record is about the error table and the object it produces, not about when an Engine API method returns which error: nothing here says that a given request yields a given code. It treats rpcErrorJson and Json.toText as given, so it does not say the text is well-formed JSON, only that the text for a code equals the text for any error with that code. Nothing is claimed about errorObjectExport's reading of Python values, which can fail before the table is reached, and the sign convention is left where the library puts it: the exported code is the magnitude and the JSON code is its negation."
+}
