@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7702: exact two-pool gas for first-frame preparation",
+  "claim": "From Glamsterdam, including Hegota, take any chain ID, message msg with msg.target = some target, state st, substate, authorization list and set of paid writes. Suppose EthLib prepareFirstFrame with StateGasMeter returns .ok first. For m = first.meter, g0 = msg.gas and r0 = msg.reservoir, set E = g0 - (m.gasLeft + m.committed + m.spill), A = (r0 - m.baseline) + m.committed and S = (r0 - m.reservoir) + m.committed + m.spill. All subtractions stop at zero. For any natural g and r, replace only msg.gas and msg.reservoir by g and r. Preparation succeeds exactly when E <= g and E + S <= g + r. In that case it returns .ok of FirstFrame.ofMeter on first.message with reservoir r, first.state, first.substate, first.refund and the meter with gasLeft = g - E - (S - r), reservoir = r - S, baseline = r - A, spill = (S - r) - (A - r), committed = A - r and grant = r. Otherwise for some read, preparation returns .error (.outOfGas, read) and processMessageCall with StateGasMeter returns .ok (CallOutput.ofHalt (st.withReadsOf read) r .outOfGas) for the changed message and the same inputs.",
+  "novelty": "The Glamsterdam payCall result gives the exact payment test and spill for one CALL instruction. I recover E and S for the entire preparation from one prepared frame and prove that E <= g and E + S <= g + r decide every replay, even when one pool shrinks. Without a refill, funding the total costs funds every prefix. By induction, each funded authorization prefix leaves the same state and warm addresses as in the reference run. Even a refused tuple can change the delegate price. The baseline separates authorization costs from the recipient charge. The reference reads determine the delegate route without assuming every account has code. On success I reconstruct all six meter fields. If either test fails, I prove outOfGas with the reads made so far, then invoke the pinned processMessageCall_of_halt (Process.lean:178-184) for the halt output. The pinned proof of processMessageCall_gas uses Spends to establish the grant equality and the execution gas bound. EthLib later extracted both facts into the theorem stateGasMeter_prepareFirstFrame. EthLib also proved that the prepared meter has zero reservoir or zero spill (repaid_prepareFirstFrame). The theorem prepareFirstFrame_rebase compares executions of that frame, while prepareFirstFrame_call_error classifies preparation failures. None of these results tests whether preparation succeeds for an arbitrary pair (g, r).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/Process.lean#L178-L184",
+      "relationship": "I use processMessageCall_of_halt directly. It gives the call output for a non-aborting preparation error. The replay test determines when the error occurs in the pinned call branch: https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Transactions/Process.lean#L266-L408"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/glamsterdam-paycall-spill-exact.json",
+      "relationship": "Classifies payCall success and failure and shows how new-account spill lowers the EIP-150 cap. Here the costs cover authorizations, the recipient and delegate access before any instruction runs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/87963577af0ac03ecd8ca7e488250518df37bdf1/EthLib/Execution/Proofs/Transactions/Process.lean#L448-L458",
+      "relationship": "Post-pin prepareFirstFrame_call_error assumes failure and gives two possibilities: out of gas from Glamsterdam or missing code. One successful reference run rules out missing code on replay and gives the exact failure threshold. For a successful preparation, the post-pin theorem repaid_prepareFirstFrame shows that the reservoir or spill is zero. From Glamsterdam, prepareFirstFrame_rebase compares execution of that frame with execution from a fresh meter with the same gas left and reservoir. It requires no fresh slots and, for a call, execution at the recipient. It does not replay preparation with arbitrary budgets (g, r): https://github.com/ethereum/EthLib/blob/a6de65798e9d5434f27393a080642b9adb9c1fce/EthLib/Execution/Proofs/Transactions/FirstFrameRebase.lean#L28-L83"
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/c6e77b2ba0289e4ea99b9f62b2b76266bd4b99dc/EthLib/Execution/Proofs/Transactions/StateGas.lean#L73-L86",
+      "relationship": "At the pin, processMessageCall_gas already used Spends with meter_prepareFirstFrame to prove that grant = message.reservoir and gasLeft + spill + committed <= message.gas. EthLib later extracted both facts into the named theorem stateGasMeter_prepareFirstFrame. I show that the gap in the bound equals E on every successful replay. Pinned proof: https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/StateGas.lean#L34-L94"
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3565-L3571",
+      "relationship": "Gives a sufficient per-authorization bound assuming code availability. I keep any list fixed and vary both budgets. Removing a duplicate leading tuple at fixed gas is a different comparison: https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/ethlib-eip7702-duplicate-authorization-exact-frontier.json"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/ethlib-eip7702-authority-delegate-warm-frames.json",
+      "relationship": "Identifies warm addresses after successful preparation and proves their persistence. Here the authorization fold sets the delegate price before the frame starts. For accessDelegation at a given price inside a frame, see https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/eip7702-delegation-resolution-exact.json"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/eip8037-eip8141-stategas-reservoir-spill-and-frame-escrow.json",
+      "relationship": "Proves meter conservation and charge thresholds. Replay allows more execution gas and less reserve, unlike the ordered meters compared during restricted instruction runs in https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/peb-w8c-gasmono-dualmeter.json"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/50901634123b1fc2b82aa577ea102461f8e24603/research/submissions/estimate-gas-interval-simple-calls.json",
+      "relationship": "Proves completion intervals before Glamsterdam for simple calls without authorizations. The present test covers preparation only, from Glamsterdam with arbitrary authorizations."
+    }
+  ],
+  "research_direction": "IV-H: EthLib execution layer gas accounting for Hegota calls with EIP-7702 authorizations",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I derived the test from the pinned charge and commit rules and compared it with the authorization bound, first-frame proofs and merged gas results. The proof uses the pinned EthLib library directly and ports no external proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7702-first-frame-two-pool-replay.json",
+    "reproduce": "With the pinned Policy v7 image, run pnp check research/submissions/eip7702-first-frame-two-pool-replay.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the gas test and formalized the proof in Lean with AI assistance."
+  },
+  "limitations": "The test starts at message entry and needs one successful preparation of a call. It excludes contract creation. It does not imply that every split comes from an admissible signed transaction or that the prepared code succeeds. A failed run need not read every account that the reference run reads."
+}
