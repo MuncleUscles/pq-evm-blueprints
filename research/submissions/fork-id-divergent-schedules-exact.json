@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "When a node that missed or moved an upgrade loses its peers: exact fork ID acceptance between two EthLib fork schedules, and the error on each side",
+  "claim": "Theorem SplitSchedules.forks_that_part over EthLib@e01e5968 (validatePeerForkId, the EIP-2124 check inside checkStatus), with no definition of its own in the statement. Take two fork schedules with one genesis hash and the same first m forks, whose next forks differ: another block or time, or no further fork in one of them. That covers a node that missed an upgrade and one that has another date for it. Fork blocks and times are on their sides of the threshold of rule 1a, no two FORK_HASH values of the two schedules collide, and each node has a head with a block number and a time. (1) When both heads are past the m common forks, the nodes accept each other exactly while neither head has reached either of the two forks that differ. (2) While the first head is still inside the common forks, they accept each other exactly until the second head is past the common forks and past its own next fork. So a node that syncs the common history is not refused because its schedule differs, until the peer itself has forked away. (3) When both heads are past the common forks and only the first is past its own next fork, the first node refuses with remoteStale and the second with localIncompatibleOrStale. For a missed upgrade, the upgraded node reports a stale peer, and the node that missed it is told that it may be stale. Proof: the common checksums agree place by place, a peer past its own next fork has a checksum that the other schedule lacks, and the announced next fork decides the case where both stand at the last common fork.",
+  "novelty": "EthLib proves the check for one schedule: a node accepts its own identifier and those of nodes behind or ahead on the same schedule, and refuses an unknown hash. Credited #3807 lists when one identifier passes, by the three rules. Neither compares two schedules, which is the purpose of the check: to part from a node that will not follow an upgrade. This record gives the exact acceptance for all positions of both heads, and the error of each side when only one has forked. Two points are not in the rules one by one. With different dates for the same upgrade, nodes part at the earlier of the two dates, since rule 1a refuses a peer whose announced fork the local head has passed. And a syncing node stays accepted past that date. Open #5229 compares two schedules for the fork they select, not for their fork IDs. A search of merged records, open PRs and closed PRs on 2026-12-23 found no result on the fork IDs of two schedules.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2124#validation-rules",
+      "relationship": "The rules for one identifier, with examples. No theorem on two schedules."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Devp2p/ForkId.lean",
+      "relationship": "validatePeerForkId and ForkSchedule, the objects of the theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Devp2p/ForkId.lean",
+      "relationship": "The check within one schedule, and refusal of an unknown hash (the latter used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3807",
+      "relationship": "Credited: which single identifiers one schedule accepts. No second schedule, no heads of a peer, no error of the other side."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4628",
+      "relationship": "Closed, rejected: the same single check as an iff with its three error branches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3073",
+      "relationship": "Closed: laws of the checksum input and of the passed forks of one schedule."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5229",
+      "relationship": "Open: when two chain configurations select the same execution fork at all later heights and times. Another object: no fork ID, no peer check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2310",
+      "relationship": "Open: exact classification of checkStatus, the eth Status handshake gate in which validatePeerForkId sits. One schedule, no second node schedule."
+    }
+  ],
+  "research_direction": "How execution nodes with different upgrade schedules part on the p2p network: exact acceptance over both heads",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Networking/Devp2p/ForkId.lean and its proofs at EthLib@e01e5968. A first conjecture, that nodes part once any head reaches a differing fork, failed for a node that still syncs the common forks; part (2) gives the exact law there. Evaluated the hypotheses in Lean for the mainnet schedule and the same schedule without BPO2: all hold, with 17 common forks. That evaluation is not part of the theorem. Searched merged records, open PRs and closed PRs on 2026-12-23 for fork ID, EIP-2124 and validatePeerForkId."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fork-id-divergent-schedules-exact.json",
+    "reproduce": "pnp check research/submissions/fork-id-divergent-schedules-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 9a3631700644e41055bf75e9626fd01ff4e46946627089aaca77c7d130e233d6, bundle 678414ce252ddeaa99c0dc3ae5973cc3c1eac4b3e11ba832432b6b57c4e44e99; theorem SplitSchedules.forks_that_part; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent stated the question for two schedules, corrected its first conjecture, and proved the three parts."
+  },
+  "limitations": "(1) That no two FORK_HASH values collide is a hypothesis, since CRC-32 resists no collision. (2) Head block numbers are at most 1,438,269,973, the threshold that EthLib uses to tell blocks from times. (3) It covers the fork ID check only, not the version, the block range or the network ID of Status, and the check at the time of the handshake only: EthLib does not repeat it in a session. (4) Each head is a block number and a time; the statement does not say that they belong to one chain."
+}
