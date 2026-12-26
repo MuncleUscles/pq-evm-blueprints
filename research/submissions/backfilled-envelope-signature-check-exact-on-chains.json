@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib payload backfill on every chain: the late signature check agrees with the check at the block, unless the builder index changed hands or PQ lies between",
+  "claim": "Theorem BackfillSigner.backfilled_signature_exact over EthLib@e01e5968, with no definition of its own in the statement. A node that backfills a Gloas payload envelope checks its signature against a later state, whose builder registry may have changed since: an exited builder's index is given to a new builder. EthLib decides from the deposit epoch alone whether the builder at the index is still the one that signed. Take any run from a deposit genesis with ordered fork epochs, any block of it from Gloas on, any later state of the run, and any envelope that names the builder of the block's bid. (1) If the PQ fork does not lie between the block and the later state, backfilledEnvelopeSignerKey gives exactly the keys that signed at the block, for builders and for self-built blocks, or no key when the index was handed on, that is, when the registry entry at the index has another deposit epoch than it had at the block. It never gives another builder's key. (2) So verifyBackfilledEnvelopeSignature accepts exactly when verifyExecutionPayloadEnvelopeSignature accepts on the state after the block, or the index was handed on, or the PQ fork lies between, and in the last two cases it accepts every signature. A genuine envelope is never refused, however late, and a forged one passes only in those two cases.",
+  "novelty": "EthLib and earlier records read this check in one state: the key is known exactly when the deposit epoch at the index is before the block's epoch (EthLib's isOriginalBuilder_iff, credited #3717, open #5350). None of them says that the key found is the signer's; EthLib's comment gives it as the reason for the rule, without a proof. This theorem proves it along every chain, and that the rule loses no signer: a builder still in place is always recognised. Both need facts about the whole transition. Every step from Gloas either keeps the keys and the deposit epoch at each index or writes a builder whose deposit epoch is the current epoch, through builder deposits, exits, withdrawals, slots and the Heze upgrade; and a builder can bid only once its deposit epoch is below the finalized epoch, so its entry is always older than its block. Part (2) also matches the two signing domains, which one check reads from the state and the other from the fork schedule. SOUNDNESS (L5347) assumes that the block's fork is the scheduled fork of its epoch and that the state is not earlier; on a run both hold, and the theorem uses this. No merged record, open PR or closed attempt found on 2026-12-23 compares the backfill check with the check at the block.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ReqResp/EnvelopeBackfill.lean",
+      "relationship": "isOriginalBuilder, backfilledEnvelopeSignerKey and verifyBackfilledEnvelopeSignature, the check studied; its text gives the reason for the deposit-epoch rule without a proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ReqResp/EnvelopeBackfill.lean",
+      "relationship": "One-state facts: isOriginalBuilder_iff, the key cases and verifyBackfilledEnvelopeSignature_ok_iff (used). No chain and no signer."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/BuilderKeys.lean",
+      "relationship": "Runs before PQ keep builder keys valid and distinct. It does not follow an index or its deposit epoch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/BuilderDebtBlock.lean",
+      "relationship": "processBlock_gloas_steps, the split of a Gloas block (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3717",
+      "relationship": "Merged: when the check is vacuous, by the deposit epoch in one state. It does not say whether the key found is the signer's."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5350",
+      "relationship": "Open: the same one-state gate for the signer key."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3836",
+      "relationship": "Merged: the backfill check of the envelope's fields and block hash. Not the signature."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4989",
+      "relationship": "Closed: in one state, the original-builder test stays true for later slots. It says nothing about who signed."
+    }
+  ],
+  "research_direction": "Whether a node that backfills payload envelopes can check their signatures against a later state without error",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read EthLib's backfill rules on 2026-12-23 for claims made only in comments. One says that a later builder at an index did not sign at the earlier slot, and the rule tests this by a deposit epoch. The agent asked whether the rule always names the true signer and never misses one, and found the two facts about the transition that decide it. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/backfilled-envelope-signature-check-exact-on-chains.json",
+    "reproduce": "pnp check research/submissions/backfilled-envelope-signature-check-exact-on-chains.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 8bb219678685fefb277fe81bf53cd62b5cb9c78aad1a1cdb07a6c028bca151de, bundle 24f576b0aee2116346c9e0383bd6efcabc855beb7d69a0f19287e447503f8e39; theorem BackfillSigner.backfilled_signature_exact; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the registry invariant and proved the theorem."
+  },
+  "limitations": "(1) The signature checks are parameters, so the theorem compares two uses of one checker and assumes nothing about its security. (2) The run applies each block with its signature and state root checked, starts at a deposit genesis, and has its fork epochs in order, as every EthLib preset configuration does. (3) The envelope is assumed to name the builder of the block's bid; the separate field check verifyBackfilledEnvelope enforces this. (4) Handed on means that the entry at the index has another deposit epoch; the theorem does not say how often this happens. (5) If the PQ fork lies between the block and the later state, no signature is checked, by EthLib's rule; the theorem records this and does not judge it. (6) When a node runs the check is outside EthLib's model. (7) The theorem builds no concrete chain."
+}
