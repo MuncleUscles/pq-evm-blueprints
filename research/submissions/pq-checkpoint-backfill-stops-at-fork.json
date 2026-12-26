@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib at the PQ fork: for 14,299 epochs a node must serve blocks from before the fork, yet a node that starts from a PQ checkpoint can backfill none of them",
+  "claim": "Theorem BackfillStops.backfill_exact_across_pq over EthLib@e01e5968, with no definition of its own in the statement. A node that starts from a checkpoint fetches the older blocks and must check each proposer signature with the keys of its anchor state. Take any run from a deposit genesis with ordered fork epochs and any checks whose BLS check is EthLib's. (1) Take any block of the run and any later state of the run as the anchor. The block passes backfillBlock, for any child slot above it, unless the block is before the PQ fork and the anchor is at PQ; then the result is exactly the error invalidSignature with the root of the block, although the block is valid and its signature is genuine. Every other pair of forks passes, from Phase 0 on. (2) With a PQ anchor on the run, backfillFromAnchor succeeds on no list, honest or forged, that holds a block of a fork before PQ, except a block at the genesis slot. (3) With the mainnet values of the withdrawal delay and the two churn quotients, and the finalized epoch at or after the fork, the first slot that a node must serve lies before the fork exactly while the current epoch is below PQ_FORK_EPOCH + 14,299. So for that long, about 63.5 days, a node that syncs from a PQ checkpoint cannot obtain by backfill the blocks before the fork that it must serve.",
+  "novelty": "EthLib notes in a comment on backfillBlock that a block before PQ fails with a PQ anchor and that no rule covers this; it proves neither, and does not relate it to the serving window. This theorem gives the exact extent. The failure is not a matter of old keys in general: a genuine block of any age passes against any later state on its side of the fork, because the registry keeps both keys of a validator at its index and the fork versions of the state match the schedule. It starts at the PQ upgrade, which replaces the BLS key field, and no list of blocks avoids it. And it matters for exactly 14,299 epochs, since requiredEarliestSlot still points before the fork. A repair needs a rule that the specification lacks, such as keys from a state before the fork or a check by block roots alone. SOUNDNESS (L5321) says that the anchor state keeps every validator, so an earlier proposer has its key there; part (1) proves this on each side of the fork and shows that it fails across it. Closed #1903 lists the outcomes of one backfill step in terms of the signature check; it does not say when that check passes. Merged #5039 gives the prefix on which a backfill succeeds and its first error, with abstract checks; #4047 treats the window alone. Our separate record on late envelope signatures treats another check, which EthLib skips across the fork. No merged record, open PR or closed attempt found on 2026-12-23 states when genuine blocks backfill or relates backfill to the PQ fork.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ReqResp/Serving.lean",
+      "relationship": "backfillBlock, backfillFromAnchor and requiredEarliestSlot, the functions studied; a comment notes that a block before PQ fails with a PQ anchor."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ReqResp/Serving.lean",
+      "relationship": "backfillBlock_ok and requiredEarliestSlot_toNat (used); chain_backfillFromAnchor on backfills that succeed. Nothing on which blocks pass."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PqDepositDivergences.lean",
+      "relationship": "verify_requestPubkey: no BLS signature verifies under a key in request form (used)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/ValidatorKeys.lean",
+      "relationship": "Validator keys stay a prefix along runs that do not cross into PQ (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5039",
+      "relationship": "Merged: the prefix of a list on which backfill succeeds and reuse of range replies. It does not say which blocks pass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3717",
+      "relationship": "Merged: from PQ the signature of an envelope of an earlier block is not checked. That rule exists for envelopes and is missing for blocks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1903",
+      "relationship": "Closed: the outcomes of one backfill step, invalidSignature among them, and the required slot in closed form. No chain and no fork crossing; it does not say when the signature check passes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4047",
+      "relationship": "Closed: the branches of the required earliest slot. No backfill."
+    }
+  ],
+  "research_direction": "Whether a node that starts from a checkpoint after the PQ fork can fetch and check the blocks that it must serve",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read EthLib's backfill rules on 2026-12-23 while it studied late envelope checks. A comment says that a block before PQ fails with a PQ anchor. The agent asked how far this reaches: whether genuine blocks pass in every other case, whether some list avoids it, and how long nodes must still serve such blocks. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-checkpoint-backfill-stops-at-fork.json",
+    "reproduce": "pnp check research/submissions/pq-checkpoint-backfill-stops-at-fork.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 3174040944e6fe24e6edb79efecacc1ed6b0cbe76ff825fe160089b4f7f2f0eb, bundle 1cc3bda398bc21d3dc1a70d432d92dad8fd8b90fd7c4a6ef45e9fad4b138e658; theorem BackfillStops.backfill_exact_across_pq; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question and proved the theorem."
+  },
+  "limitations": "(1) This is about the rule as EthLib states it: a client could keep a state from before the fork, or trust block roots, and would then not follow this rule. (2) A node that was running before the fork already holds the blocks and is not affected. (3) Part (3) assumes a withdrawal delay of 256 epochs and churn quotients of 32,768 and 65,536, the mainnet values; PQ_FORK_EPOCH is a parameter, since mainnet has not scheduled the fork. The theorem also assumes 0 < PQ_FORK_EPOCH and 0 < SLOTS_PER_EPOCH; with PQ_FORK_EPOCH = 0 the stated equivalence is false. The 63.5 days take slots of 12 seconds and 32 slots per epoch. (4) The BLS check is EthLib's; the leanXMSS checks are arbitrary. (5) Data columns and payload envelopes are outside the theorem. (6) The theorem builds no concrete chain that crosses the fork. It characterizes EthLib's rule and does not claim a defect against a normative specification."
+}
