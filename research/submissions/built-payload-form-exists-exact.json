@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exactly when a block that EthLib's payload builder built has an Engine API payload form: only a number, gas limit or base fee past its field can lack one",
+  "claim": "Theorem BuiltForm.built_payload_form over EthLib@e01e5968, with no definition of its own in the statement. testing_buildBlockV1 turns the block it built into an ExecutionPayload, and answers an internal error when there is none. The comment at that place says that the form should exist and that no theorem shows it yet (EthLib/Engine/Testing.lean, buildBlockResult). (1) For every successful buildPayload from Paris on, at any chain, attributes, builder choices and transactions, payloadOfBlock gives a form exactly when the block number and the gas limit are below 2^64 and the base fee is below 2^256. Nothing else can fail: each transaction and the header encode, the extra data has at most 32 bytes, and the gas used and the timestamp fit, because the build has passed. (2) For every successful buildBlock of testing_buildBlockV1, buildBlockResult gives an answer exactly under the same three bounds, so its internal error occurs only past them. (3) On any parent with a number below 2^64 - 1, a gas limit of at most 2^63, a gas used within that limit and a base fee below 2^255, a successful build always has a form. In Lean runs (not part of the theorem), EthLib's builder accepts a parent with number 2^64 - 1, and its block, with number 2^64, has no form; so by (3) the comment holds on every ordinary chain, and it fails only past these bounds. engine_getPayload reads the same function, so by upstream getPayload_eq_error_of_payloadOfBlock_eq_none a stored build that came from buildPayload answers noPayload only past these bounds; this remark is not part of the theorem.",
+  "novelty": "The source names this gap itself: 'No theorem shows it yet, so a missing form gives an internal error.' Upstream proves what follows when a form exists (toBlock_of_buildPayload, of_getPayload_eq_ok) and that getPayload answers noPayload when there is none (getPayload_eq_error_of_payloadOfBlock_eq_none). It does not say when there is one. The statement is not what the comment expects: the reasons it gives, a fork from Dencun and extra data of at most 32 bytes, are not enough, since the block number, the gas limit and the base fee are unbounded naturals in EthLib and the builder does not check them against the fields of the payload. The proof needs that every header within these bounds encodes and that a successful run of the body has encoded every transaction. Open #5286 is on how the testing methods change the view, and closed #4666 is on how their parameters are read. A search of merged records, open PRs and closed PRs on 2026-12-23 for testing_buildBlock, payloadOfBlock, payload form and noPayload found no result on this question.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Testing.lean",
+      "relationship": "buildBlockResult, with the comment that names the gap."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/GetPayload.lean",
+      "relationship": "payloadOfBlock, and its use in engine_getPayload."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Proofs/BuildPayload.lean",
+      "relationship": "A built block passes the state transition (used), and comes back from its form when there is one."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Proofs/Testing.lean",
+      "relationship": "The fields of a block that buildBlock returns (used). Nothing on its payload form."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5286",
+      "relationship": "Open: the view after the testing methods, and batches. Not the result of a build."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4666",
+      "relationship": "Closed, rejected: order of the parameter errors of the testing methods. Not the result of a build."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5128",
+      "relationship": "Open: accepted blocks with base fees near 2^256. It shows that such parents matter; it says nothing on payload forms."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1804",
+      "relationship": "Merged: fields of a successful ofBlock and the round trip from a payload; not when a built block has a form."
+    }
+  ],
+  "research_direction": "Engine API of the EthLib execution node: when a locally built block can be handed over as an ExecutionPayload",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the comments of Engine/Testing.lean and Engine/GetPayload.lean at EthLib@e01e5968. The first conjecture was that the form always exists. The types of the header fields showed three that no check bounds. Ran buildPayload in Lean on Dencun parents: with parent number 2^64 - 2 the block has a form, with 2^64 - 1 the build succeeds and has none, with a parent gas limit of 2^65 or a parent base fee of 2^256 - 1 it succeeds and has none, and with 2^255 - 1 it has one. Those runs are not part of the theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/built-payload-form-exists-exact.json",
+    "reproduce": "pnp check research/submissions/built-payload-form-exists-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 1215e69c05075738b726d2434a8f4da432bc4a9c3dd735906c0c3e8338586a4c, bundle 106146ebeff363cd4f436a6e833576d745232b5cabe57faba3032a2c8ea9b054; theorem BuiltForm.built_payload_form; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the gap in the source, corrected the expected statement after trial runs, and proved the three parts."
+  },
+  "limitations": "(1) Parts (1) and (3) assume a fork from Paris on, since no payload structure holds an earlier block. EthLib's builder refuses Hegota and later forks, so nothing is claimed there. (2) The failing side needs a block number, gas limit or base fee that no real chain has. That a build succeeds there was observed in runs, and is not proved. (3) Part (3) gives sufficient bounds on the parent. The exact condition is on the built block, in (1). (4) For engine_getPayload the theorem states nothing; the remark on noPayload in the claim is informal. The other checks of that method are untouched."
+}
