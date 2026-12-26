@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Gas-exact EIP-8024 bytecode refinement for EIP-8141 proof-frame contract verifiers",
+  "claim": "Suppose checkFrameInclusion succeeds at the block chain ID. The first frame is a proof targeting neither a protocol verifier nor a precompile. Before inclusion the target has a nonempty code hash and its code lookup gives the nondelegating runtime within the fork size limit. This is a raw prefix followed by 8058600801575f5ffd5b5f52595ff3 in hex. For any positive instruction count, certify the prefix from PC, height and spent gas zero to its exact byte length and height one. At each in-bounds PC, Op.ofByte must decode a byte in decimal ranges 1 to 9, 11, 16 to 30, 53 to 54, 80 or 95 to 159, or an extended stack instruction DUPN, SWAPN or EXCHANGE. Op.stackWords on the immediate must fit the current height and give the next height within STACK_LIMIT. Add Op.constantGas at each step and advance by two for the three extended operations or by nextOpcode otherwise, never past the prefix. Write C for the final sum. There is one word w for the resolved verifierInput of the included frame. For every zero-value message with this input, no protocol-verifier or precompile dispatch, arbitrary state and substate, processMessage under both StateGasMeter and FrameGasMeter completes as follows. With the five-byte exit 5f52595ff3 instead, the cost is C + 12 and the output is wordBytes w with no error. With the deployed exit, zero costs C + 25 and gives revert with empty output, and nonzero costs C + 34 and gives wordBytes w with no error. Below the applicable cost both give outOfGas with empty output. In every case the final meter equals a fresh one with the original reservoir and the gas budget less that cost, floored at zero. At the initial run with transient storage cleared and default precompiles, proveClaim returns normally with a state and a Boolean true exactly for nonzero w and execution limit at least the cold account access cost plus C + 34. Processing the included transaction at the block fees returns invalid claimFailed 0 if and only if that Boolean is false.",
+  "novelty": "The new step is the end-to-end proof from a raw-byte certificate through execution under both gas meters to the first EIP-8141 proof-frame verdict for every gas budget. The certificate supplies neither a reference run nor stack values. The merged PEB submission pc-opcode-boundary-any-code and EthLib@e01e5968 MeterReach.lean:131-139 establish the scanner argument: a valid extended immediate cannot start a PUSH, so the scanner reaches the next instruction. Pinned EthLib@e01e5968 Logic/StackN.lean supplies the single-step DUPN, SWAPN and EXCHANGE dispatch equations. Here the proof derives the scanner boundary from Op.stackWords before execution. Induction on the certificate preserves the guarded jump destination and gives a common stack for both exits. PUSH0, MSTORE, MSIZE, PUSH0 and RETURN cost 2 + (3 + 3) + 2 + 2 + 0 from empty memory. The guard spends 21 before branching, then 4 on the revert path or 1 plus the word exit on success. Successful inclusion puts the verifier outside the initial warm set. If the budget cannot cover cold access, proveClaim returns false before reading the account. An index argument rules out a later claim or settlement failure being mistaken for the first rejection.",
+  "limitations": "This is an execution theorem for the listed straight-line fragment and two exact suffixes in pinned EthLib. It assumes successful inclusion, the stated deployment and a valid static certificate. The word has no assumed cryptographic meaning. The cost is a threshold for the verifier call, not the amount refunded or charged in the transaction receipt. Passing the first proof does not guarantee that later frames or settlement succeed.",
+  "research_direction": "IV-H: EIP-8141 contract proof frames and EIP-8024 stack bytecode refinement in EthLib",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Instructions/StackN.lean",
+      "relationship": "Supplies depth bounds, exchange facts and step equations. The certificate checks stack effects and gas prices against [OpTables.lean](https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/OpTables.lean)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Logic/StackN.lean",
+      "relationship": "Supplies the dispatch equations instruction_dupn, instruction_swapn and instruction_exchange that connect each opcode to its step function under either gas meter."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Logic/MeterReach.lean#L131-L139",
+      "relationship": "Shows why the scanner advances from the immediate byte to PC + 2 when the byte lies outside 91 to 127. Here Op.stackWords gives that range exclusion without assuming a successful step."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d17c88aac75d1baf2590ac8ed4abc2fae890d594/research/submissions/pc-opcode-boundary-any-code.json",
+      "relationship": "Proves an opcode-boundary invariant for arbitrary code using the fact that valid DUPN, SWAPN and EXCHANGE immediates cannot start a PUSH. Here the certificate ensures the scanner reaches the JUMPDEST in the appended guard."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/eip8024-stackn-opcodes-normal-form.json",
+      "relationship": "Classifies individual extended operations for a natural number meter. This proof uses the pinned generic equations directly and treats arbitrary mixed prefixes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/honest-meter-processmessage-wide-lift.json",
+      "relationship": "Transfers a reference run across meters for a different instruction family. Here the prefix certificate supplies no run and the proof computes both exit costs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/leansphincs-reverting-runtime-contract-proof-frame-iff-verify.json",
+      "relationship": "Uses a fixed reverting verifier with sufficient gas. The dispatch theorem in [ProofFrame.lean](https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean) takes a completed call. Here the certificate determines the call outcome at every budget without verifying a signature scheme."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/eip8141-contract-proof-gas-mask.json",
+      "relationship": "Shows gas-sensitive behavior with a fixed runtime. The certified fragment excludes GAS and has a single threshold for nonzero words under the access charge and error test in [FrameProcess.lean](https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Transactions/FrameProcess.lean)."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I developed the raw-byte certificate and paired exits against the pinned EthLib rules to derive execution under both meters and the first proof-frame verdict. The no-PUSH boundary argument for extended immediates has precedents in the merged PEB submission pc-opcode-boundary-any-code (d17c88aa) and EthLib@e01e5968 MeterReach.lean:131-139, and pinned EthLib@e01e5968 Logic/StackN.lean provides the single-step DUPN, SWAPN and EXCHANGE dispatch equations. I compared related merged submissions and searched relevant open work. The search was not exhaustive and I make no global priority claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8024-proof-frame-verdict-refinement.json",
+    "reproduce": "Run pnp check research/submissions/eip8024-proof-frame-verdict-refinement.json --lean with the pinned Policy v7 image to check result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the certificate, formalized the execution and transaction proofs, and prepared the submission with AI assistance. The proof uses the pinned EthLib libraries directly."
+  }
+}
