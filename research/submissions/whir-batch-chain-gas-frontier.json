@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "contributions": "Designed the 36-byte chained-transcript kernel and its stack ABI, proved per-opcode Edge lemmas and Spec composition, the caps and blocks inductions with the writeback fold invariant, the exact success iff in BatchChain.refine, and the m = 59 crossing arithmetic; screened credited and open prior art. AI-assisted Lean authoring and verification (Muse), research direction by Ethan.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x5EC6FE9dC12B120c5B71461CF2f6E234268f490c"
+  },
+  "claim": "BatchChain.refine gives an exact EthLib Fusaka EVM refinement of a 36-byte WHIR batch-opening kernel. The stack carries B nonempty opening blocks; each block holds m_i (address, expected cap) pairs followed by a 0 sentinel, and memory[0:64] holds the Fiat-Shamir transcript. For resident 32-aligned cap words at addresses >= 64, the kernel checks every cap word against its expected value, squeezes one KoalaBear challenge word keccak(transcript[0:64]) mod 2130706433 per block, writes it back to transcript[0:32] so block i+1 hashes the transcript produced by block i, and halts at pc 28 with final stack [c_B, flag]. The exact gas cost is F = 43*(total caps) + 98*B + 10: runFrame returns ok, success (error = none) holds iff F <= gas, on success gas drops by exactly F, memory equals the chained fold of per-block writebacks, c_B < 2130706433, flag = 0 iff some cap word in some block mismatches, and state, substate, message and code are preserved; below F the frame halts outOfGas with gas 0 and empty output. For uniform m caps per block, F = B*(43*m + 98) + 10, and at m = 59 the 1,500,000 budget crossing is exact: F(569) = 1,499,325 <= 1,500,000 < 1,501,960 = F(570), so 569 is the largest feasible block count. This pins the exact bytecode-level boundary of the Challenge II batch-opening budget: at m = 59 caps per block the 1.5M line is crossed between B = 569 and B = 570, so any batch verifier built on this kernel shape must keep 43*caps + 98*blocks + 10 <= 1,500,000.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/whir-batch-chain-gas-frontier.json",
+    "kind": "formal",
+    "reproduce": "pnp check (trusted, static + ethlibLint) passes; local Lean 4.36.0 `lean --trust=0` on bundle source (28,995 bytes, imports EthLib.Execution.Proofs.Evm.Interpreter, EthLib.Execution.Proofs.Evm.Machine.Memory, EthLib.Execution.Proofs.Evm.Instructions.MemoryData at EthLib pin 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c) exits 0; #print axioms BatchChain.refine = [propext, Classical.choice, Quot.sound], BatchChain.crossing59 = none, BatchChain.uniformCost = [propext, Quot.sound]."
+  },
+  "kind": "lemma",
+  "limitations": "Kernel-specific exact cost, not a universal lower bound: no claim that arbitrary bytecode computing the same function needs at least this gas (the coupling lower bound over all code is unproved and out of scope here). The ABI is specific: stack-passed cap pairs with 0 sentinels, transcript in memory[0:64], cap words resident, 32-aligned and at addresses >= 64, every block nonempty, total stack length at most 1019. The squeeze models one KoalaBear challenge word per block (keccak256 of the 64-byte transcript mod 2130706433) and cap equality flags; it is not a full WHIR verifier (no Merkle path or sumcheck verification). The crossing is arithmetic for uniform caps per block; the mixed-size frontier is the exact cost formula itself. Semantics are the pinned EthLib Fusaka model at 7e6e4b91.",
+  "novelty": "The closest credited result, whir-cap-batch-squeeze (pr-1148, CapBatch.refine), prices a single block with one terminal squeeze: cost 43*m + 77, memory unchanged, no writeback, no block dimension and no budget crossing. This submission is a different kernel and a different theorem shape: B blocks chained through transcript writeback (each squeeze hashes the previous block's challenge word), an exact two-variable frontier 43*(total caps) + 98*B + 10 with the success iff in both directions, the final memory characterized as the chained fold, and the exact B* crossing of the 1.5M WHIR batch budget at m = 59. The 98-per-block term (header 17 + squeeze 60 + writeback 5 + peek 16) and the fold invariant that cap words at addresses >= 64 survive every writeback are new; pr-1148 has no per-block overhead to price and no fold to prove.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1148 (whir-cap-batch-squeeze, CapBatch.refine)",
+      "relationship": "Closest prior card. Single block, one terminal squeeze, cost 43*m + 77, memory unchanged, no B dimension, no crossing. This kernel chains B blocks through transcript writeback with exact cost 43*(total caps) + 98*B + 10 and the m = 59 budget crossing; the fold invariant and per-block overhead are absent from pr-1148."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/bitctrl-whir-calldata-envelope.json (WhirCalldataEnvelope.exact_envelope)",
+      "relationship": "Combinatorial calldata-size envelope for WHIR opened trees (exact_max over layer counts). It prices bytes, not EVM execution: no bytecode, no gas, no transcript chaining. This submission is an EthLib EVM execution refinement with exact gas and success iff."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/verifier-refinement-gas-floor.json (GasFloor.result)",
+      "relationship": "Abstract metered-run gas-floor framework over an arbitrary run function with imports []. It proves generic floor implications, not a concrete WHIR kernel frontier. This submission instantiates exact gas for a specific 36-byte kernel with a two-variable frontier and crossing; no universal lower bound over arbitrary bytecode is claimed here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/README.md (Challenge II: LeanPcs8288Verifier.sol <= 1.5M-gas WHIR batch-opening rungs)",
+      "relationship": "Track challenge context fixing the 1.5M WHIR batch-opening budget this frontier is measured against. The README states the budget target; it does not price a chained-transcript kernel or locate the block-count crossing, which is the new content here."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Prior-art search 2026-12-14, refreshed 2026-12-15: bricks index (516 entries) returned no hits for batch verifier, 1,500,000, lower bound, cap batch or gas frontier; GitHub open-PR searches for WHIR batch gas (2 hits: shared query table construction, privacy pool), batch verifier gas (6 hits, no frontier or crossing result) and gas frontier WHIR (6 hits: single fold, multiproof sizes) found no chained-transcript batch kernel or B* crossing; the credited ledger's closest card is pr-1148. Search limits: keyword and slug screening over titles, theorem names and bricks symbols; a differently-worded equivalent would not be caught by keywords alone, mitigated by reading the closest cards' statements in full.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin in .open-math/open-policy.json (EthLib commit 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c).",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "relationship": "Pinned semantics refined here: step, runFrame, chargeGas, memoryReadBytes and memoryWrite are EthLib declarations; the kernel cost accounting is proved against them.",
+        "title": "EthLib pinned Policy v7 execution semantics"
+      },
+      {
+        "authors": [
+          "pq-evm-blueprints contributors"
+        ],
+        "priority_evidence": "Credited research-branch artifact whir-cap-batch-squeeze (CapBatch.refine), screened 2026-12-14.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1148",
+        "relationship": "Closest credited prior card: single-block squeeze cap schedule 43*m + 77 with unchanged memory. The chained multi-block kernel, fold invariant and crossing here are original to this submission.",
+        "title": "whir-cap-batch-squeeze (CapBatch.refine)"
+      }
+    ]
+  },
+  "research_direction": "EthLib.Execution.Evm bytecode refinement: exact gas frontiers for chained WHIR batch-opening verifier kernels against the 1.5M budget.",
+  "schema_version": 3,
+  "title": "WHIR batch-opening kernel: exact chained-transcript gas iff 43*caps + 98*blocks + 10, B* = 569 at m = 59 under 1.5M"
+}
