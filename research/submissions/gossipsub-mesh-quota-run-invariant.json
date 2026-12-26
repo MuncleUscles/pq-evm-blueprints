@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossipsub: the Outbound Mesh Quota holds at every state of every router run, and each RPC forwards a message ID to at most D_high (12) such peers",
+  "claim": "GossipMeshQuota.result, over ethereum/EthLib at e01e5968, with no dependency and no definition of its own in the statement. Two parts.\n(1) Plain router, any start. Fix parameters p with p.D <= p.D_high. Take any list of steps: receiveRpc with p (any limits, backoffs, standing, message ID, validation, time, sender, RPC), join with p and a lawful choice, leave, publish (any arguments), disconnect, and heartbeat with p, a lawful choice and any rank and standing. From any state where every mesh holds at most p.D_high peers outside s0.outbound, the state s reached keeps it: for every topic t, ((peersOf s.mesh t).filter (· ∉ s.outbound)).length <= p.D_high. Consumer: if p.seen_ttl > 0, any RPC at s forwards each message ID to at most p.D_high peers that are neither in s.outbound nor in s.explicit. From the default state {}, the same steps keep every whole mesh within p.D_high, and (if p.seen_ttl > 0) an RPC forwards each message ID to at most p.D_high peers.\n(2) Scored router of the consensus layer from its default state. For parameters that gossipsubParameters returns (D = 8, D_high = 12), take any list of ScoredRouter steps: receiveRpc, join and heartbeat with those parameters (lawful choice for join and heartbeat), and leave, publish, connect, disconnect and decay with any arguments. At every state reached, every mesh holds at most 12 peers, and (if seen_ttl > 0) an RPC forwards each message ID to at most 12 peers. The standing and rank computed from scores enter only as arguments of the plain steps, so the bound holds whatever the scores.\nSo a peer that only dials in can hold at most 12 mesh seats per topic at any moment of a run, not only after a heartbeat, and an RPC relays each message to at most 12 such peers. The steps: a GRAFT admits a non-outbound peer only below D_high (Router.lean L523-526), proved through the message, GRAFT and PRUNE folds of receiveRpc; a join adds at most D <= D_high; a heartbeat uses heartbeat_mesh_le_inbound; a disconnection removes the peer from every mesh and from the outbound peers together (L1138, L1141), so the invariant is stated with the outbound peers of each state. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "This closes the limitation of credited #5163, quoted: \"The bound is of one heartbeat from any router state, not an invariant of a run: a state whose mesh is already larger is not excluded, because the heartbeat prunes it to within the bound.\" SOUNDNESS.md at e01e5968 L4687-4688 also gives the quota only after a heartbeat (heartbeat_mesh_le_inbound). Between heartbeats RPCs graft peers, and no upstream theorem counts a mesh after an RPC: receiveRpc_mesh gives the quota guard only as a membership condition on the sender; it bounds no count, and a count from it would need meshes without repeated peers, which this invariant does not assume. The runs of Steps.lean (RouterStep: steps_nodup, steps_explicit) let each RPC take its own parameters, under which the quota fails, and have no disconnect step. New here: the quota step of one GRAFT and its passage through the three folds of receiveRpc; the disconnect step, which needs the invariant with each state's own outbound peers; the run induction; the forward count per message ID, from receiveRpc_forward_delivered and receiveRpc_delivered_nodup; the lift to the scored router; and D = 8, D_high = 12 from gossipsubParameters (also proved in #3547 and #5163, restated here as a step). Reused as is: foldl_inv, peersOf_setPeers, receiveRpc_graylist, join_mesh_length, leave_mesh, the explicit_eq lemmas, heartbeat_mesh_le_inbound. Duplicates checked 2026-12-25, titles and bodies of all PRs: gossipsub, mesh quota, D_high, outbound, inbound, mesh size, 5163, L4687, heartbeat_mesh_le_inbound, plus EthLib open PRs and the post-pin pq and master heads (heartbeat-only: #7160). Nearest: #5163 (one heartbeat), #5015 (heartbeat settling), #2479/#3597 (one GRAFT, closed), #3346 (locality, closed), #4085 (a backoff run invariant, another property), our #5522 (IWANT caps).",
+  "limitations": "Each run uses one parameter set p for its RPCs, joins and heartbeats; an RPC with a larger D_high could graft past the bound. Joins and heartbeats need a lawful choice, as the upstream bounds do. The forward bounds need a positive seen-cache lifetime. In EthLib at the pin no function adds an outbound or explicit peer (ScoredRouter.connect changes only the score state), so from the default state, the start of part (2) and of the last clause of part (1), the outbound list stays empty and the quota bounds whole meshes; the outbound grafts past D_high that SOUNDNESS L4687 mentions cannot arise there. Part (1) covers any start with outbound peers, but the statement does not repeat that outbound peers never grow along a run. publishPartial is not among the plain steps. Nothing is claimed about fanout, gossip, IHAVE/IWANT traffic, or which peers a heartbeat or join picks. The constants 8 and 12 restate known ground (#3547, #5163).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5163",
+      "relationship": "Credited (PowerVANO): the mesh after one heartbeat holds at most 16 peers, 12 not outbound. Its limitation, the bound is not an invariant of a run, is what this record closes. Not used as a dependency."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L4687",
+      "relationship": "L4687-4688: the quota bound of heartbeat_mesh_le_inbound, recorded only after a heartbeat; outbound grafts may take a mesh past D_high."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Router.lean#L523",
+      "relationship": "receiveGraft, L523-526: a GRAFT from a non-outbound peer is declined at D_high peers or more; the step this record lifts to runs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Router.lean#L1127",
+      "relationship": "disconnect, L1127-1147: removes the peer from every mesh and from the outbound peers together."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Gossip/Heartbeat.lean#L478",
+      "relationship": "heartbeat_mesh_le_inbound: the heartbeat step of the induction, used as is."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Gossip/Router.lean#L2553",
+      "relationship": "receiveRpc_forward_delivered and receiveRpc_delivered_nodup (L2634): the forwards of an RPC per delivered message, with distinct IDs; used for the forward count."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Gossip/Scoring.lean#L275",
+      "relationship": "ScoredRouter: each scored step runs the plain step with the standing and rank computed from scores; this is how part (2) reaches the scored router."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5015",
+      "relationship": "Credited (kimpers): when successive heartbeats stop changing the mesh. Heartbeat-only runs; no RPCs between heartbeats and no quota bound along a run."
+    }
+  ],
+  "research_direction": "EthLib SOUNDNESS.md gaps: run invariants of the gossipsub router over whole runs, with RPCs between heartbeats",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the router and the scored router, proves the one-heartbeat quota bound and the per-RPC forward lemmas used here, and records the quota only after a heartbeat.",
+        "priority_evidence": "SOUNDNESS.md L4687-4688 and the limitation of #5163 state the bound only after a heartbeat; only the run statement, its proof and the forward count are claimed."
+      }
+    ],
+    "discovery_basis": "#5163's limitation says its bound is not an invariant of a run; reading every mesh writer of Router.lean at the pin showed each keeps the count of non-outbound mesh peers within D_high."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossipsub-mesh-quota-run-invariant.json",
+    "reproduce": "Run pnp check research/submissions/gossipsub-mesh-quota-run-invariant.json --lean (Policy v7, EthLib@e01e5968). The axioms of GossipMeshQuota.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the GRAFT and disconnect steps, the run induction, the forward count, the scored-router lift and the submission, written with Claude (Anthropic). The router, the heartbeat bound and the per-RPC lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
