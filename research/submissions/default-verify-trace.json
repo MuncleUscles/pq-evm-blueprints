@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 default authorization requires one combined or two ordered VERIFY frames and checked proofs for both roles",
+  "claim": "DefaultTrace.default_authorization works backwards from a successful EthLib processFrameTransaction at Hegota or later. Suppose every input frame is PROOF or VERIFY, and each VERIFY target has empty code at entry and is neither a precompile nor a protocol verifier. Filter the input list to VERIFY frames and project each to (flags.toNat % 4, resolved target). The entire list is either [(3, sender)] with output payer = sender, or [(2, sender), (1, output payer)]. Every VERIFY has empty data. For each role there is an input PROOF at SECP256K1_VERIFIER, with that role's address word as resolved key, the supplied signature hash as resolved message, at least 3100 execution gas and a proof accepted by secp256k1Verifier. When payer and sender differ the two PROOF frames are distinct. In particular, even an arbitrary collection of other native or contract proofs cannot replace either witness for an external sponsor. No intermediate approvals, successful subcalls, proof ordering, or restrictions on atomic batch flags are assumed.",
+  "novelty": "The result connects two lists that are easy to conflate. HASCLAIM searches all input frames syntactically, while the loop can in general skip frames, restore a checkpoint, or change which code runs. The proof derives the complete ordered VERIFY projection from the output payer, proves the entry code test remains valid through proofs and nonce and balance writes, and excludes skipping in this fragment. It then joins the syntactic claims back to actually accepted verifier inputs and derives distinctness from the resolved keys. This gives a necessary transaction construction rule for sponsored default accounts even with arbitrary other proofs. Prior local approval, payer provenance and proof-prefix results do not by themselves supply this end-to-end certificate.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/332",
+      "relationship": "EL-A4 derives HASCLAIM and dispatch from a supplied matching proof. Here the witnesses and their verifier checks are consequences of transaction success."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/826",
+      "relationship": "Relates combined and sequential native approvals. Here the input request list is reconstructed from a completed execution, including the requirement on proof frames."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/549",
+      "relationship": "Gives general payer provenance and balance properties. The restricted transaction class here permits a stronger statement about the entire list and both signatures."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/925",
+      "relationship": "Studies indexed grant traces. Our theorem takes no trace certificate as a premise and identifies verified proofs in the original input."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6100",
+      "relationship": "Upstream characterizes single default VERIFY outcomes and costs. The present proof uses the track pin and reasons about all frames and the two roles together."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1121",
+      "relationship": "Derives a state-gas condition for fresh senders at a pay frame. Our execution-gas bounds concern the distinct proof frames that authenticate both roles."
+    }
+  ],
+  "research_direction": "IV-H, EthLib #5604. Recover sender and sponsor authorization evidence from completed EIP-8141 execution.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+        "title": "Execution of frame transactions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines defaultVerifyCode, executeFrame, runFrames and the transaction entry point used in the proof.",
+        "priority_evidence": "Ethereum EthLib CC0-1.0 at the Policy v7 revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+        "title": "EthLib proof frame properties",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Supplies same-writes and native verifier reduction lemmas. FrameSteps also imports the approval relation lemma used for code preservation.",
+        "priority_evidence": "Pinned EthLib library proofs distributed with the Policy v7 verification image."
+      }
+    ],
+    "discovery_basis": "Compared the research branch, track PRs covering default code, payer, prefixes, approval traces and secp256k1 with the pinned proof modules and upstream EthLib pq work. The protocol rules and primitive reductions are upstream. The suffix invariant and the derivation of distinct verified witnesses from the output are the integration here."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/default-verify-trace.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/default-verify-trace.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9eB8FA4074B7717AC33B6EE1415Eb68618b42C60",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "opencode",
+      "model": "GPT-6.3 Astra"
+    },
+    "contributions": "Developed the statement and Lean proof with AI assistance, including code preservation, suffix obligations, loop induction and matching verified signatures to sender and payer. Uses CC0-1.0 EthLib library definitions and lemmas directly. No track bundles imported."
+  },
+  "limitations": "Necessary conditions only. A matching trace and signatures alone do not ensure funds, nonce validity, gas adequacy or inclusion. The result concerns the supplied FrameTxEnv and its signatureHash and does not derive that hash from serialized bytes. Contract VERIFY targets and ordinary body frames are outside the theorem. The sender can pay in two separate steps and may reuse one witness for both roles. No signature unforgeability or uniqueness claim is made."
+}
