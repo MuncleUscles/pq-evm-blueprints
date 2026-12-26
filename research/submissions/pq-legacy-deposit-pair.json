@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From PQ a second deposit of a new legacy key waits without churn until the epoch e + D pass, then is credited, or dropped with other credentials (formal)",
+  "claim": "From PQ, EthLib's applyPendingDeposit gives a deposit of a new legacy BLS key a validator that exits at once (depositExtras: exit epoch e, withdrawable e + D, D = MIN_VALIDATOR_WITHDRAWABILITY_DELAY), and passPendingDeposits postpones a deposit whose validator exits and credits outside the churn one whose validator is withdrawn (depositTargetStatus, read on the state the pass has reached). Upstream proves only before PQ that a deposit leaves every such status unchanged (depositTargetStatus_applyPendingDeposit); it does not say what becomes of a second deposit of the same key. Theorem PqLegacyDepositPair.pair_law, at a PQ state in epoch e, for a pass with any stop test, next epoch N, churn available A, count c, postponed list and rest: (1) for deposits d1, d2 of one legacy key that no validator holds, d1 with other than BLS credentials, both read by the pass (not stopped, c + 1 below MAX_PENDING_DEPOSITS_PER_EPOCH), d1 within the churn (processed + a1 <= A), e below FAR_FUTURE_EPOCH, e + D < 2^64, and a registry with room and one balance, flag and score per validator: d1 succeeds and appends a validator v with the derived key, d1's credentials, balance a1, activation epoch FAR_FUTURE_EPOCH, exit epoch e and withdrawable epoch e + D; the pass over d1, d2, rest is exactly the pass from that state with processed + a1 over d2, rest; and when N <= e + D it is exactly the pass over rest with d2 appended to the postponed deposits and processed + a1 unchanged by d2 (d2 takes no churn, whatever its amount); (2) at any state where the first validator w holding a legacy deposit's key (position n) exits, the pass over that deposit d and rest is exactly: the pass over rest with d postponed when N <= w's withdrawable epoch; else, processed unchanged (outside the churn), the pass over rest from the same state when w's credentials differ from d's (d is dropped: read, nothing credited), and from the state with d's amount added to the balance at n when they are equal (the sum below 2^64); so for v of (1) d2 waits at N = e + D and is taken at N = e + D + 1 (the pass of epoch E reads N = E + 1: d2 is taken first by the pass of epoch e + D). Before PQ, or for a non-legacy key, d1's validator never exits and d2 is an ordinary top-up within the churn of the same pass (context, not part of the theorem). Lean, over ethereum/EthLib@7e6e4b91 (the track pin), no new definitions. Proof: one unfolding of passPendingDeposits per deposit, with the status read from upstream's depositTargetStatus_eq on the state after d1, the refusal rule of topUpRefused and upstream's addValidatorToRegistry_exists_ok and applyPendingDeposit_new_valid for d1.",
+  "novelty": "#593 (credited) proves from PQ that a pass leaves the balance of an exiting, not yet withdrawn validator alone (a frame), #475 (credited) the Beacon API statuses of a new legacy-key validator, #500 (credited) that the exit it makes keeps the exit-queue ceiling, #474 (credited) when one pending deposit fails, #377 and #697 (credited) the churn bounds of the pass, #379 (credited) that a legacy top-up with other credentials is refused by applyPendingDeposit, #947 (credited, ours) the builder analogue (a legacy builder deposit and its refund by the builders sweep), and #1249 (open, ours) how long a deposit to a validator that neither exits nor is withdrawn waits beyond the churn. None states what becomes of a second deposit of a new legacy key in the pass: postponed without churn, taken outside the churn exactly from the pass whose next epoch exceeds e + D, and there credited or silently dropped by its credentials.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochPending.lean#L83",
+      "relationship": "passPendingDeposits: deposits to exiting validators are postponed to the end of the queue, to withdrawn ones credited outside the churn (status by depositTargetStatus, L61); the pass this record is about."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Operations.lean#L504",
+      "relationship": "depositExtras: from PQ a legacy key's validator exits at e and is withdrawable at e + D; with applyPendingDeposit (L542) and topUpRefused (L490), the deposit side."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochPending.lean#L82",
+      "relationship": "depositTargetStatus_applyPendingDeposit: before PQ a deposit keeps every status, so a second deposit is never postponed by the first. Needs fork < pq; the case this record covers. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochPending.lean#L143",
+      "relationship": "depositTargetStatus_eq: the status read on the first validator with the key. Used, with addValidatorToRegistry_exists_ok (Totality/PendingDeposits.lean#L47) and applyPendingDeposit_new_valid (Proofs/Transition/Operations.lean#L1508)."
+    },
+    {
+      "reference": "pq-evm-blueprints #1249, open (ours)",
+      "relationship": "The churn wait of a head deposit to a validator that neither exits nor is withdrawn: the other branch of the same pass (a deposit within the churn), not the postponement of a deposit to an exiting validator. Not used."
+    },
+    {
+      "reference": "pq-evm-blueprints #593, #475, #500, #474, #377, #697, #379, #947, credited",
+      "relationship": "The balance frame of a pass, the statuses of a new legacy-key validator, its exit and the exit queue, one deposit's failure, the churn bounds, the refused legacy top-up, the builder analogue: pieces, not the pair law. Not used."
+    }
+  ],
+  "research_direction": "IV-G (EthLib#5566): CL transitions on the pq branch",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the function this record is about and the accessors, arithmetic and state types its statement reads.",
+        "priority_evidence": "Those definitions are upstream's and predate this work. Only the exact characterization of the one function and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md",
+        "title": "EIP-8530: Post-Quantum Consensus Signatures",
+        "authors": [
+          "Justin Traglia (@jtraglia)",
+          "Mikhail Kalinin (@mkalinin)",
+          "Kevaundray Wedderburn (@kevaundray)",
+          "Potuz (@potuz)"
+        ],
+        "relationship": "Specifies the post-quantum consensus fork whose state EthLib's PQ transitions model.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked statement about EthLib's function is claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5566",
+        "title": "pq: meta: consensus: track PQ Gasper on the pq branch",
+        "authors": [
+          "fradamt-agent"
+        ],
+        "relationship": "The tracking issue for PQ Gasper on EthLib's pq branch, the direction this record belongs to.",
+        "priority_evidence": "The issue sets the direction; it does not list this statement."
+      }
+    ],
+    "discovery_basis": "Found by reading depositExtras with depositTargetStatus (13 Dec 2026 screen of laws across two applications): the first deposit makes its own key's validator exiting, so the second, read later in the same pass, sees an exiting target; reading topUpRefused then showed that where it is finally taken it is dropped when its credentials differ."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-legacy-deposit-pair.json",
+    "reproduce": "pnp check research/submissions/pq-legacy-deposit-pair.json --lean (Policy v7 image sha256:ba418ed153df..., EthLib@7e6e4b91). Six kernels pass; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Opus 5.5. Credits: the ethereum/EthLib contributors wrote passPendingDeposits, depositTargetStatus, applyPendingDeposit, depositExtras, topUpRefused and the lemmas depositTargetStatus_eq, addValidatorToRegistry_exists_ok and applyPendingDeposit_new_valid used here. EIP-8530 is by Justin Traglia, Mikhail Kalinin, Kevaundray Wedderburn and Potuz."
+  },
+  "limitations": "Clause (1) is one pass at epoch e; clause (2) is one pass at any state where the first validator with the key still exits, so it does not model the epochs between (a slashing can move the withdrawable epoch; clause (2) then holds with the new one). That the postponed d2 is reached by a later pass (it waits at the end of the queue, behind the stop test and MAX_PENDING_DEPOSITS_PER_EPOCH) is a hypothesis of each clause, not proved. No signature is checked from PQ. The balance sum in the credited case is assumed below 2^64."
+}
