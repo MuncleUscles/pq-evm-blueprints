@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv5 ordinary-message replay frontier: a flag-0 packet answers on replay iff it answered first (formal)",
+  "claim": "Exact replay frontier at the pinned EthLib discv5 node entry point (EthLib@e01e5968, EthLib.Networking.Discv5.receivePacket): for every local node, caller randomness, time, node state and endpoint, and every byte string that decodes under the node's own ID to an ordinary flag-0 message packet, the node sends a nonempty reply to that packet if and only if it sends a nonempty reply when the identical packet is replayed immediately, at the same time with the same randomness, into the state produced by the first receipt. The ordinary-message path never checks the packet nonce for freshness: a packet that opens under the stored session refreshes that session with unchanged keys and answers again (sealing success depends only on the reply size, at most 1193 bytes), a packet that does not open resends the pending WHOAREYOU challenge, and a first unopenable packet stores a fresh challenge that its replay resends; silence (no answer, or an unsealable answer, or a failed WHOAREYOU) likewise repeats. So flag-0 replay is never absorbed by the node state, unlike the WHOAREYOU and handshake paths, whose pending request nonce and stored challenge are consumed.",
+  "novelty": "Closed #4142 classifies single-step flag dispatch, silent ignores and challenge resend, and open #1815 classifies the node caches, but neither composes receivePacket with itself: the two-step replay invariance of the output-nonemptiness, across the opened-session, pending-challenge and fresh-challenge branches, is new. Closed #4391 is a replay fixed point of acceptNodes, a different function.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4142",
+      "relationship": "Single-step discv5 node classification: flag dispatch, silent ignores, challenge resend. It does not state any two-step replay property of receivePacket."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1815",
+      "relationship": "Open classification of the discv5 node state caches (timeout, capacity, eviction, counter nonce). No replay clause for ordinary message packets."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4391",
+      "relationship": "Replay fixed point of acceptNodes segment acceptance; different entry point and different state."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#5191",
+      "relationship": "Short message packets drive the challenge path; a single-step branch fact, not replay invariance."
+    }
+  ],
+  "research_direction": "EthLib discv5 node state machine, ordinary-message replay exact frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv5/Node.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Pinned declarations anchored in the root statement; statement and proof formalized here.",
+        "priority_evidence": "Track spotlight 2026-12-17 EthLib bug-hunt generalized mismatch at stateful entry points.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Reserve pre-dig 2026-12-25: networking surfaces otherwise saturated; the flag-0 receiveMessage path checks no nonce freshness and consumes no pending state, so immediate replay repeats the first output's nonemptiness in every branch."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv5-message-replay-output-frontier.json",
+    "reproduce": "pnp check research/submissions/ethlib-discv5-message-replay-output-frontier.json --lean; locally assembled lean exits 0 against EthLib@e01e5968 oleans, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEa638907C9eC408546aE074B2E933b08268D7f27",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the exact boundary statement and proof in core Lean over the pinned EthLib declarations."
+  },
+  "limitations": "Same time, randomness and endpoint on replay, and only packets that decode to flag 0; the conclusion is output nonemptiness, not identical reply bytes or identical resulting state (the session counter advances when an answer is sealed). No claim that the discv5 specification requires replay protection for ordinary messages."
+}
