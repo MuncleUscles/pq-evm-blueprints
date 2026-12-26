@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Gloas sidecar builder defect: row count differing from bid commitments yields only shape-invalid sidecars",
+  "claim": "Over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, from Gloas (fork at or after glamsterdam), for every preset, config, signed beacon block and nonempty list of full-width cell/proof rows within the blob commitment limit whose length differs from the number of blob KZG commitments in the block body's execution payload bid, whenever the block message has an SSZ root, the top-level producer entry getDataColumnSidecarsFromBlock succeeds, yet every returned sidecar fails verifyDataColumnSidecar against the bid commitments. Before Gloas the same builder rejects a row count differing from the commitment count with a count error; from Gloas it never compares the row count against the bid, so the row-count hypothesis of the upstream built-sidecar soundness theorem is not enforced by the builder and a producer can emit sidecars that gossip validation and sampled data availability must reject.",
+  "novelty": "New defect family for this track: a top-level CL producer entry point succeeding on an input that its own downstream shape check rejects for every output, at every Gloas-or-later fork, preset and config. The pre-Gloas branch of getDataColumnSidecars explicitly throws a count error when rows and commitments differ; the Gloas branch of getDataColumnSidecarsFromBlock, where EIP-7732 moved the commitments into the execution payload bid, drops that comparison entirely. Upstream proves built sidecars pass the shape check under the hypothesis that the bid holds one commitment per row; this submission proves the complementary defect direction with success existence: the hypothesis is not enforced, the build succeeds and every sidecar it returns is shape-invalid. It is not a shape iff, a retrieval classification or a sampler acceptance statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4178",
+      "relationship": "Credited (ethlib-peerdas-built-sidecar-shape-exact): built sidecars pass the shape check exactly when rows are nonempty, within the header-epoch blob limit and match the bid count, for sidecars already built. It does not prove that the from-block builder succeeds when the row count differs from the bid,  the defect here is the unenforced hypothesis at the top-level producer entry, with success existence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3782",
+      "relationship": "Merged: PeerDAS sampled DA at Gloas sharp row-count barrier, a mismatched producer is rejected by every in-range sampler. That is the sampler-side rejection of already-built sidecars; it does not prove the top-level from-block builder itself succeeds from Gloas on a bid row-count mismatch (the unenforced producer-side hypothesis), which is the defect here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2151",
+      "relationship": "Open: exact classification of EthLib DA data column sidecar retrieval. Retrieval classification is different from the Gloas producer builder succeeding on a bid row-count mismatch with all outputs shape-invalid."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1966",
+      "relationship": "Closed unmerged: PeerDAS successful column construction exact, getDataColumnSidecars iff and transpose/reconstruction at an older pin. It does not state the from-block Gloas bid row-count defect."
+    },
+    {
+      "reference": "Credited research slugs ethlib-peerdas-built-sidecar-shape-exact, peerdas-sidecar-validation-fork-taxonomy, gossip-data-column-sidecar-validation-exact-classification, da-column-sidecars-from-sidecar-export-exact-classification",
+      "relationship": "Nearest credited slugs concern the shape check of already-built sidecars, sidecar validation fork taxonomy, gossip validation classification and the from-sidecar export. None proves getDataColumnSidecarsFromBlock succeeds from Gloas with a bid row-count mismatch with every returned sidecar shape-invalid."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/DataAvailability/Column.lean",
+      "relationship": "Pinned upstream getDataColumnSidecars, getDataColumnSidecarsFromBlock, verifyDataColumnSidecar and BeaconBlock.bidCommitments, used unchanged in the root statement. The pre-Gloas count check and its absence from Gloas are in this module; the defect formulation and proof are original to this submission."
+    }
+  ],
+  "research_direction": "Consensus PeerDAS producer refinement: Gloas bid row-count enforcement defect in EthLib getDataColumnSidecarsFromBlock",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c defines getDataColumnSidecars with an explicit pre-Gloas row/commitment count check, getDataColumnSidecarsFromBlock whose Gloas branch passes only the block root and slot, and verifyDataColumnSidecar requiring one cell per bid commitment, in EthLib/Consensus/DataAvailability/Column.lean; the success-with-all-invalid defect is not stated there or in its proofs, whose built-sidecar soundness theorem assumes the bid row count equality.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/DataAvailability/Column.lean",
+        "relationship": "Pinned upstream declarations used unchanged in the root statement; defect formulation and proof are original to this submission.",
+        "title": "EthLib PeerDAS data column sidecars"
+      }
+    ],
+    "discovery_basis": "Three-gate synonym scan 2026-12-26: 1401 credited research slugs from research head 90953b8b58f418c8d6e4dcf0f78d5f1104d6e75e, tree not truncated (no gloas sidecar row-count defect slug; nearest credited sidecar slugs disclosed); bricks index generated 2026-12-26T04:10:32.522Z with 5813 bricks (getDataColumnSidecarsFromBlock 0 occurrences); 799 open and 4000 newest closed PR titles scanned; GitHub issue search in MuncleUscles/pq-evm-blueprints: getDataColumnSidecarsFromBlock 1 open retrieval classification #2151 disclosed, getDataColumnSidecars nearest credited shape iff #4178 disclosed, slug 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gloas-column-sidecar-row-count-defect.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-gloas-column-sidecar-row-count-defect.json --lean. Selected theorem Contribution.result, imports ['EthLib.Consensus.Proofs.DataAvailability.Column']."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5604f765fDc3d72A8AC31AFd53d4cAB741C82C22",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "hanxue220 contributes the Gloas column sidecar builder row-count defect over pinned EthLib (model Muse Spark 1.3, harness Muse). Upstream EthLib declarations attributed to EthLib contributors.",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Producer-side defect only: it shows the from-block builder succeeds from Gloas when the row count differs from the bid commitment count and every returned sidecar is shape-invalid. It does not construct a concrete signed block, classify KZG proof validity of the cells, or prove gossip/sampler rejection beyond the shape check they apply."
+}
