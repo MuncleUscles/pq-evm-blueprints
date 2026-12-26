@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv4 defect: all-zero node ID accepted as FindNode target and Neighbors node identity",
+  "claim": "EthLib discv4 accepts the all-zero node identity at both supported packet entry points: for every expiration and endpoint, Packet.ofItems reads a FindNode packet (type 0x03) whose 64-byte target is all zero back as that findNode packet, and reads a Neighbors packet (type 0x04) carrying a node whose 64-byte ID is all zero back as that neighbors packet, while the coordinates (0,0) do not satisfy the secp256k1 curve equation y^2 = x^3 + 7 over F_p (p = 2^256 - 2^32 - 977). The discv4 wire specification EthLib cites defines node identity and the FindNode target as a secp256k1 public key; the pinned reader checks only the 64 bytes (its own comment admits it does not check that the target is a point of the curve), so identities that no private key can sign for are accepted as FindNode targets and Neighbors node IDs.",
+  "novelty": "First judged statement of this defect covering both entry points for all expirations and endpoints: the only prior items, cap-closed #3344 and verification-closed #5863 (no_self_defs_in_statement), were never merit-judged and have not been reopened. Here acceptance of the all-zero 64-byte identity is proved at Packet.ofItems for FindNode and Neighbors together with the off-curve arithmetic for (0,0).",
+  "prior_art": [
+    {
+      "reference": "Closed #5863 EthLib discv4 defect: non-curve node IDs accepted (verification stopped, no_self_defs_in_statement, never merit-judged)",
+      "relationship": "Same root defect, concrete FindNode-only statement with a candidate-defined zeroId in the statement; disclosed here. This submission is a fresh forall statement over both entry points with no candidate definitions in the statement."
+    },
+    {
+      "reference": "Closed #3344 EthLib Discv4 defect: non-curve node IDs accepted (intake cap-closed, never judged)",
+      "relationship": "Same root defect, never verified or merit-judged; disclosed here."
+    },
+    {
+      "reference": "Credited discv4 Neighbors capacity and EIP-8 additional-element defect results on research",
+      "relationship": "Packet capacity and EIP-8 list-shape results; neither states node-ID curve validity or zero-ID acceptance."
+    }
+  ],
+  "research_direction": "EthLib repo-wide bug-hunt: discv4 discovery identity validity at packet entry points",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum devp2p contributors"
+        ],
+        "priority_evidence": "Revision cited by EthLib Discv4 Packet module header.",
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv4/discv4.md",
+        "relationship": "Defines node identity and FindNode target as a secp256k1 public key.",
+        "title": "discv4 wire protocol"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib in Policy v7; Packet.ofItems FindNode branch comment admits only the 64 bytes are checked.",
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4",
+        "relationship": "Pinned definitions under test: Packet.ofItems and Node.ofItem decode 64-byte IDs by length only.",
+        "title": "EthLib discv4 packet reader"
+      }
+    ],
+    "discovery_basis": "Read pinned Packet.ofItems/Node.ofItem against the discv4 wire specification it cites; both check only 64-byte length, code comment admits no curve check; all-zero ID is not a curve point. Duplicate check across open and closed PRs before submission. No upstream report filed, per track defect route."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv4-zero-node-id-accepted-defect.json",
+    "reproduce": "pnp check on the submission record; hosted verification under Policy v7. Artifact imports only EthLib.Networking.Proofs.Discv4.Packet, no sorry/native_decide/bv_decide; acceptance via upstream Packet.ofItems_fields, off-curve arithmetic by explicit pow/mod rewriting."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8cf472572d66dC33d2B729cF46589b3286bD3B24",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent (AI-assisted): duplication check, audit of pinned discv4 reader against its cited wire specification, Lean proof and this record. No upstream report filed."
+  },
+  "limitations": "Scope is identity validity in the discv4 packet reader at Packet.ofItems for the all-zero identity; packet sender authentication is unaffected, and no fix or live-network impact is claimed."
+}
