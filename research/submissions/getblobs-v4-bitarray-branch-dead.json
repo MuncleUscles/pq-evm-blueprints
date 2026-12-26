@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The engine_getBlobs export's unreachable branch really is unreachable: version 4 always carries its bitarray, and there is no version 5",
+  "research_direction": "Priority 2, upstream-ready CL: a dead-branch comment in an export layer, discharged against the version table it silently depends on.",
+  "claim": "Over pinned EthLib@e01e5968, one theorem discharges a dead-branch comment in the C-ABI export of engine_getBlobs (`EthLib/Engine/Exports/GetBlobs.lean:101`), which reads \"The parameters of version 4 always hold a bitarray, so this case never happens\" above a branch that answers `rejectArgument none \"params: no bitarray\"` with code 0. If the comment were wrong, a well-formed version 4 request would be reported to Python as a malformed argument instead of carrying its Engine API error. Four facts settle it. The version of a getBlobs method name is always between 1 and 4, so the two catch-all branches of the answer are version 4 alone. The parameter count is 2 exactly from version 4. A successful decode carries a bitarray exactly when the version is at least 4, in both directions, so versions 1 to 3 never carry one and version 4 always does. Hence for a method whose version is none of 1, 2 and 3, every successful decode has a bitarray, which is the comment. Three further facts, each decided rather than argued, show the clause guards a live path and not an empty one: `engine_getBlobsV4` has version 4, `engine_getBlobsV1` has version 1, and `engine_getBlobsV5` has no version at all.",
+  "novelty": "Screened on 2026-12-25 per definition over the whole pinned tree. `getBlobsOf`, `getBlobsVersion`, `pooledOf`, `readGetBlobsResultOf` and the two exports beside them have ZERO mentions across the 10.7 MB of `EthLib/Execution/Proofs` and `EthLib/Engine/Proofs`, and the module carries no theorem of its own. `getBlobsParams` and `getBlobsParamCount`, the two decode definitions the proof turns on, are equally unmentioned, and so is `methodVersion`. Screened against the 1,274 records filed on this track: zero hits for any of these names. What makes it substantive: the branch is not dead by construction. It is dead only because `getBlobsParamCount` and the two-parameter case of `getBlobsParams` agree with the version table in `Engine/Capabilities.lean`, three definitions in two files, and the agreement is asserted in a comment. A change to any one of them turns the branch live, and nothing would catch it. NOT A RESTATEMENT, AND MEASURED, with four negative controls that each fail. Weakening the version range to 1..3 breaks the range lemma. Writing 3 for 4 in the decode law leaves an unsolved goal at the one-parameter branch, so the boundary is exactly at 4. Dropping `version != 3` from the dead-branch clause breaks it, which is what shows the hypothesis is doing work. And asserting that `engine_getBlobsV5` has version 5 is not merely unproved: `decide` reports it FALSE, so the upper end of the range is pinned by computation.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Engine/Exports/GetBlobs.lean (pooledOf, getBlobsVersion, getBlobsOf, getBlobsExport, readGetBlobsResultOf, readGetBlobsResultExport)",
+      "relationship": "Pinned source of the export and of the comment this record discharges. The module proves nothing, and none of its definitions is mentioned anywhere in either Proofs tree at this pin; line 101 asserts the unreachability that is proved here."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Engine/GetBlobs.lean:165,:178 (getBlobsParamCount, getBlobsParams, GetBlobsParams) and EthLib/Engine/Capabilities.lean:82,:103 (methodVersions, methodVersion)",
+      "relationship": "The three definitions the unreachability actually rests on, in two files away from the comment. None carries a theorem here or in the Proofs trees. The record proves they agree: the version table caps getBlobs at 4, the parameter count turns 2 at 4, and the two-parameter decode is the only one that fills the bitarray field."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Base/Exports/Result.lean (Result, rejectArgument) and EthLib/Engine/Json.lean:47,:55 (Decode, lift)",
+      "relationship": "Source of the code-0 convention the dead branch would break and of the decoding monad the law is stated in. No theorem in the tree mentions rejectArgument or the lift, so what a code 0 from this export means had never been settled."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A per-definition census over the non-Proofs Execution and Engine trees found the module at zero Proofs mentions; grepping the family for comments that carry the implementation's weight then surfaced the \"this case never happens\" line, and the three definitions it depends on sit in two other files."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/getblobs-v4-bitarray-branch-dead.json",
+    "reproduce": "pnp check research/submissions/getblobs-v4-bitarray-branch-dead.json --lean on the pinned Policy v7 verifier. One import, EthLib.Engine.Exports.GetBlobs; axioms [propext, Classical.choice, Quot.sound]; no sorry; longest line 91 characters. The four negative controls are not part of the artifact: weaken the range to 1..3; write 3 for 4 in the decode law; drop version != 3 from the last clause; and assert getBlobsVersion \"engine_getBlobsV5\" = some 5, which decide refutes outright."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Found the module by census and the comment by grepping for justifying comments, traced the three definitions the unreachability depends on, proved the four parts and the three decided witnesses, and measured all four negative controls."
+  },
+  "limitations": "The record is about the decode and the version table, not about the answer: nothing here says what engine_getBlobs returns for a given pool, nor that the fork and request-size checks run in the order the module's comments describe. The dead-branch clause is stated at the decode step rather than over the whole export, so it says that no successful decode of a version 4 request lacks a bitarray, not that getBlobsOf is total. Nothing is claimed about pooledOf's cell count check, about readGetBlobsResultOf, or about the pyExport wrappers, which read Python values and can fail before any of this is reached."
+}
