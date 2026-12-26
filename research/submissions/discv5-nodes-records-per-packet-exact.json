@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "How many node records fit in one discv5 packet: 3 always do in an ordinary packet, 2 in a handshake packet with the sender's own record, and one more can fail",
+  "claim": "Theorem NodesFit.records_per_packet over EthLib@e01e5968 (sealMessage, sealHandshake and Message.nodes of Networking/Discv5), with no definition of its own in the statement. A node answers a discv5 query with NODES messages that carry node records, each of at most 300 bytes by EIP-778, in UDP packets of at most 1280 bytes. The specification says to split an answer over several messages to stay below that limit, and gives no number of records per message. The theorem gives it, for every key, node ID, masking IV, nonce and total, and every request ID of at most 8 bytes. (1) A NODES message with at most 3 records of at most 300 bytes each always encodes, and always seals into an ordinary message packet. (2) With 4 or more records of 300 bytes, sealing always fails. So 3 is the largest number of records that a sender can put in a packet without looking at their sizes. (3) In a handshake packet, which also carries an ID signature, an ephemeral key and optionally the sender's own record, 2 records always fit, for an own record of at most 300 bytes and any handshake that step 3 produces. (4) With an own record of 300 bytes and 3 or more records of 300 bytes, sealing always fails. EthLib's node itself seals its answers, NODES included, only in ordinary packets (answerIn, sealInSession), and its handshake packet re-sends its own pending request, so (3) and (4) bound a NODES message given to sealHandshake directly. An answer with 16 records can always go out in 6 ordinary packets, and with records of full size it needs all 6 (by (1) and (2); FINDNODE returns up to 16 records by discv5-wire; not stated in the theorem). Proof: the exact size of a sealed packet, 55 bytes plus the authdata plus the plaintext, and bounds on the RLP form of the message.",
+  "novelty": "Upstream proves that a packet that is written has at most 1280 bytes and reads back, always under the hypothesis that sealing succeeded. No theorem says when it succeeds, so none tells a sender how much it may put in. The records on discv5 cover the decoder, the nonce counter, the challenge flow, and which records of an answer the receiver keeps (acceptNodes). None is about the capacity of a packet. The new parts are a sufficient count for each of the two packet kinds, with success proved for all inputs, and the matching failure at one record more, which shows both counts to be sharp. A search of merged records, open PRs and closed PRs on 2026-12-23 for discv5 NODES, sealMessage, packet size and records per packet found no such result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv5/discv5-wire.md",
+      "relationship": "Packet layout, the limit of 1280 bytes, and the advice to split NODES responses. No number of records."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-778",
+      "relationship": "The limit of 300 bytes on an encoded node record."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv5/Packet.lean",
+      "relationship": "sealPacket and Packet.encode, which refuse a packet of more than 1280 bytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv5/Packet.lean",
+      "relationship": "A packet that is written has at most 1280 bytes and opens to its plaintext. Used for the failing side; it does not say when writing succeeds."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5362",
+      "relationship": "Open: which records of a NODES answer the receiver keeps. The other side of the exchange, no sizes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4857",
+      "relationship": "Closed, rejected: the message writer also writes messages that the reader refuses. No packet sizes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3935",
+      "relationship": "discv4 analogue: at most twelve nodes per Neighbors packet (neighborsPackets_eq); discv5 has no such count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1901",
+      "relationship": "Rejected classification of the discv5 session packets; states only that a successful sealMessage has at most 1280 bytes, not when it succeeds."
+    }
+  ],
+  "research_direction": "Node discovery on Ethereum: how many node records fit in one discv5 packet, ordinary or handshake, for any records of up to 300 bytes",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Networking/Discv5 at EthLib@e01e5968. Counted the fixed bytes of both packet kinds, then sealed NODES messages in Lean with records of exactly 300 bytes: 3 records give an ordinary packet of 1012 bytes and 4 are refused; with an own record of 300 bytes, 2 records give a handshake packet of 1111 bytes and 3 are refused. Then proved both sides for all inputs. The runs are not part of the theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv5-nodes-records-per-packet-exact.json",
+    "reproduce": "pnp check research/submissions/discv5-nodes-records-per-packet-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash c2ca0dfa6ee8666472478c5e040144c513b25bd696b77a96702ff696b78d668f, bundle 5ed8c69e30d5f52e6b375fe3d40d72cd4903b49ff5ed745001475e6eb91f9cb9; theorem NodesFit.records_per_packet; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent stated the question, checked the counts on EthLib's writer, and proved success and failure for both packet kinds."
+  },
+  "limitations": "(1) A record is any RLP item of the given size. The theorem does not check that it is a signed node record, and does not show that a valid one of exactly 300 bytes exists. (2) The counts are for records of unknown size. A sender that adds up the real sizes can often fit more small records. (3) For a handshake packet without the sender's own record, a run in Lean fitted 3 records, but this is not proved here. (4) It covers NODES. TOPICNODES has the same fields, but is not in the statement. (5) Parts (3) and (4) are about sealHandshake alone. EthLib's node never puts an answer in a handshake packet, and the discv5 handshake re-sends the request there, so for a node's NODES answer only (1) and (2) apply."
+}
