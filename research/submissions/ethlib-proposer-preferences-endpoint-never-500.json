@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The Gloas proposer preferences endpoint never answers 500 (formal)",
+  "claim": "For every fork from Gloas, every list of signed proposer preferences a node knows and every pair of slot and dependent-root filters, the proposer preferences endpoint answers: proposerPreferencesResponse returns ok, carrying the consensus version of the fork and, as its data, exactly the JSON array that poolJson writes for the preferences the two filters match. The answer is built with apiJsonOr500, which the pinned library documents as the step that gives code 500 to an object without JSON, so what the theorem rules out is that this endpoint ever reaches that 500, whatever a node knows and whatever is asked of it.",
+  "novelty": "The pinned library proves the shape of these answers and never their success. For the proposer preferences endpoint it has proposerPreferencesResponse_of_gloas, which maps the answer through poolJson and leaves poolJson open, and the same holds for every pool endpoint in Proofs/BeaconApi/Pool.lean. Nothing in the pin proves poolJson total, and the two containers the Gloas endpoint serves, ProposerPreferences and SignedProposerPreferences, have no lawfulness instance at the pin at all, so toApiJson_total cannot even be stated for them. This filing supplies the two pieces the pin lacks and nothing else: the lawfulness of the two containers, and the list law poolJson_total. The other pool endpoints are deliberately not claimed here. Their element types do have lawfulness instances at the pin (AttesterSlashing at Proofs/Containers/Attestation.lean:135, ProposerSlashing, SignedVoluntaryExit and SignedBLSToExecutionChange at Proofs/Containers/Misc.lean:143, 150 and 159), so once the list law is in hand those answers follow routinely and are not part of this claim.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Proofs/BeaconApi/Preferences.lean: proposerPreferencesResponse_of_gloas, _of_lt, selectProposerPreferences_sublist, _none, mem_",
+      "relationship": "Those lemmas give the answer’s shape at and before Gloas and the behaviour of the two filters. They say nothing about whether the JSON is written, which is the only way this endpoint can fail."
+    },
+    {
+      "reference": "EthLib@e01e5968 Proofs/BeaconApi/Encoding.lean: toApiJson_total",
+      "relationship": "That is the per-object law, and it applies only to a type with a LawfulSszType instance. Neither container this endpoint serves has one at the pin, and the step from one object to a list is not in the pin either."
+    },
+    {
+      "reference": "Credited never-500 results on other endpoints (chain heads, payload attributes, light-client header answers)",
+      "relationship": "Same vein, different endpoints and a different obstacle: those answers carry one object, so the per-object law closes them. These carry a list, which needs the list law proved here, and the Gloas pair needed its lawfulness first."
+    }
+  ],
+  "research_direction": "EthLib repo-wide bug-hunt: Beacon API answer totality at the Gloas endpoints",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read at the policy pin EthLib@e01e5968 on 2026-12-24, starting from the Gloas builder preferences area. BeaconApi/Pool.lean defines poolJson as items.mapM apiJsonOr500 and documents apiJsonOr500 as the step that gives code 500; BeaconApi/Preferences.lean ends proposerPreferencesResponse in poolJson; Proofs/BeaconApi/Preferences.lean proves the shape only. Screened with the bricks index of 4,926 credited results: proposerPreferencesResponse, SignedProposerPreferences, selectProposerPreferences, poolJson and apiJsonOr500 each match 0, while getHead matches 15 in the same index. Instance resolution at the pin fails for LawfulSszType on both ProposerPreferences and SignedProposerPreferences, which is what this filing had to supply."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-proposer-preferences-endpoint-never-500.json",
+    "reproduce": "Formal Lean over EthLib@e01e5968, axioms [propext, Classical.choice, Quot.sound]. The two lawfulness instances come from the library’s own container constructor; poolJson_total is an induction on the list that uses toApiJson_total at the head; each endpoint then follows by rewriting its definition with the JSON the law supplies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the open failure mode by reading the pinned pool machinery against its proofs, screened it against the credited index, proved the two containers lawful and the list law, and composed the five endpoint answers, with AI agent assistance."
+  },
+  "limitations": "Only this endpoint is claimed. The slashing, exit and credential-change pools follow routinely from the list law proved here together with lawfulness instances the pin already has, and are not claimed. The two attestation pools are a genuine gap on either count: Attestation and PayloadAttestation have no lawfulness instance that resolves at the pin without further side conditions, so their answers stay open. The theorem is about the endpoints’ own failure mode and says nothing about which preferences a node knows, how it came to know them, or whether they are authentic; the authentication of the preferences themselves is a separate question. Before Gloas the proposer preferences endpoint answers 400 by the library’s own choice, which is the existing _of_lt lemma and not restated here."
+}

@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Containers.ProposerPreferences",
+    "EthLib.Consensus.Proofs.Containers.Misc",
+    "EthLib.Consensus.Proofs.Containers.Requests",
+    "EthLib.Consensus.Proofs.BeaconApi.Preferences",
+    "EthLib.Consensus.Proofs.BeaconApi.Encoding",
+    "EthLib.Consensus.Proofs.BeaconApi.Pool"
+  ],
+  "theorem": "Contribution.result",
+  "dependencies": [],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus EthLib.Base EthLib.Serialization.Ssz EthLib.Consensus.BeaconApi\n\n/-- The preferences of a proposer are a lawful SSZ container: five fixed-size fields. -/\nprivate instance : LawfulSszType ProposerPreferences :=\n  .container ⟨rfl, by simp, by decide⟩ (fun _ => rfl) (fun _ => rfl)\n\n/-- Signed preferences are lawful at every fork: BLS before PQ, leanXMSS from PQ. -/\nprivate instance {fork : Fork} : LawfulSszType (SignedProposerPreferences fork) :=\n  .container ⟨by rw [SszFields.descs_signed_length]; rfl, by simp, by decide⟩ (fun _ => rfl)\n    (fun _ => rfl)\n\n/-- Every list of lawful objects has a JSON array, so a pool answer never reaches its 500. -/\nprivate theorem poolJson_total {α : Type} [SszType α] [LawfulSszType α] [ApiSpelling α]\n    (items : List α) : ∃ document, poolJson items = .ok document := by\n  have mapped : ∃ documents, items.mapM apiJsonOr500 = .ok documents := by\n    induction items with\n    | nil => exact ⟨[], rfl⟩\n    | cons head tail ih =>\n      obtain ⟨document, wrote⟩ := toApiJson_total head\n      obtain ⟨documents, rest⟩ := ih\n      refine ⟨document :: documents, ?_⟩\n      -- The body is restated here and proved by reflexivity, so no equation lemma of the\n      -- pinned library is generated.\n      have head_ok : apiJsonOr500 head = .ok document := by\n        show (toApiJson head).mapError _ = .ok document\n        rw [wrote]; rfl\n      rw [List.mapM_cons, head_ok, rest]\n      rfl\n  obtain ⟨documents, mapped⟩ := mapped\n  refine ⟨.arr documents.toArray, ?_⟩\n  rw [poolJson, mapped]\n  rfl\n\ntheorem result :\n    ∀ (fork : Fork), .glamsterdam ≤ fork →\n      ∀ (known : List (SignedProposerPreferences fork)) (slot : Option Slot)\n        (dependentRoot : Option Root),\n        ∃ data,\n          proposerPreferencesResponse fork known slot dependentRoot\n              = .ok { version := fork.consensusVersion?, data } ∧\n            poolJson (selectProposerPreferences known slot dependentRoot) = .ok data := by\n  intro fork gloas known slot dependentRoot\n  obtain ⟨data, wrote⟩ := poolJson_total (selectProposerPreferences known slot dependentRoot)\n  refine ⟨data, ?_, wrote⟩\n  rw [proposerPreferencesResponse_of_gloas gloas known slot dependentRoot, wrote]\n  rfl\n\nend Contribution"
+}
