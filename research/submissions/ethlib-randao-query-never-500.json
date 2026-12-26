@@ -1,0 +1,32 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The RANDAO mix query never answers 500: the division-by-zero path is unreachable",
+  "claim": "`BeaconApi.stateRandao`, the endpoint behind the RANDAO-mix query of the Beacon API, never answers code 500. Every error it gives carries code 400, the code the specification names for a RANDAO epoch out of range. Selected theorems: `getRandaoMix_exists_of_holds`, `stateRandao_never_internal`. `stateRandao` refuses an epoch whose mix the buffer no longer holds or does not hold yet with code 400, and otherwise reads the buffer through `getRandaoMix`, an accessor (`readCircular`) that can fail with a division by zero when the buffer has length zero, mapped to code 500 as \"no RANDAO mix\". `getRandaoMix_exists_of_holds` shows that path is unreachable: a buffer of length zero makes `holdsRandaoMix` false for every epoch, since its range test asks for `currentEpoch < epoch + EPOCHS_PER_HISTORICAL_VECTOR` while `epoch <= currentEpoch`, which is vacuous when the vector's length is 0. `stateRandao_never_internal` closes the case split: whichever branch `stateRandao` takes, its error (if any) is code 400, never 500.",
+  "novelty": "`BeaconApi.stateRandao`, `getRandaoMix` and `holdsRandaoMix` are at zero coverage: the library proves nothing about any success or refusal of this endpoint. The obstruction is a genuine defect, not missing bookkeeping: `getRandaoMix` is built from `readCircular`, an accessor the library itself leaves able to divide by zero, and nothing in the tree states or uses the arithmetic fact that `holdsRandaoMix`'s own range test rules that division out. The argument is not an encoding fact -- it turns an arithmetic property of the range test into the unreachability of an accessor's own error path.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints PR #5564 (this wallet, closed on the 32 KB statement limit, not on merit)",
+      "relationship": "The original filing selected a larger theorem, stateQuery_never_internal, covering all ten BeaconApi.stateQuery cases together with a LawfulSszType instance for FinalityCheckpoints and two further helper lemmas (sinceFork_never_internal, versioned_never_internal). The combined statement exceeded the protocol's 32,768-byte statement limit and was refused before merit review. This record narrows the claim to the two theorems about the RANDAO case alone, which carry none of the other cases' NeZero preset hypotheses or the Gloas fork bound, and so stay well under the limit."
+    }
+  ],
+  "research_direction": "Refile the remaining eight stateQuery cases (root, fork, finalityCheckpoints, the Since-gated queues) as their own narrow records.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read BeaconApi.stateRandao and getRandaoMix directly against the pinned EthLib checkout, noticed the library proves nothing about either, and traced the one real obligation -- whether a RANDAO read can divide by zero -- to an arithmetic property of holdsRandaoMix's own range test that makes the buffer-length-zero case vacuous."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-randao-query-never-500.json",
+    "reproduce": "lake env lean against EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with Lean 4.36.0; the artifact's source compiles standalone with zero errors, zero sorry, and both theorems' axioms are exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized and proved getRandaoMix_exists_of_holds and stateRandao_never_internal against the pinned EthLib checkout."
+  },
+  "limitations": "Covers only the RANDAO-mix endpoint, one of ten BeaconApi.stateQuery cases; the other nine (the state root, the fork, the finality checkpoints, the three Electra queues, the proposer lookahead and the two builder queues) are untouched here and need their own records."
+}
