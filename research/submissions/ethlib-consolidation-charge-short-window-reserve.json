@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Initial queue caps bound gross consolidation charges within one withdrawal delay",
+  "claim": "Fix any preset, configuration and signature checks. Let a run from genesis reach x and let tail be any run from x to y. Assume CapOrder, Electra or later at x, and either y before PQ or x at PQ or later. If y is at PQ or later, the unregistered withdrawal delay must be at least the minimum delay D. Write e for the epoch of x. For any natural h with e <= h and h + 2 <= e + D, define B(z) at each endpoint by reading the source validator of each pending consolidation there. Sum the effective balance caps at that fork for successful reads of unslashed sources with exit epoch + D <= h + 2. There exists a list E with tail.balanceEvents h = .ok E such that consolidationCharge x E + B(y) <= consolidationCredits E + B(y) <= B(x). For the same E and all natural boundary amounts b and churn rates r, sourceDrift x h b E <= 3 * (driftHorizon x h * r) + envelopeExcess x h b E r (lossCorrection x E) (exitCarryExcess x h E) B(x), using the given configuration throughout.",
+  "novelty": "EthLib leaves the consolidation charge in the event log. A bound on net gains misses gross credit limits, which count a consumed unslashed source at its full effective balance even when it transfers less. The proof assigns each pending entry a reserve at the state where it is read. A block cannot add a positive reserve because a new source exits strictly after the current epoch. An assigned exit persists on this fork range, a source cannot gain compounding credentials after assignment, and slashing can only remove its reserve. At an epoch boundary the proof identifies the exact removed prefix and relates its unslashed sources to the registry before slot processing. The replay includes steps starting at h + 1, so the last pass may test h + 2. Summing over the run pays for that prefix without counting any retained entry twice. Even omitted steps preserve the upper bound on the closing reserve. This supplies an opening-state transfer budget for the source envelope without a bound on the final epoch.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L9388-L9409",
+      "relationship": "Identifies the missing opening-state bound on the consolidation charge and explains the last epoch read. This result addresses windows within one withdrawal delay."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/PinDriftBound/Keys.lean#L2864-L2897",
+      "relationship": "Bounds credits to selected targets before PQ with a route condition and an end epoch at most h + 1. The reserve bounds gross limits, includes a closing balance of caps and allows the run to continue past the cutoff."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/ConsolidationCharges.lean#L653-L690",
+      "relationship": "Bounds gross credits by pending balances, departure charges and increases along the path. In https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/Apriori/Whistleblower.lean#L1138-L1316 the lemma pass_le_freed identifies the consumed prefix and bounds the gross effective balances of its unslashed sources by the weight leaving the slashable pool in one step. The short-window bound uses only the opening queue and source-validator records."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/WeakSubjectivity.lean#L72-L109",
+      "relationship": "The source envelope uses the charge from the replay. I use this inequality and monotonicity in the transfer argument to substitute the opening reserve."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PendingConsolidations.lean#L2575-L2597",
+      "relationship": "Supplies the assigned exit and the withdrawal lower bound for each queued source. These facts alone do not account for the prefix that each pass removes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/pq-source-envelope-weak-subjectivity.json",
+      "relationship": "Carries source drift and safety estimates through PQ with transfers read from events. For a single PQ epoch crossing, cGain_into_due in the proof linked from https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/ethlib2060-pq-effective-rise.json traces positive consolidation gains to due entries in the opening queue. Here gross credits plus the closing reserve cannot exceed the opening reserve over the full short window. I substitute that reserve directly into the sourceDrift bound rather than extending the safety theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/pq-consolidation-prefix-ledger.json",
+      "relationship": "Describes settlement and errors for one pass at PQ. For partial withdrawals, partial_queue_telescope_due in https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/DirectSafety/DepartureQueue/PartialFunding.lean#L124-L149 shows that removed amounts plus retained amounts due by the cutoff cannot exceed the amounts due from the initial queue and later additions. Here consolidation caps depend on source records, and new entries add no reserve within the window."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/pq-consolidation-queue-ordered-across-pq.json",
+      "relationship": "Studies ordering across the upgrade to PQ. This proof does not require a queue order or backlog hypothesis and excludes that crossing from the second run."
+    }
+  ],
+  "research_direction": "EthLib consensus: bound the consolidation term of the weak subjectivity source envelope from the opening state.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I derived the reserve inequality from the pinned EthLib replay, queue and validator laws for the proposed short window. I compared the pinned soundness discussion, nearby proofs and merged research records at the stated base. This was not an exhaustive literature search. No external proof or credited bundle was imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-consolidation-charge-short-window-reserve.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-consolidation-charge-short-window-reserve.json --lean with the policy image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the queue reserve argument, formalized its proof and the source envelope bound in Lean, and prepared the submission with AI assistance."
+  },
+  "limitations": "The window ends within one minimum withdrawal delay of the opening epoch. The second run may end later but cannot cross into PQ. The exit test is necessary for a counted unslashed transfer, not a guarantee of payment. The cap reserve can far exceed the charge or the amount transferred. A compounding source with a 2048 ETH cap may have an effective balance of only 32 ETH when processed. Only the transfer budget becomes independent of events. The theorem does not bound all other drift terms from the opening state or prove a safety margin by itself."
+}
