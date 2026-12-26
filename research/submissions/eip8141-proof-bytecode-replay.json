@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 PROOF verifier replay and exact reads for bytecode without 0xfa",
+  "claim": "At Hegota in EthLib, take two calls indexed by false and true. Each has its own block environment, frame transaction environment, gas price, index, frame and initial frame run. Use the default precompile map (some) on both sides. Each index selects its stated PROOF frame. Each resolved target is neither a protocol verifier nor a precompile. Each execution limit covers the account access cost against proofFrameWarm. Each target account has a code hash different from EMPTY_CODE_HASH, and looking up the respective hashes returns the same code bytes. The code is not a delegation and contains no 0xfa byte. Suppose verifierInput agrees byte for byte and the two proofMessage gas amounts agree, namely the execution limits minus their respective access costs. Then both processMessage calls with FrameGasMeter, the corresponding proofMessage, local state after recordAccountRead of the target and corresponding proofSubstate return .ok with stopped frames. The two error fields, output byte arrays and final gas meters agree. Each final state is exactly its initial transaction state with the target read recorded, and each final substate equals its own proofSubstate. Both proveClaim calls return .ok with the same Boolean, true exactly when the common error field is empty, and each returns its own state with just that target read recorded.",
+  "novelty": "Unlike a determinism or isolation result that assumes both proveClaim calls already terminate and return .ok, this theorem proves unconditional termination from entry conditions alone. It conservatively excludes the byte 0xfa even in immediate data and unreachable code. The two stopped frames agree exactly on the error, output bytes and final gas meter. Each execution preserves its own local state S (after recording its target read) and substate U (proofSubstate) exactly. The verifier addresses, account maps, block fields, gas prices, earlier receipts and frame indices may differ. The proof separates the fixed fields of each call from the registers shared by both interpreters. A relation on computations propagates either a common non-aborting error or a common register update through operand pops, gas charges and memory growth. The pure filter alone does not exclude child calls. The decoder theorem rules out STATICCALL using the missing byte, and static execution rejects both creations. The proof also follows the operand and gas checks before LOG and TSTORE fail, and the frame-specific revert of SELFDESTRUCT. Induction on the interpreter measure covers backward jumps. Applying message rollback and then the contract branch of proveClaim gives the exact local read effect on success, revert and exceptional halt. A caller that reuses a verdict still needs to record the local target, not copy another run's state.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/e20631d9bdb1971a07c4670519237f5477c8d6cf/EIPS/eip-8141.md#pure-context",
+      "relationship": "The draft describes a contract verifier as a function of call data and gas using its code and active precompiles. The theorem covers code with no 0xfa byte, so the only account to record is the local verifier."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "The proof uses proofMessage_pure_iff and proveClaim_of_contractVerifier. The latter needs a completed message and retains its reads. Here both messages finish and neither adds a read."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/FrameNoninterference.lean",
+      "relationship": "proveClaim_agrees changes the transaction state under agreement and read hypotheses, with one result supplied. Here both contexts may vary and the two code lookups need only return equal bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-contract-proof-frame-isolation-repaired.json",
+      "relationship": "The repaired theorem ties the executing frame to its transaction index and assumes processMessage has returned .ok. It proves frame isolation, not termination or replay across contexts. Here the proof constructs both completed executions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/ethlib8141-proof-frame-isolation-exact.json",
+      "relationship": "Given a completed processMessage, this result proves exact frame isolation and characterizes when the indexed frame gives a pure context. It does not derive termination or observational replay from entry conditions alone."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-proof-frame-block-access-list.json",
+      "relationship": "This result bounds account reads by the verifier and pure precompiles given a completed executeFrame. It permits STATICCALL. The present theorem excludes that byte, proves termination of both messages and fixes the full returned states."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/3ba978e986695e2b963596b2de3acab328a72910/research/submissions/eip8141-contract-proof-gas-mask.json",
+      "relationship": "A particular contract distinguishes gas residues. This theorem requires equal gas after the target access and compares arbitrary code without 0xfa, not a fixed instruction sequence."
+    }
+  ],
+  "research_direction": "EIP-8141 contract proof frames: replay across blocks and exact account reads in the Hegota EVM",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I derived the two-run argument from the pinned EthLib interpreter, proof-frame dispatch and gas measure. I checked the pinned transaction proofs, the draft EIP and related merged submissions in the research checkout. This was not an exhaustive search of unpublished results. No external proof was ported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-proof-bytecode-replay.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-proof-bytecode-replay.json --lean with the policy-pinned Lean image. The exported theorem is result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I developed the interpreter relation, proved the replay and read guarantees in Lean and wrote the submission with AI assistance."
+  },
+  "limitations": "This is a theorem about EthLib's Hegota contract branch, not transaction admission, deployment or cryptographic correctness. The byte restriction excludes 0xfa even inside immediate data or unreachable code. The comparison includes zero remaining gas and does not assert agreement across different gas budgets. An .ok result of processMessage can carry a revert or an exceptional halt. Recording a read need not enlarge an existing read set."
+}
