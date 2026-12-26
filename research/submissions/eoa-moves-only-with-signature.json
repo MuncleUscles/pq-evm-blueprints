@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Cancun through Hegota, incl. EIP-8141 frames naming it, an EOA's ether, nonce and code move only with a secp256k1 signature or claim for it",
+  "claim": "SELECTED THEOREM `EoaClaim.result` (no definition of its own in the statement; EthLib@e01e5968 names plus the credited #4893 premises). Take any rule `allowed` that admits only blocks from Cancun on (Prague, Osaka, Glamsterdam, Hegota, PQ, provisional), whose transactions and EIP-7702 authorizations never have a signature that recovers to A (#4893's premise), and in which every EIP-8141 frame transaction either names no A (#4893's case) or proves no secp256k1 claim of A: for its signature hash h40 (frameSignatureHash40 = .ok h40), no frame environment with that hash has provesWordClaim SECP256K1_VERIFIER A (signature hash) = true, the exact test of the default code (FrameProcess.lean L101), which is the gate the proof uses; the set-delegate operation tests the same claim (L267), but the proof does not need that test, since the sender-approval gate already blocks it. Frame transactions may now be sent by A, aim any frame at A, and pay A. Take a chain on which A has the empty code hash and a nonzero nonce, and A is not ENTRY_POINT. Then for every chain' that chain reaches through BlockChain.Reaches allowed: (1) A's balance has not fallen, its nonce is unchanged and its code hash is still empty; (2) at every fork and chain id, every transaction admitToPool accepts from A on chain it still accepts on chain'. Reading: from Cancun through Hegota, through every path of EthLib (calls, creations, APPROVE, frame loop, settlement, system calls, withdrawals, rewards), ether, nonce and code of an EOA move only with a secp256k1 signature for it or a proof frame carrying its secp256k1 claim, the threat model of post-quantum account migration. Proof: the new step is an invariant of the approval context carried jointly with #4893's account invariant: payer != some A, and if A is the sender then senderApproved = false and no payer. attemptApproval approves execution only for target = sender (FrameApproval.lean L62) and payment only after the sender's approval (L65); its target is the account running APPROVE, which is never the codeless A, or the target of a default-code VERIFY frame, which refuses at A without A's claim. So no approval debits A or raises A's nonce, no SENDER frame runs with A as caller (FrameProcess.lean L443), the set-delegate operation never writes A, and a frame transaction sent by A has no payer and is invalid (L528). The invariant is proved through every RunBurns rule of a message (a joint re-induction of #4893's RunBurns.safe/nopend with the approval context in place of its FrameOk premise), every frame kind, runFrames with atomic-batch rollbacks, settlement, and lifted through applyBody, stateTransition and BlockChain.Reaches. The theorem of #4893 is cited in the root, and its transaction, system-call and block lemmas are used for the rest of the block.",
+  "novelty": "Closes the verbatim limitation (1) of credited #4893 (misaka-eth, 475): 'Frame transactions sent by A or with a frame whose resolved target is A are excluded by hypothesis, including harmless ones (a SENDER frame of another account that pays A). That EthLib's default code would approve such frames only with a SECP256K1 claim for A (defaultVerifyCode) is not proved here.' This record proves it, along chains, and its premise is strictly weaker than #4893's: every chain #4893 covers is covered. Upstream EthLib #7095 (after the pin, eoa_account_kept_of_reaches) ports #4893 and narrows the premise to frames that may approve payment, which settles the harmless example; it still assumes, syntactically, that A is not the sender and no payment-flagged frame resolves to A. The second sentence, the claim test, is discharged neither on origin/pq nor on master. The new mathematics is the claim discharge for a codeless account: the approval context of each frame transaction stays clean for A through APPROVE, the default code, the set-delegate operation and the frame loop, so the only way to move an EOA inside a frame transaction is a proof frame carrying A's secp256k1 claim. The step-level approval-context lemmas (FK/Ok/stepJ) and the frame-loop skeleton are reused from our open #6143, which proves a different statement (contracts with no APPROVE byte, one transaction, #5776's account invariant); what is new here is the EOA case, where the obstruction is the default code's claim test rather than a byte premise, its joint induction with #4893's invariant, and the lift to blocks and chains. #332 (credited) proves per frame that a claim lets the default code approve; #1762 and #924 (open, old pin) are per frame or per transaction; #448 covers accounts with code. Duplicate check 2026-12-26 (title and body, all PRs through #6152; EthLib pq, master and its PRs).",
+  "limitations": "(1) A must have a nonzero nonce and not be ENTRY_POINT, as in #4893 (a fresh address could receive a CREATE/CREATE2 collision; DEFAULT and VERIFY frames send their value from the entry point). (2) The claim premise is per transaction and syntactic on its proof frames: a frame transaction that carries A's secp256k1 claim is excluded even if it would leave A untouched; whether the claim was really signed by A's owner is outside the theorem, which is the point (any loss needs a proof frame that the secp256k1 verifier accepted for A, since a failing proof frame makes the transaction invalid, by EthLib's claim check, not re-proved here). ECDSA correctness is not unfolded. (3) Forks from Cancun on; before Cancun SELFDESTRUCT deletions and the DAO transfer need more hypotheses (#4893's limitation). (4) The balance bound is one-sided and says nothing of storage. (5) Semantics are at the pin; the post-pin default-code changes (EthLib #7117, #7118: sender vouch, key rotation) are not covered. (6) The first disjunct is #4893's premise, not #7095's weaker post-pin one: a transaction that carries A's claim and has a frame at A that cannot approve payment is covered by #7095 but not here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4893",
+      "relationship": "Credited dependency, cited in the root theorem; its transaction, system-call and frame lemmas carry the non-frame steps. Its limitation (1), the frame premise and the unproved default-code claim test, is what this record discharges."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/commit/92d9256b7e005f1cac91b96f2b1fe3fe13b2e05f",
+      "relationship": "EthLib #7095, after the pin: eoa_account_kept_of_reaches ports #4893 with a weaker frame premise (A is not the sender and no payment-flagged frame resolves to A), still syntactic. Here A may be the sender or a payment frame's target when no claim of A is proved; the two premises are incomparable."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6143",
+      "relationship": "Ours, open: contracts with no APPROVE byte are never sender or payer of a frame transaction. Its approval-context step lemmas and frame-loop skeleton are reused here; the statement, the account (codeless EOA), the obstruction (default-code claim test) and the chain lift differ."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/332",
+      "relationship": "Credited: a proof frame with the SECP256K1_VERIFIER claim lets the default code approve (per frame). Here the converse along chains: without the claim, nothing moves the EOA."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Credited: after Hegota accounts with code keep code and the ECDSA gates stay closed for them. This record is the complement for codeless accounts with frame transactions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5800",
+      "relationship": "Credited (JspIIV): an account never pays more than it signed, Paris to before Hegota. A Hegota version would need a frame-transaction notion of what A signs; this record supplies it for an EOA that signs nothing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5758",
+      "relationship": "Credited (JspIIV): payee check from one block hash, before Hegota, for a payee that signs nothing. This record gives the frame-transaction meaning of signing nothing for an EOA."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+      "relationship": "Upstream semantics (defaultVerifyCode, setDelegateOperation, attemptApproval, runFrames, processFrameTransaction, applyBody, stateTransition) and infrastructure (RunBurns, StepRules, DefaultVerify, FrameValidity lemmas)."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "pr-4893-2e6fdd996851-430f18ee39b9",
+      "use": "EoaSafe.eoa_ether_leaves_only_by_its_signature is cited in the root theorem; EoaSafe.safe_processTransaction, safe_systemCall, safe_processFrameTransaction (frame transactions naming no A), stepRules_safe, stepRules_nopend, Safe and FrameGood carry the account through everything but the frame transactions that name A.",
+      "importance": "#4893 is the account invariant through the EVM and the block; this record replaces its frame premise by the claim test and re-proves its message induction with the approval context, so the chain result covers frame transactions that name the account."
+    }
+  ],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eoa-moves-only-with-signature.json",
+    "reproduce": "Run pnp check research/submissions/eoa-moves-only-with-signature.json --lean (EthLib@e01e5968). The dependency pr-4893-2e6fdd996851-430f18ee39b9 is identified by its bundle hash. The axioms of EoaClaim.result are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the joint approval-context and account induction, the frame and frame-loop proofs for codeless accounts, the block and chain lift with the claim premise, and the submission, written with Claude (Anthropic). The account invariant, its block skeleton and the non-frame lemmas are #4893's (misaka-eth); the step-level approval-context lemmas are from our #6143; semantics and infrastructure are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4893",
+        "title": "IV-H: on every EthLib chain from Cancun, incl. EIP-8141, an EOA loses ether or a pooled tx only via its signed tx/authorization or a frame tx naming it",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "Credited dependency; its limitation (1) is closed here.",
+        "priority_evidence": "Credited record; cited as a declared dependency."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/commit/92d9256b7e005f1cac91b96f2b1fe3fe13b2e05f",
+        "title": "proof(execution): an account no block lets sign or pay keeps its ether (#7095)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Upstream after the pin; assumes a weaker syntactic frame premise (sender and payment-flagged frames), whose claim-gated part this record discharges.",
+        "priority_evidence": "Merged upstream after the pinned commit; its frame premise is an assumption."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines the semantics and the proof infrastructure reused here.",
+        "priority_evidence": "Upstream's and earlier; only the claim discharge and its consequences are claimed."
+      }
+    ],
+    "discovery_basis": "Reading #4893's limitation (1) and #7095's frame premise against FrameProcess.lean (defaultVerifyCode L101, setDelegateOperation L267, runFrames L443, L528) and FrameApproval.lean (L62, L65): the only approvals a codeless account can give need its secp256k1 claim, and without the sender's approval no payment, nonce increment or SENDER frame happens."
+  },
+  "research_direction": "IV-H / EthLib#5604: account security along EthLib chains through EIP-8141 frame transactions (the ECDSA threat model of PQ migration)"
+}
