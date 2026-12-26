@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Hegota, a contract with no APPROVE, CALL, CREATE or SELFDESTRUCT byte is never the sender or payer of a frame transaction and keeps its ether",
+  "claim": "SELECTED THEOREM `NoApproveFrames.result`. From Hegota on, take a contract A that holds a code C: A's code hash is keccak256 C and the state stores C under it, no other code has that hash, C is not empty and names no delegate at any fork, and no byte of C decodes at the fork to CALL, CALLCODE, DELEGATECALL, STATICCALL, CREATE, CREATE2, SELFDESTRUCT or APPROVE (the byte premise of the credited message-level theorem #5776). A is not the EIP-8141 entry point, and no code hash is pending at A where the frames start. Then every EthLib frame transaction that succeeds (processFrameTransaction = .ok out, any frames, any block environment, fees and precompiles) has: (1) A's balance at least its starting balance, A's code hash still keccak256 C and C still stored; (2) out.payer != A; (3) env.tx.sender != A. So A is never the approved sender nor the payer of any frame transaction, and no SENDER frame runs with A as caller. The proof is a new induction through the frame loop: an invariant on the approval context (payer != some A, and if A is the sender then senderApproved = false and payer = none) is carried through every opcode family of the EVM step (calls, creations, storage, logs, SELFDESTRUCT revert, SETSELFDELEGATE, precompiles, resumes), through every RunBurns rule of a message, through each kind of frame (proof, VERIFY default code, value check, prepared call, set-delegate operation) and through runFrames with atomic-batch rollbacks; APPROVE can only run at a frame whose code is not C, so attemptApproval only ever approves a target other than A. #5776's theorem is applied to each frame's call to carry A's balance and code across frames. Downstream user: the Hegota chain-level locked-ether theorem that #5776's limitations leave open; this is its frame-transaction step (payer, sender, escrow debit, refund and tip). It is also the contract analogue of the frame premise that #4893 (credited, EOAs) and upstream EthLib #7095 (after the pin, EOAs) assume, namely that no frame transaction is sent by A or lets A pay: here a payer and sender conclusion is proved for contracts with no APPROVE byte. Neither theorem takes it as input, because both are about codeless accounts and state their premise syntactically on the frames. Anchored upstream in processFrameTransaction, runFrames, executeFrame, attemptApproval, ENTRY_POINT, Op.ofByte and delegatedAddress of EthLib@e01e5968.",
+  "novelty": "#5776 (credited, xiaoyu7799) is message level. Its limitations say \"gas-payer settlement ... and Hegota chain composition are not covered\". Its prose says A \"can never be the resolved payer\" inside a message, but its theorem concludes only balance and code, and it never mentions FrameTxState, the payer or the sender. This record works at the level of the frame transaction. It proves who can pay and who can send, and it carries A's ether through the escrow debit, the payer refund and the coinbase tip. What is new is the invariant on FrameTxState (payer, senderApproved) through every opcode family and through the frame loop. Upstream offers no support for it at the pin. The frame-loop framework FrameSteps carries only a predicate on TransactionState. StaticStep and the step rules record the payer but not senderApproved, apart from SSTORE at one Nat meter. FrameStorageInvariant (processFrameTransaction_goodAt) carries a storage invariant and only case-splits on senderApproved. #587 (merged) shows that APPROVE acts only at the frame's own resolved target, a per-step fact. #357 and #3891 describe one attemptApproval or APPROVE call. #549 (closed, old pin) said the payer is the target of a payment-flagged frame, which can be A. #4893 (credited) and EthLib #7095 (after the pin) assume, for an EOA, that no frame transaction is sent by it or lets it pay. Here a matching conclusion is proved for contracts. #5181 (pre-Hegota chain lock), #5641 (frozen storage) and #1367 (no SETCODEFROM, code immutable) are the byte-premise siblings. Duplicate check 2026-12-26: titles and bodies of all PRs to #6142 for senderApproved, payer, notInFrames, APPROVE byte, never approved and locked ether Hegota. Only the records named here come up.",
+  "limitations": "The byte premise is #5776's, so CALL-family, CREATE-family and SELFDESTRUCT bytes are excluded too: they are needed to keep A's code and balance across frames, which the APPROVE argument uses; a contract that calls out or creates is not covered, and a forbidden byte inside PUSH data excludes some safe contracts. Keccak uniqueness of C under its hash is assumed, as in #5181, #1360 and #5776. A != ENTRY_POINT is needed only because DEFAULT and VERIFY frames send their value from the entry point (#7095 takes the same premise). No pending code hash at A where the frames start is also a premise of upstream processFrameTransaction_goodAt. Upstream's block proofs discharge it, since writePendingCode leaves no pending code and checkFrameInclusion keeps it, but it is not re-proved here. Only a successful processFrameTransaction is covered; the chain-level composition (blocks, legacy and typed transactions at Hegota, system calls, withdrawals, rewards) and the EOA case are not, and #7095's block skeleton is not re-proved here. No existing theorem takes this result as a hypothesis; its consumer is the open chain-level lift.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5776",
+      "relationship": "Credited dependency, cited through its result theorem for each frame call. Message level; its limitations leave gas-payer settlement and Hegota chain composition open, and this record closes the frame-transaction part of that."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/commit/92d9256b7e005f1cac91b96f2b1fe3fe13b2e05f",
+      "relationship": "EthLib #7095, after the pin: an EOA that no block lets sign or pay keeps its ether. It assumes notInFrames (no frame transaction is sent by it or has a payment-flagged frame resolving to it) and ENTRY_POINT != A. Analogue, not a consumer: this record proves a semantic payer and sender conclusion for contracts with no APPROVE byte. #7095's block skeleton is not re-proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4893",
+      "relationship": "Credited (misaka-eth), at the same pin: an EOA loses ether only through its signature or a frame transaction naming it. It assumes no frame transaction is sent by A or has a frame resolving to A, and its limitations leave open the default-code side for EOAs. This record proves the matching payer and sender conclusion for contracts, not for EOAs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5181",
+      "relationship": "Merged pre-Hegota chain locked-ether theorem with the CALL/CREATE/SELFDESTRUCT byte premise; names the Hegota APPROVE escape as uncovered."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5641",
+      "relationship": "Ours, merged: a contract with no SSTORE/DELEGATECALL/CALLCODE byte keeps its storage before Hegota. Same byte-premise method, storage and pre-Hegota."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1367",
+      "relationship": "Ours, merged: the pc stays at opcode positions, so code with no SETCODEFROM instruction is immutable. Byte-premise sibling; code only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/587",
+      "relationship": "Merged: APPROVE acts only at the frame's resolved target. A per-step fact; no statement about the payer or sender of a whole transaction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+      "relationship": "Upstream semantics (processFrameTransaction, runFrames, executeFrame, attemptApproval) and infrastructure (RunBurns, FrameStorageInvariant, NoPendingAt, prepareFirstFrame lemmas). Upstream states no theorem on the approval context of a contract."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "pr-5776-d4cead9743c9-541ff5c8d596",
+      "use": "Apply HegotaLockedEther.result to the call of each frame, with the meter of frames, to keep A's balance, code hash and stored code across the frame; its message-level invariants also carry A's code through every nested call.",
+      "importance": "A frame can only run APPROVE at A if A's code changed; #5776 is what keeps A holding C between and inside frames, so the approval argument applies to every frame of the transaction."
+    }
+  ],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/no-approve-never-frame-sender.json",
+    "reproduce": "Run pnp check research/submissions/no-approve-never-frame-sender.json --lean (EthLib@e01e5968). The dependency pr-5776-d4cead9743c9-541ff5c8d596 is identified by its bundle hash. The axioms of NoApproveFrames.result are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the approval-context invariant, the per-opcode-family step lemma, the RunBurns and frame-loop inductions, the proofs and the submission, written with Claude (Anthropic). The message-level locked-ether theorem is #5776's (xiaoyu7799); the semantics and frame infrastructure are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5776",
+        "title": "Hegota locked ether, message level: no CALL/CREATE/SELFDESTRUCT/APPROVE byte (SETSELFDELEGATE allowed) keeps balance and code (EthLib@e01e5968)",
+        "authors": [
+          "xiaoyu7799"
+        ],
+        "relationship": "Credited dependency; its limitations leave gas-payer settlement and transaction composition open.",
+        "priority_evidence": "Credited record; cited as a declared dependency."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/commit/92d9256b7e005f1cac91b96f2b1fe3fe13b2e05f",
+        "title": "proof(execution): an account no block lets sign or pay keeps its ether (#7095)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Upstream after the pin; assumes for an EOA a frame premise whose contract analogue this record proves.",
+        "priority_evidence": "Merged upstream 2026-12-22 after the pinned commit; its premise is an assumption, not a proof, for any account."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib, pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines the frame transaction semantics and the frame-loop proof infrastructure reused here.",
+        "priority_evidence": "Upstream's and earlier; only the approval-context invariant and its consequences are claimed."
+      }
+    ],
+    "discovery_basis": "Reading the notInFrames premise of #7095 and #4893 and the limitations of #5776. At the pin, no record or upstream theorem proves at the level of processFrameTransaction that a class of contracts is never the sender or payer. attemptApproval approves only the resolved target of the running frame, and APPROVE can run at A only if A runs code other than C."
+  },
+  "research_direction": "EthLib Hegota EIP-8141 frame transactions: who can send and pay, for contracts with a byte-level code premise (Blueprints policy v7)"
+}
