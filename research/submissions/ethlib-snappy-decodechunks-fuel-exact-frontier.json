@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Snappy decodeChunks fuel exact frontier: monotone, stable past input length, one fuel per chunk sharp",
+  "claim": "For the pinned EthLib Snappy framed-stream chunk decoder directly (ethereum/EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c: EthLib.Networking.Snappy.decodeChunks, the chunk loop behind decodeFramesList and the ssz_snappy payload encoding of consensus-layer request and response messages), the fuel that bounds the number of chunks read is classified exactly, with no hypotheses. Success is monotone in fuel: a stream that decodes to some bytes with a given fuel decodes to the same bytes with any larger fuel. Fuel at or above the input length is already stable: any two such fuels give the identical result, the same success or the same error, so the input-length budget that decodeFramesList chooses loses nothing and no larger budget changes any outcome. The bound is sharp chunk by chunk: a stream of k reserved skippable chunks (type 0x80, four header bytes, no body, skipped unread by section 4.6 of the framing format) decodes to the empty output exactly when the fuel is at least k, and with smaller fuel it fails with the header-truncated error naming exactly the 4*(k-fuel) bytes that the unread chunks still occupy. One unit of fuel per chunk is therefore exactly the frontier: necessary in general, and the input length is a uniform budget past which fuel is irrelevant.",
+  "novelty": "Three-gate scan 2026-12-26: GitHub PR search in this track returns zero for decodeChunks and code search returns zero for decodeChunks, SnappyFuelFrontier and snappy fuel; the new slug is 404 in both research/submissions and research/artifacts; own open PRs in this track: 0; credited slug list (1427 submissions on research) has no decodechunks or snappy-fuel entry and the 788 open PR titles have no decodeChunks entry. No credited or open result states the exact fuel frontier of decodeChunks: stability of the full result (error included) at and above the input length, or the sharp one-fuel-per-chunk threshold with its exact header-truncated byte count. The bricks/evidence index has no local entry point in this workspace, so that gate is disclosed here as provenance rather than claimed as checked.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e5968 EthLib/Networking/Proofs/Snappy/Frame.lean: decodeChunks_of_le, decodeChunks_append, decodeFrames_encodeFramesUncompressed",
+      "relationship": "Upstream proves success monotonicity in fuel (the first conjunct here, reproved from the decoder definition since this bundle imports only EthLib.Networking.Snappy.Frame), append composition of successful decodings, and encoder round-trips. It does not state that the full result, error included, is already stable for every fuel at or above the input length, nor any lower bound: that k skippable chunks need exactly k fuel, succeeding iff fuel is at least k and otherwise failing with headerTruncated naming exactly 4*(k-fuel) unread bytes. Those two exactness directions are the frontier proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #1682 (open): Exact snappy frame decode error precedence",
+      "relationship": "Classifies which frame error a malformed stream reports first. It does not vary the fuel of decodeChunks, state stability past the input length, or give a sharp per-chunk fuel threshold."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5914 (open): EthLib Snappy decompressElements prefix, declared bound, monotone; PR #6029 (open): Snappy emitCopies byte-optimal",
+      "relationship": "Block-level decompression elements and copy-element encoding optimality. Neither is about the framed-stream chunk loop decodeChunks or its fuel."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited ethlib-snappy-frame-encode-exact-overhead-frontier (PR #4362 merged), ethlib-snappy-literal-header-exact-frontier, snappy-maskedcrc-fiber-frontier",
+      "relationship": "Encoder overhead, literal headers and the masked CRC fiber. None classifies decoder fuel: no monotonicity-plus-stability statement and no sharp skippable-chunk threshold with exact truncated byte count."
+    }
+  ],
+  "research_direction": "EthLib Snappy framing (google/snappy framing_format.txt sections 1, 4.1, 4.6) chunk decoder fuel exact frontier for ssz_snappy consensus-layer payloads",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Snappy/Frame.lean",
+        "title": "EthLib Networking.Snappy.Frame: decodeChunks, readChunk, decodeChunk, decodeFramesList",
+        "relationship": "Pinned module defining the chunk decoder whose fuel is classified; root statement is over EthLib.Networking.Snappy.decodeChunks and FrameError.headerTruncated (EthLib target root).",
+        "priority_evidence": "EthLib is the configured target root in .open-math/open.json intake.targetRoots and ethereum/EthLib@e01e5968 is the pinned library in .open-math/open-policy.json.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/google/snappy/blob/946606459314e55d029c85f9a8c46f8809467f0f/framing_format.txt",
+        "title": "Snappy framing format: chunk structure, stream identifier, reserved skippable chunks",
+        "relationship": "Normative source cited by the pinned module: chunks lie back-to-back with a four-byte header, and reserved skippable chunks are skipped unread, which makes the k-chunk sharpness family exact.",
+        "priority_evidence": "Sections 1, 4.1 and 4.6 of framing_format.txt at the commit the pinned module cites.",
+        "authors": [
+          "google/snappy contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Three-gate scan 2026-12-26 (PR search decodeChunks zero, code search decodeChunks/SnappyFuelFrontier/snappy fuel zero, slug double 404, own open 0, credited slugs 1427 with no decodechunks entry, open titles 788 with no decodeChunks entry; bricks/evidence index has no local entry point and is disclosed, not claimed checked); selected after the protobuf message-append family was merit-rejected, avoiding protobuf, multibase (closed #4512/#4752), IpAddress (closed #4278/#4538/#4650/#5035) and gossip scoring/cache families already covered in this track."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-snappy-decodechunks-fuel-exact-frontier.json",
+    "reproduce": "Source compiles assembled (import Init, EthLib.Networking.Snappy.Frame, bundle namespace) with Lean 4.36.0 against the pinned EthLib module, lean --trust=0 exit 0 with zero diagnostics, #print axioms SnappyFuelFrontier.result = [propext, Classical.choice, Quot.sound], root statement pp.all rendering about 3.6KB (<32768), reachableDefinitions [] expected (root type constants are only pinned EthLib.Networking.Snappy.decodeChunks and FrameError.headerTruncated plus core List/ByteArray/Except/Nat constants, no self-owned definition in the statement, no _private/match_/hcongr/splitter/GetElem/List.filter/.eq_ constants in any proof term of the bundle), no sorry/native_decide/bv_decide, artifact source has no import line, imports [EthLib.Networking.Snappy.Frame] is a module of the pinned EthLib library under the EthLib target root."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x19Cba26820787c43b72f78dC67318864c1a448d5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Ran the three-gate collision scan, selected the Snappy decodeChunks fuel frontier in the pinned EthLib framing module, and proved fuel monotonicity, stability at and above the input length, and the sharp one-fuel-per-chunk threshold with exact truncated byte count."
+  },
+  "limitations": "Exactly the fuel behaviour of decodeChunks as stated: monotonicity of success, stability of the full result at and above the input length, and the sharp threshold on the reserved-skippable-chunk family. No claim about chunk contents, checksums, block decompression, or the need-bounded reader readChunks/readFrames."
+}
