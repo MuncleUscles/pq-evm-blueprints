@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The light client admits no fork at or past PQ, which is what makes its hardwired BLS checks sound",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, the CEILING of the light client's fork window, and why the fixed check set of its gossip entry is sound. The selected `lightClientPresetAndFork_window`: every preset and fork the light client reads satisfies Altair <= fork AND fork < PQ, both bounds, for every preset name and fork name given as bytes. `lightClientForkOf_lt_pq` is the ceiling on its own, from the resolver rather than from the Altair requirement. Why it matters: the gossip entry does not take a check set from its caller at all; it fixes one, as the BLS checks when the case asks to verify and accept-all otherwise. `bls_xmss_rejectAll` records that the BLS checks reject EVERY leanXMSS signature and proof. So a hardwired BLS check set could silently refuse a post-quantum signature — and the window theorem is exactly what rules that out, because no fork the light client admits is at or past PQ, where leanXMSS signatures exist. Two concrete theorems make the ceiling observable rather than vacuous: the name `pq` is refused with code 0 and the message that it has no light client, and the fork just below it is read and returned.",
+  "novelty": "Two closed rival records classify these endpoints' answers and are credited above; between them they give the Altair lower bound and the refusal of the name `pq` as one case of a dispatch. Neither states the CEILING uniformly -- fork < PQ for every preset name and fork name given as bytes, from the resolver rather than from the Altair requirement -- and neither says anything about the consequence that makes it matter: that the light client's gossip entry takes no check set from its caller but fixes one, and that those BLS checks reject EVERY leanXMSS signature and proof. A GitHub search of open and closed pull requests for lightClientPresetAndFork, not only the credited corpus, was run before filing. The ceiling, the rejection law and the soundness argument joining them are new against both the library and every pull request on this track.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 3390, Beacon API light-client latest entry export classification (closed, rival)",
+      "relationship": "CREDITED FOR THE GATE'S PER-CASE BEHAVIOUR, which this record does not claim: it states that the fork name must name a raw fork from phase0 to hegota whose consensus fork is from altair on, and that with a good preset `pq` answers code 0 'fork pq not yet specified', phase0 code 17, frontier code 0, and that the aliases agree. So the Altair lower bound and the refusal of the single name `pq` are NOT new here. What that record does not state is a uniform CEILING -- it refuses one name among many cases rather than proving fork < PQ for every preset and fork byte string -- and it says nothing about what the fixed check set does to a post-quantum signature."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 2761, light-client latest and decode-updates export classification (closed, rival)",
+      "relationship": "Classifies apiLightClientLatestOf and apiLightClientDecodeUpdatesOf with their wrappers, resolving preset and fork via the same lightClientPresetAndFork gate. Same endpoint family, same gate, and again about the endpoints' answers rather than the window's ceiling or the check set's behaviour on leanXMSS."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 2276, exact classification of the EthLib light client C-ABI exports (another contributor, open)",
+      "relationship": "Covers the FLOOR of the same window, in the neighbouring module Exports/LightClient.lean: a fork before Altair is refused with code 17 and the message that it has no light client. This record does not claim the floor as new. The ceiling is a separate refusal, in lightClientForkOf, with code 0 rather than 17, and PR 2276 states nothing about it, nor about the check set the gossip entry fixes."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, Consensus/Transition/Basic.lean, SignatureChecks.bls",
+      "relationship": "The definition whose xmss field is rejectAll. Its docstring says the BLS checks reject every leanXMSS signature and proof; this record proves that field equation and pairs it with the fork window."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, all 1,946 tracked files under any Proofs path",
+      "relationship": "Screened by name: the four definitions here have zero mentions in the whole tree."
+    }
+  ],
+  "research_direction": "Settle the same pairing for genesis: initializeGenesisOf admits Phase 0 alone, so its fixed BLS checks never judge a leanXMSS signature either.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "While sweeping for exports that replace a caller's argument with a default, found two that take no check set at all and fix one. Asked whether a fixed BLS set could refuse a post-quantum signature, and the fork window turned out to be what prevents it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-light-client-fork-ceiling-excludes-pq.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to LCWINDOW.lean under the import the artifact names: lake env lean -DwarningAsError=false LCWINDOW.lean. It elaborates with no error or warning, and no line exceeds 100 characters; #print axioms reports [propext, Classical.choice, Quot.sound] for the window and the ceiling, with no sorryAx. The two concrete theorems and the field equation hold by rfl and are controls, stated as such: the first shows the ceiling refuses PQ by name with code 0, the second shows the window is not empty at its top."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "The Altair lower bound and the per-case refusal of the fork name `pq` are already stated by closed PR 3390 and are credited, not claimed; what is claimed is the uniform ceiling, the leanXMSS rejection law and the soundness argument. This is a soundness pairing, not a defect: nothing here says the library does anything wrong, and the point is that the fork window rules out the failure the fixed check set would otherwise allow. The floor of the window is stated here but is not claimed as new, since the open filing cited above covers it. Nothing is proved about what the gossip entry DOES with the checks it fixes, about the order of its other gates, about the SSZ decoding of a bootstrap or an update, or about any message topic it handles. The genesis export, which fixes its check set the same way and admits Phase 0 alone, is not covered. Nothing is proved about whether a leanXMSS signature could reach the light client by another path, only that no fork it admits is at or past PQ."
+}
