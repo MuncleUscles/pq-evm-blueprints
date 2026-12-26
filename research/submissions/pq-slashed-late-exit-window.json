@@ -1,0 +1,91 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From PQ, over empty slots after a slashing at epoch s, the correlation penalty of epoch c counts the validator's own slashing iff c < s + V (formal)",
+  "claim": "From PQ, EthLib's slashValidator at epoch s sets the withdrawable epoch to max(W, s + V) (V = EPOCHS_PER_SLASHINGS_VECTOR) and adds the effective balance b to slashings entry s mod V; the epoch transition at epoch e runs processSlashings, which charges the validators with withdrawable epoch e + V/2 from the sum of the vector, and later processSlashingsReset, which clears entry (e + 1) mod V. Upstream proves each step (SlashValidatorRun, processSlashings_balances_of_electra, processSlashingsReset_eq, processEpoch_cut), and credited #680 prices the correlated debit from the buckets that survive a block-free run; neither starts the run at a slashing, so neither says when a slashed validator's own balance is in its own price. Theorem PqSlashedLateExit.window, at a PQ fork: (A) the run: let a validator with effective balance b that already exits be slashed at epoch s (state x), let advanceSlots run n empty slots from x to a state y at the last slot of an epoch c, and let advanceSlot run that slot. Then processSlot y gives a state whose processEpoch succeeds and, through the stages before it (the trace of processEpoch_cut), runs processSlashings at epoch c on a state with y's vector, whose slashingsSum S satisfies S = sum over k < V of (0 if (e + 1) mod V = k for some epoch e with s <= e < c, else entry k before the slashing) + (b if c < s + V, else 0). So the validator's own slashing is in the price at epoch c exactly when c < s + V, and the edge is exact: c = s + V - 1 holds it, c = s + V does not; (B) the slashing itself leaves the slot, and leaves the record slashed with withdrawable epoch max(W, s + V), the same exit epoch and effective balance, and b added to entry s mod V only; (C) at a state of epoch c whose registry is within the preset limit, with c + V/2 < 2^64, a successful processSlashings reads the active balance T and the sum S of the vector (exactly the sum of its entries) and lowers the balance of each validator by min(S m, T) / (T / I) * (b / I) (m the fork's proportional multiplier, I = EFFECTIVE_BALANCE_INCREMENT, down to 0) exactly when it is slashed with withdrawable epoch c + V/2, and keeps it otherwise; (D) for V >= 2 the charge epoch c = max(W, s + V) - V/2 lies after s, satisfies c + V/2 = max(W, s + V), and is below s + V iff W <= s + V + V/2 - 1, attained on both sides (W = s + V + V/2 - 1 gives c = s + V - 1, W = s + V + V/2 gives c = s + V). So a validator whose withdrawable epoch was already at least s + V + V/2 (at mainnet V = 8192: 12,288 epochs past the slashing, an exit queued 12,032 epochs out) pays a correlation penalty priced without its own slashing. Lean, over ethereum/EthLib@7e6e4b91 (the track pin), no new definitions. Proof: the run of slashValidator (upstream's slashValidator_ok), upstream's processEpoch_cut with the stage frames (slashingsHistory, Edge.slot_eq) for one epoch, induction on the empty slots (advanceSlot_steps), the circular writes read entry by entry, and arithmetic modulo V.",
+  "novelty": "Credited #680 is the nearest: over a block-free run at a fixed fork from Electra, the epoch resets zero exactly the buckets they visit, and the surviving buckets give each validator's exact correlated debit at the next slashing stage. Clause (A) proves its own instance of that survival on the run from a slashing, and adds what #680 does not state: the run starts at slashValidator, which puts the validator's balance in bucket s mod V and sets its withdrawable epoch to max(W, s + V), so its own balance is in the price at epoch c iff c < s + V. With the charge epoch c = max(W, s + V) - V/2, the own slashing is priced iff W <= s + V + V/2 - 1, attained on both sides. #1080 and #791 (open) give penalty amounts and the replay of processSlashings; #489 and #476 (credited) who is slashed; #973 (credited) the resets' failure envelope.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Mutators.lean#L266",
+      "relationship": "slashValidator: the withdrawable epoch becomes max(W, s + V) and the effective balance joins slashings entry s mod V; the step whose writes clause (B) states and the run of (A) starts from."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/EpochUpdates.lean#L183",
+      "relationship": "applySlashingPenaltyElectra and processSlashings (L211): the penalty is due iff e + V/2 is the withdrawable epoch, priced from the sum of the vector; clause (C)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/StateTransition.lean#L164",
+      "relationship": "processEpoch, advanceSlot and advanceSlots (L194, L206): the epoch transition at the last slot of an epoch, processSlashings before processSlashingsReset (EpochUpdates.lean L299); the run of clause (A)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Mutators.lean#L450",
+      "relationship": "slashValidator_ok (the run of a slashing) and initiateValidatorExit_ok (L343). Used, cited."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochUpdates.lean#L1164",
+      "relationship": "processSlashings_balances_of_electra and processSlashingsReset_eq (L1290): one step each. Used, cited."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/EpochDecomposition.lean#L398",
+      "relationship": "processEpoch_cut, with EpochStage.Edge.slashingsHistory (SlashingsHistory.lean L26), Edge.slot_eq (RegistryLifecycle.lean L170) and advanceSlot_steps (StateTransition.lean L173): one epoch and one slot as stages. Used, cited."
+    },
+    {
+      "reference": "pq-evm-blueprints #680, credited",
+      "relationship": "SlashingWindow.exposure: over a block-free run from Electra the resets zero exactly the buckets they visit and the survivors price each validator's correlated debit at the next slashing stage. The nearest record; clause (A) re-proves that survival on its own run and adds the slashing start and the W edge. Not used (no dependency)."
+    },
+    {
+      "reference": "pq-evm-blueprints #973, #489, #476, credited; #1080, #791, #602, #1049, #1052, #1236, open",
+      "relationship": "Reset envelope, attester slashings, a lone double vote, penalty amounts, the replay of processSlashings, epoch bounds, rewards, exit errors, pre-fork slashing evidence: they share these functions, not the penalty window of a slashed validator. Not used."
+    }
+  ],
+  "research_direction": "IV-G (EthLib#5566): CL transitions on the pq branch",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib, pq branch at 7e6e4b91",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the function this record is about and the accessors, arithmetic and state types its statement reads.",
+        "priority_evidence": "Those definitions are upstream's and predate this work. Only the exact characterization of the one function and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md",
+        "title": "EIP-8530: Post-Quantum Consensus Signatures",
+        "authors": [
+          "Justin Traglia (@jtraglia)",
+          "Mikhail Kalinin (@mkalinin)",
+          "Kevaundray Wedderburn (@kevaundray)",
+          "Potuz (@potuz)"
+        ],
+        "relationship": "Specifies the post-quantum consensus fork whose state EthLib's PQ transitions model.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked statement about EthLib's function is claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/issues/5566",
+        "title": "pq: meta: consensus: track PQ Gasper on the pq branch",
+        "authors": [
+          "fradamt-agent"
+        ],
+        "relationship": "The tracking issue for PQ Gasper on EthLib's pq branch, the direction this record belongs to.",
+        "priority_evidence": "The issue sets the direction; it does not list this statement."
+      }
+    ],
+    "discovery_basis": "Found by reading the due test of applySlashingPenaltyElectra (13 Dec 2026 screen of laws across two functions): it reads the withdrawable epoch, which slashValidator only raises to s + V, so a long exit queue moves the charge past the epoch whose transition clears the slashing's own entry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/pq-slashed-late-exit-window.json",
+    "reproduce": "pnp check research/submissions/pq-slashed-late-exit-window.json --lean (Policy v7 image sha256:ba418ed153df..., EthLib@7e6e4b91). Six kernels pass; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Opus 5.5. Credits: the ethereum/EthLib contributors wrote slashValidator, processSlashings, processSlashingsReset, processEpoch, advanceSlots and the lemmas slashValidator_ok, initiateValidatorExit_ok, processSlashings_balances_of_electra, processSlashingsReset_eq, processEpoch_cut, EpochStage.Edge.slashingsHistory, EpochStage.Edge.slot_eq and advanceSlot_steps used here. EIP-8530 is by Justin Traglia, Mikhail Kalinin, Kevaundray Wedderburn and Potuz."
+  },
+  "limitations": "Clause (A) runs empty slots: a block between the slashing and the charge may slash other validators and add their balances to the vector, not stated. It reads the sum at the charge epoch, not that the validator is still due there: clause (C) gives the charge at a state, and the record's withdrawable epoch through the epochs between is not followed. Clauses (A) and (B) are for a validator that already exits (a queued exit). Clause (C) assumes a registry within the preset limit (upstream's hypothesis) and c + V/2 < 2^64."
+}
