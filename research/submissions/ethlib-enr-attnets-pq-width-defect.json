@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib ENR attnets width defect at PQ: record writes 2 bytes, MetaData value it must equal is 8",
+  "claim": "Izar keeps the attnets length at ATTESTATION_SUBNET_COUNT bits at PQ (a node sets bit 0 only), and the peer-to-peer rule is that if MetaData.attnets has any non-zero bit the ENR attnets entry MUST carry the same value; closed PR #3850 claimed the MetaData side was the wrong width, which is backwards -- this candidate is the ENR side. Over pinned EthLib@e01e5968, MetaData keeps attnets : Attnets ATTESTATION_SUBNET_COUNT at every fork including PQ (metadata version 4), but consensusPairs takes and writes Attnets at the fork subnet count, which attestationSubnetCount cuts to ATTESTATION_SUBNET_COUNT_PQ from PQ (EIP-8530 cuts subnets 64 to 16 and is silent on bitfield width). Contribution.result proves: (1) at PQ every successful consensusPairs result heads with the attnets pair holding (ATTESTATION_SUBNET_COUNT_PQ+7)/8 bytes while PQ MetaData attnets serializes to (ATTESTATION_SUBNET_COUNT+7)/8 bytes, and before PQ the written width is the metadata width, so the defect starts exactly at PQ; (2) a concrete witness -- a mainnet configuration with PQ scheduled at epoch 0, a set bit on both sides, exhibited in the proof -- where consensusPairs succeeds and writes a 2-byte entry, the MetaData value serializes to 8 bytes, and the two differ, so the same-value rule cannot hold and the node cannot pass its own MetaData.attnets into consensusPairs at PQ; (3) interop rejection both ways: 2-byte entries do not deserialize as Attnets 64 and 8-byte entries do not deserialize as Attnets 16; (4) at PQ with 16 attestation subnets, the caller-bytes deserialization consensusRecordOf applies rejects every 8-byte value, so the producer export cannot be fed the metadata bytes it must publish.",
+  "novelty": "New is the ENR-side width defect with the fork-exact dichotomy (agreement before PQ, 2 vs 8 bytes at mainnet PQ), a concrete scheduled-PQ witness with a set bit on both sides exhibiting consensusPairs success, both-direction deserialize rejection, and the consensusRecordOf input gate. Duplication check 2026-12-25: grep for attnets over 1243 credited submissions at research 96e889b hits only enr-consensus-fork-window-frontier (entry existence windows, no width); open-PR search for attnets hits only #2787 (fork-digest export); closed #3850 is the inverted MetaData-side claim. EthLib's own comment asserts a reader expects the fork-count width, so the width shrink is deliberate in code and contradicted by the keeps-length rule above.",
+  "prior_art": [
+    {
+      "reference": "EIP-8530 PQ subnet reduction (attestation subnets 64 to 16)",
+      "relationship": "Normative for the subnet count cut; silent on attnets bitfield width, which keeps ATTESTATION_SUBNET_COUNT bits with bit 0 set only, and the ENR entry must equal MetaData.attnets when non-zero."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #3850",
+      "relationship": "Claimed PQ metadata attnets width was the defect; direction backwards and rejected. This bundle proves the ENR entry side is the narrow one."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints credited enr-consensus-fork-window-frontier",
+      "relationship": "Closest credited record: ENR entry existence windows by fork; does not state attnets width or the metadata same-value mismatch."
+    }
+  ],
+  "research_direction": "EthLib ENR attnets width at PQ vs MetaData same-value rule: fork-exact dichotomy and witness",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Enr.lean",
+        "title": "EthLib consensus ENR pairs",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "consensusPairs takes attnets at the fork subnet count and writes it as the head attnets pair; comment asserts a reader expects that width.",
+        "priority_evidence": "Pinned EthLib revision e01e5968; duplication check 2026-12-25 found no credited or open record stating this defect."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ReqResp/Messages.lean",
+        "title": "EthLib MetaData",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "MetaData.attnets is Attnets ATTESTATION_SUBNET_COUNT at every fork, metadata version 4 at PQ.",
+        "priority_evidence": "Same pinned EthLib revision e01e5968, MetaData definition at metadata version 4."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8530",
+        "title": "EIP-8530",
+        "authors": [
+          "Ethereum contributors"
+        ],
+        "relationship": "Cuts attestation subnets to 16 at PQ; silent on attnets bitfield width.",
+        "priority_evidence": "EIP-8530 text: attestation subnet count cut at PQ, no attnets width change stated."
+      }
+    ],
+    "discovery_basis": "Audited the PQ attnets width across consensusPairs, attestationSubnetCount and MetaData in pinned EthLib, inverted the closed #3850 direction against the keeps-length rule, then proved the fork-exact dichotomy with a scheduled-PQ concrete witness. Anti-duplicate search 2026-12-25 across credited submissions and open PRs found no equivalent."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-enr-attnets-pq-width-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7). Local: compiled clean -DwarningAsError=true and --trust=0 against EthLib@e01e5968; axioms exactly propext, Classical.choice, Quot.sound; no native_decide. Canonical statement measured locally at about 16 KB, under the 32768-byte pilot limit that stopped the previous head before merit review."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x40d5957EfB3bC183a9789a4A73002eF98acc3753",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: EthLib ENR attnets width defect audit, duplication check, proof derivation and local compile verification."
+  },
+  "limitations": "The width shrink is deliberate in EthLib code (its comment says a reader expects the fork-count width); the defect claim rests on the keeps-length rule and the ENR-equals-MetaData MUST, so if upstream intends a new narrow ENR format at PQ this is a design change, not a bug. General width parts assume positive subnet counts. The producer part proves the exact deserialization gate consensusRecordOf applies, not the full export with configuration lookup and signing. The witness schedules PQ at epoch 0 on mainnet counts rather than using the unscheduled mainnet epoch."
+}
