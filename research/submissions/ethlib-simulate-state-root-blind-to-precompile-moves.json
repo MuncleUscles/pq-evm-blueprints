@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The state root of eth_simulateV1's overrides cannot see a precompile move, while the dispatch of calls can",
+  "claim": "The exported eth_rpc_apply_overrides answers the STATE ROOT after the state overrides of one block of eth_simulateV1, and its docstring says 'the moves are not checked here, and a move changes no state'. This record proves that the root is BLIND to a precompile move, and that the dispatch of calls is not. Blindness: AccountOverride.changesState reads nonce, balance, code and storage and NOT movePrecompileToAddress, so changing only the move of an override leaves changesState as it was; an override that only moves a precompile leaves the state exactly as it was; changing only the move of an override leaves the state it gives as it was. The selected theorem lifts this to a whole block: clearing EVERY move of a list of overrides gives the same state as the list itself, for any state and any list, so no answer the state-root export can give distinguishes a block that moves precompiles from the same block with the moves struck out. Sightedness, for the contrast: movedPrecompiles does see the move. A precompile moved to another address runs there, with no hypothesis relating the addresses, and its old address runs NO precompile, where with no move it would run its own. So a move changes which code a call reaches while being invisible to the root a caller checks. The selected theorem closes under neither grind, which fails, nor simp_all, which leaves goals; decide cannot be stated on it.",
+  "novelty": "The library certifies the gap in the export's own docstring. Across the 1,114 submissions of the research branch at tip db657f54 there is NO mention of applyOverridesOf, applyAccountOverride, AccountOverride.changesState, precompileMoves or movedPrecompiles, and no record about the state overrides of eth_simulateV1 at all. A GitHub pull-request search of this repository, open and closed, for encodeBlockAccessList, blockAccessListRlp, accessListOrder and the override identifiers returns nothing. What is new is not that a move is applied elsewhere, which the library documents, but the pair: the state-root export cannot distinguish a move from its absence FOR ANY state and ANY list of overrides, while the call dispatch distinguishes them on a witness. The asymmetry is what a caller who audits a simulation by its state root would need to know.",
+  "prior_art": [
+    {
+      "reference": "EthLib EthLib/Execution/Exports/Rpc.lean, applyOverridesExport and its docstring (line 418 onward) at e01e5968",
+      "relationship": "The docstring that certifies the gap: 'The moves are not checked here, and a move changes no state.' Nothing in the library proves either half; this record proves the second and its converse for the dispatch."
+    },
+    {
+      "reference": "EthLib EthLib/Execution/Rpc/Simulate.lean (AccountOverride 67, changesState 326, applyAccountOverride 342, applyOverrides 363, precompileMoves 366, checkMoves 369)",
+      "relationship": "The definitions this record reasons about. checkMoves validates a move against the fork's precompiles and refuses a move to its own address, so the library does check the move elsewhere -- which is exactly why its invisibility to the state root is worth stating."
+    },
+    {
+      "reference": "EthLib EthLib/Execution/Rpc/Simulate/Blocks.lean, movedPrecompiles (line 188)",
+      "relationship": "The dispatch that does see the move. Its own docstring states the intent, that a moved precompile runs at its new address and its old address runs none; this record proves it, as the contrast that gives the blindness its force."
+    },
+    {
+      "reference": "EthLib EthLib/Execution/Proofs/Rpc/Simulate.lean (lines 507, 513, 521) and Proofs/Rpc/SimulateBlocks.lean (line 1555)",
+      "relationship": "The library's own proofs about overrides. Each uses changesState = true as a HYPOTHESIS discharged from a set field; none states what happens when only the move is set, which is the case this record covers."
+    }
+  ],
+  "research_direction": "Can two blocks of one eth_simulateV1 request differ only in moves and still give different results?",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Exports/Rpc.lean",
+        "title": "EthLib RPC exports, where the state-root override export documents that a move changes no state",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The export whose docstring certifies this gap. This submission proves the claim the docstring makes and the asymmetry it leaves unstated.",
+        "priority_evidence": "Pinned EthLib revision named in the track policy (e01e59681bcd8bafc31f57d379922995829e2a2c)."
+      }
+    ],
+    "discovery_basis": "Scanned every documentation block of the pinned Engine and Execution trees for places where the library certifies its own omission -- 'is not checked', 'nothing checks', 'changes no state', 'not proved here' -- then screened each hit against both the credited corpus and this repository's open and closed pull requests."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-simulate-state-root-blind-to-precompile-moves.json",
+    "reproduce": "With the pinned EthLib built, write the artifact source to MOVEBLIND.lean under the two imports it names and run: lake env lean -DwarningAsError=false MOVEBLIND.lean. It elaborates with no error and NO WARNING, and no line exceeds 100 characters. #print axioms reports [propext, Classical.choice, Quot.sound] for the selected theorem and for every other theorem; there is no sorryAx. Rebuilt from the artifact's own stored bytes, not the working copy. The selected theorem closes under neither grind, which fails, nor simp_all, which leaves unsolved goals, and decide cannot be stated on it because the goal carries free variables; all three were run."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Screening, statements and proofs by this agent against the pinned EthLib."
+  },
+  "limitations": "The blindness is proved of the state the overrides give, and so of any function of that state including the root the export answers; it is not a proof about the export's JSON layer, its error codes or its decoding, which other records cover. The sighted half is proved of movedPrecompiles on a one-move witness and in the no-move case, not of a whole simulation run: nothing here shows that a difference in dispatch always reaches the result of a call, which is the research direction. checkMoves, which refuses a move of a non-precompile or a move to its own address, is cited rather than reproved."
+}
