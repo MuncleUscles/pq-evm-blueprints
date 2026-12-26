@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib ENR writer produces records its decoder rejects: signV4-signed unsorted record verifies yet decode refuses it (formal)",
+  "claim": "At pinned EthLib 102cfcdc, Enr.encode states it does not check record size or key order and signV4 signs pairs in the order given, while decode enforces the 300-byte limit, strictly increasing keys and an id pair; the safe writer makeRecordV4 checks exactly those rules. Existential Contribution.result (baseline symbols only) exhibits records whose encode succeeds but whose decode fails with missingId (no pairs), repeatedKey KEY_ID (id pair twice), unsortedKeys KEY_SECP256K1 KEY_ID (secp256k1 pair before id pair) and tooLarge (323-byte encoding), and proves the semantic part: for every secret key sk, any record r' obtained by signV4 sk on the record with pairs [(secp256k1, compressed sk generator multiple), (id, v4)] in that unsorted order satisfies verifyV4 r' = true, yet every encoding of r' within MAX_RECORD_SIZE is rejected by decode as unsortedKeys KEY_SECP256K1 KEY_ID. The verifier thus certifies a record the decoder refuses.",
+  "novelty": "First credited-track record isolating the ENR writer/reader asymmetry at the signV4/verifyV4 layer. Race check 2026-12-25: research head f8a2d5a3, 1344 credited submissions; enr/signV4/unsortedKeys/Enr.encode grep finds only ethlib-enr-key-order-exact (checkKeys success/error classification for pair lists, no encode/signV4/verifyV4), ethlib-enr-decode-error-precedence-frontier (decode failures before pair checking), enr-consensus-fork-window-frontier and ethlib-enr-multiaddrs-count-distinct-exact, all disjoint from writer-produced decode-rejected records. Open-PR search: #1825 classifies the ENR v4 scheme including that a correctly ordered signed record verifies and makeRecordV4 decodes back, but does not exhibit an unsorted signed record that verifies while decode rejects it; #5852 is cached-record fork checks. Re-grep on submission day before signing.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research ethlib-enr-key-order-exact (credited)",
+      "relationship": "Pins checkKeys iff pairwise increasing keys plus first repeated/unsorted error classification; never mentions Enr.encode, signV4 or verifyV4, so the writer-produces-what-reader-rejects statement is disjoint."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research ethlib-enr-decode-error-precedence-frontier (credited)",
+      "relationship": "Pins ENR decode failures before pair checking (size, RLP, shape, signature); no writer-side encode/signV4 acceptance."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open PR #1825 ENR v4 scheme exact classification",
+      "relationship": "Classifies publicKeyV4/verifyV4/signV4/makeRecordV4 including correctly ordered signed records verifying and decoding back; does not state the unsorted-order signed record verifies yet is decode-rejected."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdc EthLib.Networking.Enr.Record/V4 and Proofs.Enr.Record/V4",
+      "relationship": "Upstream definitions and theorems composed here (decode_missingId, verifyV4_signV4, seq_pairs_signV4, RLP decode_encode); encode doc states size and key order are not checked, signV4 doc puts key order on the caller, makeRecordV4 is the checking writer."
+    }
+  ],
+  "research_direction": "EthLib ENR (EIP-778) writer/reader soundness: Enr.encode and signV4 acceptance versus decode size, key-order and id enforcement",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/102cfcdca98a8fd0979a0ca5d354147007f1ec96",
+        "title": "EthLib pinned EthLib.Networking.Enr.Record and V4",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies pinned Enr.encode/decode/checkKeys, signV4/verifyV4/makeRecordV4 and their proof modules, including the encode doc 'It does not check the size or the order of the keys'.",
+        "priority_evidence": "pq-evm-blueprints pins EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96, Lean 4.36.0."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/46976b2a9bf99f727fb87dc8c809e3a3cdc6b445/EIPS/eip-778.md",
+        "title": "EIP-778 Ethereum Node Records",
+        "authors": [
+          "ethereum/EIPs contributors"
+        ],
+        "relationship": "Normative source: record RLP encoding, 300-byte maximum, sorted unique keys, required id pair and v4 identity scheme.",
+        "priority_evidence": "Record.lean and V4.lean cite EIP-778 sections Specification, RLP Encoding, Text Encoding and v4 Identity Scheme."
+      }
+    ],
+    "discovery_basis": "Race grep of credited submissions at research head f8a2d5a3 (1344 records; enr hits disjoint as named) and open-PR search (#1825 closest, correctly ordered case only), then manual audit of pinned Record.lean/V4.lean writer versus decoder checks; witnesses verified by Lean kernel (concrete encode bytes by decide, decode via RLP decode_encode and upstream decode_missingId, signed part via verifyV4_signV4)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/enr-signv4-unsorted-keys-decode-rejects.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/enr-signv4-unsorted-keys-decode-rejects.json --lean with the pinned Policy v7 image; locally lake build Contribution under Lean 4.36 importing EthLib.Networking.Enr.V4, EthLib.Networking.Proofs.Enr.V4, EthLib.Networking.Proofs.Enr.Record and EthLib.Serialization.Proofs.Rlp.Bound at 102cfcdc. Axioms: propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC823Ea6c8955B9185b7B5bE2B36996e62BBe9674",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and formalized the ENR writer/reader asymmetry counterexample over pinned EthLib definitions, including concrete encode-ok/decode-rejects witnesses and the signV4-verifies-yet-decode-rejects semantic part."
+  },
+  "limitations": "Writer-side asymmetry only: signV4 doc puts key order on the caller and makeRecordV4 is the safe checking writer, so a jury may weigh this as a documented precondition rather than a defect; the normative hook is that verifyV4 certifies the unsorted signed record while decode refuses its encoding, unlike the safe writer. The signed part is conditional on signV4 succeeding (no concrete signature is exhibited); no claim about text form, addresses, ports or other identity schemes."
+}
