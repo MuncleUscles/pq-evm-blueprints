@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Altair flag reward participation-ratio exact frontier: (M+1)-min(M+1,ceil(kA64/a)) participating increments earn at least k",
+  "claim": "For pinned EthLib@e01e5968, addFlagDelta is the per-validator stage of the Altair epoch rewards-and-penalties transition (processRewardsAndPenalties through getFlagIndexDeltas): outside an inactivity leak, a validator that set a participation flag earns floor(base*weight*P/(A*64)), where base is its base reward, weight is the flag weight, P is the participating balance in whole increments and A is the active balance in whole increments; a validator that missed the source or target flag pays floor(base*weight/64). Writing a = base*weight and d = A*64, Contribution.result counts participating increments p = 0..M (M < 2^64, base, weight and A positive, below the checked-arithmetic frontier, base-reward read succeeding at index 0 and no leak): the reward at p is exactly floor(a*p/d); exactly (M+1) - min(M+1, ceil(k*d/a)) values of p earn at least k for k >= 1; while p <= A the reward never exceeds the missed-flag penalty floor(a/64) and reaches it exactly from ceil(floor(a/64)*d/a) on; the fiber over each k >= 1 is the exact interval [ceil(k*d/a), ceil((k+1)*d/a)); when a <= d every reward level up to the top is attained with no gaps; and the missed source/target penalty is exactly floor(a/64).",
+  "novelty": "Transition connection: addFlagDelta is not a standalone division; it is the reward the Altair epoch transition pays every eligible validator for each participation flag, scaled by the participating share of active stake. The quantitative obstacle is inverting floor(a*p/d) in the participating increments p: the at-least-k threshold is ceil(k*d/a), each reward level is the interval between neighbouring ceilings, full participation pays exactly the missed-flag penalty floor(a/64) and that level is first reached at ceil(floor(a/64)*d/a), and a step a/d of at most one gwei makes the attained reward spectrum gap-free. Prior flag work classifies the delta values and first errors of getFlagIndexDeltas, the per-attestation flag numerator, and the flag bits; none counts participating increments by flag reward earned or gives the fiber, full-participation threshold, or no-gap spectrum.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research slug flag-and-inactivity-deltas-exact (Altair-to-PQ reward deltas, closed PR #3813)",
+      "relationship": "Gives first-error laws and values for getFlagIndexDeltas and getInactivityPenaltyDeltas, including the flag reward formula at the participating balance a state actually has; it does not count participating increments p by reward earned, nor give the ceil(k*d/a) threshold, the exact fiber interval, the first p reaching the missed-flag penalty level, or the no-gap spectrum."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research slug epoch-attestation-reward-deltas-exact-classification",
+      "relationship": "Exact classification of the epoch attestation reward deltas as a whole; it does not isolate addFlagDelta as a function of participating increments or count p by the reward floor(a*p/d)."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints closed PR #4812 Exact EthLib attestation flag-numerator frontier: source-flag threshold and weighted numerator law",
+      "relationship": "Characterizes which flags an attestation earns by inclusion delay and the addAttesterFlags numerator increase in processAttestation; a different stage (block operations, not the epoch transition) and no participating-increment count for the epoch flag reward."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research slug ethlib-participation-flags-exact",
+      "relationship": "Bit-level laws for flagBit, hasFlag and addFlag; no reward amounts, thresholds or counts."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints research slug epoch-rewards-sumdeltas-eligible-iff",
+      "relationship": "Pre-Altair sumDeltas success conditions and eligible-validator indices; before Altair there are no participation flags, and it gives no Altair flag reward distribution."
+    },
+    {
+      "reference": "Own merit-rejected epoch-component-reward-attesting-count-exact-frontier (PR #5095) and in-judgement base-reward-per-increment-total-count-exact-frontier (PR #5448)",
+      "relationship": "Counts attesting increments by the pre-Altair matched component reward and total balances by per-increment base reward respectively; different stages and variables from the Altair flag reward floor(base*weight*P/(A*64)), whose full-participation level equals the missed-flag penalty."
+    }
+  ],
+  "research_direction": "Altair epoch rewards-and-penalties transition: exact participating-increment thresholds for the participation-flag reward",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib pinned commit e01e5968 (EthLib/Consensus/Transition/EpochRewards.lean addFlagDelta, getFlagIndexDeltas, processRewardsAndPenalties)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Pinned definition of the per-validator participation-flag reward and missed-flag penalty in the Altair epoch rewards-and-penalties transition; the same stage is folded over eligible validators by getFlagIndexDeltas in processRewardsAndPenalties.",
+        "priority_evidence": "Three-gate sweep 2026-12-23: research branch tree 1130 artifacts / 1170 submissions contains no flag-reward, flag-delta, participation-ratio or participating-increments slug; no bricks index exists in the research tree, so credited slugs and open/merged PR titles and theorem names were swept instead; GitHub search for the exact slug and for participation ratio reward threshold flag returns 0, addFlagDelta participating increments returns only the closed delta-classification PR #3813, and flag reward participation count returns only an open attestation-rewards whole-answer PR. Nearest cards disclosed in prior_art."
+      }
+    ],
+    "discovery_basis": "Credited-slug, research-tree and GitHub open/merged-title and theorem-name sweeps 2026-12-23 found the Altair flag-delta values and first errors credited, the per-attestation flag numerator credited, and flag-bit laws, but no exact count of participating increments earning at least k, no fiber interval, no first participating count reaching the missed-flag penalty level, and no no-gap reward spectrum for addFlagDelta; those are the participation thresholds the Altair epoch transition pays for each flag reward level."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/flag-reward-participation-ratio-exact-frontier.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, assemble import Init + artifact imports + namespace wrapper + source, run lean --trust=0 against EthLib oleans (local verification assembled the real EthLib.Consensus.Transition.EpochRewards import; the pinned e01e5968 definitions of addFlagDelta, addDelta, isInInactivityLeak, getFlagIndexDeltas, getBaseReward and the flag-weight constants were checked identical via the GitHub contents API); exit 0, no warnings, and #print axioms Contribution.result gives propext, Classical.choice, Quot.sound, with no simp expansion of upstream definitions or structure projections and no new external congr_simp declarations (environment congr_simp name set identical before and after the source, 693 names)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA4Eb7bebD057b0a39Ea075C05Bd9F9e4472cC198",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Authored the exact Altair flag reward participation-ratio frontier: reward floor(a*p/d) at participating increments p, the (M+1)-min(M+1,ceil(k*d/a)) count earning at least k, the missed-flag penalty cap floor(a/64) and its first attainment threshold, the exact fiber interval between neighbouring ceilings, and the gap-free reward spectrum when a <= d."
+  },
+  "limitations": "Counts participating increments p = 0..M with M < 2^64 for a validator at index 0 whose base-reward read succeeds, outside an inactivity leak, with base, flag weight and active increments positive and the checked products base*weight, base*weight*M and A*64 below 2^64; the leak case (flag reward zero), the head-flag missed case (no penalty) and the first-error classification of getFlagIndexDeltas are prior work and are not restated. Participating increments are counted in whole effective-balance increments, the unit the pinned definition reads."
+}
