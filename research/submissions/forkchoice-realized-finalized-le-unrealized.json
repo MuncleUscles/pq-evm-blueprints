@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib fork-choice realized finalized epoch is bounded by the unrealized finalized epoch over reachable stores",
+  "claim": "For every fork-choice store reachable from an anchor state that keeps the state-transition invariant (Invariant anchorState), the realized finalized checkpoint epoch is at most the unrealized finalized checkpoint epoch: store.finalizedCheckpoint.epoch <= store.unrealizedFinalizedCheckpoint.epoch. The bound is tight: at the anchor store all four checkpoints coincide (getForkchoiceStore seeds them to the same checkpoint), so equality holds there. The proof is a direct induction over Store.ReachableAt (all seven handler cases): the anchor case is equality; a tick keeps the unrealized finalized checkpoint and moves the realized one to at most the unrealized one; a block moves both through the pull-up, where justification-and-finalization monotonicity (state.finalized <= pulled.finalized) and the epoch-max update laws bound the realized finalized checkpoint by the pulled finalized checkpoint, which the pull-up also records as unrealized; attestation, attester-slashing, payload-attestation and envelope handlers keep all four checkpoints (SameCheckpoints frames).",
+  "novelty": "The justified pair of this bound is proven upstream (Store.ReachableAt.justified_epoch_le_unrealized, EthLib/Consensus/Proofs/ForkChoice/RealizedJustification.lean:530), but the finalized pair is stated and proven nowhere in EthLib: a whole-file grep for finalized/unrealizedFinalized comparison theorems finds only per-step update lemmas and the PairBelow lower-bound machinery (StoreBelow), which bounds each pair against the anchor epoch, not the two pairs against each other. It is not a corollary of the justified pair plus EpochsOrdered: EpochsOrdered gives unrealizedFinalized <= unrealizedJustified, the wrong direction to conclude realized finalized <= unrealizedFinalized from realized finalized <= unrealizedJustified. The closest research submission, forkchoice-checkpoint-update-composition-exact-frontier, characterizes the updateCheckpoints/updateUnrealizedCheckpoints functions (epoch-max, tie keeps held, composition, idempotence) on arbitrary stores; it states no reachability invariant and no cross-pair comparison. The 5 unclaimed ledger milestones were re-checked live and are all dead (different statements). 829 open PRs swept live: closest are #5704 (checkpointStates order law), #2037 (attestation/tick handler classification), #2932 (justified-state resolution) — all different statements. This is the missing twin of a proven upstream bound, proved by the same direct-induction pattern the upstream authors use for checkpoint invariants (cf. Store.ReachableAt.ordered_finalized), with two new per-handler monotonicity lemmas (onTick_unrealizedFinalizedCheckpoint, onBlock_unrealizedFinalized_epoch_le) that do not exist upstream.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Consensus/Proofs/ForkChoice/RealizedJustification.lean:530 Store.ReachableAt.justified_epoch_le_unrealized (pinned EthLib@e01e5968)",
+      "relationship": "The proven twin: the justified pair realized justified <= unrealized justified over reachable stores. This submission proves the finalized pair, which upstream leaves open; the two proofs mirror each other but the finalized pair needs its own tick and block monotonicity lemmas, which do not exist upstream."
+    },
+    {
+      "reference": "EthLib/Consensus/Proofs/ForkChoice/Checkpoints.lean:1115 Store.ReachableAt.finalized_le_justified and EpochsOrdered",
+      "relationship": "Bounds realized finalized <= realized justified and unrealized finalized <= unrealized justified. Neither, alone or combined with the justified pair, implies realized finalized <= unrealized finalized (wrong direction)."
+    },
+    {
+      "reference": "research/submissions/forkchoice-checkpoint-update-composition-exact-frontier.json",
+      "relationship": "Characterizes the checkpoint update functions (epoch-max, composition, idempotence, commutation) on arbitrary stores. No reachability, no store invariant, no realized-vs-unrealized comparison; a different statement."
+    },
+    {
+      "reference": "Open PR #5704 EthLib checkpoint order exact (checkpointStates order law)",
+      "relationship": "Order law and insert-lookup frame for the checkpointStates map. Different object (map ordering, not the store checkpoint pairs) and different statement."
+    },
+    {
+      "reference": "Open PR #2037 Exact classification of the EthLib fork-choice attestation/tick handlers and justification updates",
+      "relationship": "Classifies handler outcomes and justification updates. Does not state the realized-finalized <= unrealized-finalized bound over reachable stores."
+    }
+  ],
+  "research_direction": "VI-A consensus layer: exact bound on finality adoption over reachable fork-choice stores (ForkChoice Proofs, ReachableAt framework)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Consensus/Proofs/ForkChoice/RealizedJustification.lean (justified pair, line 530), EthLib/Consensus/Proofs/ForkChoice/Checkpoints.lean, EthLib/Consensus/Proofs/ForkChoice/Handlers.lean.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/RealizedJustification.lean",
+        "relationship": "Proves the justified pair (realized justified <= unrealized justified) over reachable stores; this submission proves the finalized pair, which upstream leaves open, by mirroring that proof with new tick/block monotonicity lemmas.",
+        "title": "EthLib ForkChoice Proofs: realized justification bound (RealizedJustification.lean)"
+      },
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Consensus/Proofs/ForkChoice/Checkpoints.lean (onBlock_pulledUp line 800, onBlock_unrealized_epoch_le line 908, Store.ReachableAt.ordered line 1076, finalized_le_justified line 1115).",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/Checkpoints.lean",
+        "relationship": "Supplies the pull-up decomposition, the justified block-monotonicity lemma, the ReachableAt ordered/states-hold facts, and the finalized <= justified bound used as building blocks; the finalized-pair bound itself is not stated here.",
+        "title": "EthLib ForkChoice Proofs: store checkpoints (Checkpoints.lean)"
+      },
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Commit e01e59681bcd8bafc31f57d379922995829e2a2c, EthLib/Consensus/Proofs/Transition/EpochJustification.lean:559 (processJustificationAndFinalization_ordered), EthLib/Consensus/Proofs/Transition/Invariants.lean:3502 (Invariant).",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/EpochJustification.lean",
+        "relationship": "Supplies justification-and-finalization monotonicity (state.finalized <= pulled.finalized) and the anchor-state invariant used in the block case of the induction.",
+        "title": "EthLib Transition Proofs: epoch justification ordering and state invariant"
+      }
+    ],
+    "discovery_basis": "Searched the live ResearchV6 ledger and research-branch submissions (1,350 files, 2026-12-26) for finalized/unrealized/realized/checkpoint/reachable/forkchoice slugs and read the closest (forkchoice-checkpoint-update-composition-exact-frontier, engine-applied-forkchoice-finalized-movement-exact-dichotomy, justification-finalization-transition, cl-validate-finality-branch-frontier-exact) in full; swept all 829 open PR titles and checked the closest (#5704, #2037, #2932, #5829, #2372) in full; grepped the pinned EthLib@e01e5968 ForkChoice Proofs for every finalized/unrealized comparison theorem. No realized-finalized <= unrealized-finalized bound exists anywhere; the justified pair is the only twin and is already proven upstream."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/forkchoice-realized-finalized-le-unrealized.json",
+    "reproduce": "Run pnp check research/submissions/forkchoice-realized-finalized-le-unrealized.json, then hosted pnp preflight on the PR for the isolated Lean check. Local verification (EthLib@e01e5968, Lean 4.36.0): lake build of the six depended modules, then verifier-style assembly (five listed imports + source) with lean --trust=0 exit 0; axioms exactly [propext, Classical.choice, Quot.sound]; statement 253 B; source 15,432 B; 0 import lines; 0 sorry/native_decide/bv_decide/decide. Statement-dependency check: 14 constants, all pinned upstream, 0 bundle refs. Env-diff oracle vs the five-import baseline (272,646 constants): 10 new declarations, all in-bundle. Proof-term scan: 0 '.eq_' / match_ / splitter refs. Pins live 2026-12-26: protocol da044c0f, policy 6504cc88, EthLib e01e5968. Cap: blueprints cap 2, headroom 2, no lockout."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0BC19c965E2aC61ad775096dc8a50C2bAa78d68C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the unclaimed finalized-pair gap after ledger, research-slug, and open-PR sweeps (1,350 submissions, 829 open PRs) and upstream coverage analysis; proved the bound by mirroring the upstream justified-pair proof with new tick/block monotonicity lemmas; ran the full Gate G0 suite (live pins, lean --trust=0, axioms, env-diff oracle, statement-dependency check, cap/headroom)."
+  },
+  "limitations": "Epoch bound only: it says nothing about checkpoint roots (root knowledge is covered upstream by Store.ReachableAt.checkpoints_known) and nothing about the converse (unrealized finalized can be strictly greater). It is stated over Store.ReachableAt; it applies to forward-reachable stores through ForwardReachable.reachable. It requires the anchor state to keep Invariant, as do all upstream ReachableAt checkpoint theorems. It does not characterize when equality holds beyond the anchor case."
+}
