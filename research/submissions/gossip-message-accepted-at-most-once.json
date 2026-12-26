@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Electra an EthLib node accepts each gossip message at most once over any history, so a retried Beacon API pool request fails at every index",
+  "claim": "Theorem AcceptedOnce.gossip_message_accepted_at_most_once over EthLib@e01e5968, for every preset and every fork from Electra, with no definition of its own in the statement. (1) Take any message of the sixteen kinds that the gossip dispatch knows, and let messageFailure pass it on some store with some seen keys. Then after any later list of messages, each judged on its own store, clock, configuration, signature checks and payload statuses, the same message fails on any store at any time, and adds no key. (2) A Beacon API pool request that submitPool accepts whole holds no message twice. (3) If the client sends that request again after any such history, and the head gives its items the same messages (the same subnets), submitPool names every index of the request as failed and adds no key. So a client that lost the first answer and retries sees a failure at each index, and never a second broadcast. Proof: for each kind there is a fact on the keys that an accepted message makes true, that every accepted message of every kind keeps, and that makes its topic refuse. For most kinds it is membership of a key. For a builder bid there is no such key: the record holds only the latest value for a slot and its parents, and the fact is that this value is at least that of the bid. It is kept because a bid passes only above the value before it. For aggregates and contributions it is the key of the aggregator, not the bits.",
+  "novelty": "EthLib shows for single topics that a message is ignored right after it was recorded, with nothing in between. For bids it proves only the one-step facts (a bid at or below the recorded best is ignored, and the best only grows), and for aggregates it has a repeat theorem only after the committee is read. No EthLib theorem treats a later message, a mix of topics, another store, or a second request to a pool endpoint; the one all-topic history record, closed #4480, compares caches and not repeated acceptance. #3832 settles histories made only of payload votes, one of the sixteen kinds, and #4251 describes one call of the pool endpoint. This theorem holds for all kinds at once and across them, which matters for the pool endpoints and for blocks and sidecars alike, and it gives the exact answer to a retry. The bid case has no key to test: the record forgets every earlier bid, so the bound on the best value must be shown to survive every other kind of message and every other store. The restriction to Electra is a real limit: before it, the key of an attestation is computed from the state and not carried by the message.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Message.lean",
+      "relationship": "validateGossipMessage and recordSeen, the dispatch over all topics studied here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Submit.lean",
+      "relationship": "messageFailure, submitPool and the items of a request."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Gossip/Operations.lean",
+      "relationship": "With its sibling files: a message whose key is seen is ignored, topic by topic (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3832",
+      "relationship": "Credited: exact keys after a history of payload votes only. One topic; no pool request."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4251",
+      "relationship": "Credited: how one pool submission threads its keys and places its failures. No second submission."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5161",
+      "relationship": "Open: a stale attestation key no longer changes any outcome. It compares records, not a message accepted twice."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Gossip/Bid.lean#L145-L193",
+      "relationship": "The one-step bid facts: recording sets the best value to the bid, a bid at or below the recorded best is ignored, and an accepted bid beats the best, so the best only grows. This record carries that bound through histories of other kinds, stores and clocks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4480",
+      "relationship": "Closed (withdrawn by its author, never judged): a retention contract for Seen over all sixteen message kinds, with cache agreement carried through any history of validateGossipMessage calls. It compares caches; it does not say that a message passes at most once."
+    }
+  ],
+  "research_direction": "What EthLib's gossip record guarantees over whole histories of a node, and what Beacon API clients can rely on when they retry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent mapped EthLib's client-interface functions against the text of all merged records and 896 open PRs on 2026-12-23. It found submitPool described for one call only and the per-topic repeat lemmas of EthLib limited to an immediate repeat, and asked whether any topic can accept a message twice after other traffic. The bid topic, whose record keeps no key of a bid, needed its own invariant. Checked records and EthLib's proofs again after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-message-accepted-at-most-once.json",
+    "reproduce": "pnp check research/submissions/gossip-message-accepted-at-most-once.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash ff6a57705e1f584c3b314f29323f572b195c53e114bcf32016c2a5b666e0be31, bundle 1fb9196808688e1e91da308b8135fb0afee888d03899a4aaac860e2d4ab8f990; theorem AcceptedOnce.gossip_message_accepted_at_most_once; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the invariant for each topic and proved the theorem."
+  },
+  "limitations": "(1) From Electra only. (2) The record must be kept: a restart that loses it, which EthLib does not model, allows a second acceptance. (3) Part (3) needs the same messages: when the head changes, a sync committee message can go to another subnet and pass there. (4) At one fork: a history across an upgrade is not covered. (5) The light client updates and partial column sidecars keep their own record in EthLib and are outside this dispatch. (6) The converse is not claimed: a message can fail for many other reasons."
+}
