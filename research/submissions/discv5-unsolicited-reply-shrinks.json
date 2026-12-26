@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv5: to an endpoint it never asked, a node replies with at most one 63-byte packet, 8 bytes under any packet that draws it, unless its keys open it",
+  "claim": "Theorem Discv5Shrink.discv5_unsolicited_reply_shrinks over EthLib@e01e5968, with no definition of its own in the statement. discv5 runs over UDP, so an attacker can forge the source endpoint and have the reply sent there. (1) Take any node, any state whose stored challenges are 63-byte packets, any time, and any datagram from an endpoint to which the node has no request pending. Then either receivePacket sends back exactly one packet, of exactly 63 bytes and at least 8 bytes shorter than the datagram, or nothing; or the datagram opens under keys the node holds for that endpoint: a message packet under the session of its source there, or a handshake packet under the challenge data of a challenge pending for its source there. The datagram may name any source node ID and carry anything decode accepts. (2) receivePacket and sendRequest keep that property and start it from the empty state, so every state reached from the empty one by any sequence of the two steps stores only 63-byte challenges, and (1) holds along every run. (3) The sizes are attained: a message packet with an empty message has exactly 71 bytes, and a fresh node answers it with exactly one WHOAREYOU of 63 bytes. So without the endpoint's keys, a forged discv5 packet draws strictly fewer bytes than it costs.",
+  "novelty": "EthLib's node theorems say which branch answers a packet: a pending challenge is sent again (receiveMessage_pending), an unknown peer gets a new WHOAREYOU (receivePacket_endpoint), unsolicited WHOAREYOU and unchallenged handshakes are ignored. None gives a size, and the resend sends a stored packet whose size nothing tracks. This theorem gives the byte bound for every packet, from every state reached by any run, and so whether the protocol can amplify: it cannot, unless the keys of the endpoint open the packet. The new invariant is that the challenge store holds only 63-byte packets along every run, including the bounded store's evictions and the handshake that removes a challenge. Closed #4142 lists the silent ignores and the resend without sizes, and open #1815 classifies the node state; open #5191 shows that a short packet drives the challenge path, which this bound covers. No merged record, open PR or closed attempt found on 2026-12-23 bounds the bytes that discv5 sends to an unsolicited endpoint.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv5/Node.lean",
+      "relationship": "receivePacket, sendRequest and the challenge store, the functions studied."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv5/Node.lean",
+      "relationship": "receiveMessage_pending, receiveMessage_new, receivePacket_endpoint, receiveWhoareyou_unsolicited, receiveHandshake_unchallenged (used). No sizes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv5/Packet.lean",
+      "relationship": "Packet.encode_of_decode, Packet.decode_encode and length_mask (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4142",
+      "relationship": "Closed: flag dispatch, silent ignores and the challenge resend of the node. No byte counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1815",
+      "relationship": "Open: classifies the node state and its stores. No byte counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5191",
+      "relationship": "Open: a message packet shorter than the GCM tag opens under no session and drives the challenge path. The bound here covers that path."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4790",
+      "relationship": "Merged: a full challenge store drops a live challenge. About the store's eviction, not sizes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3852",
+      "relationship": "Merged: the bytes readWhoareyou accepts are exactly those makeWhoareyou writes. Reading, not sizes."
+    }
+  ],
+  "research_direction": "Whether EthLib's discv5 node can be made to send more bytes to a forged endpoint than it receives",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "After bounding discv4's replies to unproven addresses, the agent asked the same question of discv5 on 2026-12-23. It traced every branch of receivePacket, found that every reply without keys is a WHOAREYOU of 63 bytes against at least 71 received, and saw that the resend reads a stored packet, which needs an invariant along runs. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv5-unsolicited-reply-shrinks.json",
+    "reproduce": "pnp check research/submissions/discv5-unsolicited-reply-shrinks.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 69fb678d5f3924897150764636dab49adf661032a31f9d3460af6db13251c62a, bundle 60395bff0d989d1c6a32c2bb0c06bc1720a59fdc4190b13889ba5c50eb8a0ef4; theorem Discv5Shrink.discv5_unsolicited_reply_shrinks; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the invariant and proved the theorem."
+  },
+  "limitations": "(1) Sizes are those of the discv5 packet; UDP and IP headers are not counted. (2) The exceptions need keys for the endpoint: a session there, or the challenge data that the node sent there. An attacker that sees the victim's traffic can obtain these; the theorem does not model who sees what. (3) An endpoint to which the node has a request pending can draw a handshake packet, which can be large; that is excluded by hypothesis. (4) Part (2) covers runs of receivePacket and sendRequest, the two steps EthLib defines; a caller that edits the state directly is outside it. (5) The node does not rate-limit; this is a per-packet bound."
+}
