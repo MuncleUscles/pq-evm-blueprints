@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact BLOBHASH absence detection for a valid blob transaction: zero iff the index is past the blob count, in-range words carry version byte 1 (formal)",
+  "claim": "A contract can recover the exact blob count of a valid blob transaction from BLOBHASH alone, because the word it reads is zero if and only if the index is at or past the blob count: no carried blob can masquerade as an absent one. For pinned EthLib at e01e5968, Contribution.result states this over EthLib.Execution.Transactions.checkContents and EthLib.Execution.Evm.blobHash with no hypotheses beyond the gate: for every fork and every blob transaction passing checkContents, (1) for every index, blobHash of its versioned hashes at that index equals 0 exactly when the number of versioned hashes is at most the index, so the first zero index is the blob count itself; (2) at every in-range index the word lies in [2^248, 2^249); (3) at every in-range index the top byte of the word, its value divided by 2^248, is exactly 1, the EIP-4844 KZG version byte. The mechanism is the composition of the two pinned paths: the validity gate forces every versioned hash to start with 0x01, and that byte is the most significant byte of the big-endian word BLOBHASH pushes, so an in-range word is never zero and its version is readable from the word alone. Zero self-defined constants appear in the statement; it is stated directly over pinned EthLib declarations. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "New exact absence-detection frontier for BLOBHASH over pinned EthLib: the zero word is a perfect absence signal for a valid blob transaction, with the in-range word pinned to [2^248, 2^249) and top byte exactly 1. Three-gate collision check on 2026-12-26: (1) credited research-branch slugs, 1,377 in the recursive tree, contain no blobhash or blob-hash slug and not the proposed slug; the nearest credited neighbours are the joint contents gate ethlib-tx-contents-blob-gas-frontier (PR #5686), which classifies checkContents itself (at least one blob, at most six from Fusaka, version byte on every hash, named failures) but states no BLOBHASH opcode consequence, and ethlib-rpc-versioned-hash-exact-frontier, whose RPC reader accepts every version byte, the opposite end of the path from the validity gate used here. (2) pnp bricks live index 1,335: symbol blobHash matches one blob-fee trace brick, symbol checkContents matches only the #5686 gate brick, and neither states a zero-iff-absence or in-range word range law. (3) GitHub open+closed PR search for blobHash/BLOBHASH returns six records; the nearest, closed #1480, classifies environment read-frame steps and notes BLOBHASH out of range pushes zero (one direction, at step level, with no validity hypothesis and no in-range nonzero or version-byte statement), closed #723 gives operational normal forms with blob-hash bounds, and closed #1205 covers Hegota frame reads and rollback; none composes the checkContents version-byte gate with blobHash to get zero exactly at absence, the [2^248, 2^249) range, or top byte 1. Upstream EthLib proves blobHash_of_le and blobHash_of_lt pointwise (zero past the end, the hash word in range) but not that a valid transaction's in-range word is nonzero, its exact range, or that zero detects absence exactly. The new step is that composition, turning the version byte the gate enforces into an exact on-chain blob-count recovery signal.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4844#opcode-to-get-versioned-hashes",
+      "relationship": "EIP-4844 defines BLOBHASH returning the versioned hash at an index or zero past the count, and the 0x01 KZG version byte; this record proves zero is exactly absence for a transaction passing the pinned validity gate, with the in-range word range and top byte."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7594#specification",
+      "relationship": "EIP-7594 caps a blob transaction at six blobs from Fusaka; that count cap is context from the credited gate classification and is not restated here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Instructions/EnvironmentData.lean",
+      "relationship": "Defines blobHash, the pure function behind BLOBHASH, used unchanged; upstream proofs give the pointwise past-end zero and in-range word, not the validity-composed absence detection."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Transactions/Validity.lean",
+      "relationship": "Defines checkContents, whose blob arm forces at least one blob, the Fusaka cap, and the 0x01 first byte on every versioned hash; this record consumes that gate as its hypothesis."
+    },
+    {
+      "reference": "pq-evm-blueprints credited PR #5686, EthLib joint contents frontier (ethlib-tx-contents-blob-gas-frontier)",
+      "relationship": "Classifies checkContents exactly, including the version-byte condition and blob-gas bounds; it states no BLOBHASH word consequence, which is the whole content here."
+    },
+    {
+      "reference": "pq-evm-blueprints closed PR #1480, Exact environment read-frame opcode classification for EthLib",
+      "relationship": "Classifies read-frame steps jointly and notes BLOBHASH out of range pushes zero; one direction at step level, without the validity gate, the converse, the in-range range, or the top byte."
+    },
+    {
+      "reference": "pq-evm-blueprints closed PR #723, EthLib BLOCKHASH, BLOBHASH, CHAINID, BLOBBASEFEE, and SLOTNUM operational normal form across forks",
+      "relationship": "Operational normal forms with blob-hash bounds at an older pin; no zero-iff-absence under validity and no version-byte word range."
+    },
+    {
+      "reference": "pq-evm-blueprints credited ethlib-rpc-versioned-hash-exact-frontier",
+      "relationship": "The JSON-RPC versioned-hash reader accepts every first byte; here the transaction validity gate is what forces 0x01, and that forced byte is what makes BLOBHASH zero an exact absence signal."
+    }
+  ],
+  "research_direction": "EIP-4844 blob validity composed with the BLOBHASH read path over pinned EthLib: exact absence detection from the pushed word.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Collision check 2026-12-26 over 1,377 credited research-branch slugs (blobhash/blob-hash 0, proposed slug absent), pnp bricks live index 1,335 (symbol blobHash 1 blob-fee trace match, symbol checkContents 1 match PR #5686 gate brick, neither stating zero-iff-absence), and GitHub open+closed PR search (blobHash/BLOBHASH 6 records; nearest #5686 credited, #1480, #723, #1205 closed, read in the original). Live main .open-math four files byte-identical to local config, sign pin da044c0f, no rotation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-blobhash-zero-absence-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-blobhash-zero-absence-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD6783d378d60228Bc3f7BcBAa0F52E1867754eC2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the unstated composition of the checkContents version-byte gate with blobHash giving exact BLOBHASH absence detection, anchored the root statement to pinned checkContents/blobHash with zero self-definitions, and proved it locally at the pinned EthLib revision (lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound, pp.all about 3.5KB, external generated declarations 0, three conjuncts each resisting rfl/simp/decide/omega)."
+  },
+  "limitations": "The hypothesis is the pinned checkContents gate alone, not full transaction validity: signature, fees, nonce, balance and state rules are separate gates not composed here. The statement is over the pure blobHash function, not the BLOBHASH step's gas, stack or fork gating. No claim is made that distinct commitments give distinct versioned hashes, and the blob-count bounds of the gate (at least one, at most six from Fusaka) are credited already and not restated."
+}
