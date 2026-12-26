@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EthLib runFrame refinement of a 58-byte two-selector EVM dispatcher with cold/warm SLOAD accounting",
+  "claim": "Contribution.result refines the 58-byte EVM runtime (the code literal in the statement) to its exact observable behavior through EthLib@e01e5968's pinned interpreter loop runFrame (step fork) (step_decreases fork) bound runner (startFrame m st sub m.gas) hbound, for every Fork with Fork.shapella <= fork, every Message m whose code is that literal and whose m.txEnv.pure = false, every state st and substate sub, and every bound with m.gas <= bound. Let sel := bitwiseShr 0xe0 (loadWord m.calldata 0 32), key := U256.toBeBytes (loadWord m.calldata 4 32), cold := decide (key notin sub.accessedStorageKeys.getD m.currentTarget empty), st' := st.recordStorageRead m.currentTarget key, and sub' := { sub with accessedStorageKeys := sub.accessedStorageKeys.insert m.currentTarget ((sub.accessedStorageKeys.getD m.currentTarget empty).insert key) }. Then: (1) an error-free ok run exists iff 4 <= m.calldata.size % 2^256 and either sel = 0x18160ddd with 71 <= m.gas or sel = 0x70a08231 with (if cold then 2193 else 193) <= m.gas; (2) every error-free ok run is the exact halt of one of those two selectors: sel = 0x18160ddd gives Halted false (wordBytes 0x000f4240) (m.gas - 71) st sub, i.e. totalSupply() returns the constant word 0x000f4240 (1,000,000) and leaves state and substate unchanged; sel = 0x70a08231 gives Halted false (wordBytes (st.getStorage m.currentTarget key)) (m.gas - (if cold then 2193 else 193)) st' sub', i.e. balanceOf(address) returns storage[calldata[4:36]], pays 93 gas of fixed work plus 100 warm (193) or 2100 cold (2193) SLOAD gas, records the read in the state, and inserts the slot into the accessed storage keys of the current account; (3) if m.calldata.size % 2^256 < 4 then every ok run with 26 <= m.gas is Halted true .empty (m.gas - 26) st sub; (4) if 4 <= m.calldata.size % 2^256 and sel is neither selector then every ok run with 78 <= m.gas is Halted true .empty (m.gas - 78) st sub; (5) an undersized input, and (6) an input with unknown selector, give s.error != none for every ok run at any gas. The dispatcher therefore distinguishes exactly the two selectors 0x18160ddd and 0x70a08231, never succeeds on any other input, and pays the exact gas of every path.",
+  "novelty": "EthLib@e01e5968 has no theorem about this runtime and no whole-run selector-dispatcher refinement over runFrame. EthLib's execution lemmas are per-instruction SpecG rules (push1G, callDatasizeG, lt_ruleG, jumpi_zeroG, calldataloadG, shr_ruleG, dupG, eq_ruleG, jumpi_takenG, sloadG, mstoreG, returnG, revertG) and generic loop lemmas (SpecG.runFrame, halted_of_specG, no_ok_of_specG); no bundled bytecode is refined to an exact observable contract. The credited runtime bytecode theorems are different objects: PR #5547 (29-byte mul512 runtime returning a 512-bit product), PR #5565 (Solady fullMulDiv), PR #5584 (908-byte leanXMSS verifier), PR #5587 and #4929 (EIP-8483 registration contracts), PR #5735 (SETSELFDELEGATE), PR #3400 (HASCLAIM bytecode); none is a selector dispatcher, none reads storage per calldata and none records an EIP-7928 storage read. Searches of the 4221-entry pq-evm-blueprints index snapshot, the last 400 credited PRs and the 793 open PR titles for dispatcher, selector, totalSupply, balanceOf, 0x18160ddd, 0x70a08231, SLOAD, cold/warm, recordStorageRead and runFrame found no selector-dispatcher runtime theorem (the only near hits are TraceView revertReason selector decoding, PR #5657, and the Engine API params dispatcher, open PR #5968). The theorem composes 9 to 27 opcode-level SpecG steps per path into a four-way iff law with exact gas, output, state and substate; nothing in EthLib states this selector dispatch, the cold/warm SLOAD split, or the read recording for a bytecode.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Evm/Logic/Rules.lean: push1G, callDatasizeG, lt_ruleG, jumpi_zeroG, calldataloadG, shr_ruleG, dupG, eq_ruleG, jumpi_takenG, jumpdestG, sloadG, mstoreG, returnG, revertG",
+      "relationship": "Per-instruction SpecG rules that our proof instantiates and composes along the four concrete paths of the runtime; EthLib states no theorem about this bytecode or about a selector dispatch."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Proofs/Evm/Logic/GasMono.lean (SpecG.runFrame, SpecG.seq, SpecG.consequence) and LessGas.lean (halted_of_specG, no_ok_of_specG, halted_true_err basis)",
+      "relationship": "Generic loop extraction lemmas from SpecG to runFrame; our theorem supplies the concrete path specifications and derives the iff success law, the exact halts and the never-succeeds clauses."
+    },
+    {
+      "reference": "EthLib@e01e5968 EthLib/Execution/Evm/Instructions/Storage.lean: sloadStep, accessStorageKey, recordStorageRead, sloadCost",
+      "relationship": "Instruction-level storage read semantics and EIP-2929 cold/warm pricing; our theorem states the exact substate update and gas split observable at the runFrame level for this runtime."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #5547 credited: EthLib EVM runtime that returns the exact 512-bit product of two calldata words (mul512, 84 gas)",
+      "relationship": "Closest in shape, a credited bytecode-refinement theorem for a 29-byte MUL/MULMOD runtime; different bytecode and object: no selector dispatch, no storage read, no state or substate update."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #5565 and #5584 credited: Solady fullMulDiv runtime and the deployed 908-byte leanXMSS verifier",
+      "relationship": "Credited runFrame/processMessage runtime refinements for different bytecodes (512-bit division, signature verification); no selector dispatcher and no SLOAD read accounting."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #4929 and #5587 credited: EIP-8483 registration bytecode (fee queries, consolidation, verifier-gated queue writes)",
+      "relationship": "Credited bytecode theorems for the EIP-8483 system contract; that contract's interface and effects differ, and our runtime is a fresh 58-byte selector dispatcher."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #5402 and #5415 rejected: comparison-order frontier and Ethash codec bijection",
+      "relationship": "Kernel-verified local algebraic results rejected for lacking a downstream consumer; our theorem is the opposite shape, a bytecode refinement over runFrame with the interpreter loop as consumer."
+    },
+    {
+      "reference": "pq-evm-blueprints research/submissions/ethlib-eip8141-framedatacopy-step-outcome.json, ethlib-evm-comparison-order-frontier.json",
+      "relationship": "Repository sibling submissions on a single EIP-8141 instruction step and on value-level comparison laws; our theorem is a multi-opcode runtime-level refinement with whole-run gas and storage effects."
+    }
+  ],
+  "research_direction": "Exact runFrame bytecode refinement of a two-selector EVM dispatcher with cold/warm SLOAD accounting",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched the 4221-entry pq-evm-blueprints index snapshot (/tmp/bp-index-dec26.json, 2026-12-26), the last 400 credited PRs (/tmp/bp-credited-dec26.txt) and the 793 open PR titles (/tmp/open_prs_dec26.tsv) for dispatcher, selector, totalSupply, balanceOf, 0x18160ddd, 0x70a08231, SLOAD, cold/warm, recordStorageRead, runFrame, bytecode and runtime. The only near hits were TraceView revertReason selector decoding (PR #5657, rejected), the Engine API params dispatcher (open PR #5968), and the credited runtime bytecode theorems #5547, #5565, #5584, #5587, #4929, #5735, #3400, none of which is a selector dispatcher with storage reads. Read EthLib@e01e5968 Execution/Evm/Instructions/Storage.lean, Execution/Proofs/Evm/Logic/Rules.lean (shift, comparison, jump, storage, memory, return and revert rules), Logic/GasMono.lean and Logic/LessGas.lean, and designed a 58-byte two-function dispatcher with distinct revert costs, a constant-word getter and an SLOAD getter. The taint of new selectors was checked against all three snapshots by title text only, not full PR bodies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-evm-selector-dispatcher-runtime.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-evm-selector-dispatcher-runtime.json --lean in the pinned pq-evm-blueprints Policy v7 environment; or prepend the artifact's four imports to its source and compile with lake env lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Formulated the 58-byte two-selector dispatcher runtime and the runFrame refinement statement over EthLib@e01e5968; built the four path specifications spec_small, spec_total, spec_bal and spec_other by composing the pinned SpecG rules; proved the exact output, gas, state and substate halts, the iff success law and the never-succeeds clauses; verified in pinned Lean 4.36.0 that only propext, Classical.choice and Quot.sound are used."
+  },
+  "limitations": "The theorem assumes m.txEnv.pure = false, so EIP-8141 pure frames (where SLOAD halts with impureInstruction) are excluded. It assumes the code is exactly the 58-byte literal via hcode, so code loading, EIP-7702 delegation and precompile dispatch lie outside the statement. It compares calldata length through m.calldata.size % 2^256 because CALLDATASIZE pushes the size modulo 2^256. It uses the one-counter Nat gas meter through MessageRunner fork Nat bound, not the multi-dimensional meters. For gas below a path's cost it states only that no error-free ok run exists; the exceptional-halt error is not classified. Gas numbers follow the pinned EthLib fork costs (EIP-2929 warm 100 / cold 2100 for SLOAD at Berlin and later, the memory extension of one word 3, and the base opcode prices); the theorem is stated for forks from Shapella on. Novelty checking used the title text of the index, credited and open-PR snapshots, not full bodies of all open PRs."
+}
