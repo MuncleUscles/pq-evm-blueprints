@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exactly how many bytes eth/69 saves on each receipt by leaving out the Bloom filter: 258 to 260 for a legacy receipt, 262 to 265 for a typed one",
+  "claim": "Theorem BloomSaved.bytes_saved over EthLib@e01e5968, with no definition of its own in the statement. EIP-7642 takes the 256-byte Bloom filter out of the receipts of eth/69, and changes their form too: on eth/68 a typed receipt is a byte string holding the type and an RLP list, and from eth/69 every receipt is one list with the type as its first item. The theorem gives the exact effect on the wire. Take a receipt of a transaction with one call, at any fork, and an item for it on eth/68 and one on a later version, both of which EthLib's reader consensusOfItem reads as that same type and receipt. Let P be the number of bytes of the encodings of the three fields that both forms carry: the outcome, the cumulative gas and the logs. (1) If P is below 65,273, the eth/68 encoding is longer by exactly 260 bytes when P < 55, 259 when 55 <= P < 255, and 258 from 255 on, for a legacy receipt, and by exactly 4 bytes more for a typed one. (2) For every P below 2^31, the saving lies from 258 to 260 bytes for a legacy receipt and from 262 to 265 for a typed one. Above 65,273 bytes a typed receipt saves 5 or 6 bytes more than a legacy one of the same size (computed, not part of the theorem). So a receipt without logs, such as that of a plain transfer, saves 260 bytes if legacy and 264 if typed, and the saving is never as low as the 256 bytes of the filter itself. The rest comes from the RLP prefixes: 3 bytes in front of the filter, up to 2 bytes of a shorter list prefix, and 4 bytes of the string around a typed receipt, against 1 byte for the type.",
+  "novelty": "EIP-7642 estimates the traffic saved for a whole sync and gives no count per receipt. Upstream EthLib proves that the two forms read back as the same receipt and which items are read. At the pinned commit it has nothing on their sizes; its master branch bounds the eth/69 form by the gas (EthLib #6183, #7041), with nothing on the eth/68 form and no comparison. The credited records on receipts bound the size of one form by gas, for the checks of EIP-7975 (eth/70), or bind the forms to a header. None compares the size of the two. The saving is not a constant: it moves by the RLP prefix of the list, with steps at 55 and 255 bytes, and back up by one or two near 65,277 bytes, where the longer form needs a third length byte first. The theorem gives the exact value for every receipt below that point and a tight range above it. A search of merged records, open PRs and closed PRs on 2026-12-23, for 7642, eth/69, bloom and receipt size, found no such count.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7642",
+      "relationship": "Removes the Bloom filter from the receipts of eth/69, with an estimate of the total traffic. No count per receipt."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Network/Receipts.lean",
+      "relationship": "consensusOfItem and WireReceipt, the two wire forms of the theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Network/Receipts.lean",
+      "relationship": "Which items are read on each version (used). Nothing on sizes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Rlp/Bound.lean",
+      "relationship": "The size of an RLP string and of an RLP list (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5124",
+      "relationship": "Open: receipts of valid blocks fit the checks of EIP-7975. An upper bound by gas on one form, no comparison."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1494",
+      "relationship": "Closed: exact length formulas of the consensus receipt encoding (one form, eth/68), not credited; no comparison with eth/69."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6183",
+      "relationship": "Merged on master, not at the pin: an upper bound by gas on the eth/69 form of each receipt. No eth/68 form, no comparison."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7041",
+      "relationship": "Merged on master, not at the pin: from Glamsterdam, an upper bound by gas on the total size of the receipts of a block. No eth/68 form, no comparison."
+    }
+  ],
+  "research_direction": "Traffic of the eth protocol between execution nodes: the exact size of a receipt on eth/68 and from eth/69 on",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Execution/Network/Receipts.lean at EthLib@e01e5968. Computed the difference of the two sizes from the RLP rules for every P up to 17 million and read off the steps, which gave the exact table and the range. Then encoded six receipts in Lean, legacy and typed, with zero, one and three logs: EthLib's encoder gives 260, 264, 259, 263, 258 and 262, as the theorem says. The computations are not part of the theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eth69-receipt-bytes-saved-exact.json",
+    "reproduce": "pnp check research/submissions/eth69-receipt-bytes-saved-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 870bfe25af31f93a91e26255fc3d2ded7d308e26251ac34321db8edc550988f2, bundle 632da83d84171eed6500497ce778ee147d23943d4ad7d7188a30bfdd5b46667b; theorem BloomSaved.bytes_saved; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent stated the question, found the table by computation, and proved it for EthLib's reader and encoder."
+  },
+  "limitations": "(1) It covers receipts of transactions with one call. A frame transaction of EIP-8141 has a receipt without a filter in both forms, so it is left out. (2) It counts the encoding of one receipt before Snappy compression, which shrinks a sparse filter, so the bytes saved on the wire are fewer. (3) The prefix of the list of receipts and of the message around it can save a few bytes more per message, not counted here. (4) From 65,273 bytes of shared fields on, only the range of part (2) is proved."
+}
