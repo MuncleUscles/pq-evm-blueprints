@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Two-level random-oracle bound for EIP-7685 requests, fork-specific request-list ceilings and SHA-256 replay at Engine admission",
+  "claim": "One oracle check works for all natural caps m and pairs of request sequences. (1) It makes at most 2*(m+1) queries. For every table from byte strings to 32-byte answers, it returns true exactly when the sequences after keeping only lists longer than one byte differ, both have length at most m, and their roots agree. A root is the table answer on the ordered concatenation of the table answers for the retained lists. (2) For any adaptive adversary returning a pair with at most q oracle calls and private uniform sampling, the combined experiment uses at most Q = q + 2*(m+1) oracle calls. From an empty cache its probability of true is at most Q^2 / 2^256 in the classical random-oracle model. The budgets are q + 12 at m = 5, q + 16 at m = 7 and q + 514 at m = 256. The last cap covers every sequence that passes Engine request validation. (3) From Pectra, a successful applyBody produces at most 3 lists before Glamsterdam, 5 at Glamsterdam and 7 from Hegota. Any sequence passing validRequests has at most 256 lists. This check does not rule out individual lists of >= 2^61 bytes. For that output and sequence, deterministic replay with EthLib's Sha256.hash32 at any cap m returns true exactly when both lengths fit m, the sequences differ and their requestsHash values agree. (4) Suppose newPayloadOnChain imports a block, newPayloadParams decodes the supplied requests and checkNewPayload succeeds at Pectra or later, through Glamsterdam on this pin. The checked block has a state transition run without a seal check that gives the imported post-state. For its body output, the same replay at cap 5 returns true exactly when the decoded length is at most 5 and the produced and decoded sequences differ. At cap 256 it returns true exactly when they differ.",
+  "novelty": "The pinned Engine result gives a common digest but no probability. A collision of a total function outside the sampled cache would not justify a birthday bound. The proof tracks the actual cache entries at both levels of the ordered fold. Unequal root inputs give two cached messages. Equal inputs split into matching 32-byte chunks, so a differing position gives a cached inner collision. This works even when the two levels share inputs. The proof charges the post-adversary calls and applies the pinned birthday theorem. It counts the request contracts plus the optional deposit list separately from the distinct byte tags that limit decoded input. These different limits explain why a five-list replay need not cover all decoded inputs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/Proofs/NewPayloadRequests.lean",
+      "relationship": "Supplies the admitted payload hash equality and decoded validation. Its collision alternative has no query budget."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Requests.lean",
+      "relationship": "Gives the qualitative SHA-256 alternatives for filtered requests. The new check works with any table and accounts for the queries at both levels."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Merkle/RandomOracle/Collision.lean",
+      "relationship": "Provides the cache collision criterion, the general experiment bound and the cardinality of the digest space."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/SystemCall.lean",
+      "relationship": "Gives the fork-specific request contract lists and the order of the lists produced by successful calls."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/BodyRequests.lean",
+      "relationship": "The lemma size_of_applyBody shows that every request list produced by a successful block body has more than one byte. The replay filter therefore keeps every produced list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/d4dc629705fd7f30f662172b3f3341c554fe1737/research/submissions/eip7685-engine-request-correspondence.json",
+      "relationship": "Earlier Engine correspondence used local SHA-256 separation hypotheses on another pin. This proof uses the pinned admission lemmas, not that submission."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/ab15ef231550cb202792fa99e16e821ba10fbc7b/EIPS/eip-7685.md#block-header",
+      "relationship": "Specifies which request lists enter the ordered two-level header commitment."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/ab15ef231550cb202792fa99e16e821ba10fbc7b/EIPS/eip-8483.md#constants",
+      "relationship": "Defines the validator and builder registration request types counted at the Hegota block layer."
+    }
+  ],
+  "research_direction": "Execution request commitment soundness across block execution and Engine API admission",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I developed the shared-table request check and its partial replay proof from the pinned block, Engine and oracle interfaces. I compared the pinned proofs, related research records and public titles for request and oracle results. This was not an exhaustive literature search. The general birthday inequality is prior work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7685-8483-engine-requests-two-level-rom-soundness.json",
+    "reproduce": "pnp check research/submissions/eip7685-8483-engine-requests-two-level-rom-soundness.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the two-level request experiment, cache proof, query accounting and block and Engine replay results with AI assistance. EthLib and VCVio supply the imported definitions and lemmas."
+  },
+  "limitations": "The probability bound models one classical random oracle with uniform 32-byte answers, not concrete SHA-256 or a random process for Engine admission. Deterministic replay uses EthLib's Sha256.hash32. For inputs >= 2^61 bytes, the bit length wraps modulo 2^64, so the result is not FIPS 180-4 SHA-256 (EthLib/Cryptography/Hash/Sha256.lean:345-349 at e01e59681bcd8bafc31f57d379922995829e2a2c). The validRequests check sets no upper bound on bytes per list. The Engine route covers Pectra through Glamsterdam only. Hegota and the EIP-8483 types enter at the block layer. The five- and seven-list budgets require both filtered lengths to fit. Validation alone does not imply either limit."
+}
