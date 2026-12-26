@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.BuilderApi"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nnamespace Contribution\nopen EthLib.Consensus EthLib.Base EthLib.Serialization.Ssz\nset_option autoImplicit false\ntheorem result (config : Config) (checks : SignatureChecks)\n    {α : Type} [SszType α] [LawfulSszType α] (object : α)\n    (sized : SszType.Sized object) (pubkey : EthLib.Cryptography.Bls.BLSPubkey)\n    (signature : EthLib.Cryptography.Bls.BLSSignature) :\n    ∃ domain root auth,\n      builderDomain config = .ok domain ∧\n      builderDomain config DOMAIN_BUILDER_REQUEST_AUTH = .ok auth ∧\n      auth ≠ domain ∧\n      computeSigningRoot object domain = .ok root ∧\n      verifyBuilderApiSignature config checks object pubkey signature =\n        .ok (checks.verify pubkey (packBytes root) signature) ∧\n      ∀ (domainType : DomainType) (version : Version) (gvr : Root)\n        (other : Domain), domainType ∈ protocolDomainTypes →\n        computeDomain config domainType version gvr = .ok other →\n        domain ≠ other ∧ auth ≠ other := by\n  obtain ⟨domain, hdomain⟩ := computeDomain_total config\n    DOMAIN_APPLICATION_BUILDER config.GENESIS_FORK_VERSION (Vector.replicate 32 0)\n  obtain ⟨auth, hauth⟩ := computeDomain_total config\n    DOMAIN_BUILDER_REQUEST_AUTH config.GENESIS_FORK_VERSION (Vector.replicate 32 0)\n  obtain ⟨root, hroot⟩ := computeSigningRoot_total object sized domain\n  refine ⟨domain, root, auth, hdomain, hauth, ?_, hroot, ?_, ?_⟩\n  · exact builderDomain_requestAuth_ne_builderDomain hauth hdomain\n  · simp [verifyBuilderApiSignature, builderDomain, hdomain, hroot, bind, Except.bind, pure, Except.pure]\n  · intro domainType version gvr other hproto hother\n    exact ⟨builderDomain_ne hproto hdomain hother,\n      builderDomain_requestAuth_ne hproto hauth hother⟩\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
