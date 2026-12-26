@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8282: ether backs the builder deposit queue on every EthLib chain before Hegota, so its dequeue theorem needs no assumed bound on the storage counters",
+  "claim": "Theorem `BuilderBacking.result` (one dependency, credited #4780; no definition of its own in the statement, which uses runFrame, BlockChain.Reaches, BlockApart, HoldsCode, FoldVisits, readRequest, systemCall, previousExcess, Bounded and dequeued of EthLib@e01e5968). CODE is BuilderDeposits.CODE, the 628 bytes of the builder deposit contract of EIP-8282. Slots: 0 excess, 1 count, 2 head, 3 tail. Write J(b, f) for: f 2 <= f 3, D * f 3 <= b and D * (previousExcess (f 0) + f 1) <= b, where D = BUILDER_MIN_DEPOSIT = 10^18 wei, f is the storage and b the balance of the account.\n(A) Frame. From Shapella, for any lawful gas meter, any gas and any child runner: if a message runs CODE at an account where J holds with the message value to spare (D * f 3 + value <= b, and the same for the third bound) and the frame ends with no error, then J holds after it.\n(B) Chains. Let `allowed` admit only blocks from Cancun to before Hegota that meet upstream's BlockApart CODE, and let chain.Reaches allowed chain'. If in the state of chain an account holds CODE and its queue is empty (slots 1, 2, 3 zero, slot 0 zero or EXCESS_INHIBITOR; the EIP: 'The deposit contract's constructor leaves all storage at zero') or meets J, then in the state of chain' it still holds CODE, D * tail <= balance, D * (previousExcess excess + count) <= balance, and RequestQueue.Bounded holds.\n(C) Inside a block. For a Glamsterdam block on top of chain' that meets BlockApart CODE: in every state in which the body reads a request contract (FoldVisits over readRequest and requestContracts, after the transactions and the withdrawals) Bounded holds for the account, and if the account is BUILDER_DEPOSIT_CONTRACT_ADDRESS the system call to it succeeds with no error and returns `dequeued 64 record` of its storage. This is the conclusion of upstream's systemCall_dequeue with its premises on the code and on the counters proved, not assumed.\nReading. Bounded is the premise of upstream's queue theorems. Here it follows from ether: each request that the contract queues brings at least 10^18 wei, for ANY fee word; the contract never sends ether; a balance is below 2^256. So one ether in the contract backs each queued deposit, and the counters cannot wrap. EIP-8282: 'Growth is gated by value, since each deposit locks at least BUILDER_MIN_DEPOSIT plus the fee.'\nProof. Part 1 (1,654 of 3,197 lines) runs the bytecode: all paths of CODE as Hoare triples of upstream's one-counter logic (fee loop for any excess word, add path, system path with its loop of up to 64 records, static and pure frames); #4780 lifts them to runFrame under any lawful meter. Part 2 lifts a predicate on the balance and the storage of one account through messages, transactions, system calls, withdrawals, blocks and chains: a port of upstream's storage lift (BlockChain.Reaches.goodAt) with the balance carried along, generic in the account, the code and the predicate.",
+  "novelty": "The gap. Pinned SOUNDNESS.md, L3067: 'The queue theorems assume bounds on the storage counters'. That paragraph is about four modules (the two history contracts and the EIP-7002 and EIP-7251 queues); BuilderDeposits has no sentence of its own, but its systemCall_dequeue (L1553) takes the same premise, hbounded. In the pinned Proofs tree Bounded occurs only as a definition and as a hypothesis (11 places, 6 modules). Credited #4464 names the gap for the EIP-8483 queues: 'The queue must have head at most tail (the contract's own writes keep this; not proved here)'.\nTwo pull requests state that single calls keep Bounded; both were closed with no verdict: #5195 (system call of the builder EXIT contract) and #5236 (add path of EIP-7002/7251, under two side conditions). #5236 says: 'A chain-level claim ... would need a bound on the number of adds reachable in one block from the gas schedule ...; neither is attempted here.' This record gives the chain-level claim for the builder deposit contract with no condition on the counters after the start state; its bound comes from ether, not from gas. That is the new idea.\nAlso new: a lift along chains of an invariant that ties the BALANCE of a contract to its storage. Upstream's lift (GoodAt), which #4780 uses for the EIP-2935 ring, sees storage only; #5181 sees the balance only.\nSearched 25 Dec 2026, one term at a time: the evidence index (4054 entries, every status) and the full text of 3307 records (merged files and pull request heads up to #5994), with the words of the gap sentence and the Lean names (storage counters, Bounded, RequestQueue, builder deposit, backed). No record states an ether backing or a chain-level Bounded. Upstream past the pin (master 3496b792, pq f3019e95): the sentence is there and Bounded is only assumed.\nNot new: the bytecode paths overlap upstream's spec_add and spec_dequeue (run again: spec_add assumes FeeFits, spec_dequeue assumes Bounded); the lift follows upstream's goodAt proofs step by step.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4780",
+      "relationship": "Credited dependency (650 points). Its first conjunct lifts a one-counter Hoare triple of a SupportedCode with no APPROVE to runFrame under any lawful gas meter; applied once, to CODE, it gives part (A). Its limitations: 'Only history storage is instantiated among the six existing symbolic-execution contract modules'. Its chain theorem (the EIP-2935 ring) uses upstream's goodAt, which carries no balance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5195",
+      "relationship": "Closed with no verdict (no index entry on 25 Dec 2026). The system call of the builder EXIT contract keeps Bounded, for one call. Its limitations: 'Only the system-call path is covered. ... the add path needs a bound of its own and is not claimed here.' Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5236",
+      "relationship": "Closed with no verdict (no index entry on 25 Dec 2026). The add path of EIP-7002/7251 keeps Bounded under two side conditions that it assumes (room for one more request in the counters; the slots of the request below 2^256). It names the chain-level claim as not attempted. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4464",
+      "relationship": "Credited (475 points). The system calls of the two EIP-8483 registration contracts return their queued requests; it assumes head at most tail and says 'the contract's own writes keep this; not proved here'. Other contracts, the same queue layout."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5181",
+      "relationship": "Credited (1200 points): a contract with no CALL-family, CREATE or SELFDESTRUCT byte keeps its balance and code on chains from Cancun to before Hegota. The balance half of the lift here follows its method. It cannot be a dependency: CODE fails its byte test. Our own #5963 (no verdict) removes that test for six system codes, this one included; it is not used. The lift here proves again that the balance of an account with CODE does not fall, and adds what neither has: a relation between balance and storage."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2738",
+      "relationship": "Our own rejected record (award 0): the two rings of the EIP-4788 contract along chains. The jury: 'the chain theorem concerns Cancun-to-pre-Glamsterdam legacy system-contract behavior', and the chain lift was 'already supplied by the credited dependency'. Different here: an EIP-8282 contract that blocks call only from Glamsterdam, part (C), and a lift that no dependency supplies."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/SystemCall/BuilderDeposits.lean#L1553",
+      "relationship": "Upstream systemCall_dequeue of this contract, with the premises hcode and hbounded that part (C) proves. Bounded is RequestQueue.lean L220. Upstream's spec_add (L791) describes one deposit under FeeFits and says nothing on the balance."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-8282#spam-and-state-growth",
+      "relationship": "EIP-8282, Spam and state growth: 'Growth is gated by value, since each deposit locks at least BUILDER_MIN_DEPOSIT plus the fee.' BUILDER_MIN_DEPOSIT is 1000000000000000000 wei. The theorem proves this gate, for BUILDER_MIN_DEPOSIT, on EthLib's execution of the deployed bytes."
+    }
+  ],
+  "research_direction": "EthLib run invariants over accepted blocks: the storage bounds that the system-contract theorems assume, proved along chains",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4780",
+        "title": "Arbitrary-meter frame safety and the EIP-2935 storage ring across forks from Cancun onward (PR #4780)",
+        "authors": [
+          "wallet 0xd5994dab72861D3258B98449a9444f35D5aEFEbE"
+        ],
+        "relationship": "Credited dependency. Its frame principle is used once. Its limitations name the other system-contract modules as not instantiated; this record does the builder deposit contract, with an invariant that needs the balance.",
+        "priority_evidence": "Merged and credited on this track (650 points) before this record was written. Claimed here: the ether invariant of the builder deposit contract at frame level, the lift with the balance, and Bounded along chains and inside blocks. Not claimed: the frame principle of #4780, the per-call results of #5195 and #5236, the method of #5181."
+      }
+    ],
+    "discovery_basis": "Read the pinned SOUNDNESS.md for premises that the system-contract theorems assume, and the limitations of the credited run-invariant records. Compared the four request contracts that blocks call before Hegota (EIP-7002, EIP-7251 and the two of EIP-8282): only the builder deposit contract makes every request bring an amount of ether that does not depend on the fee word (it reverts unless value >= fee word, amount >= 10^9 gwei and value - fee word >= amount * 10^9). Search limits are in the novelty field. Not searched: papers; the statement is about EthLib's execution only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8282-builder-deposit-queue-backed-by-ether.json",
+    "reproduce": "pnp check research/submissions/eip8282-builder-deposit-queue-backed-by-ether.json --lean on the pinned Policy v7 verifier. Selected theorem: BuilderBacking.result; one dependency, #4780; 6 imports. A run of scripts/verify_full_lean.py in the official image (protocol da044c0f, image open-math-full-lean-v7@sha256:25ea569a, policy 6504cc88, EthLib@e01e5968) on 25 Dec 2026 passes all six checkers, with axioms propext, Classical.choice, Quot.sound and no definition of its own in the statement. With the site's intake probe on, the statement has 2 parts and 0 fall. The bundle is 205047 bytes and the rendered statement 26649 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-4780-39629b5e27a8-d1e3775b22cd",
+      "use": "Its selected theorem Contribution.result is used directly: the first conjunct, at code := CODE, turns the Hoare triple of the whole contract (proved here in upstream's one-counter logic) into the statement on runFrame under any lawful gas meter. Nothing else of it is used; pure_stuck re-proves its private lemma pureStop.",
+      "importance": "Without it part (A) would hold only for upstream's one-counter gas model. The lift needs frames under the state gas meter of Glamsterdam, the fork at which blocks call this contract."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the invariant, the run of the bytecode for any fee word, the lift with the balance, the statement. Not ours: the frame principle of credited #4780; the method of the balance lemmas (credited #5181); the storage lift of ethereum/EthLib@e01e5968 that part 2 ports, and its definitions and theorems (CC0-1.0)."
+  },
+  "limitations": "(1) Forks. (B) is for blocks from Cancun to before Hegota; (C) is at Glamsterdam, the only fork in that range at which EthLib's blocks call this contract. From Hegota, frame transactions with APPROVE (EIP-8141) can pay from an account with code; not covered. (2) BlockApart CODE is upstream's premise that no code which a block outputs or sets collides with CODE; it is assumed, as in upstream's BlockChain.Reaches.goodAt and in #4780. (3) Only the builder deposit contract. The argument fails for the EIP-7002 and EIP-7251 contracts and the builder exit contract: there a request pays only the fee, which the bytecode computes in wrapping 256-bit arithmetic, so we have no amount of ether that every request must bring. (4) The start is a premise: the account holds CODE and its queue is empty or backed. That the address of the EIP holds CODE is not proved. (5) (A) speaks of frames that end with no error; a failed frame is rolled back by its caller, which the lift uses and (A) does not state. (6) The bound is tail <= balance / 10^18. It is not a count of the deposits a block can hold, and nothing is said about what the consensus layer credits. (7) The statement names each state, storage and balance once by an equation (f = storageOf ..., start = <chain.state, {}, {}, {}, {}>), because the verifier limits the rendered statement to 32,768 bytes. In (C) the hypotheses spell out the steps of applyBody before the request reads; they are equations of upstream functions, not assumptions on the chain. (8) Not new: see the last paragraph of the novelty field; pure_stuck re-proves a private lemma of #4780. (9) No defect of EthLib is reported."
+}
