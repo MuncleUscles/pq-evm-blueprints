@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7928: when a shared budget for calldata floors keeps simulated block positions within 32 bits",
+  "claim": "For eth_simulateV1 in EthLib, fix any chain view, payload, base block parameter and simulation settings with gas cap C. Write B for TX_BASE_COST (12000). Whenever ChainView.simulateBlocks succeeds, every returned block has as many senders as transactions. Select the returned blocks at Glamsterdam or later, counting every occurrence. Let N count their transactions and F sum calldataFloor over each selected block's transactions paired in order with its senders at its own fork. Then B * N <= F <= C. If C <= 50000000, then N <= 4166. If C < B * (2^32 - 1), each selected block has n < 2^32 - 1 transactions and (UInt32.ofNat j).toNat = j for every natural position j <= n + 1. For every successful ChainView.simulate answer, simulateBlocks succeeds on the same inputs with a list in which every such position of each selected block is at most floor(C / B) + 1.",
+  "novelty": "SOUNDNESS.md leaves simulation positions outside the proof for checked blocks. A simulation can override the block gas limit and skip validation, so the checked block size bound does not apply. The proof follows the supplied sender through inclusion and the guarded transaction to the gas charge after refunds. It bounds the sum of the floors of the filled calls plus the budget left. The two projections of the filled list preserve all pairs. The same inequality then holds across gap blocks and requested blocks, with earlier forks spending budget but contributing no floor to the sum. This gives one bound for the whole request rather than a fresh allowance per block. It covers the final system position as well as the transaction positions without a replay or signature hypothesis.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3394-L3401",
+      "relationship": "Identifies two unchecked conversions in simulations. This proof addresses the 32-bit position, not the 64-bit nonce."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/edba685d7f9a99910c0b5bb5d8c99ffd58e9f56d/EIPS/eip-7928.md#rlp-encoding",
+      "relationship": "Defines a 32-bit index with position 0 before the transactions and n + 1 after them. The simulation budget is an EthLib setting, not an EIP requirement."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/Simulate/Blocks.lean#L259-L424",
+      "relationship": "Implements the call charges and passes the remaining budget between blocks. The theorem relates that budget to the transactions and senders of the returned blocks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Transition.lean#L1636-L1642",
+      "relationship": "Bounds the transaction count from a successful checkBlock. The simulation theorem needs no block check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/simulate-gas-replay.json",
+      "relationship": "Relates one block's remaining budget to cumulative gas in a guarded replay. The new result bounds the sum of sender-specific floors across the whole simulation directly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/simulate-first-calls-fork.json",
+      "relationship": "Uses the first block with calls to reason about transfer logs. Here the sum selects blocks by their individual forks even if earlier blocks have calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/20faaa5553ffad3592b0ed5b4382a91a98d30ceb/research/submissions/ethlib-calldata-byte-price.json",
+      "relationship": "Bounds the bytes of a validated transaction by its gas limit. Here the relevant quantity is the charge after refunds, not the named limit."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/SimulateBlocks.lean#L1159-L1194",
+      "relationship": "From Fusaka onward, checkBlock_simulateBlock and length_transactions_lt_of_checkBlock together bound the transaction count of one simulated block. Their hypotheses include validation, no overrides, signed counterparts for the calls and an explicit block size bound. Here the shared gas budget bounds the total across all Glamsterdam and later blocks in a request without those assumptions."
+    }
+  ],
+  "research_direction": "EthLib execution layer: EIP-7928 position width in block simulations",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I developed the proof from the simulation gap in the pinned soundness notes and the executable call and block folds. I checked pinned EthLib proofs, merged research records and related open work by title. This search does not establish global priority. No external proof or credited bundle was imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7928-simulated-block-positions-from-global-call-budget.json",
+    "reproduce": "Run pnp check research/submissions/eip7928-simulated-block-positions-from-global-call-budget.json --lean with the policy-pinned image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the simulation budget invariant, proved the position bounds in Lean and prepared the record with AI assistance."
+  },
+  "limitations": "The bounds concern successful EthLib simulations, with validation on or off. Only blocks from Glamsterdam onward enter the sums and position bounds. The strict gas cap condition is sufficient for exact conversion, not a claim that a larger cap causes overflow. The result does not bound nonces or the number of access-list items."
+}
