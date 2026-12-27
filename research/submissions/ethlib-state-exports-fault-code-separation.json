@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The state-root C exports never confuse an unreadable argument with a real rejection",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, five theorems closing the fault-code gap for `Execution/Exports/State.lean`, the C exports for the state root (`stateRootExport`, `withdrawalsRootExport`, `daoForkRootExport`, `rewardsRootExport`). Each of these composes `toResult` with one of two error types the module declares its own `ExportError` instance for: `StateInputError` (a state that does not read -- not one RLP item, not a list, a bad account, a repeated address, or a trie with no root) and `StateError` (a change the state itself refuses -- a storage write with no account, a missing code, an insufficient balance, or a balance overflow). The selected `toResult_ne_zero_of_code_ne_zero` is the general fact behind both: for any error type with an `ExportError` instance, if no value of that type ever has code 0, then whatever `toResult` reports from it is never 0 either -- composed directly from `toResult`'s own definition, which reports exactly `ExportError.code` of the held error. `StateInputError.code_ne_zero` (codes 1 to 5) and `StateError.code_ne_zero` (codes 101 to 104) instantiate the hypothesis for each type by exhaustive case split. `stateInputError_ne_zero` and `stateError_ne_zero` are the two corollaries: whatever code either family reports through `toResult`, it is never 0, the code the module's own `rejectArgument`/`UnreadArgument` sites use for an argument of the wrong Python type. So across all four exports, code 0 and a genuine state rejection -- of either kind -- are mutually exclusive outcomes.",
+  "novelty": "`StateInputError`, `StateError`, `toResult` and `ExportError` already have proofs elsewhere (`StateInputError.code_injective` and `StateError.code_injective` in `EthLib/Execution/Proofs/State/Errors.lean` and `.../State/Tracker.lean`; nine unrelated per-export unfoldings of `toResult` across other modules), but none of the 1,946 tracked files states or needs that any value of either type avoids code 0, and `ExportError.code` itself -- the class both instances implement -- is at zero coverage: no theorem anywhere is stated generically over an `ExportError` instance. `stateRootExport`, `withdrawalsRootExport`, `daoForkRootExport`, `rewardsRootExport` and `ofInput` are each at zero coverage too. Injectivity among a type's own codes does not imply any of them avoids 0; a general toResult/ExportError.code lemma had not been stated at all, so neither corollary reduces to restating something the library already knew.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd, EthLib/Execution/Proofs/State/Errors.lean and EthLib/Execution/Proofs/State/Tracker.lean",
+      "relationship": "Prove StateInputError.code_injective and StateError.code_injective by the same cases-then-decide style this record reuses for code_ne_zero. Neither states or needs that any code avoids 0; an injective function can still hit 0 on one constructor, so injectivity alone gives nothing toward separating these families from an argument fault."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, all 1,946 tracked files under any Proofs path",
+      "relationship": "Screened by name for StateInputError, StateError, toResult, ExportError.code, stateRootExport, withdrawalsRootExport, daoForkRootExport, rewardsRootExport and ofInput: ExportError.code and the four export entry points return zero; toResult returns nine unrelated per-module unfoldings, none stated over a generic ExportError instance."
+    }
+  ],
+  "research_direction": "Generalize toResult_ne_zero_of_code_ne_zero to every ExportError instance in the library, closing the code-0 question for every C export at once.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read every zero-coverage Exports module for one with two distinct, already-covered-elsewhere error types composing through the same generic ExportError class, found Exports/State.lean fits with no rival filing history, and generalized the per-type argument into one reusable lemma over the class itself rather than one proof per type."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-state-exports-fault-code-separation.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to STATEFAULT.lean under the imports the artifact names: lake env lean -DwarningAsError=false STATEFAULT.lean. It elaborates with no error; #print axioms reports [propext] or [propext, Quot.sound] for each theorem, with no sorryAx."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "This states the general toResult/ExportError lemma and instantiates it for StateInputError and StateError only; it does not apply it to every ExportError instance in the library, nor does it characterize which of the module's own UnreadArgument-wrapped checks (unknown fork, undecodable block, undecodable chain-of-forks) fires first relative to the other two families, only that whichever family fires, code 0 never results from it. It does not show the converse -- that code 0 always does come from an UnreadArgument site -- only that the two named families never produce it."
+}
