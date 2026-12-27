@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib devp2p session size-limit gap: oversize Hello and Disconnect accepted, same size rejected on shared capabilities",
+  "claim": "Formal theorem over the pinned EthLib devp2p session entry point receiveFrame (imports EthLib.Networking.Devp2p.Session and EthLib.Networking.Proofs.Devp2p.P2p, the import pair of the merged same-identity Hello artifact; zero dependencies). The Message Encoding rule quoted in the pinned source asks that messages carrying uncompressed data larger than 16 MiB be rejected, and the pinned session step comments that its MAX_MESSAGE_SIZE limit holds for every message, with or without Snappy. It does not: the limit is checked only on the shared-capability branch. For every ID-length function, both Hellos and handshake key, a Hello whose encoded data exceeds MAX_MESSAGE_SIZE and which names the handshake key opens the session to the active phase, while a shared-capability message whose data exceeds the same limit is rejected with exactly tooLarge of its size. Likewise an oversize uncompressed Disconnect closes the session and is reported, a capability message at or below the limit is accepted and routed, and a compressed capability message whose Snappy preamble declares more than the limit is rejected before decompression with the message tooLarge error. Hello is never compressed (EIP-706), so no preamble check ever bounds it: the 16 MiB rejection frontier of the session is exactly the capability branch, not every message. No sorry/native_decide/bv_decide; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "Three-gate check 2026-12-27: research slugs (1505) contain no devp2p hello size limit slug (nearest are same-identity hello acceptance, p2p decodeBody error frontier, route coverage and reqresp max message size); bricks symbol queries for receiveFrame match 0 of 1460 indexed bricks, MAX_MESSAGE_SIZE matches only the decodeBody error classification of #4130, and a devp2p hello oversize query matches 0; GitHub PR search on this track for devp2p hello size, receiveFrame, MAX_MESSAGE_SIZE hello and devp2p 16 MiB finds the neighbours distinguished in prior_art but no result that an oversize Hello or Disconnect is accepted by the session while the same size is rejected on the capability branch. The merged same-identity result is about which key a Hello names, not its size; #4130 classifies decodeBody errors, where tooLarge arises only under compression; closed #5695 is the encode/decode Snappy frame frontier and closed #4498 the active-session outcome classification. The acceptance of oversize uncompressed p2p messages at the session entry point, against the pinned comment that the limit holds for every message, is new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4130",
+      "relationship": "Merged/indexed. Exact decodeBody error frontier of the p2p decoder: tooLarge arises exactly when compression is on and the Snappy preamble declares more than MAX_MESSAGE_SIZE. Decoder errors only; it does not state that the session accepts an oversize uncompressed Hello or Disconnect, nor contrast the capability branch of receiveFrame."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5708",
+      "relationship": "Merged. Same-identity Hello acceptance: a Hello naming the handshake key opens the session instead of a sameIdentity Disconnect. Identity of the Hello, at any size unstated; no size limit, no capability-branch contrast. Its artifact uses the same import pair as this one."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5695",
+      "relationship": "Closed. Snappy frame frontier of encodeMessage/decodeMessage: non-Hello messages round-trip up to 16 MiB and a Snappy frame above it is rejected tooLarge; Hello is never compressed. Encode/decode of one message, not the session entry point accepting an oversize Hello while rejecting the same size on a shared capability."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4498",
+      "relationship": "Closed. Active-session outcome classification: every frame of an active session by the first check it fails, including the capability tooLarge check. Active phase only and a classification, not the await-Hello acceptance of oversize Hello/Disconnect against the every-message limit comment."
+    }
+  ],
+  "research_direction": "devp2p RLPx session entry point: where the 16 MiB message size limit is actually enforced",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Devp2p/Session.lean",
+        "title": "EthLib Networking.Devp2p.Session (pinned EthLib@e01e5968)",
+        "relationship": "Defines receiveFrame, the session entry point: the MAX_MESSAGE_SIZE check appears only on the shared-capability branch, under a comment that the limit holds for every message with or without Snappy; the await-Hello branch accepts Hello and Disconnect with no size check.",
+        "priority_evidence": "Pinned Policy libraries for this track; theorem is over the pinned declarations named in the claim, zero dependencies.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Devp2p/P2p.lean",
+        "title": "EthLib Networking.Devp2p.P2p (pinned EthLib@e01e5968)",
+        "relationship": "Defines MAX_MESSAGE_SIZE (16 MiB), Hello with its unbounded clientId, Message, encodeMessage, splitFrame, messageData and decodeBody; messageData checks the declared size only when compressed, and Hello is never compressed.",
+        "priority_evidence": "Pinned Policy libraries for this track, same pin as the session source.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Devp2p/P2p.lean",
+        "title": "EthLib Networking.Proofs.Devp2p.P2p (pinned EthLib@e01e5968)",
+        "relationship": "Proves decodeBody_encodeMessage_false (each message reads back from its uncompressed frame data, whatever the size) and messageData_tooLarge, the two upstream lemmas used here; its olean is built as an import of the merged same-identity Hello artifact.",
+        "priority_evidence": "Pinned Policy libraries for this track, same pin as the definitions sources.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-706",
+        "title": "EIP-706: Snappy compression in devp2p",
+        "relationship": "Compresses devp2p messages after the handshake with Snappy and sets the 16 MB decompressed-size threshold checked without inflating; the handshake Hello itself is never compressed, so no preamble bound applies to it.",
+        "priority_evidence": "Normative EIP for devp2p Snappy compression and its size threshold.",
+        "authors": [
+          "EIP-706 authors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-27 against research slugs (1505), bricks symbol and query search (receiveFrame 0, MAX_MESSAGE_SIZE only #4130, devp2p hello oversize 0 of 1460), and GitHub open/merged/closed PR search on this track (devp2p hello size, receiveFrame, MAX_MESSAGE_SIZE hello, devp2p 16 MiB); nearest neighbours distinguished in prior_art. The gap was verified from the pinned receiveFrame, messageData and decodeBody definitions before formalizing: the size check sits only on the capability branch."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-devp2p-hello-size-limit-gap.json",
+    "reproduce": "Open-Mathematics-Check static preflight on the PR; hosted Lean verification (pinned Policy libraries) after the signed claim. Locally core.lean (same source against a same-shape stub of the pinned Hello, Capability, Message, Phase, Event, Action, SessionError, SessionStep and a verbatim-shape receiveFrame, with verbatim-signature axioms for the upstream decodeBody_encodeMessage_false and messageData_tooLarge) compiles Lean 4.36.0 --trust=0 exit 0 with no output, axioms propext/Quot.sound plus the two stubbed upstream theorems, no sorry/native_decide/bv_decide, and no candidate private declarations. Intake probe: both parts (oversize Hello accepted with capability oversize rejected; oversize Disconnect accepted with at-limit capability accepted and compressed oversize rejected) stay open under rfl/simp/simp_all/omega/decide/grind and simp_all/grind/simp with the same-shape reachable definitions (fallen 0/2). pnp check static estimate in check.json."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Original Lean proof: at the pinned devp2p session entry point receiveFrame, an oversize Hello naming the handshake key opens the session and an oversize uncompressed Disconnect closes it, although the pinned comment states the 16 MiB MAX_MESSAGE_SIZE limit holds for every message; the same size on a shared capability is rejected with exactly tooLarge, at-limit capability data is accepted and routed, and compressed capability data declaring more than the limit is rejected before decompression. Stub-checked Lean 4.36.0 --trust=0 exit 0, axioms propext/Quot.sound plus the two upstream lemmas."
+  },
+  "limitations": "The session entry point alone: frame-layer size bounds on what a peer can deliver in one RLPx frame, and any limit a caller imposes before receiveFrame, are outside the statement. The oversize Hello and Disconnect are stated for every encoded data size above MAX_MESSAGE_SIZE for which the pinned encoder produces the frame; constructing a concrete 16 MiB clientId encoding is not part of the statement."
+}
