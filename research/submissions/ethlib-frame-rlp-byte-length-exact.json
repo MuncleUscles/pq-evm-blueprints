@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact per-frame RLP byte length for EIP-8141 frames in EthLib",
+  "research_direction": "Exact EIP-8141 frame transaction gas accounting boundaries",
+  "claim": "For every EIP-8141 frame f whose data is below 2^63 bytes, the RLP encoding of f.toItem has an exact byte length given by a closed form in the six frame fields. Each field contributes its own RLP encoding size: the mode and the flags as one-byte scalars (every mode code is below 128 and every flags value is below 8); the target as 1 byte when absent and 21 bytes when present as a 20-byte address; the gas limits as a two-scalar list (1 byte of list prefix plus the two scalar sizes); the value as a U256 scalar; and the data as a byte string with its RLP length prefix. The six contributions sum to a payload P, and the total is P plus its RLP length prefix (1 byte when P is below 56, else 1 plus the bytes of P). The record also proves the singleton case: frameContentBytes [f] equals the same closed form, so the quantity credited #4100 sums over a list is now computed exactly for one frame.",
+  "novelty": "Credited BP PR #4100 (ethlib-frame-content-bytes-append-exact, +325) states the gap verbatim in its Limitations: \"Individual frame RLP byte lengths are not computed.\" That record proves append-additivity and failure attribution for frameContentBytes, which sums the per-frame RLP lengths over a list, but it never computes one frame's length. This record computes it exactly: a closed form for (encode f.toItem) in the six frame fields, with the RLP length-prefix case analysis at every level (mode, flags, target, limits, value, data), plus the singleton corollary that frameContentBytes [f] equals the same form.\n\nIt is genuinely new content, not a bound and not a sum. Credited #3409 (+650, rlp-item-tree-overhead-exact-frontier) bounds arbitrary RLP item trees and states explicitly that it \"does not give the exact encoding size of a specific tree\"; a frame is that specific tree, and this record gives its exact size. The frame and frame-transaction decode taxonomies #1056 and #1543 classify first failures and explicitly exclude RLP byte-level decoding. No other research submission computes a single frame's RLP byte length: frameContentBytes appears in exactly one submission, #4100 itself.",
+  "limitations": "The closed form holds for frames whose data is below 2^63 bytes; that hypothesis is clean rather than maximally weak (it implies every length prefix in the encoding succeeds, since the payload is at most the data size plus 100 bytes). The record computes one frame's RLP byte length only. It does not compute token pricing or floor rates applied to the content bytes; those live in frameIntrinsicGas, as credited #4100 states, and remain outside this record. It does not prove anything about frame execution, gas charging, or the frame's semantic validity, only the size of its RLP encoding. The mode and flags contributions use the fact that every mode code is below 128 and every flags value is below 8, so each encodes as a one-byte scalar; the proof is written to hold whether FrameMode has four constructors or five (the pinned source adds an assert mode).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4100",
+      "relationship": "MERGED and credited +325, Dec 2026: the direct gap source (ethlib-frame-content-bytes-append-exact). It proves append-additivity and failure attribution for frameContentBytes, which sums the per-frame RLP lengths over a list, and its Limitations state the gap verbatim: individual frame RLP byte lengths are not computed. This record computes one frame's length exactly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3409",
+      "relationship": "MERGED and credited +650: the RLP item-tree overhead frontier (rlp-item-tree-overhead-exact-frontier). It bounds arbitrary RLP item trees (leaf bytes plus at most 9 per node) and states explicitly that it does not give the exact encoding size of a specific tree. A frame is that specific tree; this record gives its exact size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1056",
+      "relationship": "MERGED: the EIP-8141 frame decoding first-failure taxonomy (unknownMode iff code >= 5, reservedFlags iff flags >= 16, field-order precedence). A decode taxonomy; it classifies first failures and explicitly excludes RLP byte-level decoding, so it does not compute a frame's RLP byte length."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1543",
+      "relationship": "MERGED: the EIP-8141 frame transaction decoding first-failure taxonomy (seven envelope fields in order, first failing frame reported). A decode taxonomy; it classifies first failures and explicitly excludes RLP byte-level decoding, so it does not compute a frame's RLP byte length."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4100",
+        "title": "EIP-8141 frameContentBytes exact: append-additive content bytes, success iff both halves encode, first failure attributed to its half",
+        "authors": [
+          "0x41562fea8d28f4Ae94410079733594E3FE1a44D6"
+        ],
+        "relationship": "The direct gap source. Its Limitations state verbatim that individual frame RLP byte lengths are not computed; its frameContentBytes is the quantity this record computes exactly for one frame.",
+        "priority_evidence": "Merged, credited +325, tracker 7873692620."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3409",
+        "title": "RLP item-tree overhead exact frontier: leaf bytes plus at most 9 per node, both coefficients sharp, zero overhead iff single low byte",
+        "authors": [
+          "0x9ea893741F162088fa122C665cFf68F1342a1815"
+        ],
+        "relationship": "The RLP size precedent on the same object family. It bounds arbitrary RLP item trees and states it does not give the exact encoding size of a specific tree; this record gives the exact size for the frame tree.",
+        "priority_evidence": "Merged, credited +650."
+      }
+    ],
+    "discovery_basis": "Credited PR #4100 names the gap in its own Limitations, and the scout verified by content that frameContentBytes appears in exactly one research submission (#4100 itself) and that no other submission, credited or open, computes a single frame's RLP byte length. The closed form is derived directly from the pinned EthLib RLP encoder and Frame.toItem definitions at the pinned commit."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-frame-rlp-byte-length-exact.json",
+    "reproduce": "Run the pinned pnp check research/submissions/ethlib-frame-rlp-byte-length-exact.json --lean. To rebuild by hand in a checkout at da044c0f7b80e61da5d03305fd5391083ab82a94: elaborate the artifact imports and the artifact source with lake env lean against the pinned EthLib source. The root theorem elaborates with zero errors and zero warnings, and depends only on the standard axioms propext and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The exact per-frame RLP byte length for EIP-8141 frames: the closed form for (encode f.toItem) in the six frame fields, with the RLP length-prefix case analysis at every level, plus the singleton corollary for frameContentBytes [f], proved in Lean against the pinned EthLib source. Work done 2026-12-27."
+  }
+}
