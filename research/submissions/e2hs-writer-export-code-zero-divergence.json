@@ -1,0 +1,47 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The e2hs writer export reports as code 0 a fault the reader gives a stable code, so the proved injectivity of those codes stops at the export boundary",
+  "research_direction": "Priority 2, upstream-ready CL: an export layer that reports a fault under a code outside the proved injective family the reader uses for the same fault.",
+  "claim": "Over pinned EthLib@e01e5968, nine conjuncts settle what the e2hs export layer does to the error codes the library promises. `E2hsError.code` assigns the codes 1 to 12, one per constructor, and its docstring states that a new constructor takes a new code so that each code keeps its meaning; the library proves `E2hsError.code_injective`, that two faults sharing a code come from one constructor. Proved here: every reader fault has a code between 1 and 12, hence none of them is 0. Proved here too: the writer export `encodeE2hsOf` refuses a first block number at or above 2^64 with code 0, and it does so whatever the blocks and the other records are, because that guard stands before any of them is read. The same export refuses an other record whose type belongs to the e2hs document with code 0 as well, again for any blocks. The two statements meet in the fourth conjunct: for the reserved-type fault the export's code is 0 and is therefore DIFFERENT from `(E2hsError.misplacedRecord type).code`, which is 3 for every type. So one and the same fault, an other record carrying a type of the document, reaches the caller as 3 by the reading path and as 0 by the writing path, and 0 is a code the injective family never uses. Four decided witnesses pin the edges: 0x0301 is a reserved type, 0x0999 is not, 2^64 - 1 is below the bound and 2^64 is not.",
+  "novelty": "Screened 2026-12-26 per definition over the whole pinned tree. `encodeE2hsOf`, `decodeE2hsOf` and `encodeE2hsExport` have ZERO mentions in either Proofs tree: no theorem anywhere reaches the export layer of this module. The core is the thinnest left after a recount, 12 theorems in one file, and I read all twelve. Two needed care. `decodeE2hs_startingNumber_lt` proves the READER's direction, that an accepted file's first number is below 2^64, with the same justification in its docstring; the claim settled here is the WRITER's converse refusal, a different function in the other direction, so it is not a restatement. `E2hsWrite.lean` holds exactly one theorem, the round trip `decodeE2hs_encodeE2hs`, which says nothing about either guard. What makes this substantive rather than a code lookup is that it is a two-layer inconsistency: the library does not merely leave the export's codes unproved, it PROVES injectivity and documents meaning-stability one layer down, and the export maps a fault that already carries the stable code 3 onto 0, outside the family. The refusals are also proved to precede every other read, which is why they hold for any blocks and any other records. MEASURED, with five negative controls. Claiming code 1 for the big-number refusal breaks the rfl that computes it. Claiming the reader codes stop at 11 leaves the parentHash case unsolved. Claiming the two layers agree on the reserved-type fault fails the show. Claiming that fault's reader code is 4 breaks its rfl. And asserting that 0x0999 is a reserved type is not merely unproved: `decide` REFUTES it.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Exports/E2hs.lean:55 (encodeE2hsOf), :59 and :64 (its two code-0 comments), :83 (encodeE2hsExport) and the docstring at :73 that states both code-0 claims in prose",
+      "relationship": "Pinned source of the export and of the two claims this record discharges. None of the module's definitions appears anywhere in either Proofs tree at this pin, so the docstring's promise that a first number of at least 2^64 and an other record of a document type both carry code 0 is stated and nowhere proved."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/History/E2hs.lean:79 (E2hsError), :111 (E2hsError.code, the codes 1 to 12 with its meaning-stability docstring) and EthLib/Execution/Proofs/History/E2hs.lean:29 (E2hsError.code_injective)",
+      "relationship": "The proved injective, meaning-stable code family this record measures the export against. The reader reports a misplaced record of a document type as code 3; the export refuses the same fault in its arguments as code 0, which this family never assigns. The injectivity theorem is the reason the divergence matters and is cited, not restated."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Proofs/History/E2hs.lean:564 (decodeE2hs_startingNumber_lt), EthLib/Execution/Proofs/History/E2hsWrite.lean:233 (decodeE2hs_encodeE2hs) and the other ten theorems of Proofs/History/E2hs.lean",
+      "relationship": "The whole of the prior work on this subject, read in full. :564 proves the reader's direction, that an accepted file's first number is below 2^64; this record proves the writer's converse refusal on a different function, so the two do not overlap. The round trip at :233 is the only theorem about the writer and says nothing of either guard."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Base/Exports/Result.lean:59 (UnreadArgument, whose code is 0) and :69 (rejectArgument)",
+      "relationship": "The gate that gives both of the export's argument refusals their code. It is what makes 0 the code of every argument fault across the export layer, and so what puts those refusals outside the per-constructor family the reader uses."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A recount of core-proof weight across whole subject trees, after finding that a per-file count had understated two modules by two orders of magnitude, left this module the thinnest unclaimed one at 12 theorems; reading its error type next to its export showed the export refusing with a code the error type never assigns."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/e2hs-writer-export-code-zero-divergence.json",
+    "reproduce": "pnp check research/submissions/e2hs-writer-export-code-zero-divergence.json --lean on the pinned Policy v7 verifier. One import, EthLib.Execution.Exports.E2hs; axioms [propext, Classical.choice, Quot.sound]; no sorry; longest line 99 characters. The five negative controls are not part of the artifact: claim code 1 for the big-number refusal; stop the reader codes at 11; make the two layers agree on the reserved-type fault; give that fault the reader code 4; and assert that 0x0999 is a reserved type, which decide refutes. The envelope raises kernel-large-decide; measured, that warning fires on the PRESENCE of decide, not its size. The only two uses left are List.contains over the five UInt16 literals of E2HS_TYPES, and replacing both with rfl clears the warning and changes nothing else. They are kept because decide refutes a control outright where rfl only fails to apply. The arithmetic over 2^64 uses Nat.two_pow_pos and Nat.lt_irrefl, not reflection."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Recounted core-proof weight across subject trees to pick the module, read all twelve existing theorems and separated the reader's bound from the writer's converse, proved both code-0 refusals with their argument discards and the divergence against the reader's code, and measured five negative controls."
+  },
+  "limitations": "The record is about the codes the export returns, not about what it writes when it accepts: nothing here says the bytes of an accepted file are correct, and the round trip at E2hsWrite.lean:233 is cited rather than extended. The divergence clause is about the reserved-type fault, the one fault both layers can see; the big-number refusal has no reader counterpart, since no file can carry such a number, so for that one only the code is settled. The clauses say what the export does once it reaches each guard, and the second assumes the first has passed. Nothing is claimed about the other exports of the module or about whether code 0 is the right choice for an argument fault; the point is only that it collides with no member of a family the library proves injective, and so cannot be told apart from the other argument faults."
+}
