@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A beacon committee subscription request is gated by the entries it discards, and a bad sync seat is refused before expiry",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, five theorems on two beacon API preparation endpoints. `aggregation_error`: if any subscription's `BeaconCommitteeSubscription.subnet` fails to compute, `aggregationSubnets` returns code 400 — for every list, every position, and whatever `isAggregator` that subscription carries. `aggregation_ok` is the converse, and the selected `aggregation_ok_iff` is the equivalence: the request answers exactly when the subnet of EVERY subscription computes. Since the answer is the `isAggregator` entries only, a single non-aggregator entry with an uncomputable subnet fails a request whose answer would never have mentioned it: the endpoint runs `mapM` over the whole list before it filters, so it is gated by the entries it discards. The error branch is not vacuous — `computeSubnetForAttestation` fails on `zeroSubnetCount` and on either of two `UInt64` overflows in `k * (s mod SLOTS_PER_EPOCH) + c`. For sync committee subscriptions, `subnetsAt_seat_refused_when_ended` fixes the check order: a seat at or above `SYNC_COMMITTEE_SIZE` is refused with code 400 even when `untilEpoch ≤ epoch`, and `subnetsAt_nil_of_ended` shows that is the branch it pre-empts, since in-range seats on an ended subscription answer `.ok []`.",
+  "novelty": "`Consensus/BeaconApi/Preparation.lean` is at zero coverage: `aggregationSubnets`, `subscribedValidators`, `subscriptionsCustodyRequirement`, `SyncCommitteeSubscription.subnetsAt`, `aggregatingDuties`, `syncSelectionsForSlot`, `syncAggregatingSelections`, `BeaconCommitteeSubscription` and `SyncCommitteeSubscription` each appear in 0 of the 1,946 tracked files under any Proofs path, over 272 lines of logic. Screened by `git ls-files` rather than by a directory walk, because untracked scratch files sit inside the library's own Proofs tree and a recursive grep counts them as coverage. `computeSubnetForAttestation` is covered, in `Proofs/Gossip/Topics.lean` and `Proofs/Gossip/Attestation.lean`, but about the subnet of an attestation, not about what a subscription request does with a subnet it cannot compute. The module's own docstrings state that an uncomputable subnet gives 400 and that a seat outside the committee is refused even after the subscription ends; neither is proved anywhere, and the consequence that a discarded entry gates the request is not stated at all.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd, Proofs/Gossip/Topics.lean and Proofs/Gossip/Attestation.lean",
+      "relationship": "Cover computeSubnetForAttestation itself, the function whose failure this record propagates. They fix the subnet of an attestation and say nothing about aggregationSubnets, which is named in no proof file; the gating result is about the endpoint's mapM-then-filter order, not about the subnet formula."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, all 1,946 tracked files under any Proofs path",
+      "relationship": "Screened by name for every definition and structure of Consensus/BeaconApi/Preparation.lean: all return zero, with computeSubnetForAttestation as a positive control returning two."
+    }
+  ],
+  "research_direction": "Fix the refusal order of the remaining preparation endpoints, so a validator client can tell which entry of a batch request it must fix.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Tokenized every tracked proof file into one set, listed each source module's definitions whose names never appear in it, dropped data tables and export glue, and kept a module whose endpoints both compute and refuse."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-aggregation-subnets-gated-by-discarded-entries.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to PREPSUBNETS.lean under the import the artifact names: lake env lean -DwarningAsError=false PREPSUBNETS.lean. It elaborates with no error; #print axioms reports [propext, Quot.sound] for aggregation_ok_iff, aggregation_error and aggregation_ok, and [propext, Classical.choice, Quot.sound] for the two subnetsAt theorems, with no sorryAx."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "The gating result is an equivalence about success and the 400 error, not about the answer's contents: it does not state that the answer is exactly the aggregator entries' subnets and slots in order, which needs an induction relating the mapM output to the list elementwise. It says nothing about which entry the error names, because the endpoint reports one message for all of them and so cannot name one. The sync result fixes only the seat bound against the expiry; the subnet of a seat in range, and the eraseDups on the answer, are untouched, as are the other definitions of the module, `subscriptionsCustodyRequirement` among them. Non-vacuity of the 400 branch rests on computeSubnetForAttestation having reachable failures, which is read from its definition here rather than proved by exhibiting a witness subscription."
+}
