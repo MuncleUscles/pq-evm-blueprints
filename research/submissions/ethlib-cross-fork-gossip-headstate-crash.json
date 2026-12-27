@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib gossip Store.headState crashes with blockStateOfOtherFork on valid previous-epoch attestations and aggregates after any fork transition",
+  "claim": "Over pinned ethereum/EthLib@e01e5968, CrossForkGossipHeadStateBug.result proves a two-part cross-function bug theorem showing that Store.headState (Gossip/Seen.lean:187-199) crashes attestation and aggregate gossip validation at every fork boundary F1 -> F2 as soon as the first F2 block becomes head. First, it exhibits an unconditional closed existential witness on Preset.minimal and a Config transitioning from Fork.altair (epoch 0) to Fork.bellatrix (epoch 1): starting from a valid anchor block/state (hashTreeRoot anchorState = .ok anchorBlock.stateRoot) in store0, store0.onTick config 48000 = .ok store1 advances the store to slot 8 (epoch 1) where validateBeaconAttestation accepts a valid slot-7 Altair attestation att (validateBeaconAttestation ... store1 ... att 48000 7 = .ok .accept); importing a fully valid slot-8 Bellatrix block via store1.addBlock ... = .ok store2 makes bellatrixRoot the head (store2.getHead config .altair = .ok ⟨bellatrixRoot, .pending⟩); fork choice still accepts the exact same slot-7 Altair attestation on store2 (store2.onAttestation ... att .wire = .ok store3), yet gossip validation on store2 crashes with an uncaught ForkChoiceError for both unaggregated attestations and aggregates (validateBeaconAttestation ... store2 ... att 48000 7 = .error (.blockStateOfOtherFork bellatrixRoot .bellatrix) and validateAggregateAndProof ... store2 ... agg 48000 = .error (.blockStateOfOtherFork bellatrixRoot .bellatrix)). Second, it proves universally for every preset, config, fork, checks, store, head, forked, and first with fork < forked.fork that Store.headState, validateBeaconAttestation (pre-Electra), validateSingleAttestation (Electra through PQ), and validateAggregateInCommittee all crash with .error (.blockStateOfOtherFork head.root forked.fork) whenever the voted block is known. Zero self-defined symbols in statement; dependencies: [].",
+  "novelty": "Checked on 2026-12-26 against all merged submissions in upstream/research, all open and closed PRs on MuncleUscles/pq-evm-blueprints, all open and closed issues and PRs on ethereum/EthLib, and SOUNDNESS.md: no prior submission, PR, issue, or soundness note identifies this cross-fork Store.headState crash. Upstream Proofs/Gossip/Attestation.lean assumes (atHead : store.headState config fork checks = .ok current) as a premise in every attestation/aggregate gossip theorem (L286, L356, L413, L486, L510, L555, L624, L684, L749, L800, L818, L1063, L1154, L1329, L1413), masking the fact that Store.headState unconditionally fails whenever the head block has crossed into a later fork while valid previous-epoch attestations or aggregates on the earlier fork topic are still within their acceptance window. Prior gossip submissions on pq-evm-blueprints (such as ethlib-stale-seen-keys-inert, gloas-gossip-index-zero, and pq-state-transition-fork-choice-gossip-bls-free) study single-fork seen-key retention, Gloas payload index checks, or PQ BLS-independence; none exhibit the cross-fork Store.headState / forkedStateAt crash across addBlock, onAttestation, and gossip.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Seen.lean#L187-L199",
+      "relationship": "Target buggy helper Store.headState: resolves head via getHead and delegates mismatched forks to forkedStateAt, which throws blockStateOfOtherFork whenever fork < forked.fork."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ForkChoice/Handlers.lean#L287-L299",
+      "relationship": "Root-cause callee forkedStateAt: advances earlier-fork states (forked.fork < fork) via processSlotsAcross, but unconditionally throws ForkChoiceError.blockStateOfOtherFork when fork < forked.fork."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Attestation.lean#L221-L525",
+      "relationship": "Affected gossip entry points validateBeaconAttestation, validateSingleAttestation, validateAggregateInCommittee, and validateAggregateAndProof: all call store.headState config fork checks to read the committee count per slot, crashing on valid previous-epoch messages after a fork upgrade."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ForkChoice/Handlers.lean#L510-L590",
+      "relationship": "Contrast entry point Store.onAttestation: validates the exact same slot-7 Altair attestation against the target checkpoint state and accepts it on store2 while gossip crashes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Gossip/Attestation.lean#L280-L420",
+      "relationship": "Closest upstream proof suite: every attestation gossip soundness theorem assumes store.headState config fork checks = .ok current as an unverified hypothesis, missing the reachable post-fork failure."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/gloas-gossip-index-zero.json",
+      "relationship": "Closest prior gossip submission on pq-evm-blueprints: analyzes accepted aggregates over reachable stores at a fixed fork from Gloas onward; our theorem proves a cross-fork Store.headState crash affecting every fork boundary including pre-Electra, Electra, Gloas, and PQ."
+    }
+  ],
+  "research_direction": "IV-H (#1 EthLib Bug-Hunting): Cross-fork gossip Store.headState crash rejecting valid previous-epoch attestations and aggregates after fork transitions.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited EthLib@e01e5968 Consensus/Gossip and Consensus/ForkChoice cross-fork handlers for asymmetric fork-transition assumptions. Identified that Store.headState delegates mismatched-fork head states to forkedStateAt, which only upgrades earlier-fork states and throws ForkChoiceError.blockStateOfOtherFork whenever the head has advanced past the gossip topic fork, breaking valid previous-epoch attestations and aggregates at every fork boundary while Store.onAttestation continues accepting them. Constructed both an end-to-end reachable witness (onTick -> gossip accept -> addBlock -> onAttestation accept vs gossip crash) and a universal crash theorem across all four gossip entry points."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-cross-fork-gossip-headstate-crash.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-cross-fork-gossip-headstate-crash.json --lean and pnp export-ethlib research/submissions/ethlib-cross-fork-gossip-headstate-crash.json CrossForkGossipHeadStateBug.lean --module-system over the pinned Policy v7 Lean 4.36.0 verifier image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEf1846B03254bc6C0e376EB3B7084edC0F6587Da",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Discovered the cross-fork Store.headState / forkedStateAt crash affecting EthLib attestation and aggregate gossip across all fork boundaries, and authored the standalone sorry-free Lean 4.36.0 reachable-store witness and universal crash proof."
+  },
+  "limitations": "The concrete reachable-store witness uses Preset.minimal with an Altair-to-Bellatrix transition at epoch 1 and SignatureChecks.acceptAll (keeping the exported proof closure compact and verified across all six Policy v7 kernels without pulling in the BLS12-381 pairing soundness closure), while Part 2 of CrossForkGossipHeadStateBug.result proves the Store.headState, validateBeaconAttestation, validateSingleAttestation, and validateAggregateInCommittee crash universally over every preset, config, fork pair fork < forked.fork (including Electra, Fulu, Gloas, Heze, and PQ), and arbitrary SignatureChecks (including SignatureChecks.bls and PQ XMSS checks). Fixing the defect upstream requires reading the committee count from the forked head state directly (getCommitteeCountPerSlot config forked.state data.target.epoch fork) without requiring forkedStateAt to coerce a later-fork head state back to an earlier topic fork."
+}
