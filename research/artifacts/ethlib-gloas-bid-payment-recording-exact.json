@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.BuilderApi.GloasFlow"
+  ],
+  "source": "/-!\n# Gloas builder bid payment recording\n\nSPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nA Gloas execution payload bid that the proposer validated\nagainst its stored preferences, once processed in a block,\nrecords a pending payment of its value to the fee recipient\nof those preferences when the value is positive, and a bid\nof zero value leaves the pending payments unchanged. The\npinned EthLib functions are\n`EthLib.Consensus.BuilderApi.validateBid` and\n`EthLib.Consensus.processExecutionPayloadBid`.\n-/\n\nopen EthLib.Base\nopen EthLib.Consensus\nopen EthLib.Consensus.BuilderApi\n\nnamespace GloasBidPayment\n\ntheorem gloasBidPaymentExact {p : Preset} {f : Fork}\n    {b : SignedExecutionPayloadBid p f}\n    {c c' k k' st s s' post g h pf gl req root kn}\n    (v : validateBid c k st s g h pf gl req b = .ok ())\n    (d : st.getShufflingDependentRoot f b.message.parentBlockRoot\n      (computeEpochAtSlot p b.message.slot) = .ok root)\n    (t : pf (b.message.slot, root) = some kn)\n    (r : processExecutionPayloadBid c' k' s' g b = .ok post) :\n    (0 < b.message.value → ∃ pos pr,\n      bidPaymentPosition p b.message.slot = .ok pos ∧\n      (post.builderPendingPayments g)[pos] =\n        ⟨0, ⟨kn.feeRecipient, b.message.value, b.message.builderIndex⟩, pr⟩) ∧\n    (b.message.value = 0 →\n      post.builderPendingPayments g = s'.builderPendingPayments g) := by\n  refine ⟨fun positive => ?_, fun free =>\n    builderPendingPayments_processExecutionPayloadBid_of_value_eq_zero r free⟩\n  obtain ⟨pos, pr, hpos, -, hpay⟩ := pendingPayment_of_validateBid v d t r positive\n  exact ⟨pos, pr, hpos, hpay⟩\n\nend GloasBidPayment\n\n",
+  "theorem": "GloasBidPayment.gloasBidPaymentExact",
+  "dependencies": []
+}
