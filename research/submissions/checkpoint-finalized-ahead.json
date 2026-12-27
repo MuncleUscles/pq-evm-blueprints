@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Checkpoint update can finalize ahead of justification; same-epoch conflicts freeze",
+  "claim": "At EthLib@e01e5968, Store.updateCheckpoints decides the justified and finalized checkpoints by two uncoupled strict-epoch comparisons and never consults a root, so finalization can run ahead of justification and same-epoch conflicts are silently frozen out. Exactly: the justified outcome is the offered checkpoint iff its epoch strictly exceeds the incumbent's, else the incumbent, and likewise for finalized. Hence if the offered finalized epoch exceeds the incumbent finalized epoch while the offered justified epoch does not exceed the incumbent justified epoch and the incumbent justified epoch is below the offered finalized epoch, the offered finalized checkpoint is adopted verbatim for an arbitrary root, justification is unchanged, and the resulting store has finalized strictly ahead of justified. An offered checkpoint at exactly the incumbent epoch is ignored whatever root it carries, for both checkpoints, so the first checkpoint seen at an epoch wins against later same-epoch rivals. The halves are fully independent: changing the offered finalized checkpoint never changes the justified outcome and changing the offered justified checkpoint never changes the finalized outcome. The usual finalized-at-most-justified order holds after the update exactly when the larger of the incumbent and offered finalized epochs does not exceed the larger of the incumbent and offered justified epochs. Callers needing the ordered invariant, or loud handling of same-epoch conflicts, must enforce it before calling the update.",
+  "novelty": "Duplicate scan 27/12/2026 (gh search issues --include-prs, repo:MuncleUscles/pq-evm-blueprints): 'updateCheckpoints' hits only closed #3109 (pulled-up tip classification) and merged #6002 (realized finalized bounded by unrealized over reachable stores); 'finalized ahead' hits only closed #1293 (finality delay / inactivity leak); 'checkpoint-finalized-ahead' 0 hits; no open hit. Upstream EthLib Proofs/ForkChoice/Handlers.lean proves updateCheckpoints_eq and updateCheckpoints_checkpointsAdvance, Proofs/ForkChoice/Checkpoints.lean proves updateCheckpoints_ordered (assuming finalized epoch at most justified), updateCheckpoints_justifiedCheckpoint_eq and updateCheckpoints_finalizedCheckpoint_eq. This submission does not claim those regime equations as new; it proves from the pinned definition, importing only EthLib.Consensus.ForkChoice.Handlers, the consequences they leave unstated: finalized-ahead adoption with arbitrary root and unchanged justification, same-epoch freeze against arbitrary conflicting roots, full cross-independence of the two halves, and the exact iff for the finalized-at-most-justified order after the update.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/ForkChoice/Handlers.lean Store.updateCheckpoints; Consensus/ForkChoice/Store.lean Store; Consensus/Containers/Misc.lean Checkpoint (pinned source)",
+      "relationship": "Pinned EthLib@e01e5968 source supplying the definitions characterized here. The definitions are prior work; the finalized-ahead, freeze, independence and exact-order consequences are original to this submission."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/ForkChoice/Handlers.lean (upstream, in pin): Store.updateCheckpoints_eq, Store.updateCheckpoints_checkpointsAdvance; Consensus/Proofs/ForkChoice/Checkpoints.lean: updateCheckpoints_ordered, updateCheckpoints_justifiedCheckpoint_eq, updateCheckpoints_finalizedCheckpoint_eq",
+      "relationship": "Prior work giving the store equation, the per-checkpoint regime equations, checkpoint advancement, and order preservation under the hypothesis that the offered finalized epoch is at most the offered justified epoch. None states finalized-ahead adoption with arbitrary root, same-epoch freeze against conflicting roots, cross-independence of the two halves, or the exact iff for the order after the update without that hypothesis; those are original here and proved from the definition without importing the upstream Proofs modules."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #3109 (closed), PR #6002 (merged), PR #1293 (closed)",
+      "relationship": "Nearest blueprint submissions found by the duplicate scan: pulled-up tip classification, realized-versus-unrealized finalized bound over reachable stores, and finality delay / inactivity leak. None characterizes updateCheckpoints finalizing ahead of justification or same-epoch freeze."
+    }
+  ],
+  "research_direction": "Fork-choice checkpoint update safety: finalized-ahead adoption, same-epoch freeze, cross-independence, exact ordered iff",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@e01e5968 Consensus/ForkChoice/Handlers.lean Store.updateCheckpoints and upstream Proofs/ForkChoice/{Handlers,Checkpoints}.lean. The update applies two independent strict-epoch replacements and never compares the offered finalized epoch against justification or any root, so a finalized checkpoint beyond the surviving justified epoch is adopted verbatim, equal-epoch rivals are dropped, and neither half can gate the other; the post-update order is exactly a max-versus-max comparison. Duplicate scan 27/12/2026 as listed in novelty (no open hit)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/checkpoint-finalized-ahead.json",
+    "reproduce": "Run pnp check research/submissions/checkpoint-finalized-ahead.json --lean under the current Blueprints policy 6504cc88f7cc8deded79537d689cf04199d62fd8b2262e92f6ae7ae0ff33160c, Lean 4.36.0, EthLib@e01e5968. Select CheckpointFinalizedAhead.result. Artifact SHA-256 6be34882989d0fc4ecc7321442227613081b82bd7f75851db76346d118948ab6."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): six-conjunct theorem covering the exact justified and finalized regimes, finalized-ahead adoption with arbitrary root and unchanged justification, same-epoch freeze against arbitrary conflicting roots, full cross-independence of the two halves, and the exact iff for the finalized-at-most-justified order after the update, proved from the pinned definition (single import EthLib.Consensus.ForkChoice.Handlers). Compiled green at EthLib@e01e5968, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "This characterizes the update function alone, for an arbitrary store and arbitrary offered checkpoints. It does not claim reachable handlers ever offer a finalized checkpoint ahead of justification: block and tick handlers feed it state checkpoints that may satisfy extra invariants, and upstream updateCheckpoints_ordered shows the order is preserved when the offered pair is itself ordered. The point is that the update provides no such guard, so the invariant rests entirely on callers. Same-epoch freeze is likewise stated as behaviour, not as a defect claim: first-seen-wins may be intended, but a conflicting same-epoch checkpoint is dropped silently rather than rejected."
+}
