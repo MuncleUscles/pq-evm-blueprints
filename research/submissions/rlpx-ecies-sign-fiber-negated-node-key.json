@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "RLPx ECIES sign fiber (SOUNDNESS.md L961, L3748-3766): negated node key gives identical auth, ack, respond and finish",
+  "claim": "Over ethereum/EthLib@e01e59681bcd (EthLib.Cryptography.Secp256k1.ecdh, EthLib.Networking.Rlpx.Ecies.encrypt/decrypt, sealPacket/openPacket, makeAuth/makeAck, readAuth/readAck, respond/finish; SOUNDNESS.md L961 and L3748-3766), the RLPx handshake does not distinguish a node key from its negation at any layer: (1) for every scalar sk and point pk, ecdh (-sk) pk = ecdh sk pk and ecdh sk (-pk) = ecdh sk pk, with the same exact error in the infinity and off-curve cases, because the shared secret is only the x-coordinate of the product; (2) ECIES encryption to -recipient is byte-identical to encryption to recipient for every ephemeral key, iv, shared data and message, and decryption under -key is identical to decryption under key for every shared data and ciphertext; (3) sealPacket to -recipient and openPacket under -key are likewise identical; (4) makeAuth to -recipient, makeAck to -initiator, readAuth under -key and readAck under -key are all identical, so the auth and ack packets and their readings carry no sign of the static key; (5) at the top level, respond with the recipient static key negated returns the identical ack, initiator key and session secrets, and finish with the initiator static key negated returns the identical secrets; (6) this fiber is nontrivial: some point p with p != -p (the generator) has makeAuth and makeAck to -p byte-identical to those to p for every keys and sealing, so two distinct node keys are interchangeable as handshake recipients; (7) the ephemeral sign is also in the fiber at the plaintext level: for nonzero key and ephemeral r, encryption with r and with -r both succeed and both decrypt under key to the message. Prior gap: SOUNDNESS.md L961 states ecdh_eq_ok_iff (the secret is the x of the product) and L3748-3766 states that the Hello must name the static key the handshake authenticated, but no upstream theorem states the sign fiber of ecdh, ECIES, the packets, or respond/finish, so the identity the handshake authenticates is only determined up to negation by everything the handshake itself computes. Obstacle: the fiber must be pushed through four layers with different failure modes (ecdh error cases, ECIES tag and key derivation, packet size framing, auth/ack RLP bodies and secret derivation) without unfolding the upstream match definitions into private equation lemmas, and the distinctness witness needs the generator to differ from its negation in the pinned group law.",
+  "novelty": "Three-gate search on 2026-12-27 at EthLib@e01e59681bcd, blueprints policy 6504cc88. Evidence index (4389 entries, pulled 2026-12-27): ecdh, Ecies, makeAuth, readAuth, sealPacket and openPacket have 0 hits in titles and targets; rlpx occurs only in PR 4675 (credited, frame direction) and PR 4776 (rejected, deriveSecrets), neither stating any sign fiber. GitHub PR search in pq-evm-blueprints: ecdh 6 (open PR 6277 substituted AUTHDATA tag classification, closed PR 1675 secp256k1 encoding/ECDH classification, closed PR 5520 honest recipient answers, discv5 PRs 4140/5521, ConcatKdf PR 3486), makeAuth 3 (open PR 1720 broad RLPx ECIES handshake classification, PR 5262 invalid auth packet size, PR 5520), readAuth 3 (same), sealPacket 4 and openPacket 4 (PRs 5262/5521/1901/5520/5191); none states negation invariance of ecdh, ECIES, packets, makeAuth/makeAck, readAuth/readAck or respond/finish, and none gives a distinct-point witness with identical auth/ack. Bricks index: ecies/ecdh/makeAuth/readAuth/rlpx 0 hits. Research slugs: no rlpx/ecies/ecdh/handshake slug. Upstream proves ecdh_eq_ok_iff, decrypt_encrypt and the honest-handshake theorems; the seven-part sign fiber through respond/finish is not stated.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/SOUNDNESS.md",
+      "relationship": "SOUNDNESS.md L961 (ecdh_eq_ok_iff: the secret is the x of the product) and L3748-3766 (the Hello must name the static key the RLPx handshake authenticated; exists_readAuth_of_respond and remote_of_respond). No sign-fiber theorem for ecdh, ECIES, packets or respond/finish is stated there or upstream."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/EthLib/Networking/Rlpx/Handshake.lean",
+      "relationship": "Pinned definitions sealPacket, openPacket, makeAuth, readAuth, makeAck, readAck, respond, finish, imported unchanged with no wrapper types."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/EthLib/Networking/Proofs/Rlpx/Ecies.lean",
+      "relationship": "Upstream ECIES proofs used as lemmas: exists_encrypt_eq_ok and decrypt_encrypt. They state no negation invariance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6277",
+      "relationship": "Open PR on substituted AUTHDATA: decrypting under alternative shared data recovers the message iff the recomputed tag equals the committed tag. It varies the shared data, not the sign of the key or recipient, and states no packet or respond/finish fiber."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1720",
+      "relationship": "Open broad RLPx ECIES handshake classification (sizes, error codes, round trips, field counts, gates). It states no negation invariance of any layer and no distinct-point witness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4776",
+      "relationship": "Rejected deriveSecrets classification (packet independence, role swap). Different object: secret derivation inputs, not the sign of static or ephemeral keys."
+    }
+  ],
+  "research_direction": "Sign fiber of the RLPx handshake: negated static and ephemeral keys through ecdh, ECIES, auth/ack packets, respond and finish.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/SOUNDNESS.md",
+        "title": "EthLib SOUNDNESS.md L961 and L3748-3766 (ECDH secret; RLPx session identity)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "States that the ECDH secret is the x-coordinate of the product and that the Hello must name the handshake-authenticated static key, without stating that the handshake determines that key only up to negation.",
+        "priority_evidence": "Pinned commit e01e59681bcd, current blueprints policy 6504cc88 (verified live 2026-12-27); SOUNDNESS.md lines read directly from the pinned tree."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/EthLib/Networking/Rlpx/Handshake.lean",
+        "title": "EthLib Networking/Rlpx/Handshake.lean (makeAuth, readAuth, makeAck, readAck, respond, finish)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Defines the pinned handshake entry points characterised here, imported unchanged.",
+        "priority_evidence": "Pinned commit e01e59681bcd; definitions read directly from the pinned tree."
+      },
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md",
+        "title": "devp2p rlpx.md (ECIES encryption, initial handshake)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Normative source for the RLPx ECIES and handshake construction that EthLib formalises; the shared secret there is the x-coordinate of the ECDH product.",
+        "priority_evidence": "Commit pinned in EthLib SOUNDNESS.md L3751 and the Rlpx source headers at e01e59681bcd."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md coverage audit at the current pin against the live evidence index, research slugs, bricks and GitHub PR search; ecdh/Ecies/makeAuth/readAuth/sealPacket/openPacket had zero evidence hits, and the x-only ECDH secret at L961 suggested the sign fiber through the RLPx layers at L3748-3766."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rlpx-ecies-sign-fiber-negated-node-key.json",
+    "reproduce": "pnp check research/submissions/rlpx-ecies-sign-fiber-negated-node-key.json --lean with the pinned blueprints trusted image (EthLib@e01e59681bcd). Imports EthLib.Networking.Proofs.Rlpx.Ecies and EthLib.Networking.Rlpx.Handshake; theorem Contribution.result; no sorry/native_decide/bv_decide. Locally verified 2026-12-27 in verifier-assembled form (import Init, the imports field, a wrapping namespace, then the source) with lean --trust=0 (Lean 4.36.0, exit 0, axioms propext, Classical.choice, Quot.sound) and leanchecker exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x020b7adDD03cB13Fee5EE2C8Fe900D2963b02701",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Meta AI) ran the SOUNDNESS.md coverage audit and three-gate collision search, selected the RLPx ECIES sign fiber, and wrote the Lean proof against the pinned upstream definitions."
+  },
+  "limitations": "This specifies only the sign fiber: negating static or ephemeral keys leaves ecdh, ECIES, packets, auth/ack, respond and finish unchanged, with a distinct-point witness. It proves no secrecy, unforgeability or key-derivation statement, and no claim about the Hello nodeKey check or session frames beyond the handshake outputs respond and finish return."
+}
