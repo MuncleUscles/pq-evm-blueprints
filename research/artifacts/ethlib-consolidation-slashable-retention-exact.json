@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.Transition.ConsolidationWindow"
+  ],
+  "source": "/-!\n# Consolidation of a slashable source is retained\n\nSPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nFrom Electra, the pending-consolidations epoch step cannot\nmove the stake of a source that is still slashable in the\nnext epoch: the consolidation stays in the queue and the\nsource keeps at least its balance, while the registry and\nthe sum of all balances are unchanged. The pinned EthLib\nfunctions are `EthLib.Consensus.processPendingConsolidations`\nand `EthLib.Consensus.isSlashableValidator`.\n-/\n\nopen EthLib.Base\nopen EthLib.Consensus\n\nnamespace ConsolidationSlashableRetention\n\ntheorem consolidationSlashableRetentionExact {p : Preset} {f : Fork}\n    {s a : BeaconState p f} {e : .pectra ≤ f} {c v b}\n    (h : processPendingConsolidations s e = .ok a)\n    (pending : c ∈ (s.pendingConsolidations e).data.toList)\n    (found : s.validators.data[c.sourceIndex.toNat]? = some v)\n    (slashable : isSlashableValidator v (getCurrentEpoch s + 1) = true)\n    (held : s.balances.data[c.sourceIndex.toNat]? = some b) :\n    (c ∈ (a.pendingConsolidations e).data.toList ∧\n      ∃ now, a.balances.data[c.sourceIndex.toNat]? = some now ∧\n        b.toNat ≤ now.toNat) ∧\n    (a.validators = s.validators ∧ balanceSum a = balanceSum s) :=\n  ⟨processPendingConsolidations_of_slashable h pending found slashable held,\n    processPendingConsolidations_kept h⟩\n\nend ConsolidationSlashableRetention\n\n",
+  "theorem": "ConsolidationSlashableRetention.consolidationSlashableRetentionExact",
+  "dependencies": []
+}
