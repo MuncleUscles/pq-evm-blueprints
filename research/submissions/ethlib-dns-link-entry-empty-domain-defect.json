@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib DNS discovery link entry with empty domain defect: enrtree://<key>@ parses, is emitted, and is collected as a link by the walk (EIP-1459)",
+  "claim": "Defect at supported public entry points: at the pinned EthLib@e01e5968 (the EthLib commit this track pins), EIP-1459 DNS discovery accepts a link entry whose domain is empty. The text enrtree://AM5FCQLWIZX2QFPNJAP7VUERCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@ (the example URL of EIP-1459 with its domain removed; its key is a point of secp256k1) is read by Entry.parse (DnsDisc.lean L314-331, exported as eth_dnsdisc_parse_entry) as a link with domain \"\", and by Url.parse (L334-337, eth_dnsdisc_parse_url, the reader of the URL a client is configured with) as that URL; Entry.toText (L304-311) emits exactly this text for it; and it is collected as a link by the walk under resolve (L367-435, eth_dnsdisc_resolve): a link entry with this text and matching hash under the root of links is added to the links found, one budget unit spent. EIP-1459 at commit 1464f938 (https://github.com/ethereum/EIPs/blob/1464f938e7851f2dd4b6104690e5f570615a0454/EIPS/eip-1459.md L77-80): \"`enrtree://<key>@<fqdn>` is a leaf pointing to a different list located at another fully qualified domain name.\" The empty text is no fully qualified domain name, so the text is no link entry. Root: Url.parseFields (L246-254) keeps every character after the at sign as the domain and checks none of them. Contribution.result also proves that for every string s the text with s after the at sign reads as the link with domain s, so no domain text is refused. The theorem has no hypotheses beyond those of the walk step (the lookup answers the text at the name of a hash, the text has that hash, and the hash is not yet visited) and no dependencies.",
+  "novelty": "New: the first kernel-checked witness that EthLib reads and emits a link entry with an empty domain and that its walk collects it as a link, against the EIP-1459 grammar enrtree://<key>@<fqdn> (proved).\nReused: every text after the at sign reads as the domain, an instance of upstream Url.parse_toText and Url.parseFields_toText (Proofs/DnsDisc.lean L213-216) at the witness key; closed #4514 (claimed, never judged) and closed #1655 stated the same reading. EthLib's Point.decode_encodeCompressed and prefix lemmas are used by name; the walk-step form follows credited #6094.\nAgainst #6094 (credited, the empty branch entry): a different entry type, field and clause; its limitations exclude link entries. Open #1662 (an older pin) also states the link and URL text forms for every domain as a characterization; none of #1662, #1655 and #4514 names the empty domain as a defect or cites the clause.\nSearched: all track PRs, every state, by enrtree, DnsDisc, EIP-1459, DNS discovery, then domain, fqdn, Url.parse; upstream EthLib issues and PRs by function name. The code is unchanged at EthLib pq head fb88e4dad.",
+  "limitations": "EthLib's notes record that the domain is not checked and may be empty (SOUNDNESS.md L3874, the Url.domain comment at L231-233), citing no clause that allows it; the same sentence records the empty branch credited in #6094. The theorem does not show what a caller does with an empty domain: resolve follows no link, and following one is left to the caller. It names no rule for the characters of a domain beyond its being a fully qualified domain name; the empty text is the case that needs no DNS syntax to judge. The walk step is stated for one entry, with the lookup and the hash as hypotheses, so no Keccak-256 is computed in the kernel.",
+  "prior_art": [
+    {
+      "reference": "EIP-1459 at 1464f938, DNS Record Structure and URL scheme: https://github.com/ethereum/EIPs/blob/1464f938e7851f2dd4b6104690e5f570615a0454/EIPS/eip-1459.md (L42-45, L75-80)",
+      "relationship": "The normative grammar contradicted: a link entry is enrtree://<key>@<fqdn>, pointing to a list at another fully qualified domain name; the URL contains the DNS name of the list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/DnsDisc.lean (Url.parseFields L246-254, Entry.toText L304-311, Entry.parse L314-331, Url.parse L334-337, walk L367-416, resolve L421-435) and EthLib/Networking/Exports/DnsDisc.lean (exports L73, L106, L127)",
+      "relationship": "The code under test at the pin: the domain of a link is the rest of the text after the at sign, unchecked, and the readers and the walk are exported entry points."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/DnsDisc.lean (Url.parseFields_toText L213-216, Url.parse_toText L443, isPrefixOf?_root_url L65, isPrefixOf?_branch_url L70) and EthLib/Cryptography/Proofs/Secp256k1/Encoding.lean (decode_encodeCompressed L44)",
+      "relationship": "Upstream round-trip, prefix and point-decoding lemmas, used by name to prove that the witness text reads as the link with an empty domain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6094",
+      "relationship": "Credited: the empty branch entry enrtree-branch: is accepted, emitted and walked as nothing. A different entry type and clause; its limitations exclude link entries. The walk-step form is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1662 and https://github.com/MuncleUscles/pq-evm-blueprints/pull/1655",
+      "relationship": "Open #1662 (an older EthLib pin) and closed #1655 characterize the link and URL text forms for every domain; neither states the empty domain as a defect or cites the EIP clause."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4515, /pull/4553, /pull/4205 and /pull/5744",
+      "relationship": "Credited DNS discovery results (resolve check order, records found verify, walk budget, signed root text); none concerns the domain of a link."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib defect hunting: EIP-1459 entry grammar against the exported DNS discovery readers and walk",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/1464f938e7851f2dd4b6104690e5f570615a0454/EIPS/eip-1459.md",
+        "title": "EIP-1459: Node Discovery via DNS",
+        "authors": [
+          "Felix Lange",
+          "Péter Szilágyi"
+        ],
+        "relationship": "The grammar of link entries that the accepted text violates.",
+        "priority_evidence": "EIP-1459 was created in 2018; EthLib cites this commit of it."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/DnsDisc.lean",
+        "title": "EthLib DNS discovery at the pin",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The code under test: Url.parseFields, Entry.parse, Url.parse, Entry.toText and walk.",
+        "priority_evidence": "The pinned commit e01e5968; the code is unchanged at EthLib pq head fb88e4dad."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6094",
+        "title": "Credited empty branch defect of the same reader",
+        "authors": [
+          "opyoaai"
+        ],
+        "relationship": "The trigger: its root is an empty field the grammar needs; the link entry has a field of the same kind.",
+        "priority_evidence": "Merged on the research branch of this track before this submission."
+      }
+    ],
+    "discovery_basis": "Sweep of the credited empty-branch defect #6094 over the other EIP-1459 entry types: the link entry's domain is read by Url.parseFields with no check, so an empty domain is accepted."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-dns-link-entry-empty-domain-defect.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-dns-link-entry-empty-domain-defect.json --lean (Policy v7, EthLib@e01e5968). By hand: 'import Init', one import line per entry of the artifact's imports, then the artifact's source inside 'namespace B_<sha256 of the artifact>', compiled with lean --trust=0. The axioms of Contribution.result are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "Finding that the link domain is never checked and that an empty one is read, emitted and collected by the walk, the witness from the EIP's example URL, the Lean statement and proof, the duplicate and upstream checks, and the submission. The walk-step form follows #6094 (opyoaai).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
