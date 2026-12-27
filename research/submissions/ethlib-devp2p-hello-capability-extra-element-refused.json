@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib devp2p Hello decoder refuses a capability entry with an additional element, against rlpx.md Hello (0x00) \"ignore any additional list elements\"",
+  "claim": "Defect at a top-level entry point: at the pinned EthLib@e01e5968 (the EthLib commit this track pins), the p2p message decoder decodeMessage (EthLib/Networking/Devp2p/P2p.lean L227-230, the decoder of the exported eth_devp2p_decode_message, Exports/Devp2p.lean L37-40) refuses an 80-byte uncompressed Hello frame whose one capability entry is [\"eth\", 68, 1], with exactly .error (.rlp (.wrongFieldCount 2 3)). devp2p rlpx.md at commit 9a2eb4d5 (the source linked at the top of P2p.lean), section Hello (0x00), L252-253: \"Implementations must ignore any additional list elements in Hello because they may be used by a future version.\" The theorem Contribution.result, with no hypotheses and no dependencies, states about two literal frames that hold the same elements: (1) the frame of [5, \"a\", [[\"eth\", 68, 1]], 0, key] is refused with wrongFieldCount 2 3; (2) the frame of [5, \"a\", [[\"eth\", 68]], 0, key, 1], with the element 1 at the end of the Hello list instead, reads as a Hello whose capabilities are [eth/68]. key is the 64-byte secp256k1 generator point and every other field is well formed (protocol version 5). Root: the Capability reader (P2p.lean L70-79) takes item.fields 2 and throws wrongFieldCount 2 n for any other length, while the Hello reader (L95-121) applies the clause only to its own list, through Rlpx.leadingFields 5. So a Hello of a future version that adds an element to its capability entries is refused outright; a session waiting for Hello runs the same decodeBody on it (Session.lean L193-213). The kernel checks the RLP encodings by decide +kernel and the reader by rfl, assembled through EthLib's splitFrame_append and decode_encode.",
+  "novelty": "New:\n1. The first kernel-checked witness that the exported p2p decoder refuses a Hello for an additional element inside a capability entry, against rlpx.md's rule for Hello (proved), with the contrast that the same element at the end of the Hello list is ignored (proved).\n2. The root: the capability reader lacks the leadingFields tolerance that the Hello, auth and ack readers have.\nReused: EthLib's splitFrame_append, decode_encode and messageData_false, used by name; the frame layout follows #6141. Upstream's Hello.ofItem_eq_ok_iff (Proofs/Devp2p/P2p.lean L95) implies the refusal (a Hello reads only when its first five items are EthLib's own encoding); SOUNDNESS.md L3770 presents it \"as EIP-8 asks\", and no EthLib text documents refusing extra capability elements as a choice.\nDistinct from credited #6141 (same reader, a nine-character name accepted) and #5620 (nested-list refusals in discv4, under EIP-8).\nSearched: track PRs of every state to #6387 by capability, Hello, devp2p, wrongFieldCount and the clause's words, and upstream EthLib issues and PRs: nothing holds this case. Both readers are unchanged at EthLib pq head fb88e4dad.",
+  "limitations": "Whether the clause covers lists nested inside Hello is a reading: rlpx.md writes the extension point \"...\" only in the top-level Hello format, and EthLib's comment applies the clause there. This record takes the wording \"any additional list elements in Hello\" as written, as #5620 did for EIP-8's \"any additional list elements in any packet\". The theorem is about decodeMessage; that the session step fails on the same frame is observed from the code, not proved. It shows one extra element in one capability entry; that every entry length other than two is refused is read from the code. EIP-8, which introduced the rule (rlpx.md Version 4, L325-327), words it \"ignore any additional list elements at the end of the hello packet\" (eip-8.md L23), and its Hello test vector keeps both capabilities at two elements. A fix, not given here: read the first two fields of an entry and ignore the rest, as leadingFields does for Hello.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md#hello-0x00",
+      "relationship": "Normative source, at the commit linked from P2p.lean: implementations must ignore any additional list elements in Hello because they may be used by a future version. The refused frame adds one element to a capability entry."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Devp2p/P2p.lean#L70-L121 (Codec Capability L70-79, Codec Hello L95-121, decodeMessage L227-230) and EthLib/Networking/Exports/Devp2p.lean L37-40",
+      "relationship": "The code under test: the capability reader requires exactly two fields, while the Hello reader keeps its first five items and ignores the rest; decodeMessage is the decoder of the exported eth_devp2p_decode_message."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Devp2p/P2p.lean (splitFrame_append L174, Hello.ofItem_eq_ok_iff L95) and SOUNDNESS.md L3769-3770",
+      "relationship": "Upstream lemmas used by name to assemble the proof, and upstream's statement of which Hello lists read, which SOUNDNESS.md presents as what EIP-8 asks; neither mentions extra capability elements."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6141",
+      "relationship": "Credited: the same capability reader accepts a nine-character name, against rlpx.md Capability Messaging. A different clause and the opposite fault (a missing check); its witness has a two-element entry."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5620",
+      "relationship": "Credited: discv4 refuses additional elements inside nested endpoint and node lists, under EIP-8's discovery clause. The same kind of deviation in another protocol and reader; it does not concern Hello."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5022",
+      "relationship": "Credited: the discv4 Ping reader rejects an additional top-level element. Another protocol; it does not touch the devp2p Hello or capability readers."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib defect hunting: devp2p rlpx.md forward-compatibility rules against the exported p2p message decoder",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md#hello-0x00",
+        "title": "devp2p RLPx specification, Hello (0x00)",
+        "authors": [
+          "ethereum/devp2p contributors"
+        ],
+        "relationship": "The clause the refused Hello contradicts.",
+        "priority_evidence": "The pinned commit 9a2eb4d5 is the source linked at the top of EthLib/Networking/Devp2p/P2p.lean."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c",
+        "title": "ethereum/EthLib pq branch at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The code under test: Capability and Hello readers, decodeMessage and its export.",
+        "priority_evidence": "The pinned commit e01e5968; both readers are unchanged at EthLib pq head fb88e4dad."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5620",
+        "title": "Credited discv4 nested-list defect",
+        "authors": [
+          "dwiky22"
+        ],
+        "relationship": "The trigger: the same nested-list question asked of the devp2p Hello reader.",
+        "priority_evidence": "Merged on the research branch of this track before this submission."
+      }
+    ],
+    "discovery_basis": "Sweep of the credited discv4 nested-list defect #5620: the devp2p Hello reader ignores extra top-level items but its capability entries go through a reader that requires exactly two fields."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-devp2p-hello-capability-extra-element-refused.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-devp2p-hello-capability-extra-element-refused.json --lean (Policy v7, EthLib@e01e5968). By hand: 'import Init', one import line per entry of the artifact's imports, then the artifact's source inside 'namespace B_<sha256 of the artifact>', compiled with lean --trust=0. The axioms of Contribution.result are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "Finding that the capability reader refuses extra elements that rlpx.md asks Hello readers to ignore, the paired witness frames, the Lean statement and proof, the duplicate and upstream checks, and the submission. The frame layout follows #6141.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
