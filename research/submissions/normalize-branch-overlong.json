@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Overlong light-client branches are never truncated: normalization is one-way and depth conversion rejects exactly the overlong regime",
+  "claim": "At EthLib@e01e5968, normalizeMerkleBranch never truncates a light-client Merkle branch. For every branch and generalized index g of depth d = Nat.log2 g, the normalized branch has length max branch.length d and is exactly a zero pad of length d - branch.length in front of the original branch, which is therefore its suffix, recovered by dropping the pad; the normalized length equals d exactly when the branch is not overlong and equals the original length exactly when the branch already reaches depth d. In particular an overlong branch (d < branch.length) is returned unchanged, normalization is idempotent, the empty branch becomes all zero nodes, and depth zero changes nothing. Converting the normalized branch with branchVector at an arbitrary depth succeeds exactly at depth max branch.length d, keeping the normalized elements, and otherwise fails with the exact error .ssz (.count depth (max branch.length d)); at the natural depth d conversion therefore succeeds exactly when the branch is not overlong and fails, with error .ssz (.count d branch.length), exactly in the overlong regime. Normalization is also irreversible towards shallower indices: normalizing first to a strictly deeper index and then to a shallower one retains the deeper normalized branch at the deeper length, which differs from normalizing directly to the shallower index, so an over-deepened branch cannot be shrunk back by re-normalizing. The vector form normalizeMerkleBranchVector, whose hypothesis excludes the overlong regime, has exactly the normalized branch as its element list. Callers that upgrade branches across forks may therefore rely on overlong input surfacing as the exact count error above rather than being silently cut down to depth.",
+  "novelty": "Duplicate scan completed 27/12/2026 (gh search prs/issues, repo:MuncleUscles/pq-evm-blueprints): 'normalizeMerkleBranch' returned exactly three PRs, #4396 closed (two-step normalization equals direct normalization to the deeper generalized index), #5076 merged (header upgrade in two fork steps equals the direct upgrade) and #2311 closed (cross-fork upgrade classification), and 0 issues; 'normalize-branch-overlong', 'overlong branch' and 'NormalizeBranchOverlong' returned 0 PRs and 0 issues. 'branchVector' returned open #3413 and closed #2043 on computeMerkleProof branch completeness through branchVector and the normalized-branch validity checks, plus closed bootstrap-gate and upgrade-classification PRs; none of these states the overlong regime. This submission is framed on the opposite direction from #4396: not composition towards a deeper index, but the overlong/shallower behaviour - no truncation, exact branchVector rejection of exactly the overlong regime, and irreversibility when re-normalizing to a shallower index. Upstream EthLib Consensus/Proofs/LightClient/Upgrade.lean uses normalizeMerkleBranch inside Gloas-upgrade and normalized-branch validity proofs but states none of these regime laws; the upstream Proofs modules are not imported.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/LightClient/Upgrade.lean normalizeMerkleBranch, normalizeMerkleBranchVector; Consensus/LightClient/Branch.lean branchVector (pinned source)",
+      "relationship": "Pinned EthLib@e01e5968 source supplying the definitions characterized here. The definitions are prior work; the overlong-regime consequences are original to this submission."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #4396 (closed): two-step branch normalization equals direct normalization to the deeper generalized index; PR #5076 (merged): header upgrade composition; PR #2311 (closed): cross-fork upgrade classification",
+      "relationship": "Prior work on composition towards deeper indices and on upgrade classification. None states that overlong branches are returned untruncated, that branchVector at the natural depth rejects exactly the overlong regime with the exact count error, or that re-normalizing to a shallower index cannot shrink a deeper-normalized branch; those shallower/overlong laws are original here."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #3413 (open) and #2043 (closed): computeMerkleProof branch completeness through branchVector and normalized-branch validity",
+      "relationship": "Prior/open work on branches produced by computeMerkleProof. It does not characterize normalizeMerkleBranch on arbitrary, in particular overlong, input branches or the exact error regime of converting a normalized branch; that is original here."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/LightClient/Upgrade.lean (upstream, in pin): Gloas upgrade and isValidNormalizedMerkleBranch proofs using normalizeMerkleBranch",
+      "relationship": "Prior work using normalization inside upgrade/validity proofs under fitting-length hypotheses. It does not state the length-max law, suffix/pad characterization, overlong non-truncation, exact branchVector error regime, or shallower irreversibility proved here from the definitions without importing the upstream Proofs modules."
+    }
+  ],
+  "research_direction": "Light-client branch normalization overlong regime: non-truncation, exact depth-conversion rejection, shallower irreversibility",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@e01e5968 Consensus/LightClient/{Upgrade,Branch}.lean and Base/Bytes.lean exactArray. normalizeMerkleBranch prepends Nat.log2 g - branch.length zero nodes, a truncated subtraction, so the pad vanishes exactly once the branch reaches the target depth and an overlong branch passes through untouched at its own length; branchVector is exactArray at the requested depth mapped through LightClientError.ssz, so it accepts the normalized branch exactly at its max length and otherwise reports that length in a count error, which at the natural depth isolates the overlong regime. A branch already normalized to a deeper index is at or past any shallower depth, so the same vanishing pad makes shallower re-normalization a no-op that cannot recover the direct shallower result. Duplicate scan 27/12/2026 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/normalize-branch-overlong.json",
+    "reproduce": "Run pnp check research/submissions/normalize-branch-overlong.json --lean under the current Blueprints policy 6504cc88f7cc8deded79537d689cf04199d62fd8b2262e92f6ae7ae0ff33160c, Lean 4.36.0, EthLib@e01e5968. Select NormalizeBranchOverlong.result. Artifact SHA-256 f259e38a2b89e5b824e1e6929944ea1036b561bd7122ebad14d2d9784611a7a9."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): one theorem over every branch and generalized index covering the length-max law with exact equality regimes, the zero-pad/suffix characterization, overlong non-truncation with idempotence and empty/depth-zero cases, exact branchVector acceptance and count-error regimes at arbitrary and natural depth, shallower irreversibility after deeper normalization, and the vector form's element list, proved from the pinned definitions (single import EthLib.Consensus.LightClient.Upgrade). Compiled green at EthLib@e01e5968, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "The laws are about the list-level normalization and depth conversion only: they do not claim an overlong branch is a valid Merkle branch for any root, and isValidNormalizedMerkleBranch behaviour is not characterized here. Depth is Nat.log2 g, so indices 0 and 1 both have depth zero and every nonempty branch is overlong for them, which the statement includes rather than hides. The shallower-irreversibility clause needs the branch strictly shorter than the deeper depth: a branch already at or past the deeper depth is unchanged by both routes, so no difference is claimed there. No implementation defect is claimed: the value is the exact overlong/shallower regime structure that fork-upgrade callers and error handling can rely on."
+}
