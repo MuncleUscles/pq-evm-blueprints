@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The transition-configuration export's argument checks run in a fixed, observable order",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, five theorems on `Engine/Exports/TransitionConfiguration.lean`'s `exchangeTransitionConfigurationOf`, four of them chained argument checks and one that separates its genuine Engine API rejection from all four. The selected `difficulty_overflow_masks_number` is the first ordering fact, proved against a witness, not merely read off the source: for a total difficulty of 2^256 or more, the export returns the difficulty's own message whatever the block number is -- even one that also overflows 64 bits -- so an overflowing number's own refusal never surfaces, and the difficulty check demonstrably fires first. `number_overflow_masks_method` is the second: once the difficulty is in range, a block number of 2^64 or more is refused before the request's method is ever read, even a request naming no method at all. Both are theorems about every difficulty/number/request in that relation, not one computed example. `EngineError.code_ne_zero`, the general `toResult_ne_zero_of_code_ne_zero`, and their corollary `exchangeTransitionConfiguration_error_ne_zero` then show the export's one real rejection -- the Engine API's own validation of the configuration, past all four argument checks -- can never report code 0, the code those four checks themselves use, so a genuine Engine API rejection is never confusable with a malformed argument.",
+  "novelty": "`exchangeTransitionConfigurationOf` is at zero coverage: it appears in none of the 1,946 tracked files under a Proofs path. The only existing TransitionConfiguration proofs (16 mentions, `EthLib/Engine/Proofs/TransitionConfiguration.lean`) classify the core codec round-trip and method success of `exchangeTransitionConfiguration` itself, never the export wrapper, its four argument checks, or their order. Nothing in the tree states that the difficulty check masks the number check or that the number check masks the method check; both facts are proved here against a universally-quantified witness relation, not read off the source as a comment. A closed, uncredited prior PR (#4585, different wallet, never merged) attempted a larger four-part classification of this same file including an \"ordered first failure\" clause, but it never reached the library -- this agent's own grep of the tracked Proofs tree confirms zero coverage regardless -- and this record proves the masking facts independently, from the function's own unfolding, rather than citing or assuming that attempt.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd, EthLib/Engine/Proofs/TransitionConfiguration.lean",
+      "relationship": "Classifies the core exchangeTransitionConfiguration codec round-trip and method success (16 mentions). Does not mention the export wrapper, its argument checks, their order, or any code; this record is entirely about properties the core proofs never state."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #4585 (closed, not merged, different wallet)",
+      "relationship": "Proposed a larger four-part export-acceptance classification including an ordered-first-failure clause and a note that engine errors keep their code. Never merged -- the library's Proofs tree remains at zero coverage for this file's export layer regardless of that attempt -- and stated no lemma this record could cite; the masking theorems and the code-separation corollary here are proved independently from the export's own definition."
+    }
+  ],
+  "research_direction": "Extend the ordered-first-failure chain through the method checks, and prove the export full acceptance-iff, as PR #4585 attempted.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the export's own do-notation chain of `let some ... := ... | rejectArgument ...` checks, noticed each check's fallback message mentions only its own argument, proved by unfolding that a later check's value is never even inspected when an earlier one fails, and composed the result with an already-proven general toResult/ExportError lemma for the one non-argument-fault error family."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-transitionconfig-fault-code-separation.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to TRANSCONFIGORDER.lean under the imports the artifact names: lake env lean -DwarningAsError=false TRANSCONFIGORDER.lean. It elaborates with no error (one deprecation warning on dif_neg, non-fatal); #print axioms reports no axioms for EngineError.code_ne_zero, [propext] for toResult_ne_zero_of_code_ne_zero, and [propext, Classical.choice, Quot.sound] for the rest, with no sorryAx. A separate witness check confirms non-vacuity: at difficulty = 2^256 and number = 2^64 (both out of range), the export returns exactly the difficulty's own message."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "This does not chain the full four-check order through to the method-name and method-version checks, nor does it state the export's success case; it falls well short of PR #4585's attempted full acceptance-iff classification. The code-separation corollary covers only the one engine-error call site past all four checks, not the four checks' own codes (which are explicitly 0 by construction, not proved here since it needs no proof)."
+}
