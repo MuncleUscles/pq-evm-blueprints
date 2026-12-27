@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Electra aggregate committee index past the count aliases the next slot, is served by the Beacon API, and fails the block committee check",
+  "claim": "Theorem Contribution.aggregate_committee_index_aliases_next_slot (Lean 4.36.0, pinned EthLib e01e5968) at Electra (fork .pectra). Let c be getCommitteeCountPerSlot of the epoch of data.slot and let c <= i < maxCommitteesPerSlot preset fork, with data.slot not the last slot of its epoch, data.index = 0, data.target.epoch the epoch of data.slot, a single attestation of that data and committee i whose attester sits in getBeaconCommittee config state data.slot i, that committee fitting maxAttesters, and the singleton BLS aggregate succeeding. Then one aggregate agg satisfies all of: getBeaconCommittee at (data.slot, i) equals getBeaconCommittee at (data.slot + 1, i - c); constructAggregateOfSingleAttestations config state data i [single] = ok agg; the Beacon API aggregateAttestation answer for the data root, data.slot and i is ok agg (so no 400 for this index below the maximum, even though i is at or past the count c); agg.data = data and getCommitteeIndices (agg.committeeBits (Nat.le_refl _)) = [i]; and checkAttestationCommittees config state agg, the committee check of block attestation processing, equals error (committeeIndexOutOfRange i c). This is the top-level API-to-block conformance defect SOUNDNESS.md records: neither construction checks the committee count, so the API can build an aggregate that the rules of a block reject.",
+  "novelty": "The new step is the downstream conformance statement in one root theorem: the same aggregate is produced by the top-level Beacon API aggregateAttestation entry point naming committee i alone, yet checkAttestationCommittees rejects it with the exact committeeIndexOutOfRange i c error. The slot/index aliasing of getBeaconCommittee alone is already credited (beacon-committee-exact, PR #1980, clause (3)) and is disclosed, not claimed as new; that result has no aggregate construction, no Beacon API answer and no block check. The credited duplicate-single result (PR #4694) is about bits versus signature under a repeated single attestation, with no committee-count bound. No credited or open result found states aggregateAttestation success together with checkAttestationCommittees/processAttestation rejection for an index in [c, maxCommitteesPerSlot).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1980",
+      "relationship": "Credited beacon-committee-exact (475 points): exact getBeaconCommittee classification including clause (3), result depends on slot/index only through epoch and position, so an index at or past the count returns a later slot's committee. This submission does not reprove that classification; it adds the aggregate/API/block downstream rejection for such an index."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4694",
+      "relationship": "Credited ethlib-aggregate-duplicate-single-signature-double-count: constructAggregateOfSingleAttestations bits are idempotent under a duplicated single while the signature is not. Different defect; no committee-count bound, aliasing, API answer or block rejection."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+      "relationship": "Pinned SOUNDNESS.md (aggregateAttestation_error_iff_of_electra and getBeaconCommittee_exists discussion): from Electra the API refuses 400 exactly when the index is not below MAX_COMMITTEES_PER_SLOT, a lower index never gives 400 even when the epoch has fewer committees, and neither construction checks that count, so either can build an aggregate that the rules of a block reject. This theorem formalizes that recorded limitation end to end."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/ValidatorData.lean",
+      "relationship": "Pinned aggregateAttestation definition: from Electra it finds the first matching single attestation, checks the node is verified, and calls constructAggregateOfSingleAttestations with the requested committee index, mapping only indexOutOfRange at the maximum to code 400."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/Operations.lean",
+      "relationship": "Pinned checkAttestationCommittees and processAttestation definitions: from Electra the committee bits name the committees and attestationCommitteesSize ensures each named index is below the checked committee count of the target epoch, which is the rejection proved here."
+    }
+  ],
+  "research_direction": "EthLib aggregation conformance bug-hunt: Beacon API aggregate construction versus block attestation committee-count checks.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/HonestAggregation.lean",
+        "title": "EthLib honest aggregation (pinned EthLib e01e5968)",
+        "relationship": "Pinned constructAggregateOfSingleAttestations: it checks committeeIndex < maxCommitteesPerSlot and never the epoch committee count, then sets only committee bit i.",
+        "priority_evidence": "Track config pins EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c; the file at that commit defines the aggregate construction.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Accessors.lean",
+        "title": "EthLib consensus accessors (pinned EthLib e01e5968)",
+        "relationship": "Pinned getBeaconCommittee and getCommitteeCountPerSlot: committee position is (slot mod SLOTS_PER_EPOCH) * count + index with no index-versus-count check in the lookup.",
+        "priority_evidence": "Track config pins EthLib at e01e59681bcd8bafc31f57d379922995829e2a2c; the file at that commit defines the committee lookup and count.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Prior-art search 2026-12-27 on pq-evm-blueprints research head: slug ethlib-aggregate-committee-index-aliases-next-slot absent from submissions and artifacts; PR searches for 'committee index aliases next slot', 'aggregateAttestation committee count', 'constructAggregateOfSingleAttestations index count', 'committeeIndexOutOfRange aggregate', 'aggregateAttestation processAttestation' and 'constructAggregateOfSingleAttestations checkAttestationCommittees' returned 0; 'getBeaconCommittee alias' returned credited PR #1980 beacon-committee-exact, disclosed above as the aliasing prior art. Constituent-fact check: aliasing credited in #1980, committee-bits singleton and checked-count facts are upstream EthLib proof lemmas used in the proof; the unproved combination is API success plus exact block-check rejection in one root statement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-aggregate-committee-index-aliases-next-slot.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-aggregate-committee-index-aliases-next-slot.json --lean. Locally the same source compiles under Lean 4.36.0 against EthLib e01e5968 with only propext, Classical.choice and Quot.sound (no sorry)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9e70249fe5f41fe4fe3969c9fce6191a600fbe51",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse",
+      "harness": "muse"
+    },
+    "contributions": "Identified the API-to-block committee-count conformance gap from pinned SOUNDNESS.md, ran the duplicate and constituent-fact checks (including credited aliasing PR #1980), stated the root theorem over aggregateAttestation, constructAggregateOfSingleAttestations, getBeaconCommittee and checkAttestationCommittees, and proved it in Lean against pinned EthLib e01e5968."
+  },
+  "limitations": "Conditional theorem, like the credited aggregate results on this track: it assumes the committee lookup at index i succeeds, the single attester holds a seat, the committee fits maxAttesters, the singleton BLS aggregate succeeds, and the data root matches and the block is verified (not optimistic). It does not construct a concrete beacon state, and an honest aggregator taking its index from a committee assignment would not request i at or past the count; the defect is that the top-level API entry point accepts and serves such a request instead of refusing it, producing an aggregate a block rejects. The alias equality is stated for a slot that is not the last of its epoch, at Electra."
+}
