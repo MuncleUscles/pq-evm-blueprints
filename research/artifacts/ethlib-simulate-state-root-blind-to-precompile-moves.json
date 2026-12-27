@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Rpc.Simulate",
+    "EthLib.Execution.Rpc.Simulate.Blocks"
+  ],
+  "theorem": "MoveBlind.applyOverrides_clear_moves",
+  "dependencies": [],
+  "source": "module\n\n\n/-!\n# The state root of eth_simulateV1 overrides cannot see a precompile move\n-/\n\nnamespace MoveBlind\n\nopen EthLib EthLib.Base EthLib.Execution EthLib.Execution.Rpc\n\ntheorem changesState_move_irrelevant (o : AccountOverride) (x : Option Address) :\n    ({ o with movePrecompileToAddress := x } : AccountOverride).changesState = o.changesState :=\n  rfl\n\ntheorem applyAccountOverride_move_only (s : State.State) (a : Address) (b : Option Address) :\n    applyAccountOverride s a { movePrecompileToAddress := b } = s := by\n  unfold applyAccountOverride\n  rfl\n\ntheorem applyAccountOverride_congr_move (s : State.State) (a : Address) (o : AccountOverride)\n    (x : Option Address) :\n    applyAccountOverride s a { o with movePrecompileToAddress := x }\n      = applyAccountOverride s a o := by\n  unfold applyAccountOverride\n  rw [changesState_move_irrelevant]\n\ntheorem applyOverrides_clear_moves (s : State.State)\n    (overrides : List (Address × AccountOverride)) :\n    applyOverrides s (overrides.map fun ao =>\n        (ao.1, AccountOverride.mk ao.2.nonce ao.2.balance ao.2.code none ao.2.storage))\n      = applyOverrides s overrides := by\n  unfold applyOverrides\n  induction overrides generalizing s with\n  | nil => rfl\n  | cons ao rest ih =>\n    obtain ⟨a, o⟩ := ao\n    simpa [applyAccountOverride_congr_move s a o none] using ih (applyAccountOverride s a o)\n\ntheorem movedPrecompiles_new (a b : Address) :\n    movedPrecompiles [(a, b)] b = some a := by\n  unfold movedPrecompiles\n  rw [List.find?_cons_of_pos (by simp)]\n\ntheorem movedPrecompiles_old (a b : Address) (h : a ≠ b) :\n    movedPrecompiles [(a, b)] a = none ∧ movedPrecompiles [] a = some a := by\n  constructor\n  · unfold movedPrecompiles\n    rw [List.find?_cons_of_neg (by simpa using Ne.symm h), List.find?_nil]\n    rw [if_pos (by simp)]\n  · unfold movedPrecompiles\n    rw [List.find?_nil]\n    rw [if_neg (by simp)]\n\nend MoveBlind\n"
+}
