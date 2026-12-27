@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv4: every reply fits the 1280-byte limit; the twelve-node cut is optimal for IPv6 nodes with two-byte ports; 16 nodes always need two packets",
+  "claim": "Theorem Discv4Reply.discv4_neighbors_reply_fewest_packets over EthLib@e01e5968, with no definition of its own in the statement. A discv4 packet has at most 1280 bytes, and EthLib's encode refuses a longer one. EthLib cuts the nodes of a Neighbors reply into groups of twelve; the specification gives no number. (1) No reply is lost to the limit: take any node, state, time, sender address and received packet, with table and sender addresses of 4 or 16 bytes, an own record of at most 300 bytes and an expiration below 2^64. Every packet that receive answers with then encodes under every key, unless the ECDSA signature itself fails. (2) The capacity is exact: 12 nodes with IPv6 addresses always fit one packet, and 14 with IPv4 addresses, for an expiration below 2^64, unless the signature fails; one node more never fits when the ports are at least 256 and the expiration at least 2^24. (3) The cut is optimal for IPv6 nodes whose UDP and TCP ports are at least 256, with an expiration of at least 2^24: share such nodes among packets in any order and any grouping. If every packet encodes, there are at least as many as EthLib sends. (4) The 16 closest nodes, which discv4 asks for, take exactly two packets in EthLib, and one packet never holds 16 nodes, for any mix of IPv4 and IPv6 addresses, any ports and any expiration.",
+  "novelty": "The comment on MAX_NEIGHBORS gives the sizes 1201 and 1292 for twelve and thirteen IPv6 nodes, and SOUNDNESS.md L3935 repeats 1201; no theorem backs them, and nothing upstream says that a reply encodes. Upstream decode_encode and neighborsPackets_eq take a successful encoding as a premise or do not mention sizes. New here: success of encode for every reply of receive, the exact capacity for both address families, the lower bound on the number of packets over all groupings, and the two-packet result for 16 nodes of any address family (the reason in SOUNDNESS.md covers IPv6 only). Open #2153 and closed #4141 count the packets of the twelve-node cut and #1714 the packets per list; none relates the cut to the 1280 bytes. No merged record, open PR or closed attempt found on 2026-12-23 states a size or a capacity of a Neighbors packet.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4/Exchange.lean",
+      "relationship": "receive, neighborsPackets and MAX_NEIGHBORS, the functions studied; the comment gives the two sizes without proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4/Packet.lean",
+      "relationship": "encode, with the 1280-byte check."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Discv4/Exchange.lean",
+      "relationship": "neighborsPackets_eq (used): the nodes and the number of packets, with no size."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Rlp/Bound.lean",
+      "relationship": "Sizes of RLP strings and lists (used)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2153",
+      "relationship": "Open: the exchange state machine, with the packet count of the twelve-node cut. No size, no optimality."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1714",
+      "relationship": "Open: classifies the discv4 codec and receive. No capacity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4141",
+      "relationship": "Closed: receive with twelve-node chunks. No size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5316",
+      "relationship": "Open: the reader takes IP addresses of any length. Here addresses have 4 or 16 bytes."
+    }
+  ],
+  "research_direction": "Whether EthLib's discv4 replies always fit a packet, and how few packets a list of nodes needs",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The agent read EthLib's discv4 exchange on 2026-12-23 and found the sizes behind MAX_NEIGHBORS only in a comment. It derived exact sizes from the RLP codec, noticed that IPv4 nodes would allow 14 per packet while 16 nodes never fit one, proved all parts, and ran signed packets in Lean: 1201 bytes for 12 IPv6 nodes, 1215 for 14 IPv4 nodes, and tooLarge for 13 and 15. It searched merged records, open PRs and closed PRs before and after the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv4-neighbors-reply-fewest-packets.json",
+    "reproduce": "pnp check research/submissions/discv4-neighbors-reply-fewest-packets.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 9c0f40b223be2aa9def69e4b5fa9366b22ff6ba250981439580126f0f4efab29, bundle 15b72df8e0a34ac688489e00e519c45c962544463e9edf5729066df995965e17; theorem Discv4Reply.discv4_neighbors_reply_fewest_packets; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent posed the question, found the bounds and proved the theorem."
+  },
+  "limitations": "(1) The signature can fail only as Ecdsa.sign does (the key zero, or no usable nonce); the theorem keeps that case instead of excluding it. (2) The addresses in the table are assumed to have 4 or 16 bytes; EthLib's type allows any length. (3) Optimality in part (3) is for IPv6 nodes with both ports at least 256. Elsewhere the cut can be one packet too many: 13 or 14 IPv4 nodes, 12 IPv6 nodes with one IPv4 node (1280 bytes), or 13 IPv6 nodes of which six have TCP port 0 (1280 bytes) fit one packet, and EthLib sends two. These sizes are computed, not part of the theorem. For the 16 nodes of discv4 this makes no difference, by part (4). (4) The expiration of at least 2^24 in parts (2) and (3) holds for UNIX times from July 1970. (5) Sizes are those of the discv4 packet, without UDP and IP headers. (6) The agent has separate pending records on two other questions: the capacity of a discv5 packet, and the bytes discv4 sends to an unproven address."
+}
