@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib TLS certificate reader accepts an empty subject with no critical subjectAltName (RFC 5280 §4.2.1.6 defect)",
+  "claim": "Defect at a supported public entry point: at the pinned EthLib@e01e5968 (the EthLib commit this track pins), EthLib.Networking.Libp2p.Tls.readCertificate (Tls.lean L301-359, exported to callers as eth_tls_certificate_read, Exports/TlsCertificate.lean L38-46, and the reader that EthLib's authenticate uses, L546-550) accepts a certificate whose subject Name is the empty SEQUENCE 30 00 and which has no extensions, so no subjectAltName; the witness is a 99-byte DER v1 certificate. RFC 5280 §4.2.1.6: \"If the subject field contains an empty sequence, then the issuing CA MUST include a subjectAltName extension that is marked as critical.\" §4.1.2.6 gives the companion rule: when subject naming is only in subjectAltName, the subject MUST be an empty sequence and subjectAltName MUST be critical; by §4.1.2.9 only a v3 certificate may carry extensions, so a v1 certificate with an empty subject never conforms. The theorem Contribution.result states, with no hypotheses and no dependencies: there are an input and a certificate c with readCertificate input = .ok c, c.subject = 30 00, c.extensions = [] and c.issuer ≠ 30 00. The issuer is CN=a, so the empty-issuer rule of §4.1.2.4 (credited #5463) does not touch this witness. Root: readCertificate checks the subject only with readName (L339), which rightly accepts an empty Name, since an empty subject is allowed when a critical subjectAltName is present; after reading the extensions with readTail (L350) it never relates the subject to them, so the cross-field rule is missing. The other fields pass the reader's own checks: serial 0, equal inner and outer ecdsa-with-SHA256 identifiers, UTCTime validity, an SPKI SEQUENCE and a BIT STRING signature. The kernel checks each parsing stage by decide +kernel on that stage alone; the stages are assembled through EthLib's readCertificate_eq_ok_iff, and no hash or signature is computed.",
+  "novelty": "New:\n1. The first kernel-checked witness that the exported certificate reader accepts an empty subject with no critical subjectAltName, against RFC 5280 §4.2.1.6 (proved).\n2. The root, distinct from #5463: the missing check relates two fields (an empty subject requires a critical subjectAltName, hence v3). #5463's credited record names the missing issuer-only check and calls empty subjects legitimate; the fix it proposes (issuer non-emptiness) still accepts this witness.\nReused: the staged decide +kernel technique and the field layout of #5463's 99-byte witness, with issuer and subject exchanged; EthLib's readCertificate_eq_ok_iff, used by name.\nNot documented as intended: Tls.lean L208 and SOUNDNESS.md L1305 note only the empty issuer. Searched: track PRs, every state, to #6337 by readCertificate, readName, eth_tls_certificate_read, subjectAltName, empty subject and the clause numbers; upstream EthLib issues and PRs by function name. Nothing holds this case; the code is unchanged at EthLib pq head fb88e4dad.",
+  "limitations": "The theorem is about the certificate reader. It does not show that authenticate accepts such a certificate, which would need a v3 certificate with the libp2p extension, a valid self-signature and host-key signature. The witness is a v1 certificate. readCertificate as written applies no subject check to v3 certificates either, so one whose extensions hold no critical subjectAltName reads as well; this is observed from the code, not proved here. RFC 5280 addresses the rule to the issuing CA; readCertificate still enforces other rules of the same profile on what it reads, such as the version rules of §4.1.2.8 and §4.1.2.9 for unique identifiers and extensions. No fix is given; the narrowest one the witness supports rejects an empty subject in a certificate that carries no extensions (v1 or v2), where no subjectAltName can exist.",
+  "prior_art": [
+    {
+      "reference": "RFC 5280 §4.2.1.6 (Subject Alternative Name), with §4.1.2.6 and §4.1.2.9: https://www.rfc-editor.org/rfc/rfc5280#section-4.2.1.6",
+      "relationship": "The normative clause contradicted: an empty subject requires a critical subjectAltName extension, and only v3 certificates carry extensions. The witness has an empty subject and no extensions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Libp2p/Tls.lean (readName L205-231, readCertificate L301-359, readTail L251-294) and EthLib/Networking/Exports/TlsCertificate.lean L38-46 (eth_tls_certificate_read)",
+      "relationship": "The code under test at the pin: readCertificate reads the subject with readName only and never relates it to the extensions; it is exported to callers, so it is a public entry point, not a helper."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Libp2p/Tls.lean (readCertificate_eq_ok_iff L694, readName_eq_ok_iff L660) and SOUNDNESS.md L1242-1331",
+      "relationship": "Upstream's exact statement of which certificates read, used by name to assemble the proof. SOUNDNESS.md documents the empty issuer (L1305) but nothing about an empty subject or subjectAltName."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5463",
+      "relationship": "Credited: the same reader accepts an empty issuer, against §4.1.2.4. A different clause and a different missing check; its witness has a non-empty subject, and its proposed issuer-only fix does not reject this witness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6142",
+      "relationship": "Open, another account: authenticate accepts a certificate whose issuer and subject differ, both non-empty. A different root (no comparison of names); it does not concern an empty subject."
+    }
+  ],
+  "dependencies": [],
+  "research_direction": "EthLib defect hunting: RFC 5280 clauses against the exported libp2p TLS certificate reader",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#section-4.2.1.6",
+        "title": "RFC 5280 §4.2.1.6 Subject Alternative Name",
+        "authors": [
+          "D. Cooper",
+          "S. Santesson",
+          "S. Farrell",
+          "S. Boeyen",
+          "R. Housley",
+          "W. Polk"
+        ],
+        "relationship": "The clause the accepted certificate violates.",
+        "priority_evidence": "RFC 5280 was published in May 2008, long before the pinned reader."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Libp2p/Tls.lean",
+        "title": "EthLib libp2p TLS certificate reader at the pin",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The code under test: readName, readTail and readCertificate.",
+        "priority_evidence": "The pinned commit e01e5968; unchanged in this respect at EthLib pq head fb88e4dad."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5463",
+        "title": "Credited empty-issuer defect of the same reader",
+        "authors": [
+          "dhozil"
+        ],
+        "relationship": "The trigger: its record treats empty subjects as legitimate, which led to checking the rule that makes them legitimate.",
+        "priority_evidence": "Merged on the research branch of this track before this submission."
+      }
+    ],
+    "discovery_basis": "Sweep of the credited empty-issuer defect #5463: the subject is read by the same helper, and RFC 5280 allows an empty subject only with a critical subjectAltName, which readCertificate never checks."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-certificate-empty-subject-no-subject-alt-name.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-tls-certificate-empty-subject-no-subject-alt-name.json --lean (Policy v7, EthLib@e01e5968). By hand: 'import Init', one import line per entry of the artifact's imports, then the artifact's source inside 'namespace B_<sha256 of the artifact>', compiled with lean --trust=0. The axioms of Contribution.result are propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "Finding that the reader never applies the subjectAltName rule to an empty subject, the witness with a non-empty issuer, the Lean statement and proof, the duplicate and upstream checks, and the submission. The proof technique and the witness layout follow #5463 (dhozil).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
