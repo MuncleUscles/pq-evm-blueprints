@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Keymanager graffiti frontier: a managed key POSTs graffiti over 32 UTF-8 bytes and GET returns it verbatim, with no length check (formal)",
+  "claim": "Exact overlong-graffiti frontier at the pinned EthLib Keymanager entry point (EthLib@e01e5968, EthLib.Consensus.KeymanagerApi.graffitiCalls.handle): for every client configuration, key state, public key and string s whose UTF-8 size exceeds 32 bytes, if the client manages the key, then POSTing the JSON body {\"graffiti\": s} to the graffiti setting and then GETting the same key returns exactly the data response carrying s verbatim under \"graffiti\", with the key under \"pubkey\". The block graffiti field is 32 bytes, yet the setting reader accepts the string as written, its refusal check is empty, and the stored mapping returns the whole string: no truncation, padding, hashing or length refusal occurs at this top-level call for any overlong s.",
+  "novelty": "Closed #4617 and #4289 state that per-key settings, graffiti included, survive key deletion and resurrect on re-import; closed #4684 gives the settings lens algebra and the zero-address fee-recipient guard; closed #3845 classifies the fee-recipient calls. None states the graffiti length frontier. This composes the graffiti POST and GET handlers themselves for an arbitrary string over 32 UTF-8 bytes and shows the exact response is the verbatim string, so the 32-byte block field bound is enforced nowhere in this call.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4617",
+      "relationship": "Deleting a local key leaves fee recipient, gas limit, graffiti and builder configuration in the state; does not state that an overlong graffiti POST is accepted and returned verbatim by GET."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4289",
+      "relationship": "Deleted-key settings resurrect on re-import; different composition (delete then import) from this POST-then-GET graffiti length frontier."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4684",
+      "relationship": "Keymanager settings lens algebra and zero-address guard; does not isolate graffitiCalls or any 32-byte length bound."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#3845",
+      "relationship": "Fee-recipient calls frontier; different setting and refusal rule from the graffiti setting, whose refusal is empty."
+    }
+  ],
+  "research_direction": "EthLib Keymanager per-key settings: graffiti length frontier at the POST/GET entry point.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/KeymanagerApi/Settings.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines graffitiSetting, graffitiCalls and SettingCalls.handle at the pinned commit; the graffiti refusal check is empty and the string is kept as written.",
+        "priority_evidence": "Track spotlight 2026-12-17 EthLib bug-hunt generalized mismatch at top-level entry points; SOUNDNESS.md Keymanager settings: graffiti is a JSON string, the block field is 32 bytes, EthLib keeps the string as it is with no length check.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/KeymanagerApi/Types.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines the Keymanager JSON readers, including readString and requiredField, used by the graffiti POST body reader.",
+        "priority_evidence": "Track spotlight 2026-12-17 EthLib bug-hunt generalized mismatch at top-level entry points; Keymanager API graffiti endpoint.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md (pinned EthLib@e01e5968) Keymanager settings open point: the graffiti is a JSON string and the block field is 32 bytes; EthLib keeps the string as it is, with no length check. Generalized here from a design note to the exact POST-then-GET response equation for every managed key and every string over 32 UTF-8 bytes at graffitiCalls.handle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keymanager-graffiti-overlong-post-get-frontier.json",
+    "reproduce": "pnp check research/submissions/ethlib-keymanager-graffiti-overlong-post-get-frontier.json --lean; locally assembled with import EthLib.Consensus.KeymanagerApi.Settings and compiled with Lean 4.36.0 exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEa638907C9eC408546aE074B2E933b08268D7f27",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the exact boundary statement and proof in core Lean over the pinned EthLib declarations."
+  },
+  "limitations": "The statement is the graffiti setting call for a managed key, with the POST body holding exactly the graffiti string. It does not state how a later block-production path encodes the stored string into the 32-byte block field, which sits outside this Keymanager call."
+}
