@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.HonestVrf"
+  ],
+  "theorem": "HonestVrfWrapReuse.result",
+  "dependencies": [],
+  "source": "namespace HonestVrfWrapReuse\nopen EthLib.Consensus EthLib.Cryptography.Vrf EthLib.Base\ntheorem result : ∀ (seed : Bytes32) (slot : Slot) (j : Nat) (height index : UInt64),\n    (slot.toNat < 2 ^ 32 →\n      isValidVrfProof (computeVrfRoot seed) slot (computeVrfProof seed slot) = true) ∧\n    vrfLeaves seed (j + 2 ^ 64) = vrfLeaves seed j ∧\n    computeVrfSecret seed (UInt64.ofNat (j + 2 ^ 64)) =\n      computeVrfSecret seed (UInt64.ofNat j) ∧\n    (computeVrfNode seed height index = .error .overflow ↔\n      ¬ (index.toNat + 1) * 2 ^ height.toNat ≤ 2 ^ 64) ∧\n    (computeVrfProof seed slot)[0] = computeVrfSecret seed slot ∧\n    computeVrfNode seed VRF_TREE_DEPTH 0 = .ok (computeVrfRoot seed) := by\n  intro seed slot j height index\n  have wrap : UInt64.ofNat (j + 2 ^ 64) = UInt64.ofNat j := by\n    simp [UInt64.ofNat_add]\n  refine ⟨fun h => isValidVrfProof_computeVrfProof seed h, ?_, by rw [wrap], ?_,\n    computeVrfProof_zero seed slot, computeVrfNode_root seed⟩\n  · simp [vrfLeaves, wrap]\n  · unfold computeVrfNode\n    by_cases h : height.toNat ≤ 64 ∧ (index.toNat + 1) * 2 ^ height.toNat ≤ 2 ^ 64\n    · rw [if_pos h]\n      simp [h.2]\n    · rw [if_neg h]\n      simp only [Except.error.injEq, true_iff]\n      intro hle\n      apply h\n      refine ⟨?_, hle⟩\n      by_cases hgt : height.toNat ≤ 64\n      · exact hgt\n      have hgt : 64 < height.toNat := Nat.lt_of_not_le hgt\n      have h1 : 2 ^ 64 < 2 ^ height.toNat :=\n        Nat.pow_lt_pow_right (by decide) hgt\n      have h2 : 2 ^ height.toNat ≤ (index.toNat + 1) * 2 ^ height.toNat :=\n        Nat.le_mul_of_pos_left _ (Nat.succ_pos _)\n      omega\nend HonestVrfWrapReuse\n"
+}
