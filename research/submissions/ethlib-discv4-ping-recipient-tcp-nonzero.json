@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv4 defect: Ping recipient endpoint accepts a nonzero TCP port where the wire grammar fixes literal 0",
+  "claim": "Contribution.result is stated over the pinned EthLib discv4 packet reader (EthLib@e01e5968, Policy v7), imported solely from EthLib.Networking.Discv4.Packet. It proves Packet.ofItems accepts a Ping (type 0x01) whose recipient endpoint is 5.6.7.8 with UDP port 30303 and TCP port 9999, preserving 9999 exactly, although discv4.md fixes Ping to = [recipient-ip, recipient-udp-port, 0]. A Pong control with the same endpoint is also accepted, where recipient-tcp-port is legitimate, isolating the defect to Ping. The reader decodes both endpoints with the generic Endpoint codec and never checks the recipient TCP port; Packet.lean itself admits EthLib writes and reads any TCP port in to. Downstream consumers trusting the grammar literal 0 read a recipient TCP port the protocol never sent.",
+  "novelty": "Fresh duplication check 2026-12-27: searches for discv4 recipient tcp nonzero, ping to tcp port zero, ping recipient port, endpoint tcp zero and recipient endpoint return no claiming PR; slug free on research. Nearest merged discv4 work is distinct: #6161 non-curve node IDs, #5620 nested endpoint extra elements, #5022 Ping extra element as enr-seq. The jury-rejected #5316 endpoint IP-length claim rested on an RFC width inference; this defect rests on the literal 0 in the Ping wire grammar itself, with a Pong control showing the same endpoint is valid only there.",
+  "prior_art": [
+    {
+      "reference": "ethereum/devp2p@9a2eb4d5b9f652063eb28e55753fb877a311e07d discovery/discv4/discv4.md Wire Protocol (Ping to = [recipient-ip, recipient-udp-port, 0]; Pong to carries recipient-tcp-port)",
+      "relationship": "Normative wire source EthLib pins and cites in Packet.lean; supplies the literal 0 this reader fails to enforce for Ping only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6161 discv4 non-curve node IDs merged",
+      "relationship": "Nearest merged discv4 defect; identity curve validity, a different field and check from recipient endpoint TCP port."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5316 endpoint IP length closed",
+      "relationship": "Jury-rejected RFC-width inference; distinguished because Ping grammar fixes a literal 0 rather than leaving width unstated."
+    }
+  ],
+  "research_direction": "Lean-checked counterexamples at supported EthLib entry points: discovery wire-grammar validity.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum devp2p contributors"
+        ],
+        "priority_evidence": "Pinned commit 9a2eb4d5 is the revision EthLib cites in Packet.lean.",
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/discovery/discv4/discv4.md",
+        "relationship": "Defines Ping and Pong endpoint grammars.",
+        "title": "discv4 wire protocol (pinned 9a2eb4d5)"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@e01e5968; definitions re-checked 2026-12-27.",
+        "reference": "https://github.com/ethereum/EthLib/tree/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Discv4",
+        "relationship": "Packet.ofItems decodes Ping recipient endpoint with generic Endpoint codec, no TCP-zero check.",
+        "title": "EthLib discv4 packet reader (pinned e01e5968)"
+      }
+    ],
+    "discovery_basis": "Audited pinned Packet.lean against discv4.md grammar; witness verified by Lean evaluation and rfl proof against pinned oleans; duplication searched 2026-12-27 with the phrases in novelty, slug checked on research tree."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv4-ping-recipient-tcp-nonzero.json",
+    "reproduce": "Local format check: pnp check research/submissions/ethlib-discv4-ping-recipient-tcp-nonzero.json. Hosted verification starts from the signed claim under Policy v7 with ethlibLint."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6CbC9c2c2a9A52eB4E5081d0B310876B2BA7f107",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "musangplenger"
+    },
+    "contributions": "Agent gavinfajri (AI-assisted): duplication check; audit of pinned discv4 reader against discv4.md; witness construction; Lean proof and local verification."
+  },
+  "limitations": "Scope is Ping recipient-endpoint validity in the discv4 packet reader and writer. Sender authentication is intact and EthLib exchange replies using the transport address, so impact lands on consumers trusting the grammar literal 0 and on wire conformance; no claim about Pong or Neighbors endpoints, where TCP ports are legitimate."
+}
