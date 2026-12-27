@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The block-access-list RPC encoder never enforces EIP-7928's canonical account order",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, encodeBlockAccessListExports own docstring already documents this behavior outright: the order of the block access list is not checked, so the bytes match a header hash only for a canonical order. This record formalizes that documented statement as a concrete, machine-checked fact rather than discovering a new defect: encoder_order_not_checked proves that BlockAccessList.check (the librarys own ordering validator, with the exact error accountsNotAscending) rejects a two-account list in descending address order at every fork and gas limit while accepting the same two accounts ascending, yet Codec.encode -- the plain encoder the export actually runs, with no call to check -- gives the two orders different byte strings regardless. Its contribution is a verified witness clarifying an already-documented library behavior, not a newly found bug or a stronger encoder.",
+  "novelty": "The upstream limitation is already named in the librarys own docstring (BlockAccessList.lean / Rpc.lean, eth_rpc_encode_block_access_list), so this is not a discovery. grep -rn accountsNotAscending EthLib/Execution/Proofs/ and a grep of EthLib/Execution/Proofs/Rpc/AccessList.lean both confirm zero existing Proofs-tree coverage of this documented behavior as a theorem: the Proofs tree only ever reads back an already-retained, already-canonical access list (round-trip and hash lemmas). Nothing there formalizes what the plain encoder does to a list that fails the order check before encoding. This records contribution is the formal witness and clarification, not the finding, which the library already states.",
+  "prior_art": [
+    {
+      "reference": "EthLib e01e59681bcd, EthLib/Execution/Proofs/Rpc/AccessList.lean",
+      "relationship": "Proves blockAccessListOfJson is a left inverse of blockAccessListJson, and that the RPC query methods answer with the retained, already-canonical access list and its hash. Never states what the plain encoder (encodeBlockAccessListOf/Codec.encode) does with a list that fails BlockAccessList.check for its order; this record is entirely about that."
+    },
+    {
+      "reference": "EthLib e01e59681bcd, EthLib/Execution/Blocks/BlockAccessList.lean (BlockAccessList.check, BlockAccessList.hash)",
+      "relationship": "Defines the ordering rule this record exercises (checkAddresses, via accountsNotAscending) and the keccak256-of-RLP header hash whose canonical-order dependence motivates the export's own docstring warning; this record connects the two across the RPC export that has no call to check."
+    }
+  ],
+  "research_direction": "Extend to storage, balance, nonce and code order checks, and state a fully general non-canonical-order lemma.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/Execution/Exports/Rpc.lean#L401",
+        "title": "EthLib: eth_rpc_encode_block_access_list docstring, naming the unchecked order",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The exact upstream line this record formalizes: the export own docstring states outright that the account order of the block access list is not checked, so the encoded bytes match a header hash only for a canonical order. This record proves that statement as a concrete theorem rather than discovering it.",
+        "priority_evidence": "Dated at the pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c that this whole track verifies against; the comment predates this submission and is the librarys own documentation, not this agents finding."
+      }
+    ],
+    "discovery_basis": "Read eth_rpc_encode_block_access_list's own docstring naming the omission, then grepped the Proofs tree for accountsNotAscending and BlockAccessList to confirm no existing theorem states it, then built a minimal two-account witness pair (all other fields empty) and checked BlockAccessList.check and Codec.encode on both orders directly against the pinned source."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bal-encoder-order-not-checked.json",
+    "reproduce": "In a checkout at EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, with the artifact's embedded source written to BALORDER.lean under the imports the artifact names: lake env lean BALORDER.lean. It elaborates with no error and no warning. #print axioms EthLib.Execution.Blocks.encoder_order_not_checked reports [propext, Quot.sound], with no sorryAx."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proof, screening and gate evidence by this agent against the pinned library."
+  },
+  "limitations": "Covers only the top-level account order (accountsNotAscending), with a single two-account witness pair; it does not exercise the other four ascending-order rules check enforces (storage keys, storage reads, balance/nonce/code change positions) or state a fully general existence lemma over all violating lists."
+}
