@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Networking.Libp2p.Multiaddr",
+    "EthLib.Networking.Proofs.Encoding.Uvarint"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nnamespace Contribution\nopen EthLib.Networking.Libp2p\nopen EthLib.Networking.Libp2p.Multiaddr\nopen EthLib.Networking.Encoding\nset_option autoImplicit false\ntheorem result :\n    (∀ digest : List UInt8, digest.length ≤ 42 →\n      peerIdOfMultihash (0 :: digest.length.toUInt8 :: digest) =\n        .ok ⟨(0 :: digest.length.toUInt8 :: digest).toArray⟩) ∧\n    decode [165, 3, 2, 0, 0] = .ok [.p2p ⟨#[0, 0]⟩] ∧\n    fromText \"/p2p/11\" = .ok [.p2p ⟨#[0, 0]⟩] := by\n  refine ⟨?_, rfl, rfl⟩\n  intro digest h\n  have hlen : digest.length < Uvarint.bound := by\n    have h63 : (63 : Nat) < 2 ^ 63 := Nat.lt_pow_self (by omega)\n    unfold Uvarint.bound; omega\n  have henc : ∀ n : Nat, n ≤ 42 → Uvarint.encode n = [n.toUInt8] := by\n    intro n hn\n    have hn64 : (UInt64.ofNat n).toNat = n :=\n      UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)\n    simp [Uvarint.encode, Varint.encode, Varint.encodeAux, Varint.radix,\n      Varint.payloadBits, Varint.maxLength, hn64]\n    omega\n  have hbytes : (0 :: digest.length.toUInt8 :: digest) =\n      Uvarint.encode 0 ++ Uvarint.encode digest.length ++ digest := by\n    rw [henc 0 (by omega), henc digest.length h]; rfl\n  have h0 : (0 : Nat) < Uvarint.bound := by\n    unfold Uvarint.bound; exact Nat.pow_pos (by omega)\n  have hdec0 := EthLib.Networking.Proofs.Encoding.Uvarint.decode_encode h0\n    (Uvarint.encode digest.length ++ digest)\n  have hdec1 := EthLib.Networking.Proofs.Encoding.Uvarint.decode_encode hlen digest\n  rw [hbytes]\n  simp [peerIdOfMultihash, Multihash.read, isPeerIdMultihash, h, hdec0, hdec1,\n    Except.mapError, bind, Except.bind, pure, Except.pure]\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib peer ID defect: any identity digest up to 42 bytes accepted, empty key in multiaddr /p2p/11",
+  "claim": "Defect in EthLib libp2p peer IDs at EthLib@e01e5968: peerIdOfMultihash accepts every identity multihash whose digest has at most 42 bytes, whatever the digest is. For every digest of length at most 42, peerIdOfMultihash (0 :: digest.length.toUInt8 :: digest) returns that byte string as a peer ID. In particular the empty digest is accepted: the binary multiaddr a5 03 02 00 00 decodes to [.p2p #[0,0]] and the text multiaddr /p2p/11 reads as the same component. The libp2p peer-ids specification defines a peer ID as the multihash of the public key protobuf, using the identity hash only when that protobuf is at most 42 bytes; an empty or arbitrary digest is not a public key protobuf for any key type. EthLib checks only the code and the digest length, never that the identity digest is a key, so a keyless peer ID is admitted by both multiaddr readers.",
+  "novelty": "Duplicate check 2026-12-28: GitHub PR search in pq-evm-blueprints for peerIdOfMultihash 0 PRs; empty identity peer id multiaddr 0 PRs; slug absent from credited submissions. Closest prior work: #4478 peer-ID canonical acceptance frontier and #6011 peer-ID text accepted fiber characterize which texts/multihashes are accepted, and #4837 characterizes the binary multiaddr codec under PeerIdsValid; none identifies the defect that the identity digest need not be a public-key protobuf, nor the empty-digest /p2p/11 multiaddr witness in both binary and text readers.",
+  "prior_art": [
+    {
+      "reference": "libp2p peer-ids specification, Peer Ids and String representation",
+      "relationship": "Defines a peer ID as the multihash of the public key protobuf, identity hash only for a key protobuf of at most 42 bytes, and the legacy/CID text forms."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e5968 EthLib/Networking/Libp2p/PeerId.lean and Multiaddr.lean",
+      "relationship": "Defines isPeerIdMultihash by code and digest length only, peerIdOfMultihash, and the binary/text multiaddr readers that admit its result as a p2p component."
+    }
+  ],
+  "research_direction": "EthLib libp2p peer ID identity-digest validation defect",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/libp2p/specs/blob/5f432e114507f910297e3c1093c0b9e0eed9a1f6/peer-ids/peer-ids.md",
+        "title": "libp2p peer-ids specification",
+        "authors": [
+          "libp2p contributors"
+        ],
+        "relationship": "Normative peer ID definition cited by EthLib PeerId.lean at the pinned revision.",
+        "priority_evidence": "Cited in the pinned PeerId.lean header."
+      }
+    ],
+    "discovery_basis": "Read isPeerIdMultihash/peerIdOfMultihash: identity code 0 with any digest of length at most 42 passes; Multiaddr decode/fromText then admit it as a p2p component."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-peerid-identity-arbitrary-digest-multiaddr.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 (--trust=0) against EthLib.Networking.Libp2p.Multiaddr and EthLib.Networking.Proofs.Encoding.Uvarint from EthLib@e01e5968; Contribution.result checks with axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe0c9fE1885867762E2B6DEdba9Da634B27e45F8c",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target, ran duplicate checks, and wrote the Lean proof and submission metadata."
+  },
+  "limitations": "The result covers identity multihashes admitted as peer IDs and the empty-digest multiaddr witness; it does not claim which key types a correct reader must support beyond requiring a public-key protobuf."
+}
