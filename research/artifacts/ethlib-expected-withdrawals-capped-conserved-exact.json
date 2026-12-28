@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.Transition.Operations"
+  ],
+  "source": "/-!\n# Expected withdrawals are capped, consecutive and exactly debited\n\nSPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nFrom Capella, the withdrawals a payload expects are at most\nthe per-payload cap, their indices count up consecutively\nfrom the next withdrawal index with no gap or replay, and\napplying them debits the total balance by exactly their\nnon-builder amounts while the registry sizes are kept.\nThe pinned EthLib functions are\n`EthLib.Consensus.getExpectedWithdrawals` and\n`EthLib.Consensus.applyExpectedWithdrawals`.\n-/\n\nopen EthLib.Base\nopen EthLib.Consensus\n\nnamespace ExpectedWithdrawalsCappedConserved\n\ntheorem expectedWithdrawalsCappedConservedExact {p : Preset} {f : Fork}\n    {s a : BeaconState p f} {e : .shapella ≤ f} {x}\n    (computed : getExpectedWithdrawals s e = .ok x)\n    (applied : applyExpectedWithdrawals s e x = .ok a) :\n    (x.withdrawals.size ≤ p.MAX_WITHDRAWALS_PER_PAYLOAD.toNat ∧\n      ∀ i (h : i < x.withdrawals.size),\n        x.withdrawals[i].index.toNat = (s.nextWithdrawalIndex e).toNat + i) ∧\n    (balanceSum a + (x.withdrawals.toList.map fun w =>\n        if .glamsterdam ≤ f ∧ isBuilderIndex w.validatorIndex = true then 0\n        else w.amount.toNat).sum = balanceSum s ∧\n      SameSizes s a) :=\n  ⟨⟨getExpectedWithdrawals_size computed,\n      fun i h => getExpectedWithdrawals_index computed i h⟩,\n    ⟨balanceSum_applyExpectedWithdrawals computed applied,\n      (applyExpectedWithdrawals_frame applied).1⟩⟩\n\nend ExpectedWithdrawalsCappedConserved\n\n",
+  "theorem": "ExpectedWithdrawalsCappedConserved.expectedWithdrawalsCappedConservedExact",
+  "dependencies": []
+}
