@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib finality update endpoint serves a non-finality update: all-zero branch answered and emitted, 404 only when no update is known",
+  "claim": "Formal theorem over the pinned EthLib Beacon API light-client finality update endpoint finalityUpdateResponse and its event finalityUpdateEvent (imports EthLib.Consensus.BeaconApi.LightClient, EthLib.Consensus.LightClient.Sync and EthLib.Consensus.Proofs.BeaconApi.LightClient; zero dependencies). The endpoint answers with the latest finality update the node knows, with code 404 when no finality update is available. The pinned response instead derives its answer from the latest update of any kind, under the comment that EthLib derives the latest finality update from it. For every preset, fork and update whose finality branch is all zero -- so the update proves no finalized header and isFinalityUpdate is false by EthLib's own definition -- the endpoint still answers successfully, the finality update it serves has an all-zero finality branch, and the light_client_finality_update event fires when such an update becomes the latest known. The 404 answer occurs only when the node knows no update at all, so a node whose latest update is not a finality update serves a non-finality update at the finality endpoint instead of reporting none available. No sorry/native_decide/bv_decide; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "Three-gate check 2026-12-28: research slugs (1630) contain no finality update endpoint slug (nearest are light-client store init, header validity, batch winners and gossip validation); bricks symbol query for finalityUpdateResponse and a light client finality update endpoint query match 0 of 1586 indexed bricks; GitHub PR search on this track for finalityUpdateResponse, createLightClientFinalityUpdate and light client finality update endpoint finds the neighbours distinguished in prior_art but no result that an update with an all-zero finality branch, which EthLib itself classifies as not a finality update, is served successfully by the finality endpoint and emitted as a finality event. Closed #4440 classifies when the latest-update event emitter is silent, without the branch condition; closed #3390 and #2761 classify the JSON export entry points. The served non-finality update at the finality endpoint is new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4440",
+      "relationship": "Closed. Latest-update event exact frontier: the emitter is silent exactly when there is no update after the change or the view is unchanged. Event emission by view change only; it does not state that a latest update with an all-zero finality branch is served by the finality endpoint and emitted as a light_client_finality_update event."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3390",
+      "relationship": "Closed. Exact classification of the standalone Beacon API light-client latest entry export: preset/fork resolution, SSZ decoding and dispatch on the kind. Export plumbing only; no statement about a non-finality latest update being served at the finality endpoint."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2761",
+      "relationship": "Closed. Exact classification of the grouped latest and decode-updates JSON exports. Export plumbing only; it does not state the finality endpoint's answer for an update whose finality branch is all zero."
+    }
+  ],
+  "research_direction": "Beacon API light-client finality endpoint: which latest updates it serves and emits",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/LightClient.lean",
+        "title": "EthLib Consensus.BeaconApi.LightClient (pinned EthLib@e01e5968)",
+        "relationship": "Defines finalityUpdateResponse from the latest update that the node knows, with the comment that EthLib derives the latest finality update from it, the 404 error only for no update, and finalityUpdateEvent reusing the same response.",
+        "priority_evidence": "Pinned Policy libraries for this track; theorem is over the pinned declarations named in the claim, zero dependencies.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/Sync.lean",
+        "title": "EthLib Consensus.LightClient.Sync (pinned EthLib@e01e5968)",
+        "relationship": "Defines LightClientUpdate.isFinalityUpdate: whether an update proves a finalized header, namely its finality branch is not all zero. Its olean is built as the import of the merged light-client store init artifact.",
+        "priority_evidence": "Pinned Policy libraries for this track, same pin as the endpoint source.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/FullNode.lean",
+        "title": "EthLib Consensus.LightClient.FullNode (pinned EthLib@e01e5968)",
+        "relationship": "Defines createLightClientFinalityUpdate as a field copy of the update, finality branch included, with no check that the branch proves a finalized header.",
+        "priority_evidence": "Pinned Policy libraries for this track, same pin as the endpoint source.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/EthLib/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/LightClient.lean",
+        "title": "EthLib Consensus.Proofs.BeaconApi.LightClient (pinned EthLib@e01e5968)",
+        "relationship": "Proves finalityUpdateResponse_eq_error_iff (refusal exactly when the node knows no update), finalityUpdateEvent_eq_none_iff, finalityUpdateEvent_ne_error and finalityUpdateEvent_spec, the upstream lemmas used here.",
+        "priority_evidence": "Pinned Policy libraries for this track, same pin as the endpoint source.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-28 against research slugs (1630), bricks symbol and query search (finalityUpdateResponse 0, light client finality update endpoint 0 of 1586), and GitHub open/merged/closed PR search on this track (finalityUpdateResponse, createLightClientFinalityUpdate, light client finality update endpoint); nearest neighbours distinguished in prior_art. The gap was verified from the pinned finalityUpdateResponse, createLightClientFinalityUpdate and isFinalityUpdate definitions before formalizing: the response derives from the latest update of any kind and never checks the finality branch."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-finality-endpoint-nonfinality-update.json",
+    "reproduce": "Open-Mathematics-Check static preflight on the PR; hosted Lean verification (pinned Policy libraries) after the signed claim. Locally core.lean (same source against a same-shape stub of the pinned Preset, Fork, LightClientUpdate, LightClientFinalityUpdate, isFinalityUpdate, createLightClientFinalityUpdate, finalityUpdateResponse and finalityUpdateEvent, with verbatim-signature axioms for the upstream finalityUpdateResponse_eq_error_iff, finalityUpdateEvent_eq_none_iff, finalityUpdateEvent_ne_error and finalityUpdateEvent_spec) compiles Lean 4.36.0 --trust=0 exit 0 with no output, axioms propext/Classical.choice/Quot.sound plus the four stubbed upstream theorems, no sorry/native_decide/bv_decide, and no candidate private declarations. Intake probe: every conjunct part stays open under rfl/simp/simp_all/omega/decide/grind and simp_all/grind/simp with the same-shape reachable definitions (fallen 0/5). pnp check static estimate in check.json."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Original Lean proof: at the pinned Beacon API finality update endpoint, a latest update whose finality branch is all zero -- not a finality update by EthLib's own isFinalityUpdate -- is still answered successfully with an all-zero-branch finality update and emitted as a light_client_finality_update event, while the 404 answer occurs only when no update is known. Stub-checked Lean 4.36.0 --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound plus the four upstream lemmas."
+  },
+  "limitations": "The endpoint and event functions alone: what a caller passes as the latest update, and any filtering a full node applies before calling them, are outside the statement. The update is quantified over every preset and fork with a nonempty logs bloom and sync committee, the hypotheses of the upstream refusal characterization; constructing a concrete signed update with an all-zero branch is not part of the statement."
+}
