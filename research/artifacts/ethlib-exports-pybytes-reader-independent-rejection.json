@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Exports.Rpc"
+  ],
+  "source": "\nnamespace Candidate\n\nopen EthLib EthLib.Exports EthLib.Execution.Rpc.Exports EthLib.Serialization.JsonRpc\n\n/-- The Python-bytes guard of the execution RPC exports decides the reading on its own, and only\nthere.\n\n`readingOf` reads a parameter under a named schema, and its comment justifies the guard with \"A value\nthat holds Python `bytes` at any depth has no JSON form, so every schema rejects it.\" The first\nconjunct is that claim made exact: on a value holding `bytes` at any depth the reading does not depend\non the reader at all, for every schema, so no schema's reader can accept such a value and none can\nchange the answer. The second is the sharpness: off the guard the reader decides again and its own reason is what\ncrosses, so the guard is exactly the dividing line and not a blanket refusal. The third is that depth is really reached, with a\nwitness nested two levels below the value. -/\ntheorem result {α : Type} [ToPy α] :\n    (∀ (schema : String) (value : PyValue) (first second : String → Lean.Json → Read α),\n        containsBytes value = true →\n          readingOf schema value first = readingOf schema value second)\n      ∧ (∀ (reason schema : String) (value : PyValue), containsBytes value = false →\n          readingOf (α := Nat) schema value (fun _ _ => throw reason)\n            = toResult none (Except.error (readerRejection reason)))\n      ∧ (∀ data : ByteArray,\n          containsBytes (PyValue.list ⟨[PyValue.list ⟨[PyValue.bytes data]⟩]⟩) = true) := by\n  refine ⟨?_, ?_, ?_⟩\n  · intro schema value first second held\n    delta readingOf\n    rw [held]\n    rfl\n  · intro reason schema value free\n    delta readingOf\n    rw [free]\n    rfl\n  · intro data\n    rfl\n\nend Candidate\n",
+  "theorem": "Candidate.result",
+  "dependencies": []
+}
