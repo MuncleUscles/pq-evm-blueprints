@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib builder zero top-up frontier: a zero-amount deposit to a paid-out exited builder resets its withdrawable epoch and blocks index reuse (formal)",
+  "claim": "Exact zero top-up frontier for the Gloas builder deposit request at the pinned EthLib entry point (EthLib@e01e5968, EthLib.Consensus.processBuilderDepositRequest): for every preset, fork from Gloas, config, signature checks and beacon state, if a builder deposit request carries the builder withdrawal-credential prefix, names a known builder whose withdrawable epoch is not FAR_FUTURE_EPOCH and whose balance is 0, and has amount 0, and the checked sum of the current epoch and MIN_BUILDER_WITHDRAWABILITY_DELAY is w, then after a successful request the builder read back at the same index is not reusable (EthLib.Consensus.isReusableBuilder) at any epoch before w. The known-key top-up path checks no signature and adds 0 to the balance, yet because the exited builder was paid out to balance 0 it rewrites the withdrawable epoch to w; the index therefore cannot be reused for a new builder before w even though no ether moved.",
+  "novelty": "Closed #1062 gives the exact successor of a builder top-up at an older pin and closed #4112 classifies static builder-index reuse; open #2864 classifies the builder deposit request transition. None isolates the zero-amount composition proved here: a signature-free known-key top-up that moves no ether still resets a paid-out exited builder's withdrawable epoch to the current epoch plus MIN_BUILDER_WITHDRAWABILITY_DELAY, so isReusableBuilder is false at every earlier epoch and the registry index stays blocked.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1062",
+      "relationship": "Builder top-up exact successor and activity preservation at EthLib@7e6e4b91; does not state the zero-amount reuse-blocking consequence at the pinned commit."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#4112",
+      "relationship": "Static isReusableBuilder frontier (withdrawable epoch and zero balance); does not compose it with a zero-amount processBuilderDepositRequest top-up."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#2864",
+      "relationship": "Open classification of the builder deposit request transition; this is the specific zero top-up reuse-delay frontier, not a full classification."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#831",
+      "relationship": "Placement of a new builder at the first reusable index; does not show a zero top-up moving an exited builder out of the reusable set."
+    }
+  ],
+  "research_direction": "EthLib Gloas builder deposit requests, exited-builder withdrawable epoch reset and registry index reuse exact frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/BuilderRequests.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines processBuilderDepositRequest and applyBuilderDeposit, including the known-key top-up withdrawable-epoch reset, at the pinned commit.",
+        "priority_evidence": "Track spotlight 2026-12-17 EthLib bug-hunt generalized mismatch at stateful entry points; Gloas builder deposit request transition (EIP-8282).",
+        "authors": [
+          "EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Builders.lean",
+        "title": "Pinned EthLib source",
+        "relationship": "Defines isReusableBuilder, getBuilder and putBuilder at the pinned commit.",
+        "priority_evidence": "Track spotlight 2026-12-17 EthLib bug-hunt generalized mismatch at stateful entry points; builder registry reuse frontier.",
+        "authors": [
+          "EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Local hunt 2026-12-27: in applyBuilderDeposit a known builder with withdrawableEpoch != FAR_FUTURE_EPOCH and balance 0 gets withdrawableEpoch = current epoch + MIN_BUILDER_WITHDRAWABILITY_DELAY before the amount is added, with no signature check on the known-key path; at amount 0 the balance stays 0 but isReusableBuilder is false before that epoch, blocking index reuse with no ether moved."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-builder-zero-topup-reuse-delay-frontier.json",
+    "reproduce": "pnp check research/submissions/ethlib-builder-zero-topup-reuse-delay-frontier.json --lean; locally assembled with import EthLib.Consensus.Transition.BuilderRequests and compiled with Lean 4.36.0 exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEa638907C9eC408546aE074B2E933b08268D7f27",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the exact boundary statement and proof in core Lean over the pinned EthLib declarations."
+  },
+  "limitations": "The statement is the consensus-layer processBuilderDepositRequest transition for a known builder with builder-prefix credentials, zero balance, a non-FAR_FUTURE withdrawable epoch, an index fitting 64 bits and a non-overflowing delay sum. It does not assert that an execution-layer builder deposit contract admits zero-amount requests, and it does not state the new-builder registration path."
+}
