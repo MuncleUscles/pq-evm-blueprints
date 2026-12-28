@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib RLPx defect: readFrame accepts nonzero frame padding, so accepted frames are malleable outside the writeFrame image",
+  "claim": "Defect in pinned EthLib RLPx framing (EthLib.Networking.Rlpx.readFrame/writeFrame): frame padding is not checked on read. For every direction state, every frame data below the 24-bit size bound and every padding block of the exact padded length -- in particular a padding block with nonzero bytes, where writeFrame zero-fills to the 16-byte boundary as rlpx.md fixes -- the frame assembled with the honest header, header MAC and frame MAC over the ciphertext of data ++ pad is accepted by readFrame and returns exactly data, with the counter and MAC state advanced over that ciphertext. Whenever the padding is not the zero padding, the accepted wire frame is not in the image of writeFrame for that state and data: frame acceptance is malleable in the padding bytes, so two accepted frames for one message drive the MAC state through different ciphertexts and a receiver cannot assume the sender zero-filled.",
+  "novelty": "No merged, open or closed card states this: searches for 'readFrame padding' return 0, 'rlpx padding' returns only ECIES/EIP-8 auth padding cards, and the research tree has only two RLPx artifacts (ethlib-rlpx-frame-stream-roundtrip and the credited ethlib-rlpx-cross-direction-keystream-xor). Closed #3097 states paddedSize/header/readSize laws and refusals; it does not state acceptance of nonzero padding or exclusion from the writeFrame image.",
+  "prior_art": [
+    {
+      "reference": "ethereum/devp2p rlpx.md Framing, as cited in pinned EthLib.Networking.Rlpx.Frame",
+      "relationship": "Normative framing: frame-data is zero-filled to a 16-byte boundary; the pinned writeFrame zero-fills, but readFrame never checks the padding bytes it decrypts past frame-size."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged ethlib-rlpx-frame-stream-roundtrip; closed #3097 frame laws",
+      "relationship": "Roundtrip of honest frames and paddedSize/header/readSize/refusal laws; neither states that a nonzero-padding frame is accepted or that it lies outside the writer image."
+    }
+  ],
+  "research_direction": "RLPx transport framing integrity: what readFrame accepts versus what writeFrame can produce in pinned EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/transport/rlpx.md#framing",
+        "title": "devp2p rlpx.md: Framing",
+        "relationship": "Normative source of RLPx framing and zero-fill padding.",
+        "priority_evidence": "Frame data is zero-filled to a multiple of 16 bytes before encryption; pinned EthLib writeFrame replicates zeros, readFrame takes only frame-size bytes of the decrypted padded block.",
+        "authors": [
+          "ethereum/devp2p contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read pinned EthLib Networking/Rlpx/Frame.lean readFrameAt at e01e5968: after MAC checks it decrypts the padded block and returns List.take size, never inspecting the padding bytes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlpx-frame-nonzero-padding-accepted.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Networking.Rlpx.Frame','EthLib.Cryptography.Proofs.Aes.Ctr']: lean --trust=0 on the bundle source against the pinned EthLib overlay (e01e5968) exits 0; #print axioms Contribution.result gives only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after quoted-phrase and research-tree slug collision searches; stated and proved nonzero-padding acceptance and writer-image exclusion over pinned EthLib RLPx readFrame/writeFrame; verified locally with lean --trust=0 against the pin overlay and axiom audit."
+  },
+  "limitations": "Quantifies over every FrameState, data below 2^24 and exact-length padding, with honest header/MACs over the crafted ciphertext; it does not model handshake derivation or a peer that recomputes MACs without the session secrets."
+}
