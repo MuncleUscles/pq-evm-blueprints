@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib yamux GoAway defect: any flags, stream ID and code accepted and marks session gone away",
+  "claim": "Defect in EthLib yamux at EthLib@e01e5968: the frame decoder and session step accept a Go Away frame with arbitrary flags, stream ID and length/code, and a received such frame marks every session goneAway. Witness bytes 00 03 ff ff 00 00 00 07 00 00 00 63 decode to a goAway frame with flags 0xffff, streamId 7 and code 99. The yamux specification defines only SYN 0x1, ACK 0x2, FIN 0x4 and RST 0x8 in the flag field, says Ping and Go Away should use stream 0, and defines Go Away codes 0 (normal), 1 (protocol error) and 2 (internal error) only. EthLib checks none of these three fields for Go Away, so an undefined-flag, nonzero-stream, undefined-code frame terminates the session exactly like a valid one.",
+  "novelty": "Duplicate check 2026-12-28: GitHub PR search in pq-evm-blueprints for yamux goAway code hits only closed #4630 (GoAway recorded but a later new stream accepted, a different defect after termination); reserved/undefined yamux flags 0 PRs; YamuxSession step goAway 0 PRs; slug absent from credited submissions. Closest prior yamux work covers window credit (#5355) and frame writer/reader asymmetry (#5054), neither the unchecked Go Away fields.",
+  "prior_art": [
+    {
+      "reference": "libp2p yamux specification, Framing and Session termination",
+      "relationship": "Defines flag values SYN/ACK/FIN/RST, stream 0 for Ping and Go Away, and Go Away codes 0, 1 and 2."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e5968 EthLib/Networking/Libp2p/Yamux.lean and YamuxSession.lean",
+      "relationship": "Defines decode, encode, Frame and step; step marks goneAway for any received goAway frame without reading flags, streamId or code."
+    }
+  ],
+  "research_direction": "EthLib yamux Go Away validation defect",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/libp2p/specs/blob/dbb98ec63ed3e371e56151dfea694319ab65ed87/yamux/README.md",
+        "title": "libp2p yamux specification",
+        "authors": [
+          "libp2p contributors"
+        ],
+        "relationship": "Normative flag field, stream ID and Go Away code definitions.",
+        "priority_evidence": "Cited by EthLib Yamux.lean header at the pinned revision."
+      }
+    ],
+    "discovery_basis": "Read EthLib YamuxSession.step: the goAway branch returns goneAway true without inspecting flags, streamId or length; Yamux.decode likewise keeps arbitrary flags."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-yamux-goaway-unchecked-fields-exact.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 (--trust=0) against EthLib.Networking.Libp2p.YamuxSession from EthLib@e01e5968; Contribution.result checks with axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe0c9fE1885867762E2B6DEdba9Da634B27e45F8c",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target, ran duplicate checks, and wrote the Lean proof and submission metadata."
+  },
+  "limitations": "The witness is a received Go Away frame; it does not claim how a caller should react beyond the session marking, and Ping frames are not covered."
+}
