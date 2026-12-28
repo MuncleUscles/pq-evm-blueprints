@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Payload-bodies decoder accepts an empty transaction and a non-RLP block access list (EthLib@e01e5968)",
+  "claim": "Two properties, and no other property is claimed. (1) There is a JSON value j such that payloadBodiesV2OfJson j = .ok [some {transactions := [ByteArray.empty], withdrawals := none, blockAccessList := some ⟨#[0]⟩}]: the version 2 payload-bodies decoder accepts a body whose only transaction is the empty byte string, which is neither a legacy RLP transaction nor an EIP-2718 typed envelope (a typed transaction starts with a type byte), and whose block access list is the single byte 0x00, which RLP reads as a one-byte string, not the RLP list EIP-7928 defines for a block access list. (2) There is a JSON value k such that payloadBodiesV1OfJson k = .ok [some {transactions := [ByteArray.empty], withdrawals := none}]: the version 1 decoder accepts the same empty transaction. In both decoders transactions and blockAccessList are read as arbitrary DATA bytes with no EIP-2718 or EIP-7928 validation, so these invalid bodies decode successfully instead of being rejected.",
+  "novelty": "Searches rechecked 2026-12-28: merged pq-evm-blueprints research mentions payloadBodiesV2OfJson only in body-pages and payload-bodies-pagination-invariant, which concern paging/frontier behaviour of serving bodies, not decoder validation of transaction or block-access-list bytes; GitHub open PR search for payloadBodiesV2OfJson, payload bodies decoder, and empty transaction payloadBodies returns zero. This is an existential bug witness against the pinned decoder, not a guard enumeration: it exhibits concrete JSON that decodes to an empty transaction and a non-RLP block access list.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/PayloadBodies.lean",
+      "relationship": "Pinned payloadBodiesV1OfJson/payloadBodiesV2OfJson and bodyV1OfJson/bodyV2OfJson: transactions read with bytes \"transaction\", blockAccessList with bytes \"blockAccessList\", no further validation."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2718",
+      "relationship": "EIP-2718 typed transaction envelope: a transaction is a legacy RLP list or a type byte followed by payload; the empty byte string is neither."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7928",
+      "relationship": "EIP-7928 block-level access lists: the block access list is an RLP-encoded list; 0x00 is an RLP byte string, not a list."
+    },
+    {
+      "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/amsterdam.md#executionpayloadbodyv2",
+      "relationship": "Execution API ExecutionPayloadBodyV2: transactions are EIP-2718 encoded, blockAccessList is the RLP form of the EIP-7928 list."
+    },
+    {
+      "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/shanghai.md#executionpayloadbodyv1",
+      "relationship": "Execution API ExecutionPayloadBodyV1: transactions are an array of DATA holding EIP-2718 transactions."
+    }
+  ],
+  "research_direction": "EthLib bug-hunting: Engine payload-bodies decoders accept invalid transaction and block-access-list bytes",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/PayloadBodies.lean",
+        "title": "EthLib Engine PayloadBodies",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned decoders proved against: bodyV2OfJson reads transactions and blockAccessList as arbitrary bytes; payloadBodiesV2OfJson lifts the nullable body reader over the result array.",
+        "priority_evidence": "Pinned EthLib@e01e5968, PayloadBodies.lean read at the pinned commit."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2718",
+        "title": "EIP-2718 Typed Transaction Envelope",
+        "authors": [
+          "Ethereum contributors"
+        ],
+        "relationship": "Normative transaction encoding the empty byte string violates.",
+        "priority_evidence": "Normative EIP text at eips.ethereum.org."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7928",
+        "title": "EIP-7928 Block-Level Access Lists",
+        "authors": [
+          "Ethereum contributors"
+        ],
+        "relationship": "Normative RLP list encoding of the block access list that 0x00 violates.",
+        "priority_evidence": "Normative EIP text at eips.ethereum.org."
+      }
+    ],
+    "discovery_basis": "Reading pinned PayloadBodies.lean: bodyV1OfJson/bodyV2OfJson decode each transaction with the generic DATA bytes reader and blockAccessList the same way, with field-name checks only. The witness JSON [{\"transactions\":[\"0x\"],\"withdrawals\":null,\"blockAccessList\":\"0x00\"}] therefore decodes to a body holding one empty transaction and a one-byte block access list, proved by rfl against a faithful stub replication of the pinned reader path (hex DATA reader, fields/hasOnly/field, array/nullable, lift) under Lean 4.36.0. No simp is used, so no congr_simp declaration is generated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/payload-bodies-decoder-accepts-empty-transaction.json",
+    "reproduce": "Run pnp check research/submissions/payload-bodies-decoder-accepts-empty-transaction.json --lean against pinned EthLib@e01e5968."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb6bfc113c6c60d6b4befa9f5e6be36989539c950",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof produced by an AI agent (Muse Spark) for the contributor of record, who reviews, opens the pull request, and signs the claim. The agent performed the merged and open PR novelty searches.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Compiled locally against a faithful stub replication of the pinned decoder path (Base hex readers, JsonRpc DATA/fields/array/nullable readers, Engine lift, ExecutionPayloadBodyV1/V2; the withdrawal reader is opaque in the stub because the witness withdrawals are null and never read) under Lean 4.36.0, exit 0, no warnings, axioms [propext, Classical.choice, Quot.sound], no sorry/native_decide/simp; EthLib oleans are unavailable in this environment, so the hosted preflight against the pinned import is authoritative. The theorem is an existential witness for the two decoders stated; it does not claim how downstream consumers treat such a body."
+}
