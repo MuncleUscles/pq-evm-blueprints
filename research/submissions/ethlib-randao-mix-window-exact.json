@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib RANDAO mix window exact: held epochs are (current-buffer, current], exactly min(buffer, current+1) many",
+  "claim": "One theorem, Contribution.randao_mix_window_exact, over the pinned EthLib Beacon API holdsRandaoMix and stateRandao (EthLib.Consensus.BeaconApi.StateQueries) gives the exact RANDAO-mix window frontier of a state. For every preset, fork, state and epoch: the state holds the mix of the epoch iff the epoch is at most the current epoch and the current epoch is below the epoch plus EPOCHS_PER_HISTORICAL_VECTOR; the current epoch itself is held iff the buffer length is positive; the held epochs among epochs 0 through the current epoch number exactly min(EPOCHS_PER_HISTORICAL_VECTOR, current epoch + 1); the next epoch is never held (when it fits in 64 bits); the epoch exactly one buffer length before the current epoch has been overwritten and is not held, while the oldest held epoch, current + 1 minus the buffer length, is held whenever the buffer is positive and no longer than current + 1; and the default RANDAO query with no epoch answers the out-of-range 400 error exactly in the zero-length buffer case, never that error when the buffer is positive.",
+  "novelty": "Upstream EthLib defines holdsRandaoMix with proofs that an answered RANDAO query reads a held epoch, an unheld epoch gets code 400, and two held epochs have different buffer entries. GitHub search in MuncleUscles/pq-evm-blueprints for holdsRandaoMix returned 1 closed PR (never-500 for the query) and randaoMix 0 hits. This result gives the exact frontier those do not: the held epochs are exactly the window (current - buffer, current], they number exactly min(buffer, current + 1) among epochs up to the current one, the epoch one buffer length back is already overwritten while current + 1 - buffer is the oldest held epoch, and the default no-epoch query gives the out-of-range 400 exactly when the buffer length is zero.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/BeaconApi/StateQueries.lean",
+      "relationship": "Upstream stateRandao_eq_ok, stateRandao_of_holdsRandaoMix_eq_false and eq_of_holdsRandaoMix: an answered query reads a held epoch, an unheld epoch gets code 400, and two held epochs occupy different buffer entries. Distinct: this counts the held epochs exactly, names both sharp boundary epochs, and gives the zero-buffer dichotomy of the default query."
+    },
+    {
+      "reference": "https://github.com/ethereum/beacon-APIs/blob/2178c8426a92d514d179a8c5ef7e00e948da3a50/apis/beacon/states/randao.yaml",
+      "relationship": "The Beacon API getStateRandao endpoint, which gives code 400 for an epoch out of range without naming the range. Distinct: this proves in Lean exactly which epochs are in range for the EthLib state, how many there are, and when the default query is out of range."
+    }
+  ],
+  "research_direction": "Exact RANDAO mix held-window frontier of an EthLib Beacon API state",
+  "provenance": {
+    "discovery_basis": "Read EthLib Consensus.BeaconApi.StateQueries at local ethlib-root 102cfcdc; git show at verifier pin e01e59681bcd8bafc31f57d379922995829e2a2c gives an identical holdsRandaoMix definition (epoch at most current, current below epoch plus EPOCHS_PER_HISTORICAL_VECTOR), and stateRandao likewise; the file differs between pins only in structure notation. GitHub search in MuncleUscles/pq-evm-blueprints: holdsRandaoMix 1 hit (closed never-500 proof), stateRandao 2 hits (open state-query dispatch, closed never-500), randaoMix 0 hits. Upstream Proofs.BeaconApi.StateQueries proves answered-implies-held, unheld-implies-400 and distinct buffer entries, leaving the window cardinality and boundary epochs unstated.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "EthLib/Consensus/BeaconApi/StateQueries.lean defines holdsRandaoMix as epoch.toNat at most the current epoch and the current epoch below epoch.toNat plus EPOCHS_PER_HISTORICAL_VECTOR.toNat, and stateRandao answering the current epoch by default with the out-of-range 400 error for an unheld epoch; both definitions are identical at local 102cfcdca98a8fd0979a0ca5d354147007f1ec96 and verifier pin e01e59681bcd8bafc31f57d379922995829e2a2c (verified by git show).",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/StateQueries.lean",
+        "relationship": "Defines the pinned holdsRandaoMix and stateRandao whose exact held-window frontier, cardinality, sharp boundaries and zero-buffer dichotomy are proved here.",
+        "title": "StateQueries.lean"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-randao-mix-window-exact.json",
+    "reproduce": "With Lean 4.36.0 and EthLib at 102cfcdca98a8fd0979a0ca5d354147007f1ec96 (holdsRandaoMix and stateRandao definitions identical at verifier pin e01e5968), compile the bundle source with import EthLib.Consensus.BeaconApi.StateQueries (lake env lean --trust=0); it checks with exit code 0, no sorry, and #print axioms Contribution.randao_mix_window_exact gives exactly propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "I searched GitHub PRs in MuncleUscles/pq-evm-blueprints for holdsRandaoMix (1 hit, a closed never-500 proof for the RANDAO query), stateRandao (2 hits: an open state-query dispatch classification and the same closed never-500 proof) and randaoMix (0 hits); none states the held-window cardinality, the sharp overwritten/oldest-held boundaries, or the zero-buffer dichotomy of the default query. I read EthLib Consensus.BeaconApi.StateQueries at the local ethlib-root and verified the holdsRandaoMix definition is identical at verifier pin e01e5968 (git show); the file differs between the pins only in structure notation elsewhere. Upstream EthLib.Consensus.Proofs.BeaconApi.StateQueries proves that an answered query reads a held epoch, that an unheld epoch gets the 400 error, and that two held epochs occupy different buffer entries; it does not count the held epochs or give the boundary epochs. I proved the exact window, its cardinality min(buffer, current + 1) by a filter-count induction, both sharp boundaries, and the zero-buffer dichotomy of stateRandao with no epoch, and verified locally with lake env lean --trust=0 (exit 0, axioms exactly propext, Classical.choice, Quot.sound)."
+  },
+  "limitations": "This is about the pinned EthLib holdsRandaoMix and the default stateRandao query exactly as stated: which epochs' mixes the circular buffer still holds, how many they are, and when the no-epoch query gives the out-of-range error. It does not classify the other state queries, the mix values themselves, or whether getRandaoMix can fail on a held epoch (the positive-buffer case only excludes the out-of-range 400 error, not the internal 500). The next-epoch clause assumes the next epoch fits in 64 bits. Pin note: the holdsRandaoMix and stateRandao definitions are identical between local ethlib-root 102cfcdc and verifier pin e01e5968; StateQueries.lean differs between the pins only in structure notation in FinalityCheckpoints."
+}
