@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Close SOUNDNESS L7470: link block-state isAttestationSameSlot to gossip voted-block slot and index 0",
+  "claim": "For any Store.ReachableAt store (anchorBlock.slot = anchorState.slot, nonzero block state roots) holding a parent state at parentRoot and a voted block at data.beaconBlockRoot, for any state block sharing slot and blockRoots with the result of processSlots config checks parent slot = .ok advanced and any attestation data with anchorState.slot < data.slot: (1) isAttestationSameSlot block data = .ok true implies voted.slot = data.slot (with zero cryptographic collision assumptions); and (2) from Gloas (and before PQ), if gossip validateAggregateAndProof with BLS checks accepts a signed aggregate carrying data on that same store, then isAttestationSameSlot block data = .ok true implies data.index = 0. This directly closes the single-store link documented as unproved in EthLib SOUNDNESS.md line 7470 (linking gossip's voted-block slot check to the block state's root-buffer same-slot check).",
+  "novelty": "EthLib SOUNDNESS.md line 7470 explicitly notes that processAttestation_onChainAggregate_of_gossip retains the premise payloadIndex (isAttestationSameSlot block data = .ok true -> data.index = 0) because 'Gossip reads the slot of the voted block in the store, and the step reads the roots of the block state; no theorem links the two for this pair.' Our theorem proves this exact link across all three slot cases (data.slot < parent.slot via Store.ReachableAt.blockState_history_ancestor + getAncestor_trans/getAncestor_of_le, data.slot = parent.slot via getBlockRootAtSlot_processSlots_header + header root agreement, and data.slot > parent.slot ruled out by equal consecutive empty-slot roots) and composes it with gossip acceptance (attestationPayloadOutcome_eq_accept) to conclude data.index = 0 with zero cryptographic assumptions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/SOUNDNESS.md#L7470",
+      "relationship": "Explicitly identifies the missing link between gossip's store-level voted-block slot check and processAttestation's state-level isAttestationSameSlot check."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Consensus/Proofs/OnChainAggregate.lean",
+      "relationship": "Proves processAttestation_onChainAggregate_of_gossip assuming payloadIndex externally."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Consensus/Proofs/ForkChoice/BlockStates.lean",
+      "relationship": "Provides Store.ReachableAt.blockState_history_ancestor linking state blockRoots reads to store.getAncestor walks."
+    }
+  ],
+  "research_direction": "Close unproved consensus/gossip composition premises explicitly documented in EthLib SOUNDNESS.md.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/SOUNDNESS.md#L7470",
+        "title": "EthLib SOUNDNESS.md (On-chain aggregate gossip-to-block bridge)",
+        "authors": [
+          "EthLib Contributors"
+        ],
+        "relationship": "Documents the unproved link between gossip's store slot check and the block state's isAttestationSameSlot check.",
+        "priority_evidence": "Pinned EthLib commit e01e5968 in pq-evm-blueprints Policy v7."
+      }
+    ],
+    "discovery_basis": "Direct inspection of EthLib SOUNDNESS.md line 7470 showed no theorem linked gossip's store-level voted.slot check to the block state's isAttestationSameSlot root-buffer check."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discharged-gloas-same-slot-index-gossip-bridge.json",
+    "reproduce": "open-agent check research/submissions/discharged-gloas-same-slot-index-gossip-bridge.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa600DA528315C15596f8ABc5e6B31a09052fE2c9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proves that in any Store.ReachableAt store (with anchorBlock.slot = anchorState.slot and nonzero state roots), isAttestationSameSlot block data = .ok true implies voted.slot = data.slot for every slot after anchorState.slot (across data.slot <, =, and > parent.slot), and composes this with Gloas gossip acceptance on the same store to deduce data.index = 0 without any cryptographic collision assumptions."
+  },
+  "limitations": "Applies to a single ReachableAt store shared between gossip validation and the including block's parent state, and requires anchorState.slot < data.slot and nonzero block state roots."
+}
