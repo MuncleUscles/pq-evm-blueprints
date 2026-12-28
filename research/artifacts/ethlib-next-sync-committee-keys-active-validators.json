@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.SyncCommittee"
+  ],
+  "theorem": "NextSyncCommitteeKeys.result",
+  "source": "namespace NextSyncCommitteeKeys\n\nopen EthLib.Base EthLib.Consensus\n\n/-- Every key of the next sync committee that a state draws belongs to a\nvalidator that is active in the next epoch, and the aggregate key of the\ncommittee is the aggregate of exactly those keys. -/\ntheorem result {preset : Preset} {fork : Fork} {state : BeaconState preset fork}\n    {committee : SyncCommittee preset}\n    (drawn : getNextSyncCommittee state = .ok committee) :\n    (∀ i : Fin preset.SYNC_COMMITTEE_SIZE.toNat,\n      ∃ (index : ValidatorIndex) (validator : Validator),\n        getValidator state index = .ok validator ∧\n        committee.pubkeys[i] = validator.pubkey ∧\n        index ∈ getActiveValidatorIndices state (getCurrentEpoch state + 1)) ∧\n    aggregatePubkeys committee.pubkeys.toArray = .ok committee.aggregatePubkey := by\n  obtain ⟨indices, indicesOk, keys, aggregateOk⟩ :=\n    EthLib.Consensus.getNextSyncCommittee_eq_ok_iff.mp drawn\n  refine ⟨fun i => ?_, aggregateOk⟩\n  obtain ⟨validator, found, key⟩ := keys i\n  refine ⟨indices[i], validator, found, key, ?_⟩\n  exact EthLib.Consensus.mem_getNextSyncCommitteeIndices indicesOk _\n    (by simp)\n\nend NextSyncCommitteeKeys\n",
+  "dependencies": []
+}
