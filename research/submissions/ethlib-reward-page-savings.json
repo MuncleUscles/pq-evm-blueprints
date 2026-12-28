@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "How many bucket visits does resuming an EthLib reward scan save?",
+  "claim": "EthLib.Execution.Rpc.RewardPages.reward_page_savings proves that resuming an ordered fee reward scan across arbitrary pages gives exactly the final state of a single scan. Even if each page starts over, the concatenated answers equal BlockRecord.rewards. The extra visits equal the sum of zero-based crossing indices at the last requests of all nonempty pages except the final one. Empty pages cost nothing. For m requests on n buckets with m and n positive, the cursor visits m plus the final index. Restarting every lookup costs m plus all indices, saving at most (m - 1) times (n - 1) visits by reuse. Equal positive weights attain both m times n and m + n - 1 for every pair of positive lengths. Either empty input costs zero. The scan retains the suffix at the crossing and gas before it. It recovers the optional reward field of every successful ChainView.feeHistory call at the pin.",
+  "novelty": "Geth already carries a cursor. This proof prices each restart using native tipAt on the same weights with positions substituted for tips. It counts a final fallback even when no threshold is tested. For 200 tips at 21,000 gas each and requests 1% through 100%, fresh searches visited 10,100 buckets, four restarted pages visited 596 and one resumed scan visited 299. The three boundary indices 49, 99 and 149 account for all 297 extra page visits.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/go-ethereum/blob/7d452b5f542cfa4a874a0126dfae6d3bdf3fc94e/eth/gasprice/feehistory.go#L132-L151",
+      "relationship": "Geth carries a cursor. The theorem counts EthLib visits and reset costs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7354",
+      "relationship": "Introduces binary64 thresholds. The abstract case accepts monotone integer thresholds."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5753",
+      "relationship": "Constructs probes to compare two blocks. Here requests are supplied for one block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5930",
+      "relationship": "Decides equality on a grid and, at sufficient precision, across all precisions. We count visits for one list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6144",
+      "relationship": "Reuses a block suffix at fixed percentiles. Here pages split the percentiles within one block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4154",
+      "relationship": "Proves individual crossings and monotonicity. Here each page endpoint prices a reset."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4782",
+      "relationship": "Proves monotone rows. Here the cursor recovers every answer and its final state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4597",
+      "relationship": "Reconstructs rows from receipts. This analysis starts with weighted tips."
+    }
+  ],
+  "research_direction": "Quantify reuse across pages of fee history percentile requests",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/Fees.lean#L77-L176",
+        "relationship": "Defines decimal comparisons, tipAt and rewards.",
+        "title": "EthLib fee history reward lookup",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/Fees.lean#L248-L287",
+        "relationship": "Checks ordering and returns the optional reward rows.",
+        "title": "EthLib fee history method",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Fees.lean#L45-L253",
+        "relationship": "Provides feeHistory_eq_ok and scaledLt_eq.",
+        "title": "EthLib proofs for fee history and decimal comparison",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/go-ethereum/blob/7d452b5f542cfa4a874a0126dfae6d3bdf3fc94e/eth/gasprice/feehistory.go#L132-L151",
+        "relationship": "Maintains a running bucket and gas count.",
+        "title": "Geth fee history processor",
+        "authors": [
+          "Go Ethereum contributors"
+        ],
+        "priority_evidence": "Source comparison at commit 7d452b5f. The cursor approach predates this formalization."
+      }
+    ],
+    "discovery_basis": "I extended the contributor's unpublished cursor proof. I compared the pinned fee modules, the later integer API, Geth and Blueprints PRs. I found no matching page cost result. The 953 intake records contained no identical statement hash."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-reward-page-savings.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-reward-page-savings.json --lean in the pinned environment. Inspect reward_page_savings, resume, page_savings, native_pages and maximal_restarts."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex extended evgk's unpublished scan, proved exact page costs and native equality, and checked synthetic histories and independent partitions."
+  },
+  "limitations": "The combined list must increase strictly. A miss at a fixed weight must persist for higher requests. Integer thresholds may tie and the lookup must satisfy the three stated equations. The native proof uses exact decimals at e01e5968. Later rounding, Go execution and arbitrary JSON are outside scope. The examples use synthetic records and unrestricted typed rows. Visits exclude sorting, summing gas, arithmetic, validation, reversal and observer construction. No timing claim."
+}
