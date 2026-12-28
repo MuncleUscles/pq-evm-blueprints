@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "RLPx ECIES negated recipient (SOUNDNESS.md L961, L3748-3766): scalar product, ecdh, encrypt, seal, auth and ack unchanged",
+  "claim": "Over ethereum/EthLib@e01e59681bcd (EthLib.Cryptography.Secp256k1.Point.mul and ecdh, EthLib.Networking.Rlpx.Ecies.encrypt, sealPacket, makeAuth, makeAck; SOUNDNESS.md L961 and L3748-3766), negating the recipient point changes nothing at any of these layers: (1) for every scalar k and point p, Point.mul k (-p) = -Point.mul k p, with no on-curve hypothesis; (2) for every secret sk and point pk, ecdh sk (-pk) = ecdh sk pk, with the same exact error in the infinity and off-curve cases, because the shared secret is only the x-coordinate of the product; (3) Ecies.encrypt to -recipient is byte-identical to encryption to recipient for every ephemeral key, iv, shared data and message; (4) sealPacket to -recipient is likewise byte-identical; (5) makeAuth to -recipient and makeAck to -recipient are byte-identical to those to recipient for every keys and sealing, so the auth and ack packets carry no sign of the recipient static key; (6) makeAck does not depend on the sender staticKey field at all; (7) the fiber is nontrivial: some point p with p != -p has makeAuth and makeAck to -p byte-identical to those to p for every keys and sealing. Prior gap: SOUNDNESS.md L961 states ecdh_eq_ok_iff (the secret is the x of the product) and L3748-3766 states that the Hello must name the static key the handshake authenticated, but no upstream theorem states the negation fiber of Point.mul, ecdh, ECIES encryption, sealPacket, makeAuth or makeAck, so the identity the handshake authenticates is only determined up to sign at these layers. Obstacle: Point.mul runs a joint NAF ladder in Jacobian Montgomery coordinates, so the sign fiber needs a two-form Jacobian relation preserved by doubling, addition and the ladder, then read back through the affine x-coordinate; the upstream group-law route through toPoint_mul has a proof closure that the isolated kernel checker rejects.",
+  "novelty": "Fresh three-gate search 2026-12-28 at EthLib@e01e59681bcd, blueprints policy 6504cc88. GitHub PR search in pq-evm-blueprints: ecdh 7 PRs, makeAuth 4, sealPacket 5; the only negation-fiber PR is our own #6322, closed invalid at isolated kernel checking (nanoda rejected, merit never judged, no credit), whose broader proposition also claimed decrypt/open/read/respond/finish and the negated-secret direction. This submission is a different proposition: it drops those layers, adds the unconditional Point.mul sign law as a separate conjunct, and adds makeAck staticKey irrelevance, with a shallow Jacobian-relation proof that passes local nanoda. Open #1720 (broad RLPx ECIES handshake classification), closed #6277 (substituted AUTHDATA tag), #5520 (honest recipient answers), #5262 (auth packet size) and #1675 (secp256k1 encoding/ECDH/recovery classification) state no negation invariance of Point.mul, ecdh, encrypt, sealPacket, makeAuth or makeAck and no distinct-point witness with identical auth/ack. Research slugs: no credited rlpx/ecies negation slug. Upstream proves ecdh_eq_ok_iff and the honest-handshake theorems; the seven-part recipient-negation fiber is not stated.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/SOUNDNESS.md",
+      "relationship": "SOUNDNESS.md L961 (ecdh secret is the x of the product) and L3748-3766 (Hello must name the static key the handshake authenticated): prose gaps, no negation-fiber theorem stated there or upstream."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/EthLib/Networking/Rlpx/Handshake.lean",
+      "relationship": "Pinned definitions sealPacket, makeAuth, makeAck and Keys/Sealing, imported unchanged with no wrapper types."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/EthLib/Cryptography/Secp256k1/Ecdh.lean",
+      "relationship": "Pinned ecdh definition: infinity and off-curve errors, then the x-coordinate of Point.mul sk pk as the shared secret."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6322",
+      "relationship": "Our own earlier broader sign-fiber PR, closed invalid at isolated kernel checking before merit review (no credit, merit never judged). This proposition differs: unconditional Point.mul sign law and makeAck staticKey irrelevance added; decrypt/open/read/respond/finish and negated-secret layers dropped."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1720",
+      "relationship": "Open broad RLPx ECIES handshake classification; states no recipient-negation invariance and no distinct-point identical auth/ack witness."
+    }
+  ],
+  "research_direction": "Recipient-negation fiber of the RLPx handshake: Point.mul, ecdh, ECIES encrypt, sealPacket, makeAuth and makeAck under a negated recipient point.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/SOUNDNESS.md",
+        "title": "EthLib SOUNDNESS.md L961, L3748-3766 (ecdh x-coordinate secret; Hello static-key identity)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "States the prose gaps this formalises: x-only shared secret and Hello naming the authenticated static key, with no sign-fiber theorem.",
+        "priority_evidence": "Pinned commit e01e59681bcd, current blueprints policy 6504cc88 verified live 2026-12-28; no upstream negation-fiber theorem at the pin."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd/EthLib/Networking/Rlpx/Handshake.lean",
+        "title": "EthLib Networking/Rlpx/Handshake.lean (sealPacket, makeAuth, makeAck)",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Defines the pinned packet constructors characterised here, imported unchanged.",
+        "priority_evidence": "Pinned commit e01e59681bcd; definitions read directly from the pinned tree."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md coverage audit at the current pin plus fresh GitHub PR search on ecdh/makeAuth/sealPacket (2026-12-28): only our own kernel-invalid #6322 stated a negation fiber, never merit-judged; all other neighbours classify different handshake properties."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rlpx-ecies-negated-recipient-auth-ack.json",
+    "reproduce": "pnp check research/submissions/rlpx-ecies-negated-recipient-auth-ack.json --lean with the pinned blueprints trusted image (EthLib@e01e59681bcd). Imports EthLib.Networking.Rlpx.Handshake and EthLib.Cryptography.Proofs.Secp256k1.Inverse; theorem Contribution.result; no sorry/native_decide/bv_decide. Locally verified 2026-12-28 in verifier-assembled form (import Init, the imports field, a wrapping namespace, then the source) with lean --trust=0 (Lean 4.36.0, exit 0, axioms propext, Classical.choice, Quot.sound), module-declaration baddecls scan 0, automation probe 0/7 conjuncts, and local nanoda on the root export (55MB, 11224 declarations, no typechecker errors, 156MB RSS)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x020b7adDD03cB13Fee5EE2C8Fe900D2963b02701",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Meta AI) ran the SOUNDNESS.md audit and collision search, diagnosed the kernel-checker failure of the earlier broader attempt, and wrote the Jacobian-relation Lean proof against the pinned upstream definitions."
+  },
+  "limitations": "This specifies only the recipient-negation fiber at the Point.mul, ecdh, Ecies.encrypt, sealPacket, makeAuth and makeAck layers, plus makeAck staticKey irrelevance and a distinct-point witness. It proves no decrypt/openPacket/readAuth/readAck/respond/finish statement, no negated-secret direction, and no claim that the witness point is an on-curve node key or that a complete implementation must accept a negated key anywhere else."
+}
