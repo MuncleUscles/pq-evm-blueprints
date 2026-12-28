@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "contributions": "Muse formalized the EthLib Engine payloadBlock duplicate request type acceptance defect over pinned payloadBlock/executionEngine/validRequests; no credited dependencies and no theorem of another record is used.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb"
+  },
+  "claim": "Contribution.result, imports [\"EthLib.Engine.ExecutionEngine\", \"EthLib.Execution.Proofs.Blocks.Header\"] (pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c). Version 4 of engine_newPayload, step 3, makes an executionRequests element that is out of order, at most one byte, or of a repeated type an invalid parameter (-32602), and EthLib's checkNewPayload enforces exactly that with validRequests before any other check. payloadBlock, whose docstring says it has none when one of the checks of the method before the state transition fails and which enumerates the method steps in its comments, never calls validRequests: it passes the request lists straight to the block constructor, which only commits their hash into the header. The theorem exhibits the mismatch: there are a chain configuration, a mainnet-preset Pectra payload, a parent beacon root and request lists constantly equal to two lists of the same type 0 such that validRequests of those lists is false, yet payloadBlock returns a block and, for every chain with that configuration, the execution engine's isValidBlockHash answers true. A payload the method must reject with -32602 is thus authenticated as having a valid block hash.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ethlib-payloadblock-duplicate-request-type-acceptance-defect.json",
+    "kind": "formal",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"EthLib.Engine.ExecutionEngine\", \"EthLib.Execution.Proofs.Blocks.Header\"] at pinned EthLib@e01e5968 in verifier-assembled form (import Init + imports + source) with --trust=0; exit 0, axioms propext, Classical.choice, Quot.sound."
+  },
+  "kind": "lemma",
+  "limitations": "The duplicate-type request lists are supplied explicitly as a direct argument (requests = [#[0,0], #[0,0]] with validRequests = false in the statement); nothing is hidden behind a root. The block hash is the real digest of the exhibited header via the pinned Header.hash_exists_ok equality, which checkBlockHash consumes exactly as a real caller computing that hash would; the existential only avoids kernel reduction of Keccak/trie to a byte literal. Every other caller precondition is discharged concretely (Pectra activation, version acceptance and fork-field existence by rfl); the sole failing precondition is validRequests itself, which is the defect. payloadBlock takes the lists as a bare Since argument with no ordering invariant, its docstring promises none when one of the method checks before the state transition fails and its comments enumerate those method steps, and executionEngine.isValidBlockHash is defined directly from payloadBlock, so the acceptance reaches the top-level consumer in the statement; the pre-state-transition scope is the docstring's own delimitation.",
+  "novelty": "First duplicate-request-type acceptance defect for EthLib's Engine payloadBlock on this track. Dedup 2026-12-25: refreshed evidence index (credited ledger, 6,772,921 bytes) has zero hits for payloadBlock, isValidBlockHash, executionEngine, checkNewPayload or newPayloadVersion, and its single validRequests hit is #4791 (requestsFitFork shape characterization, rejected), a different root cause that does not state payloadBlock acceptance. Live open PRs on research (600 listed) checked 2026-12-25: none mentions payloadBlock, validRequests or isValidBlockHash; the nearest are #4434 (newPayload version gates), #3622 (newPayload status soundness) and #2643 (export gate order), none stating this acceptance. Distinct root cause from the credited DecodeX64 alias defect. Recheck 2026-12-28: evidence index still zero hits for payloadBlock/isValidBlockHash; credited #5920 (checkNewPayload out-of-order import passes) and open #6316 (validRequests merge characterization) state different root causes, neither payloadBlock duplicate-type acceptance.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/ExecutionEngine.lean",
+      "relationship": "Pinned upstream payloadBlock and executionEngine anchored at. payloadBlock passes the request lists to the block constructor without calling validRequests; no theorem there states duplicate-type acceptance."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/NewPayload.lean",
+      "relationship": "Pinned validRequests and checkNewPayload: the sibling method check rejects out-of-order, too-short or repeated-type request lists as invalid parameters, the contrast inside the same Engine layer."
+    },
+    {
+      "reference": "https://github.com/ethereum/execution-apis/blob/main/src/engine/prague.md",
+      "relationship": "Normative clause: engine_newPayloadV4 step 3 requires -32602 when an executionRequests element is out of order, at most one byte, or of a repeated type; version 5 follows version 4."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4791",
+      "relationship": "Rejected requestsFitFork shape characterization mentioning validRequests. Different statement (fork shape iff); it does not state payloadBlock or isValidBlockHash acceptance of duplicate-type lists."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Defect-shape reserve hunt 2026-12-25 across EthLib Engine entry surfaces at the current pin, screened by the jury criteria from the 2026-12-24 audit: supported entry, in-domain input, normative clause binding that entry, consequence inside the statement. payloadBlock is the surviving mismatch, with checkNewPayload in the same layer as the rejecting sibling.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib commit e01e59681bcd8bafc31f57d379922995829e2a2c from the current pq-evm-blueprints open-policy stack. payloadBlock enumerates the method steps in comments and omits the version 4 step 3 validRequests check that checkNewPayload performs.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/ExecutionEngine.lean",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the duplicate-type acceptance is original here.",
+        "title": "EthLib Engine.ExecutionEngine"
+      },
+      {
+        "authors": [
+          "ethereum/execution-apis contributors"
+        ],
+        "priority_evidence": "The Prague engine specification states step 3 of engine_newPayloadV4 as an invalid-params (-32602) rejection; EthLib's own checkNewPayload comments cite the same step for validRequests.",
+        "reference": "https://github.com/ethereum/execution-apis/blob/main/src/engine/prague.md",
+        "relationship": "Normative engine_newPayloadV4 step 3 invalid-parameter rule for executionRequests ordering, length and repeated types.",
+        "title": "Engine API Prague specification"
+      }
+    ]
+  },
+  "research_direction": "EthLib refinement and exemplar bug hunts against the pinned version: entry-point/spec mismatch defects",
+  "schema_version": 3,
+  "title": "EthLib payloadBlock accepts duplicate-type execution requests; isValidBlockHash true while validRequests false"
+}
