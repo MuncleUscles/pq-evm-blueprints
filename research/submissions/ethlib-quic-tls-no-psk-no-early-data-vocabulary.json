@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib QUIC TLS payload vocabulary excludes PSK and early-data extension types: encodePayload can never emit type 41 or 42, for any payload",
+  "claim": "Over pinned EthLib@e01e5968, `EthLibQuicTlsNoPskNoEarlyDataVocabulary.result` proves three facts about the TLS extension payload vocabulary in `EthLib/Networking/Quic/Tls/Extensions.lean`: (1) no `PayloadForm` constructor's `.type` is the pre-shared-key extension type (41) or the early-data extension type (42); (2) `PayloadForm.type`'s range is exactly {10, 13, 16, 43, 51, 57}, each value attained by some form; (3) consequently `encodePayload`, for any `Payload` value, never produces an `Extension` whose `kind` field is 41 or 42. `Handshake.lean`'s `checkClientHello` carries the docstring promise \"A PSK offer is never selected, and early data is never accepted\"; its own `checkPskOffer` only validates an incoming offer it declines to select. This record shows the promise also holds, unconditionally, on what this server's own encoder can ever emit: the vocabulary itself has no form that could produce either extension type, for any payload and any configuration.",
+  "novelty": "`checkPskOffer` (Handshake.lean) decodes and validates an incoming PSK/early-data offer without selecting it -- a decode-time check that could in principle regress if the check were ever relaxed. This record proves a stronger, encode-side fact that does not depend on any check: `PayloadForm`'s nine constructors map to exactly six extension types via `PayloadForm.type`, and neither 41 nor 42 is among them, so `encodePayload` cannot encode either extension for any `Payload`, by construction. No open or merged pull request against this repository names `checkClientHello`, `PayloadForm` or `encodePayload`; the closest, PR 1508, concerns `validateConfig`'s first-failure precedence ordering over several checks including the PSK offer check, a different function and a different (taxonomy) genre from the vocabulary fact proved here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Networking/Quic/Tls/Extensions.lean",
+      "relationship": "Defines PayloadForm, PayloadForm.type and encodePayload, the definitions this submission characterizes. No theorem in the pinned Proofs tree states PayloadForm.type's range or any fact about encodePayload's output kind."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Networking/Quic/Tls/Handshake.lean",
+      "relationship": "Defines checkPskOffer and checkClientHello. checkClientHello's docstring states the promise this submission proves holds unconditionally on the encoder; checkPskOffer itself only validates a decoded offer and is not claimed here."
+    }
+  ],
+  "research_direction": "EthLib QUIC/TLS extension codec: what the structured payload vocabulary can and cannot encode, as a structural fact independent of any runtime check.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e5968/EthLib/Networking/Quic/Tls/Extensions.lean",
+        "title": "EthLib Networking Quic Tls: Extensions",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the pinned PayloadForm/encodePayload definitions whose output-kind range this submission characterizes exactly; the range computation and its consequence for encodePayload are original to this submission.",
+        "priority_evidence": "EthLib commit e01e5968 (pinned by Blueprints Policy v7)."
+      }
+    ],
+    "discovery_basis": "Found by scanning uncovered definitions in covered modules for a structural property that holds by construction rather than by a runtime check. Duplicate coverage searched 2026-12-29 over MuncleUscles/pq-evm-blueprints for PayloadForm, encodePayload and checkClientHello (zero hits) and for the broader Quic/Tls area (five open PRs found, none naming these identifiers; PR 1508 concerns validateConfig's distinct first-failure precedence taxonomy)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-quic-tls-no-psk-no-early-data-vocabulary.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-quic-tls-no-psk-no-early-data-vocabulary.json --lean under Blueprints Policy v7, pin e01e5968, Lean 4.36.0. Select EthLibQuicTlsNoPskNoEarlyDataVocabulary.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved that EthLib's structured TLS extension payload vocabulary (PayloadForm) has no constructor whose extension type is the PSK (41) or early-data (42) extension, that its type range is exactly {10,13,16,43,51,57}, and that encodePayload consequently can never emit either extension type for any payload. Verified locally with Lean 4.36.0 (axioms exactly propext, Quot.sound; no Classical.choice) and ran the duplicate-coverage search recorded in novelty."
+  },
+  "limitations": "Only the server's own encoder is characterized; checkPskOffer's own decode-time taxonomy of what alert an incoming malformed PSK/early-data offer receives is unproved and not claimed here. A future Extension built directly (not through encodePayload) is not covered by this structural fact."
+}
