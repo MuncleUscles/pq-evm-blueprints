@@ -1,0 +1,35 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The blobs endpoint returns only blobs the caller asked for, one per versioned hash, in the block's own order, and invents none",
+  "research_direction": "Priority 2, upstream-ready CL: a Beacon API selection filter whose soundness and one-per-hash promise are documented in comments and never proved.",
+  "claim": "Over pinned EthLib@e01e5968, five conjuncts settle the request filter of the Beacon API blobs endpoint in `EthLib/Consensus/BeaconApi/Blocks.lean`. For every signed block, blob list and list of requested versioned hashes: (1) with no hash list the answer is every blob of the block, paired with its commitment in order; (2) **soundness** — every pair the answer carries has a versioned hash that was requested, so no blob outside the request can appear; (3) the answer is a sublist of the block's own blob-and-hash pairing, so it preserves the block's order and invents no blob; (4) **one blob per hash** — no two pairs of the answer share a versioned hash, under the endpoint's own comparison, which is what the definition's `eraseDupsBy` is for and holds even when the block repeats a commitment; (5) when the blob count matches the block's commitment count, `blobsOf` returns exactly those kept blobs. Conjuncts 2, 3 and 4 are the three halves of one property of the same filter: it keeps a subset of what the block has, only what was asked for, and at most once each. Conjunct 1 fixes the unfiltered answer the filter is measured against, and conjunct 5 carries the result through the wrapper that calls it.",
+  "novelty": "Screened 2026-12-28 by the module-frontier method rather than a title search. The blanket filing over this module is open PR 1970 (`beacon-blocks-view-exact-classification`); its claim declares its frontier as `blockResponse`, `blockRootResponse`, `blockAttestationsResponse`, `blindedBlockResponse` and `headerResponse`/`selectHeaders`, and its full claim text was read: it never reaches the blob endpoints, and its only occurrences of 'blob' are inside a GitHub URL. PR 2935 covers the sibling data-column export (`apiColumnsOf`, the before-Fulu 400), not blobs. The other open blob filings are different subjects: 2023 and 2151 are DA sidecar retrieval, 2882 blob network form, 2884 and 3013 and 3003 are execution-layer blob schedule and fee entries. In the pinned tree the only theorem naming any of these definitions is `blobsOf_ok` (`Consensus/Proofs/BeaconApi/Blocks.lean:214`), which gives the successful value and nothing about the filter. No theorem anywhere names `requestedBlobs`, `blobHashes`, `blockBlobs`, `blobsResponse` or `blobsSsz`. The content is that the endpoint's documented promises — 'only the blobs whose commitment has one of the requested hashes', 'one blob for each such hash, also when the block repeats its commitment', 'the blob kept is the first, in the order of the block' — are comments in the definition and are proved here.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Consensus/Proofs/BeaconApi/Blocks.lean:214 (blobsOf_ok); EthLib/Base/Proofs/List.lean:98 (eraseDupsBy_sublist)",
+      "relationship": "`blobsOf_ok` says a successful answer equals `blockBlobs` of the block's commitments. It is a restatement of the success branch and says nothing about which blobs the filter keeps, that they were requested, that none repeats a hash, or that order is preserved; it is not cited in this proof. `eraseDupsBy_sublist` is the library's own sublist lemma and IS used, for conjunct 3 and inside the pairwise helper this bundle proves for conjunct 4, which the library does not have."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A per-definition coverage screen over Consensus/BeaconApi, then the module-frontier duplicate screen: read the blanket filing's declared frontier and target an endpoint it omits. The blob endpoints are omitted by every filing over this module."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-blobs-request-filter-sound.json",
+    "reproduce": "pnp check research/submissions/ethlib-blobs-request-filter-sound.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Found the module by census and the exemption by reading the two field calls against each other, proved the presence rule in both directions, the exemption, the code-0 collapse and the ceiling, and measured four negative controls."
+  },
+  "limitations": "Distinctness is stated in the endpoint's own comparison form, `(b.2 == a.2) = false` pairwise, not as `Nodup` of the hashes: turning one into the other needs lawfulness of `BEq` on `VersionedHash`, which this record does not establish. The record says nothing about which blob survives when a block repeats a commitment. The definition's comment says it is the first in block order; conjuncts 3 and 4 together say the answer is an ordered part of the pairing with no repeated hash, which is weaker than naming the survivor. Conjunct 5 is conditional on the blob count matching the commitment count; the record does not claim that a caller ever supplies such a list, and on a mismatch the endpoint gives a code 500 that is not characterised here. Nothing is claimed about `blobsResponse` or `blobsSsz` as wire answers: the former hex-encodes and the latter bounds the list by `MAX_BLOB_COMMITMENTS_PER_BLOCK` and routes through `apiSszOr500`, each of which can fail on its own. Nothing here says the blobs supplied are the block's real blobs or that a commitment matches its blob: the blob list is an input the caller vouches for, as the definition's own docstring records, and no KZG check is performed."
+}
