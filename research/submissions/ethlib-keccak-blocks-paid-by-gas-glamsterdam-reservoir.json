@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Every EthLib transaction from Glamsterdam pays at least 25.5 gas per Keccak-256 block KECCAK256 absorbs; the state gas reservoir accounted exactly",
+  "claim": "Theorem KeccakReservoir.keccak_reservoir_paid over EthLib@e01e5968, with no definition of its own in the statement. Its first hypothesis only names an observer: obs is any function equal, at every gas meter, to the one written out, the same observer as credited #6224: it acts at a step that succeeds and goes on to a next frame, and if the opcode at the program counter decodes to KECCAK256 it adds Keccak.blockCount RATE_256 of the size word (the second stack word), that is size/136 + 1, to a count of blocks, and 1 to a count of instructions. Every other event keeps the pair. The runs are EthLib's observed runs (RunObserver) in the state monad of the pair, from (0, 0). The next two hypotheses are the credited parts (1) and (2) of #6224, restated for the two-dimensional meter of EIP-8037 (StateGasMeter): every call (processMessageWith from any state, substate and meter, from any starting pair) that returns a frame and a pair (P, N) has 51*P + 9*N + 2*(gas held at the end) <= 51*(starting blocks) + 9*(starting instructions) + 2*(gas held by the start meter), and the same holds for every creation (processCreateMessageWith). Both cover the whole run: nested calls of every kind, creations and code deposits, reverts, exceptional halts, precompiles. Conclusion: at any fork from Glamsterdam, every transaction that EthLib processes (processTransactionWith; any block, transaction, precompile map and lifted rules) with no authorizations has 51*P + 9*N <= 2*(gasBeforeRefund - intrinsicGas): twice the gas it used before its refund, less its intrinsic gas. So a block of the sponge costs at least 25.5 gas from Glamsterdam too, with the reservoir movement accounted exactly. Proof: the reservoir step that #6224 left open. The observer-erasure of EthLib (processMessageWith_modify, processCreateMessageWith_modify) says an observed run, with its state dropped, is the plain run, so EthLib's no-observer state-gas lemmas apply to the observed run. The message-level bounds give 51*P + 9*N + 2*(gas held at the end) <= 2*(gas held at the first frame). The first frame holds at most the execution gas (prepareFirstFrame), and allocateGas splits the gas past the intrinsic gas into execution gas and reservoir. The remaining step is the reservoir bound: the final reservoir is at most the initial reservoir plus the final spill. That follows from stateGasUsed of the final frame being nonnegative (EthLib's processMessageCall_stateGasUsed_nonneg, transferred through the erasure) together with the grant being the initial reservoir and the committed amount being zero when there are no authorizations (creations never commit; a call with no authorizations folds the identity over the start meter and commits a meter with spill 0 and committed 0). Grant and committed are preserved by the message run. So 51*P + 9*N <= 2*(gasBeforeRefund - intrinsicGas), by gasUsed.",
+  "novelty": "Credited #6224 proves the Keccak-per-gas bound for calls, creations and transactions before Glamsterdam, and leaves exactly one step open in its Limitations item (2): from Glamsterdam the gas a transaction uses also moves through the state gas reservoir, and that step is not formalized there. This submission formalizes that step. The difficulty is not the bound itself but that the reservoir is a second counter that the meter moves independently: chargeState spends from it, refill credits back into it, commit moves spill into committed and lowers the gas held, so no pure invariant of the meter alone bounds the final reservoir. The proof couples the reservoir to the state-gas-used accounting that EthLib already proves nonnegative for a whole call, and shows the committed amount is zero exactly when the transaction carries no authorizations. EthLib's own reservoir lemmas (processMessageCall_reservoir_le, processMessageCall_spent_le, processTransaction_gasLeft_le_of_glamsterdam) bound the reservoir of a plain run, but they do not speak of an observed run, and the Keccak count lives only in the observer. The bridge is EthLib's observer-erasure, which identifies the observed run with the plain run once the record is dropped. A search on 2026-12-28 of merged records, open PRs and closed PRs (gh, all states) for keccak together with reservoir found no submission that speaks of both: the only keccak-per-gas submission is #6224 itself, which explicitly leaves this step open, and the ten submissions mentioning reservoir speak of system calls, SSTORE rollback, CALL budgets and entry classification, never of Keccak work.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6224",
+      "relationship": "Credited +325: the Keccak-per-gas bound for calls, creations and transactions before Glamsterdam, with parts (1) and (2) taken here as hypotheses. Its Limitations item (2) states the reservoir step verbatim and leaves it open; this submission closes it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/StateGasUsed.lean",
+      "relationship": "processMessageCall_stateGasUsed_nonneg, processMessageCall_reservoir_le, processMessageCall_spent_le and processTransaction_gasLeft_le_of_glamsterdam: the reservoir and state-gas-used lemmas for plain runs. This submission transfers the nonnegativity to the observed run through the erasure and uses it to bound the final reservoir."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/Observe.lean",
+      "relationship": "processMessageWith_modify and processCreateMessageWith_modify: an observed run, with its state dropped, is the plain run for any record function. This is the bridge that lets EthLib's no-observer state-gas lemmas apply to the observed run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5453",
+      "relationship": "Open: the system-call envelope, whose reservoir is exactly 1,566,720 = 16 x 64 x 1530 from Glamsterdam. A fixed system-call reservoir, not a Keccak-per-gas bound and not a transaction-level bound."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/Process.lean",
+      "relationship": "meter_prepareFirstFrame and prepareFirstFrame_create_steps / prepareFirstFrame_call_steps: the first-frame decomposition used to show the first meter holds at most the execution gas and commits zero when there are no authorizations."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/Hash/Keccak/QueryBound.lean",
+      "relationship": "isChargeBound_keccak256With: Keccak-256 of n bytes makes at most blockCount RATE_256 n permutation calls. Not used in the proof; it turns blocks into permutation calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5124",
+      "relationship": "Credited: receipts of valid blocks fit gas used / 8 (log bytes paid by gas). Stored data, not computation, and no reservoir step."
+    }
+  ],
+  "research_direction": "Computation that EVM gas pays for in EthLib: Keccak-f work of KECCAK256 against gas, from Glamsterdam",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read credited #6224's Limitations item (2), which states verbatim that from Glamsterdam the gas of a transaction also moves through the state gas reservoir and that step is not formalized there. Searched merged records, open PRs and closed PRs for keccak together with reservoir and found no submission covering both. Built the transaction-level bound by taking #6224's parts (1) and (2) at the two-dimensional meter as hypotheses and formalizing only the reservoir step, using EthLib's observer-erasure to carry its state-gas lemmas to the observed run."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keccak-blocks-paid-by-gas-glamsterdam-reservoir.json",
+    "reproduce": "pnp check research/submissions/ethlib-keccak-blocks-paid-by-gas-glamsterdam-reservoir.json --lean at the declared track pin (EthLib@e01e5968)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Muse) run by the PR author, the contributor of record. The agent read credited #6224's open reservoir step, proved the transaction-level bound by formalizing that step, and built the submission and artifact JSONs."
+  },
+  "limitations": "(1) Only KECCAK256 instructions are counted. CREATE2 also hashes its init code (at the same 6 gas per word), a code deposit hashes the code, CREATE hashes its address, and a transaction hashes outside the EVM (signatures, tries); none of these is counted. (2) The conclusion covers transactions with no authorizations only (tx.authorizations = []). A transaction with authorizations commits state gas in its first frame, so the committed amount is not zero and the reservoir bound used here does not apply; authorization transactions remain open. (3) The message-level bounds are hypotheses, namely the credited parts (1) and (2) of #6224 restated for the two-dimensional meter; this submission proves only the transaction-level reservoir step that #6224 left open. (4) The bound is an upper bound on work per gas: 51*blocks + 9*instructions <= 2*(gasBeforeRefund - intrinsicGas). It gives no per-instruction equality and no run reaches equality, since a whole run also pays for the operands of each KECCAK256. (5) blocks counts what the sponge absorbs (EthLib's blockCount, n/136 + 1); that each block is one Keccak-f[1600] call is EthLib's QueryBound.lean (at most one per block), not part of this theorem. (6) The observer records only steps that succeed; a KECCAK256 step that runs out of gas halts the frame and is not counted, which only weakens the count of work actually done."
+}
