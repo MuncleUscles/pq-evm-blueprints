@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "An accepted era file finds every block through its index (EthLib@e01e5968)",
+  "claim": "Mechanism first: an era file is how a node serves old history without replaying it, so its index must not point at the wrong block or hide one. EthLib's pinned History/Era module proves the pieces separately: the state of a group sits at the first slot of its state index and its era ends there (decodeEra_state), a group of era zero has no block and no block index while a later group has a full index with one entry per slot of the era (decodeEra_blockIndex), every filled entry has a block of the group at its slot (decodeEra_entry), every block of a group has the slot and fork of its message, its root is the root of that message, and the group state holds that root for its slot (decodeEra_blockRoot), and an empty entry past the first repeats the block root of the slot before it (decodeEra_emptySlot). This theorem joins them at the decodeEra entry point, for every group of every accepted file and every entry of its block index: the state sits where the era names, era zero is empty, a later index starts one era of slots before the state and has exactly one entry per slot, each filled entry finds a block at exactly its slot with message slot, fork and root bound to the root the state holds, and each empty entry is the first entry or repeats the previous root. So a history reader that trusts an accepted era file can walk its index slot by slot and never land on a block the state does not name, never miss a filled slot, and never read an empty slot as a new root. Differentiator: not the strict-file preservation of merged #4909, not an exact first-failure classification of decoding, and not the empty-offset reading law alone; it is the two-direction reader guarantee over all groups and all entries of an accepted file.",
+  "novelty": "Checked live 2026-12-28 in pq-evm-blueprints: search era file empty slot root repeats block index returned 1 (#4613 closed, empty-offset reading law, split/combine invariance); accepted era file state block root returned 5 (nearest #4660/#4385 closed exact decoding frontier, #4909 merged +150 strict era file preservation, #5895 archive proof). No open or merged claim joins state position, era-zero emptiness, full index shape, filled-entry block with state-held root, and empty-entry root repetition over every group and entry of an accepted file. JspIIV open titles checked: none on era/history files.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4909",
+      "relationship": "Merged +150: every strict SlotIndex file decodes to identical groups in EthLib. This theorem is about what an accepted file's index guarantees a reader, entry by entry, not preservation between two readings."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4613",
+      "relationship": "Closed: empty-slot offset reading law in both published forms. This theorem uses the pinned IsEmptyOffset reading as given and joins filled and empty entries with the state-held roots over all groups."
+    }
+  ],
+  "research_direction": "Era history reader guarantee: an accepted file index finds every filled block and repeats the previous root at empty entries.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/History/Era.lean",
+        "title": "Proofs: the indices and the name of an era file",
+        "priority_evidence": "The pinned module header states that in an accepted file the indices of each group find its state and each of its blocks, so a reader can go straight to any block or state through the indices.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "This joins decodeEra_state, decodeEra_blockIndex, decodeEra_entry, decodeEra_blockRoot and decodeEra_emptySlot into one reader guarantee over all groups and entries."
+      }
+    ],
+    "discovery_basis": "Join of the five decodeEra reader theorems at the decodeEra entry point. Novelty live 2026-12-28."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-era-file-index-finds-every-block.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 against EthLib.Consensus.Proofs.History.Era at EthLib@e01e5968 (imports in the artifact JSON)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): accepted era file index finds every filled slot's block with the state-held root, empty entries repeat the previous root.",
+    "agent": {
+      "model": "Muse Spark"
+    }
+  },
+  "limitations": "Accepted files only: decoding failures, file naming, signature verification of the blocks, and serving the file over ReqResp are not covered. The first entry of an index may mark an empty slot with no previous root in the era, and the statement says so rather than inventing one."
+}
