@@ -1,0 +1,35 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The proposer's envelope endpoint refuses with one value unconditionally, while its store-reading sibling needs every envelope to have a root",
+  "research_direction": "Priority 2, upstream-ready CL: two sibling Gloas endpoints that share a refusal value but not the hypotheses needed to prove it is their only one.",
+  "claim": "Over pinned EthLib@e01e5968, two conjuncts compare the refusal discipline of the two Gloas execution-payload-envelope endpoints in `EthLib/Consensus/BeaconApi/Blocks.lean`. First, unconditionally: for every cache, slot and block root, `cachedEnvelopeOf` either returns the cached envelope, and then the cache is populated, the fork is Gloas or later, and that envelope names the requested slot and block root, or it returns exactly `envelopeNotFound`, the 404. There is no third outcome, so this endpoint can never answer code 500. Second, under the hypothesis that every execution-payload envelope of the fork has a hash tree root: `payloadEnvelopeOf` likewise either returns the envelope it was given or refuses with that same 404. The two conjuncts are the same property of two siblings, and the point is that they are not equally cheap. `cachedEnvelopeOf` identifies its answer by comparing a slot and a root field, so it hashes nothing and the discipline is free. `payloadEnvelopeOf` identifies its answer by comparing hash tree roots, so it carries a live `internalError \"the envelope has no root\"` branch, and ruling that branch out is exactly what the hypothesis buys. The asymmetry in hypothesis burden, not the branch listing, is the content.",
+  "novelty": "Screened 2026-12-28 over the whole pinned tree. **No theorem anywhere in `EthLib/Consensus/Proofs` names `cachedEnvelopeOf`, `cachedEnvelopeResponse` or `cachedEnvelopeSsz`** — the proposer-facing endpoint has no coverage at all. The store-facing sibling has four theorems, all named in prior_art, and **none of them states error-value uniqueness**: they characterise the success case and two refusal cases, leaving the 500 branch unaddressed. Rival screen: PRs 2130 and 2377 carry 'envelope' in their titles and are open, but 2130's claim is about the Beacon API response envelope (`ApiEnvelope`: version names, key reading, wrapping and rejection) and 2377 is about Gloas bid checks; neither names `cachedEnvelope` or `envelopeNotFound`. No PR of ours or of any other author mentions the cached-envelope endpoint. What makes this more than a guard listing is the comparison: the record pairs a free guarantee with the same guarantee bought at a price, and names the price.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Consensus/Proofs/BeaconApi/Blocks.lean:359 (payloadEnvelopeOf_ok), :389 (payloadEnvelopeOf_of_otherFork), :401 (payloadEnvelopeOf_of_stored), :411 (payloadEnvelopeOf_before_gloas)",
+      "relationship": "These four cover the store-facing endpoint only. `payloadEnvelopeOf_ok` characterises a successful answer and the two root equalities behind it; the other three give the refusal in three specific situations. None says that `envelopeNotFound` is the only error the endpoint can return, and none addresses the no-root 500 branch at all. Nothing in the tree covers the proposer-facing `cachedEnvelopeOf`. None of the four is cited in this proof."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A per-definition coverage screen over Consensus/BeaconApi counted theorems whose name contains each endpoint definition. Reading the two envelope families showed one core hashes and the other does not, which is where the hypothesis asymmetry comes from."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-cached-envelope-single-failure-value.json",
+    "reproduce": "pnp check research/submissions/ethlib-cached-envelope-single-failure-value.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Found the module by census and the exemption by reading the two field calls against each other, proved the presence rule in both directions, the exemption, the code-0 collapse and the ceiling, and measured four negative controls."
+  },
+  "limitations": "The hypothesis is stated as a root existing for every envelope of the fork, which is what `Sized` buys through `hashTreeRoot_total`; the record does not import that lemma and does not discharge the hypothesis. At Gloas it is not dischargeable in general: the state's registry lists become progressive and carry no length bound, so sizedness there is a side condition on the value rather than a theorem, which is why the library itself leaves comparable Gloas sizedness obligations as hypotheses. The record therefore makes no claim that the no-root 500 branch is dead, and none that it is reachable: no counterexample is constructible, since one would need a value with 2^256 elements. The two conjuncts are about the cores, not the wire answers. The JSON and SSZ wrappers route through `versioned` and `apiSszOr500`, which can fail on their own, so nothing here bounds the error set of `cachedEnvelopeResponse`, `cachedEnvelopeSsz`, `payloadEnvelopeResponse` or `payloadEnvelopeSsz`. The cache and the signed envelope are inputs the caller vouches for, as the pin's own docstrings record: nothing is claimed about whether a node's cache really holds the envelope it built, and no signature is checked."
+}
