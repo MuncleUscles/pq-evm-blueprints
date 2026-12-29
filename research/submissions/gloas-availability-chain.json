@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7732: which parent bids and initial bits explain every set payload-availability bit after a run of signed blocks?",
+  "claim": "RingHistory.availability (EthLib e01e5968). Fix any fork from Gloas, query slot q, and successful fold of stateTransition over signed blocks from a to b. The final availability bit at q is set iff at least one source survives: (1) that initial bit is set and no slot strictly after a.slot through b.slot has q's residue; or (2) some child bid names its predecessor's bid blockHash as parentBlockHash, the predecessor's slot has q's residue, and no slot strictly after the CHILD slot through b.slot has q's residue. Residues use SLOTS_PER_HISTORICAL_ROOT. The predecessor of the first block uses a.latestBlockHeader.slot and a.latestExecutionPayloadBid. All other pairs use only adjacent signed blocks. No intermediate state or intermediate execution appears in the criterion. Includes skipped slots, arbitrary wraparound of the ring, epoch boundaries and the empty run.",
+  "novelty": "A replay-free provenance criterion for the circular state read by payloadMatches, not a bound for an isolated write. The index being written comes from the parent, but aging starts at the child: resets through and including the child's own slot precede the write. In particular the criterion does not need a premise bounding the parent-child gap. The proof constructs an availability frame through the whole epoch using EpochFrameLaws and through the block tail (withdrawals, bid, operations including slashings, sync aggregate). It computes all surviving reads over processSlots, links the read/write order to the actual stateTransition, then eliminates intermediate states in both directions using adjacent bids. The local parent-write rule is already in the pinned library; it is not claimed as new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/PayloadInputs.lean",
+      "relationship": "Uses processParentExecutionPayload_executionPayloadAvailability for the local write and block header/bid facts. Not an epoch or chain frame."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/StateTransition.lean",
+      "relationship": "processSlot_nextPayloadUnavailable handles the single cleared position. We derive arbitrary-position reads through advancing, including the epoch step, and the survival condition over intervals."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/921",
+      "relationship": "One parent payload read law, now similar to the imported library fact. The new invariant covers resets, all other writes and the ordering along signed runs, not just the local step."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/538",
+      "relationship": "Which bit the PQ vote check reads, not the contents of those bits after block runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3585",
+      "relationship": "Single-slot caching and next payload step, as in #2337. Does not consider chains of bids."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6127",
+      "relationship": "Initial Gloas upgrade bit count; here the input bits are arbitrary."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/f70420d4ed8037f535712aa8c51afcca72c4f383/EthLib/Consensus/Proofs/Transition/EpochPayloadAvailability.lean",
+      "relationship": "After the pin, master proves the epoch transition commutes with replacing availability and with the next reset. Not the signed-chain provenance iff. We prove the epoch frame independently at the pin."
+    }
+  ],
+  "research_direction": "IV-G: exact circular payload-availability history through signed beacon state transitions from Gloas",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Tracked the two writers in EthLib StateTransition and ParentPayload and the payloadMatches consumer. The local write references a potentially much older slot than the time of that write."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-availability-chain.json",
+    "reproduce": "pnp check research/submissions/gloas-availability-chain.json --lean. BP da044c0f, EthLib e01e5968."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The OpenClaw AI agent derived the chain criterion, built the Lean proof over EthLib, and wrote the submission."
+  },
+  "limitations": "One fixed fork, configuration, signature checks, engine and validation flag per run; not a fork upgrade theorem or a claim that a particular run exists. Availability here means a bit of the beacon state, not network data availability, block retrieval, attestation validity, payload validity in isolation or an absence of aliasing. The criterion characterizes a set bit, not every cause of a missing read."
+}
