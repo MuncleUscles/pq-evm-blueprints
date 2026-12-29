@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "All reachable QUIC STREAM prefix endpoints under ordered packet-tail budgets in EthLib",
+  "claim": "Given ordered byte budgets, a start offset and a byte string ending below 2^62, allow either a skip or one nonempty terminal STREAM per slot. Use an explicit offset, omit LEN, and set FIN on reaching the end. An endpoint is reachable by canonical encodeList and exact oneRtt decodeList with no rest iff it lies between the start and a scalar fold. Each step tests at most four offsets, the current maximum and its truncations at 63, 16383 and 1073741823, ignoring offsets below the start.",
+  "novelty": "The proof constructs a codec witness for every interior endpoint. This allows a later slot to use an earlier, shorter prefix when a varint boundary increases the next offset cost. For stream ID zero, start 16382 and four bytes, budgets [6,7] admit a 1+3 split. Taking two bytes first leaves room for only one more. Preserving all interior endpoints makes the maximum a sufficient summary for subsequent slots.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5714",
+      "relationship": "QuicPair.repack and budget reallocate widths in one MAX_STREAM_DATA slot. Here an offset is determined by all earlier cuts and cannot be reassigned within the slot."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6306",
+      "relationship": "unbounded_stream_join and result explain why a LEN-free frame must be last. They leave the choice of cuts across packets open."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6453",
+      "relationship": "ack_lower_bound and ack_attain optimize a single ACK length. Local length bounds alone miss the counterexample to taking the largest STREAM fragment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5946",
+      "relationship": "stream_greedy_rest and decodeList_stream_absorb concern implicit LEN. Assembly iterates the reader over one payload. It fixes the bytes in advance and does not plan cuts across variable budgets."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4914",
+      "relationship": "encodeList_stream_false handles a single write. Reader failure classification supplies no existence or optimization result for a sequence of writes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6641",
+      "relationship": "auxLength and the varint width thresholds describe a single field. All four endpoint tests require a reachability invariant over slots."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6024",
+      "relationship": "Uniqueness and minimum intervals of ACK ranges do not address the cost of a later STREAM fragment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5801",
+      "relationship": "greedy and exact_plan partition by invented reader limits. Here each budget measures a 1-RTT payload tail and each cut has to round-trip in the codec. The locally longest choice can lose capacity."
+    }
+  ],
+  "research_direction": "RFC 9000 sections 16 and 19.8. Plan STREAM fragments in the residual payload of 1-RTT packets using EthLib.Networking.Quic.Frame.encodeList and decodeList.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Derived independently from the pinned EthLib definitions and baseline lemmas after searching public Blueprints records, open titles and available proof sources. Related work is listed in prior_art. The search does not cover unpublished work or every revision."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/quic-stream-slot-frontier.json",
+    "reproduce": "Run pnp check research/submissions/quic-stream-slot-frontier.json --lean in the pinned environment."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Devin developed the submitted Lean proof and comparisons. Codex reviewed the scope, checked the bundle independently and revised the description. Codex also verified a separate local application."
+  },
+  "limitations": "The slots are a fixture model with budgets after other overhead. The theorem uses the EthLib frame codec and does not model a sender queue, packet delivery, flow control, empty FIN or the exact behavior of quic-go. The comparison for all later budgets and the typed Lean export checks are separate local applications. There is no claim of external adoption, faster execution or a deployed scheduler."
+}
