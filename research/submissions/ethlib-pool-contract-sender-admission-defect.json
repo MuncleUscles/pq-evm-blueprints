@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib pool defect: contract-code sender admitted to the pool, refused by block inclusion",
+  "claim": "Over pinned ethereum/EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb, at every fork and chain id, for every state and transaction that passes the transaction-alone check naming its sender, with transaction nonce equal to the sender account nonce and balance covering maximum gas fee plus value, whenever the sender code is readable and is not the EIP-7851 disabled-ECDSA indicator, yet the sender code hash is not the empty-code hash and the code is not a Pectra-or-later EIP-7702 delegation indicator, the devp2p pool entry admitToPool admits the transaction and returns the sender, while the block-inclusion sender check checkSender refuses it with exactly the senderNotEoa error. The pool reads sender code only from Hegota and then only for the disabled indicator, so ordinary contract code never decides admission; EIP-3607, applied by inclusion at every fork, refuses such a sender. Unlike a nonce gap, which a later block can fill and the pool expressly allows, a contract-code sender is never includable at that state, so the pool keeps and can relay a transaction that no block at that state can include.",
+  "novelty": "New defect family for this track: a top-level EL pool entry admitting exactly the sender class that the top-level block-inclusion sender check refuses, at every fork, with the exact refusal error. Upstream proves the pool keeps every includable transaction and characterizes admission and the sender check separately, but never states the excess: admission succeeds for a funded, nonce-exact contract-code sender while inclusion refuses it as not an externally owned account. It is not a pool gate-order or export classification, not a frame-transaction pool statement, and not the documented nonce-gap allowance, since the sender code rule is a validity rule that no later block at that state can cure.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6578",
+      "relationship": "Own earlier submission of this same defect, closed invalid (proof-invalid, no merit decision) after the EthLib pin rotated e01e5968 to ffee2219 and Account.nonce changed from Nat to UInt64, so the candidate no longer typechecked in the isolated verifier. This resubmission restates the nonce hypothesis as tx.nonce.toNat = a.nonce.toNat over the new pinned EthLib@ffee2219 and re-verifies locally; no credited or jury decision exists on the defect."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4522",
+      "relationship": "Closed unmerged: pool admission gate-order frontier, nonce before balance before any code, no code read before Hegota. It classifies admission order only; it does not prove admission succeeds for a contract-code sender while block inclusion refuses that sender with senderNotEoa, which is the defect here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2866",
+      "relationship": "Open: exact classification of the EthLib EL transaction pool-admission export. Export classification is different from the cross-entry defect that admitToPool admits a contract-code sender that checkSender refuses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1020",
+      "relationship": "Closed: checkSender first-error exact classification including the EIP-3607 code rule. It does not state that the pool entry admits the same contract-code sender, the cross-entry excess proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1224",
+      "relationship": "Closed: frame transactions block-includable but never pool-admissible, the opposite excess direction for a different transaction class. Here an ordinary signed transaction is pool-admissible but never includable at that state because of sender code."
+    },
+    {
+      "reference": "Credited research slugs ethlib-txpool-pending-promotion-exact-frontier, ethlib-txpool-pending-queued-partition-exact, ethlib-frame-pool-admission-invalid-signature, txpool-replay",
+      "relationship": "Nearest credited slugs concern pending/queued promotion and partition, frame pool admission and replay. None proves admitToPool admits a funded nonce-exact contract-code sender while checkSender refuses it with senderNotEoa."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Network/Pool.lean",
+      "relationship": "Pinned upstream admitToPool, used unchanged in the root statement; sender code is read only from Hegota and only for the EIP-7851 disabled indicator there. The defect formulation and proof are original to this submission."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "Pinned upstream checkSender with the EIP-3607 sender code rule and its Pectra delegation relaxation, used unchanged in the root statement."
+    }
+  ],
+  "research_direction": "Execution-layer devp2p pool admission versus EIP-3607 block-inclusion sender validity in EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb defines admitToPool reading sender code only from Hegota for the EIP-7851 indicator in EthLib/Execution/Network/Pool.lean, and checkSender refusing a non-empty, non-delegation sender code hash with senderNotEoa in EthLib/Execution/Transactions/Inclusion.lean; upstream proves admission and sender characterizations and that includable transactions are admitted, without stating the contract-code excess.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Network/Pool.lean",
+        "relationship": "Pinned upstream declarations used unchanged in the root statement; defect formulation and proof are original to this submission.",
+        "title": "EthLib transaction pool admission"
+      }
+    ],
+    "discovery_basis": "Three-gate synonym scan 2026-12-30: 1720 credited research slugs from research head 68c081ccf5680abf07c6e43606ad94c6de0d17d4, tree not truncated (no pool contract-sender defect or EIP-3607 slug; nearest credited txpool slugs disclosed); bricks index generated 2026-12-29T15:55:03.514Z with 7125 bricks (admitToPool 6 occurrences, senderNotEoa and checkSender and EIP-3607 0); 779 open and 4000 newest closed PR titles scanned, own open in track none; GitHub PR search in MuncleUscles/pq-evm-blueprints: admitToPool 9 with open export classifications #2866/#2564/#2300 and closed gate-order/frame/disconnect disclosed, senderNotEoa 3 (own invalid #6578, closed #1020/#2139 disclosed), checkSender 10 disclosed, EIP-3607 5 disclosed, new slug 0 open same-topic. Pin rotation: protocol/client pin da044c0f to 21e342f5, config main 3a9d8e1, EthLib@ffee2219."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pool-contract-sender-admission-defect.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pool-contract-sender-admission-defect.json --lean. Selected theorem Contribution.result, imports ['EthLib.Execution.Proofs.Network.Pool']."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5604f765fDc3d72A8AC31AFd53d4cAB741C82C22",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "hanxue220 contributes the EthLib pool contract-code sender admission defect over pinned EthLib (model Muse Spark 1.3, harness Muse). Upstream EthLib declarations attributed to EthLib contributors.",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Cross-entry defect at a fixed state only: it shows the pool admits a funded, nonce-exact transaction from a contract-code sender that the inclusion sender check refuses at that state. It does not construct a concrete signed transaction or state, price relay or denial-of-service impact, or claim the pool must reject every statefully invalid transaction such as nonce gaps."
+}
