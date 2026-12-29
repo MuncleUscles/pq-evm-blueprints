@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib pqRegistrationPredeploysOf: the EIP-8483 genesis predeploy export always succeeds",
+  "claim": "Over pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, with no self-definitions in the selected statement and the standard axioms propext/Classical.choice/Quot.sound, Contribution.pqRegistrationPredeploysOf_total proves EthLib.Execution.Blocks.Exports.pqRegistrationPredeploysOf always succeeds: there is some bytes with pqRegistrationPredeploysOf = .ok bytes. The export installs the three EIP-8483 predeploy accounts (the leanXMSS verifier and both PQ registration request contracts) into an empty state and RLP-encodes the resulting accounts as state entries. The proof is in two independent halves, both proved structurally rather than by evaluating the codec on concrete data: (1) a state coherence invariant carried through State.install/installAll showing every account the export reads back has its own code present under its own code hash, which is enough for State.getCode never to raise its only error (a missing code hash); and (2) a numeric bound on RLP's lengthPrefix/encode/joinEncodings chain, proved via Vector.size_toArray and a Nat.log2 upper bound rather than by reducing the encoder on literal data, which never needs to run the codec on the real 20-byte addresses or the 504/570/908-byte contract code at all.",
+  "novelty": "EthLib.Execution.Exports.Transition.lean:188 pqRegistrationPredeploysOf has a comment saying \"the state holds the code of each account, so no state error can occur\", stated but not proved anywhere at the pin: pqRegistrationPredeploysOf and pqRegistrationPredeploysOf_total are named in 0 of the Proofs tree's files (whole-word match). The underlying obstacle to proving it directly is that `decide`/`native_decide` cannot evaluate the function as a whole: Std.ExtTreeMap's balanced-tree internals and the real Address constants (built via a dependent Vector.toArray projection) make the kernel's reduction get stuck, and native_decide is disallowed by this project's axiom policy. This record proves totality structurally instead, with no reliance on deciding or evaluating the codec on the real account data. Screened 2026-12-28 against pq-evm-blueprints: zero open PR titles or claim bodies mention pqRegistrationPredeploysOf; the earlier-flagged neighbour, PR 4409, claims a different export (readRequests/SystemContract EIP-8530/EIP-8483 scheduling), confirmed unrelated by reading its claim in full.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Execution/Exports/Transition.lean:188 (pqRegistrationPredeploysOf), Execution/Blocks/PqRegistrationPredeploys.lean (install/installAll), Execution/Exports/Transition.lean:64-71 (accountsItem/accountsBytes), Execution/Exports/Transactions.lean:293-306 (stateEntry/stateEntryItem)",
+      "relationship": "Baseline. The export under proof and its whole call chain down to the RLP codec; the comment on pqRegistrationPredeploysOf states the totality claim this record proves, unproved anywhere at the pin."
+    },
+    {
+      "reference": "pq-evm-blueprints PR 4409 (open, readRequests/SystemContract export)",
+      "relationship": "A different export in a neighbouring area, flagged for screening before this record was filed; read in full and confirmed to claim a different function, not pqRegistrationPredeploysOf."
+    }
+  ],
+  "research_direction": "EthLib Exports layer: unproved totality claims on genesis/predeploy export glue",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Found pqRegistrationPredeploysOf's own source comment asserting totality (\"no state error can occur\"), confirmed it is unproved anywhere in the Proofs tree, then traced its full call chain (installAll, accountsItem, accountsBytes, stateEntryItem, stateEntry, the RLP encoder) to find a structural proof route that avoids reducing the codec on the real account data, after confirming by direct experiment that decide/native_decide cannot evaluate the function as a whole."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pqregistrationpredeploys-totality.json",
+    "reproduce": "Rebuild from the artifact's own bytes: write its imports as import lines, then its source, into a file compiled with LEAN_PATH from `lake env printenv LEAN_PATH` in a checkout pinned to e01e59681bcd8bafc31f57d379922995829e2a2c. Exit 0, #print axioms Contribution.pqRegistrationPredeploysOf_total gives [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted formalization against pinned EthLib@e01e5968."
+  },
+  "limitations": "The record proves only that the export succeeds; it says nothing about the resulting bytes' content or their eventual size, since the proof bounds RLP sizes loosely (far below the 2^64 length-prefix limit) rather than computing the actual encoded length. It also does not model or prove anything about the storage field beyond the fact that installAll's accounts always hold empty storage, which the proof derives structurally (erase on an already-empty map)."
+}
