@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Restart EthLib inside an EIP-8141 atomic batch from two runFrames results, without its opening checkpoint",
+  "claim": "How can a proof of processFrameTransaction split its runFrames call immediately after a flagged frame? The empty-list case returns a FrameRun, not the FrameLoop: the saved batch and skip bit have disappeared. OpenBatch.restart reconstructs a sufficient loop from two calls to the unchanged evaluator. Fix the fork, block environment, frame environment, gas price, precompile map and initial state. From FrameLoop.start e.tx s at index zero, suppose xs followed by a flagged last frame returns .ok r. Choose any DEFAULT probe with execution budget below both access costs. First, xs followed by last and the probe always returns .ok z. Second, for EVERY continuation the original prefix plus that continuation equals running just the continuation at xs.length + 1, with current run r, checkpoint first = r.receipts.length, saved run z with its final receipt dropped, and skip read from whether that final status is skipped. Equality is of the complete Except, not just receipts or non-aborting outcomes. No original checkpoint, execution trace, inclusion proof, success of the continuation or successful settlement is assumed. At FrameProcess.lean:521-544 one can therefore replace the frame-loop call under the payer check, gas settlement, disbursement and log projection by a suffix call when the frames split at that cut. In particular, for the actual transaction list, the caller returns invalid noPayer exactly when that suffix finishes successfully with no payer: the loop itself cannot throw noPayer and the two later credits can only abort. This downstream consequence also needs those caller facts; it is not a second submitted theorem. This is a proof rule about the evaluator, not a claim that a probe is a valid transaction edit.",
+  "novelty": "Instead of finding the original boundary, move the checkpoint to the cut. In a live batch a deliberately under-budget DEFAULT frame yields the current rollback image plus a failed receipt. In a failed batch the probe is skipped and the checkpoint is dead. The nonlocal step is proving that checkpoints at different indices with equal present rollback images simulate one another for every suffix. Successful execution leaves past receipts to the loop; unrolling erases all indexed state-gas refunds on the affected tail; restoring a later state over a previously restored snapshot absorbs the earlier read/creation overlay. These facts propagate equality even through further refills, failure, skipped frames, closing and reopening. A separate alignment invariant rules out a checkpoint past the receipt frontier. Unlike a complete-batch decomposition this is an executable reconstruction at a still-open cut, even if the transaction later aborts.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/FrameBatch.lean",
+      "relationship": "runFrames_resume_after_failed_batch and runFrames_skip_replacement start from a known skipping loop. Here neither the loop nor the decision to skip is supplied; the checkpoint can still be live. In the same EthLib revision, FrameGasBound.lean (private executeFrame_receipt) already proves preservation of earlier receipts. Our helper past reproves that projection, which we do not claim as new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/478",
+      "relationship": "Resumes after an identified execution failure and a known closing frame, given the checkpoint and a loop in an earlier model. This cut may still be live; neither that checkpoint nor a closer is given."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/998",
+      "relationship": "Composes validateFrames with known counters and flags. That validation fold does not restore execution state or simulate a rollback in runFrames."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4943",
+      "relationship": "The private traceRun lemma factors a prefix through an existential internal loop and extends it to every suffix. The open question here is how to construct a sufficient replacement loop from two evaluator outputs and prove exact continuation equivalence after moving the checkpoint."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5178",
+      "relationship": "BatchBoundary.result uses settlement and a closing frame. Private traverse, unroll and restore already treat prefix factorization, refund erasure and restoration. What remains is constructing a displaced checkpoint at an open cut and proving that it still works under all future tails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6154",
+      "relationship": "The history of prefix runs and surviving refills is for an included, processed transaction. It does not construct the missing checkpoint from two projections or cover arbitrary new suffixes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6321",
+      "relationship": "Prior work from the same GitHub account: ReceiptTransport.transport carries a per-frame predicate through successful settlement. Its Saved relation does not compare whole runs at different checkpoint offsets or transfer later errors. This proof does not depend on that bundle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1862",
+      "relationship": "The dispatch, rollback and noPayer clauses already analyze individual steps and settlement from a known loop result. They do not supply the result for the actual tail from two prefix observations, or an invariant across a change of checkpoint offset."
+    }
+  ],
+  "research_direction": "EIP-8141 frame execution: atomic rollback, receipt refunds and compositional transaction replay",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Transactions/FrameProcess.lean",
+        "title": "EthLib frame transaction evaluator",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The fixed loop and rollback definitions supply the semantics. The proof factors one step, proves it agrees with the actual recursion and derives a new restart law.",
+        "priority_evidence": "The pinned upstream revision e01e59681bcd8bafc31f57d379922995829e2a2c predates this work."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/4ac9c0fd0002975c199cfdecc49f9c025d036bd6/EIPS/eip-8141.md#behavior",
+        "title": "EIP-8141 Behavior: atomic batches",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "The unrolling and skipping rule motivates retaining deferred rollback capability at a cut. The probe and reconstructed checkpoint are proof devices, not EIP instructions.",
+        "priority_evidence": "This is the revision cited by FrameProcess.lean for the Behavior section."
+      }
+    ],
+    "discovery_basis": "Read the pinned frame loop and its transaction caller, the upstream batch and gas-bound proofs, the research branch, public Brick statements, evidence titles, and related open and closed pull requests. Developed a rollback-image invariant and a two-call reconstruction in Lean with AI assistance. The prior search is not a claim of global priority."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-open-batch-restart.json",
+    "reproduce": "At the policy v7 checkout run pnp check research/submissions/eip8141-open-batch-restart.json --lean. Inspect OpenBatch.restart; it imports EthLib.Execution.Transactions.FrameProcess and uses no submitted dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "contributions": "Original restart criterion, simulation of rebased checkpoints, Lean proof, local application and comparisons. The evaluator, its rules and earlier receipt invariants are upstream work. AI-assisted private research draft.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Hermes Agent"
+    }
+  },
+  "limitations": "This is an operational result for the pinned EthLib evaluator. The frame lists are explicit arguments to runFrames; the environment and transaction visible to introspection stay fixed. The appended test frame is used only in a separate evaluation. Its budget must be strictly below both access prices. Only cuts after an atomicBatch flag with a successful prefix from index zero are covered. No legal mutation of signed transactions, validity of arbitrary frame lists, universal need for two calls, memory or runtime savings, production deployment or full EIP conformance is asserted. Recomputing the prefix to obtain the second observation can cost more than retaining a checkpoint."
+}
