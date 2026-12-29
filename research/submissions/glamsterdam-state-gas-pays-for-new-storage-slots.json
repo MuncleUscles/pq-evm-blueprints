@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Glamsterdam state gas pays for each storage slot a transaction changes from zero to nonzero",
+  "claim": "Every accepted Glamsterdam block has at most floor(block.header.gasUsed / 97920) settled changes from zero to nonzero storage, counting each transaction separately. For block : Block .glamsterdam Transaction, the only hypothesis is stateTransition chain block checkSeal = .ok post. There are no initial-state premises about code hashes, delegations or storage wipes (WipeAllowed). SlotBudget.result recovers the recent hashes, the state after the starting system calls and the output txs of applyTransactions. It gives a finite set S containing exactly the triples (i, address, key) where i is a transaction index and the slot reads zero after the first i transactions and nonzero after the first i + 1. Both prefixes run from that same starting state. The theorem proves |S| <= floor(block.header.gasUsed / 97920) and STORAGE_SET_STATE_GAS * |S| <= txs.gas.state <= block.header.gasUsed. STORAGE_SET_STATE_GAS = 97,920 is the normative EIP-8037 price in EthLib: 64 bytes per new slot at 1,530 state gas per byte.",
+  "novelty": "A block can fill a slot, clear it and fill it again in three transactions. Comparing only the initial and final states would count one change. The theorem counts two and bounds both by the gas that the block actually reports. EthLib proves nonnegative net message state gas using fresh slots at accounts with a nonce or code. We retain the price times the size of that set and prove that it covers every settled change from zero to nonzero. The proof follows calls, contract creation and rollback directly. If an account ends the message with neither nonce nor code, its storage is unchanged or entirely zero (KeptOrWiped). A call with nonempty code needs no assumption about the code database: the empty code hash always returns empty code, and a delegation indicator is nonempty. Creation sets a nonce before running init code. Gas purchase, frame preparation, settlement and deletion can only keep or wipe storage, so none can turn a zero into a nonzero word. We filter the paid set by the two endpoint values, tag each set with its transaction index and use adjacent prefixes to characterize the union. The header check bounds the total without reconstructing storage from the access list.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L3311-L3322",
+      "relationship": "The transaction gas argument proves that a message uses nonnegative net state gas. The new lower bound depends on storage values that survive each transaction in an accepted block."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Evm/Gas/StateGas.lean#L23-L32",
+      "relationship": "EthLib defines the EIP-8037 storage price as STATE_BYTES_PER_STORAGE_SET times CPSB. The theorem uses this library constant for both the charge and the divisor."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/SlotSurplus.lean#L310-L349",
+      "relationship": "Before Hegota, MessagePays bounds the change in the number of fresh slots at accounts with a nonce or code. It speaks about a frame, not the two settled block states on either side of a transaction."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/StorageAt.lean#L32-L75",
+      "relationship": "EthLib shows that the steps outside the message keep or wipe storage. We prove the same for the message itself at every account left without nonce or code, even if the message read that account."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/585bc3030b8df1adb29162c9a99b1c092b29498f/research/submissions/access-list-rebuild-along-chains.json",
+      "relationship": "This chain invariant gives conditions for access list reconstruction. Counting only changes from zero needs neither reconstruction nor any of its initial-state conditions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/585bc3030b8df1adb29162c9a99b1c092b29498f/research/submissions/ethlib-sstore-net-metering-path-independent.json",
+      "relationship": "Net metering prices a sequence of warm writes to one slot with a fixed original value. This count spans accounts and resets the original value at every transaction boundary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/585bc3030b8df1adb29162c9a99b1c092b29498f/research/submissions/ethlib-glamsterdam-block-gas-exact-accounting.json",
+      "relationship": "The block accounting identities take gas counts as inputs. Here the successful transition supplies those counts and storage changes give a lower bound on their state component."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/585bc3030b8df1adb29162c9a99b1c092b29498f/research/submissions/eip8141-realized-state-gas-bound.json",
+      "relationship": "The frame receipt result bounds state gas from above using execution gas and a frame allowance. This theorem bounds it from below using settled storage changes at Glamsterdam."
+    }
+  ],
+  "research_direction": "EthLib execution layer soundness: EIP-8037 storage charges in accepted Glamsterdam blocks",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "We traced EthLib's nonnegativity argument from the message meter to the block header. Our Lean proof connects the paid slots to the observable prefix states by tracking when storage can change during a message. The cited submissions provide comparisons, not imported proofs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/glamsterdam-state-gas-pays-for-new-storage-slots.json",
+    "reproduce": "Run pnp check research/submissions/glamsterdam-state-gas-pays-for-new-storage-slots.json --lean with the pinned Policy v7 image to verify SlotBudget.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the settled slot count and its gas bound, formalized the proof and checked it in Lean with AI assistance. EthLib supplies the execution rules, gas constants and imported lemmas."
+  },
+  "limitations": "The bound applies to successful Glamsterdam transitions only. It counts a slot at most once per transaction and excludes system calls, reverted writes and changes undone before settlement. It bounds neither the number of storage instructions nor the physical size of a database. Other charges can consume state gas, so the bound need not be tight."
+}
