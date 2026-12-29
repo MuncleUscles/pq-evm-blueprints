@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "At most n EthLib eth_getProof calls recover a builder answer by copying slot rows iff n > 0 and distinct slots ≤ 1024·n",
+  "claim": "Rebatch.minimum at EthLib e01e5968. Fix any view and parameter resolving to a record, address and arbitrary list of keys for which the uncapped AccountProof.ofState at that record succeeds. Let d count distinct 32-byte slots (not distinct RPC key representations). At most n successful ChainView.accountProof replies at this same address and parameter suffice to supply the full answer by copying iff n > 0 and d ≤ 1024 n. Precisely: one needs a nonempty list of replies, each with exactly the target's non-storageProof fields, and for every target row a row among them at the same slot equal to it after replacing its key by the target key. This includes every proof node and its order, not just the word. Rows can be reused, so requests with duplicates and mixed representations are covered; the empty request still requires the account part. The minimum max(1, ⌈d/1024⌉) is an immediate corollary of this feasibility equivalence, not the theorem statement.",
+  "novelty": "The new invariant (transport) is slot-locality of AccountProof.ofState success across key lists. A successful build gives a single row function: the fallible prepared trie lookup depends only on the slot. Every key list supported on the same slots or a subset therefore succeeds, with identical values and ordered proof nodes after replacing the echoed key. This is what permits capped calls on chunks of distinct slots and reuse across different RPC representations. The counting direction uses the upstream cap (accountProof_tooManyKeys) and accountProof_agree: every distinct target slot needs a returned row and each successful reply supplies at most 1024. Positivity comes from requiring a nonempty reply list, even for no keys.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Rpc/Proof.lean#L388",
+      "relationship": "Uses accountProof_tooManyKeys, accountProof_of_le and accountProof_agree. These facts at the pin concern one request at a time. The uncapped ofState builder is the comparison target. We prove a cross-key-list transport law for this implementation. See https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/State/AccountProof.lean#L254"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4062",
+      "relationship": "JSON account and storage proof codecs and field order, not extracting slot proofs across requests."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5949",
+      "relationship": "Light-client soundness for accepted proofs. Here the replies are built by a fixed RPC view, and no header validity or security result is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5713",
+      "relationship": "Walk fuel in proof verification, not number of RPC calls for recovery."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6459",
+      "relationship": "Credited: pointwise batch-vs-single coherence for storageValues; no cross-request proof transport, no call count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4961",
+      "relationship": "Rejected: storageValues single-key coherence/append split; no getProof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1392",
+      "relationship": "Credited: first-failure classification of account proofs, not reuse of successful rows across requests."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2346",
+      "relationship": "Closed: eth_getProof entry, key limit and answer JSON for a single call, not feasibility under a call budget."
+    }
+  ],
+  "research_direction": "Batching and deduplicating EIP-1186 proof requests in the EthLib execution RPC",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the slot projections in the prepared trie path and the echoed StorageKey at both branches of ofState with the key-list length gate. Factored mapM through successful lookups and combined that with an explicit partition of the deduplicated slots."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eth-getproof-minimum-batches.json",
+    "reproduce": "pnp check research/submissions/eth-getproof-minimum-batches.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to identify the cross-request transport property, formulate the copy criterion, prove both directions in Lean and run local verification."
+  },
+  "limitations": "Minimum for row-copy recovery only, not arbitrary local computation from trie nodes. This is a typed answer theorem, not JSON encoding, latency, a call scheduler or a guarantee that arbitrary states admit proofs. It assumes successful uncapped construction and a fixed resolved view, not consistency across head changes. No verification or collision resistance assumption or claim."
+}
