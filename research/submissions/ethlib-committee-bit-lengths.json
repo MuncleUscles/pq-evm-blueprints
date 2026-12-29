@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Every aggregation bit length between two explicit bounds occurs for k beacon committees of one slot",
+  "claim": "Suppose each in-range beaconCommitteeOf in a slot has a value. Let c > 0 be the committees per slot, p the slots per epoch, s the slot offset and n the active array size. Write q = floor(n/(c*p)) and L = floor(n*(s+1)/p) - floor(n*s/p) - c*q. For masks of width m between c and 2^64, each selecting k in-range committees by getCommitteeIndices, committeesAttestersOf from offset zero has a minimum input length. For any vote bits the read succeeds at or above this length and reports bitOutOfRange at the array size below it. A mask with minimum b exists exactly when k <= c and k*q + max(0,k+L-c) <= b <= k*q + min(k,L).",
+  "novelty": "This determines all possible minimum lengths for a fixed number of set committee bits within one slot. It constructs a real committee mask for every intermediate length. The proof also covers masks with unused high positions, empty committees and k = 0. It derives the number of larger committees in one slot from two floor divisions and proves exact success and short-input behaviour for the executable reader.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1039",
+      "relationship": "Classifies the sizes of individual committees and counts the larger committees across an epoch. The interval here is for all masks of a fixed weight in a particular slot."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3515",
+      "relationship": "Treats the concatenation of all committees of a slot. I handle the choice of any k committees, including nonconsecutive ones."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4179",
+      "relationship": "Gives size bounds for liveness. I give an attainable interval of requirements for the aggregation bit reader."
+    }
+  ],
+  "research_direction": "Beacon committee assignment and aggregation bit capacity for partial selections within a slot",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L7452-L7455",
+        "title": "The total length of the bits of an attestation",
+        "authors": [
+          "The EthLib Contributors"
+        ],
+        "priority_evidence": "The pin states the total-length condition for the committee check.",
+        "relationship": "Motivates determining all bit requirements for a fixed number of committees."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Accessors.lean#L625-L659",
+        "title": "Committee indices and the read of aggregation bits",
+        "authors": [
+          "The EthLib Contributors"
+        ],
+        "priority_evidence": "The pinned definitions implement the mask scan and the reader.",
+        "relationship": "The theorem uses their actual outputs for each mask and every vote array."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Accessors.lean#L2305-L2316",
+        "title": "The size of a cut at a given slot and committee index",
+        "authors": [
+          "The EthLib Contributors"
+        ],
+        "priority_evidence": "The pin already proves the individual size formula.",
+        "relationship": "The proof sums this formula over a slot and then considers every ordered selection."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ShufflePermutation.lean#L284-L292",
+        "title": "The two possible committee sizes",
+        "authors": [
+          "The EthLib Contributors"
+        ],
+        "priority_evidence": "The two-size theorem is in the pinned library.",
+        "relationship": "The interval proof uses it to classify each committee in this slot."
+      }
+    ],
+    "discovery_basis": "The pinned soundness document requires an aggregate to have one bit per seat in the selected committees. Its whole-slot fit condition suggested computing the exact range of lengths for every partial selection size."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-committee-bit-lengths.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-committee-bit-lengths.json --lean in the pinned Blueprints environment. Inspect EthLib.Consensus.committeesAttestersOf_bit_lengths and its private helper proofs in the listed artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex for evgk derived the interval, proved that ordered selections attain every value, encoded them as EthLib committee masks and proved the length criterion and missing position for the executable reader."
+  },
+  "limitations": "The theorem concerns the array read from offset zero with successful committee cuts and in-range indices. Extra trailing bits are allowed by the reader. The full attestation checks impose further conditions, including exact length and participation in each committee. The proof makes no claim about signatures, block acceptance or reachability of particular active arrays."
+}
