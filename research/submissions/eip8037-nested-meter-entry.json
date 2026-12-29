@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "One path tests whether a replacement EthLib meter can fund every nested path of the original",
+  "claim": "MeterPaths.entry gives an exact admission test for paths of EthLib.Execution.Evm.StateGasMeter.Runs. Fix amounts, child grants, endings and skip decisions, not intermediate meters. The least closure under the actual charge, chargeState, refill, cancel/skip, child start and absorb operations, identity and composition splits Runs exactly: forgetting the path recovers the imported relation for every meter and net state charge. Every realization is a Runs witness. On Repaid entries (zero reservoir or zero spill), the set admitting a realization is either empty or given by lower bounds on H = gasLeft + spill and T = gasLeft + reservoir, with an optional third lower bound on the signed difference T - H. Every such realization changes H by the same integer for the path. For every cost and demand there is a zero-net path admitted exactly when gasLeft covers cost and reservoir covers demand. The proof uses a reverting child: it spends its own grant before charging state gas. Refund on exit cannot fund the earlier charge. More strongly, for each Repaid reference m, a single fixed path of net state charge -(m.spill + 1) tests every Repaid replacement z. It runs on z exactly when H and the signed gap D = T - H are both at least their values on m, equivalently when every fixed path admitted by m is admitted by z. This is inclusion of domains, not equality of outputs. The proof refills one more than the reference spill, charges H(m), and uses a reverting child to demand the reference reservoir plus one. The extra unit makes even negative initial gaps observable.",
+  "novelty": "Open Blueprints #6556 already has a sharp flat criterion. Its internal fromCredit and runs_fromCredit use H and signed credit D, and test lower bounds on H and H+D. Our #6249 also pulls two floors back through observed SSTORE segments. I claim neither the coordinates nor the flat test. A flat child can be priced separately: substituting its fixed grant g gives H=g and T=g+parent reservoir. Even that one substitution explains a separate positive reservoir demand. The remaining problem is recursive: a child can already have a signed-gap test, can fail after requiring it, and can be followed by another constrained path. I prove exact closure in both directions for arbitrary nesting and a further quantifier reversal: one path selected solely from m tests all possible replacements against all fixed paths. Raising H at fixed T may lose a child. Pulling a positive child requirement back across a prefix gives a possibly negative floor on D. At a call the child receives the whole reservoir, none of the parent spill. Only success keeps the child net charge; revert returns held gas, halt loses the paid cost. The proof connects the fixed relations in both directions to upstream Runs, not to a new inductive machine.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib#4965; StateGasRun.lean: Runs.keeps, Runs.repaid, Runs.reservoir_spill_eq, absorb_failed; #4956 (issue), #6968, #6997",
+      "relationship": "These results govern net state, repayment and child treatment on runs that have taken place. I use keeps and repaid. Neither the net index nor a final meter identifies which funded transitions had to be possible."
+    },
+    {
+      "reference": "Open Blueprints #6556 @ 3dc4b3cefd99a80ec2bb61149e970fae3f0c9594: foldlM_charge_chargeState_refill_ok_iff, fromCredit, row_fromCredit, runs_fromCredit. Same-account #6249: GuardedFunding.reprice, regular, liftPath, compileRun; #6342 spill_store; #6371 sstoreStep_eq_bill.",
+      "relationship": "The closest alternatives already handle flat mixed signed charges and observed storage segments. On fresh inputs their two-floor form cannot accept (63,35) but reject (64,34). A nested child can distinguish them. It is a third inequality direction on two coordinates, not a third state variable. Neither flat result gives the path testing inclusion for arbitrary, possibly spilled, Repaid meters."
+    },
+    {
+      "reference": "Blueprints #580/#584 (Step, run_meterOf), #609 EthLibReservoirTwoCounter.stateGasMeter_twoCounter and runs_meterOf; #4803 StateGasLifecycle.absorb_exact, absorb_entered; #6115 Contribution.chargeState_splice",
+      "relationship": "The #580/#584/#609 family uses its own evaluation including failures; endpoint reconstruction does not test whether a chosen path can pay every step. #4803 and #6115 give local lifecycle or splice laws. Here erasure to imported Runs, reverse construction, and the universal replacement witness are all checked."
+    },
+    {
+      "reference": "Blueprints #3459 exec_charge_trace, state_charge_trace, refill_trace_conservation; #3462 foldChargeState_ok_inv; #4331; #3162 FrameGasMeterConservation.result; #2511 g_enter, g_absorb_true",
+      "relationship": "Separate folds, adjacent operations or a different pool meter. Combining flat charges and credits alone would miss the loss of access to the parent spill while executing a child."
+    },
+    {
+      "reference": "Blueprints #1281 Contribution.undo_exact and append; #4838 Contribution.result and dominance; EthLib#7199; #7104; #7514; #7588; EthLib #4891, #4900, #7088, Logic.messageCallGas_mono, Tracks.payCall, HoareUnder.meterCovers; Blueprints #794 NestedReturn.unwind",
+      "relationship": "Single-counter coverage, call payment monotonicity and ledger results concern comparisons under their own hypotheses. #794 unwinds already supplied FrameGasMeter frames. #1281 already uses append around a given run. I use Runs.keeps and Runs.repaid. None of these supplies the replacement test or constructs a missing admissible path for a different split. In #4838, dominance already increases H by k and T by k+r, hence D by r. The coordinate order itself is not new."
+    },
+    {
+      "reference": "Blueprints #3187 CG.result; open #4398 CallBudget.payCall_budgets_iff; #2371 Contribution.result",
+      "relationship": "These concern payment, delivery, retained reserves or iterated caps. A child that is paid need not finish its own fixed calls. A separate local client uses the entry theorem on both sides of a variable grant, not a new one-step cap bound."
+    },
+    {
+      "reference": "Blueprints #6566 (open), gate, replayStep, replay; #6683 (same account), EIP-8141 open batches; #6324 rollback_ok; #5961 tracer costs; #6480 (same account) robust re-settlement",
+      "relationship": "Block reservations after a prefix, restarting a batch, TLOAD rollback, tracer costs and re-settlements do not characterize nested StateGasMeter admission across all entries. No private work or contributed bundle is imported."
+    },
+    {
+      "reference": "EIP-8037, reservoir and halt/revert rules; pinned EthLib Evm/Gas/StateGas.lean and Call/Instructions.lean, payCall_eq, payCall_steps, resumeCall_gas_of_error, resumeCall_gas_of_success",
+      "relationship": "The actual return from a failed child refills newAccount after absorb. The local interpolation is a payment-plus-meter result; its continuation starts at absorb and must include that refill to model failure. A separate local check uses the resumeCall equation for an errored child on successful return and clause four for all following paths."
+    }
+  ],
+  "research_direction": "EIP-8037 meter replacement and the reuse of child and continuation budgets across CALL boundaries.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Gas/StateGasRun.lean",
+        "title": "EthLib: StateGasRun.lean",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Source of Runs, Ending, the order of operations and the accounting invariants used in the proof.",
+        "priority_evidence": "Pinned by the track at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6249",
+        "title": "Exact SSTORE segment repricing and intermediate reserves",
+        "authors": [
+          "helvb"
+        ],
+        "relationship": "Earlier flat path criterion with two resource floors, used as a comparison rather than a proof dependency.",
+        "priority_evidence": "Credited record for head f123769c820619e940105e9b92afd8d736f1d3c5."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6556",
+        "title": "Exact starting gas for signed charge and refill traces of the EthLib EIP-8037 meter",
+        "authors": [
+          "alaminvyn"
+        ],
+        "relationship": "Closest flat criterion, including private signed-credit lemmas. No code or proof dependency imported.",
+        "priority_evidence": "Public PR head 3dc4b3cefd99a80ec2bb61149e970fae3f0c9594 inspected before finalizing."
+      }
+    ],
+    "discovery_basis": "Compared the pinned source and internal lemmas with public evidence, Bricks, issue and PR searches for StateGasMeter, child budgets, replay, spill and prefix constraints. Includes open and rejected neighbors. Searches are not exhaustive; no global priority claim. Independent review found #6556 in the open queue and compared MeterCall and MeterRun in the pinned source."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8037-nested-meter-entry.json",
+    "reproduce": "Use the pinned pnp check research/submissions/eip8037-nested-meter-entry.json --lean with the complete trusted image reference. The root is MeterPaths.entry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Hermes Agent"
+    },
+    "contributions": "Hermes Agent developed this path refinement, proofs, examples and comparisons for the contributor, using the cited EthLib definitions and lemmas. No contributed artifact is a proof dependency."
+  },
+  "limitations": "This is an existence theorem with compositional witness proofs, not deployed tooling or a gas estimator. Runs allows arbitrary fixed costs, grants and refunds. It does not assert bytecode reachability, preservation of control flow, validity of a stipend, fixed gas prices in a real transaction, or a successful child return. Admission means the specified operations can take place, even if a child reverts or halts. There are no commit steps. The uniform entry and displacement clause is stated for Repaid, not a claim that repayment is necessary for displacement alone. The universal replacement comparison concerns Repaid pairs. Decomposition, soundness and the zero-net family do not require Repaid. A CALL proof can apply clause two separately to a child and its continuation, letting the outer grant vary. Our separate Lean example proves interpolation of the initial execution/reservoir split at a fixed total for Glamsterdam payCall and those paths; it is not an additional claim of the checked root or a claim that a transaction freely chooses the split. The witness uses freely chosen amounts and refills of Runs. Do not infer that a transaction can create that refill. The interpolation example does not by itself prove finishCall or resumeCall success. The failed-return example assumes successful resumeCall transitions on both sides."
+}
