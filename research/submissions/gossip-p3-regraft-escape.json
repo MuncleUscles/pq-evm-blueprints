@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Gossip P3 deficit escapes by regrafting inside the activation window",
+  "claim": "At EthLib@e01e5968, the gossipsub peer-score P3 mesh-delivery deficit (TopicScoreParams.deficit/p3 in Networking/Gossip/Score.lean) is positive exactly when a peer has been in the mesh strictly past meshMessageDeliveriesActivation and its meshMessageDeliveries counter is below meshMessageDeliveriesThreshold, and then it is the full shortfall, squared in P3 and added to meshFailurePenalty (P3b) at prune. The activation boundary is sharp: at exactly activation milliseconds after grafting the deficit is still zero whatever the counter, and one millisecond later it is the full shortfall. But prune never resets the delivery counter, and grafting restarts the activation clock (and the P1 time-in-mesh clock) without touching the counter or the accumulated penalty. Two escapes follow. First, any number of graft/prune cycles each lasting exactly the activation window - the longest penalty-free stint - accrues no mesh-failure penalty at all and keeps the delivery counter, even with zero deliveries against any threshold: a peer that leaves and rejoins the mesh inside the activation window never pays P3 or P3b, however long it does so in total. Second, deliveries at or above the threshold from an earlier mesh stint satisfy every later stint: after any prune and regraft the deficit is zero at every time, so a later stint needs no deliveries at all until decay (not modelled here) lowers the counter. A graft timestamp in the future also escapes, because truncated elapsed time keeps the deficit at zero until the activation has passed after that timestamp.",
+  "novelty": "Duplicate scan 29/12/2026 (GitHub search_issues with is:pr, repo:MuncleUscles/pq-evm-blueprints): 'gossip deficit prune graft meshFailurePenalty' 0 hits; 'meshMessageDeliveriesThreshold deficit' 0 hits. Neighbouring scans the same day found the surrounding gossip surface already covered (receivePrune backoff open #3009 and merged #3872, receiveMessage seen open #1803, gossip caches open #1802, attestation subnets closed #1821/#2783/#4108, score decay closed #3142, IWANT promises closed #3331/#2983), but none of those states the regraft/activation escape or the stale-credit consequence. Upstream EthLib Proofs/Gossip/Score.lean proves p3_pos_iff (P3 positive exactly for a mesh peer past activation below threshold), deficit_nonneg and p3_antitone; it does not state that prune keeps the delivery counter, that grafting restarts the activation clock, the sharp boundary at exactly the activation, the iterated penalty-free cycle, or the stale-credit escape. Those consequences are original here and proved from the pinned definitions without importing upstream Proofs modules; the deficit-positivity conjunct is included only as the exact failure condition that the escapes avoid.",
+  "prior_art": [
+    {
+      "reference": "EthLib Networking/Gossip/Score.lean TopicScoreParams.deficit, p3, p1, prune; TopicCounters.graft (pinned source)",
+      "relationship": "Pinned EthLib@e01e5968 source supplying the definitions characterized here. The definitions are prior work; the sharp activation boundary, prune keeping the delivery counter, the iterated penalty-free regraft cycle and the stale-credit escape are original to this submission."
+    },
+    {
+      "reference": "EthLib Networking/Proofs/Gossip/Score.lean (upstream, in pin): p3_pos_iff, deficit_nonneg, p3_nonneg, p3_antitone",
+      "relationship": "Prior work showing P3 is positive exactly past the activation below threshold and antitone in deliveries. It does not characterize prune/regraft cycles, the boundary at exactly the activation, counter retention across stints, or future graft timestamps; those are original here."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #3142 (closed, score-counter decay), PR #2983 (closed, score-state table), PR #3009 (open, receivePrune)",
+      "relationship": "Nearest blueprint submissions from the duplicate scan: #3142 classifies decay of the counters, #2983 the score-state table with near-first and IWANT promises, #3009 the router PRUNE step and backoff. None states the P3 activation/regraft escape, the iterated penalty-free cycle, or stale deliveries satisfying later mesh stints."
+    }
+  ],
+  "research_direction": "Gossipsub peer score P3: activation-window regraft escape and stale delivery credit",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@e01e5968 Networking/Gossip/Score.lean TopicScoreParams.deficit/p3/prune and TopicCounters.graft. The deficit needs elapsed time strictly past the activation, prune adds its square to meshFailurePenalty but leaves meshMessageDeliveries unchanged, and graft only rewrites graftedAt; composing those three facts gives penalty-free cycles of length exactly the activation and stale deliveries satisfying later stints. Duplicate scan 29/12/2026 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-p3-regraft-escape.json",
+    "reproduce": "Run pnp check research/submissions/gossip-p3-regraft-escape.json --lean under the current Blueprints policy 6504cc88f7cc8deded79537d689cf04199d62fd8b2262e92f6ae7ae0ff33160c, Lean 4.36.0, EthLib@e01e5968. Select GossipP3RegraftEscape.result. Artifact SHA-256 d069c15934813be2134d8f43d36eb0d1011d8ee3aec0f86253243b131e72bfb6."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): theorem covering the exact P3 deficit failure condition and shortfall, the sharp activation boundary, prune recording exactly the squared deficit while keeping the delivery and other counters, stale deliveries at or above threshold making every later stint deficit-free, any number of activation-length graft/prune cycles accruing no mesh-failure penalty, future graft timestamps escaping through truncated elapsed time, and regrafting restarting the P1 clock, proved from the pinned definitions (single import EthLib.Networking.Gossip.Score). Compiled green at EthLib@e01e5968, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "This characterizes TopicScoreParams.deficit/p3/prune and TopicCounters.graft for arbitrary parameters and counters; it does not model counter decay between stints, which in the full scoring system multiplies meshMessageDeliveries by a factor below one each decay interval and eventually lowers stale credit, nor the router rules that decide when graft/prune events are emitted or whether a peer that repeatedly leaves and rejoins keeps mesh membership. The cycle result is stated for stints of exactly the activation window; shorter stints are covered by the boundary conjunct. Parameter validity (weights, caps) is not assumed and not needed."
+}
