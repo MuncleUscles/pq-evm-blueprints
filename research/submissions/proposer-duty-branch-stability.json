@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Proposer duties fetched ahead stay the same on every branch and across every fork before PQ",
+  "claim": "Over pinned EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, ProposerDutyBranchStability.result proves branch and fork stability for the Beacon API proposer-duty endpoints before PQ. Take any EthLib beacon state x and any later state y reached from x by any sequence of slot, block, and fork-upgrade steps (ChainStep) ending at a fork before PQ. (1) From Fulu (EIP-7917 stored lookahead) through Heze: for every epoch in x's lookahead window (current epoch through current epoch + MIN_SEED_LOOKAHEAD) that y has not yet passed (getCurrentEpoch y.state <= epoch), epochProposers y.state epoch = epochProposers x.state epoch unconditionally (covering all slots of that epoch, including slots before y.state.slot when y is mid-epoch), every successful proposerDuties x.state epoch = .ok duties stays identically .ok duties at y (same BLS pubkeys, validator indices, and slots), and every successful dutiesResponse .proposerV2 stays identically .ok resp at y (including dependentRoot) as long as the block-roots ring buffer has not wrapped past the dependent slot. (2) Before Fulu (Phase 0 through Electra, where EthLib serves only the current epoch): along any branch staying in the current epoch (getCurrentEpoch y.state = getCurrentEpoch x.state, with SLOTS_PER_EPOCH != 0 and MIN_SEED_LOOKAHEAD + 1 < EPOCHS_PER_HISTORICAL_VECTOR), no fork upgrade occurs (y.fork = x.fork), epochProposers is identically equal (errors included), every successful proposerDuties stays identically .ok duties, and every successful dutiesResponse .proposerV1 stays identically .ok resp while the block-roots ring buffer has not wrapped. Applying this to any two branches y1, y2 from a shared ancestor x yields identical proposer duties across branches.",
+  "novelty": "Credited attester-duty work (PR 6184) and sync-committee work (PR 6424) both explicitly state in their limitations that proposer duties are not covered. This result closes the proposer-duty branch-stability gap across all forks before PQ using a mechanism distinct from both prior proofs. From Fulu (EIP-7917), proposer schedules come from the stored proposerLookahead vector rather than committee seeds or sync-committee period rotation; moreover, EthLib's public Run.proposerLookahead_getElem? only covers slots at or after y.state.slot, whereas BeaconApi.proposerDuties reads the entire epoch slice including slots already passed inside epoch, so this proof establishes ProposerLookaheadShifted for arbitrary ChainStep runs and combines it with validatorKeys prefix preservation and blockRoots ring-buffer invariance to preserve the full dutiesResponse .proposerV2 (both duties and dependentRoot). Before Fulu, intra-epoch stability proves no epoch transition or fork upgrade occurs within one epoch and combines ActiveKept, EffectiveKept, and MixesKept across applySignedBlock to prove getBeaconProposerIndices and dutiesResponse .proposerV1 invariance.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6184",
+      "relationship": "Merged (325 pts): attester duty branch and fork stability before PQ via RANDAO mixes; explicitly states proposer duties are not covered."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6424",
+      "relationship": "Merged (650 pts): sync committee duty branch stability across forks and period boundaries; explicitly states proposer duties are not covered."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5769",
+      "relationship": "Merged: one-epoch lookahead shift read equality on mainnet; does not cover arbitrary multi-step ChainStep runs across blocks/upgrades, BeaconApi.proposerDuties, validator pubkey lookup, dutiesResponse dependentRoot, or pre-Fulu intra-epoch stability."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4571",
+      "relationship": "Merged: proposer duties fail only with HTTP 400 along chains from genesis; concerns error codes rather than cross-branch equality of answers."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/ProposerLookahead.lean",
+      "relationship": "Pinned upstream: defines ProposerLookaheadShifted and proves Run.proposerLookahead_getElem? only for slots >= y.state.slot; keeps Run.proposerLookaheadShifted private and does not prove BeaconApi.proposerDuties or dutiesResponse stability."
+    }
+  ],
+  "research_direction": "Proposer duty stability across branches and forks before PQ (EIP-7917 lookahead and pre-Fulu intra-epoch)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Duties.lean",
+        "title": "Beacon API proposer duty endpoints (epochProposers, proposerDuties, dependentRoot, dutiesResponse)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned upstream endpoints whose answers are proved invariant across branches and forks before PQ.",
+        "priority_evidence": "Both credited PR 6184 and credited PR 6424 explicitly list proposer duties as uncovered in their limitations; repository searches for proposer-duty branch stability found no existing claim."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7917",
+        "title": "EIP-7917: Deterministic proposer lookahead",
+        "authors": [
+          "Lin Oshitani",
+          "Justin Drake"
+        ],
+        "relationship": "Normative specification of the Fulu stored proposer lookahead that determines the post-Fulu proposer-duty fetch horizon.",
+        "priority_evidence": "Defines the stored lookahead window (current epoch through current + MIN_SEED_LOOKAHEAD) formalized in EthLib and proved branch-stable here."
+      }
+    ],
+    "discovery_basis": "Closes the remaining proposer-duty branch-stability gap explicitly left open by credited PR 6184 (attester duties) and credited PR 6424 (sync committee duties)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/proposer-duty-branch-stability.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/proposer-duty-branch-stability.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x318845423d544183fC850B8b5186A5595DD0671F",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean 4 proof over pinned EthLib@e01e5968 that Beacon API proposer duties (epochProposers, proposerDuties, and dutiesResponse .proposerV2/.proposerV1 including dependentRoot) stay identical on every branch and across every fork before PQ."
+  },
+  "limitations": "Excludes the upgrade to PQ (y.fork < .pq), since PQ switches dutyPubkey from BLS to leanXMSS and exits validators. From Fulu, covers every epoch in the stored EIP-7917 lookahead window not yet passed by y; before Fulu, EthLib's epochProposers only serves the current epoch, so stability is proved within that epoch (where no epoch transition or fork upgrade occurs) under SLOTS_PER_EPOCH != 0 and MIN_SEED_LOOKAHEAD + 1 < EPOCHS_PER_HISTORICAL_VECTOR. For dutiesResponse, dependentRoot equality requires that y.state.slot has not wrapped past the dependent slot + SLOTS_PER_HISTORICAL_ROOT (or that the dependent start slot is 0). Payload timeliness (PTC) duties are not covered."
+}
