@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "RLPx frame wire-size frontier: 16-byte padding staircase, 2^24 size field, 48-byte overhead (EthLib@e01e5968)",
+  "claim": "RlpxFrameFrontier.rlpx_frame_frontier characterizes EthLib's RLPx framing sizes (EthLib.Networking.Rlpx.Frame at EthLib@e01e5968) for every data size, header and frame state, with no self-defined constant in the statement. The padded size is exactly 16*((size+15)/16): it is the least multiple of 16 at or above the size, the padding is exactly (16-size%16)%16 bytes (0 to 15, vanishing iff the size is a block multiple), and the fiber over 16*k is exactly the block (16*(k-1),16*k] (with size 0 alone over 0). The sharp budget inverse is paddedSize size <= 16*k iff size <= 16*k; the staircase is monotone, flat inside each block and steps by 16 at each boundary (values at 16k, 16k+1, 16k+15, 16k+16 stated). The header is always 16 bytes and its three-byte big-endian size field reads back exactly size % 2^24, so it names the size iff size < 2^24 and two headers agree iff their sizes are congruent modulo 2^24. A frame is refused with tooLarge exactly when 2^24 <= data.size, and every written frame, for any keys and state, is exactly 48 + paddedSize data.size bytes: the 16-byte header ciphertext, two 16-byte MACs and the padded ciphertext.",
+  "novelty": "Upstream EthLib defines paddedSize, header, readSize and writeFrame and its proofs establish round-trip reading of written frames, but no upstream theorem states the padded-size staircase fibers, the padding-length formula, the budget inverse, the header size field as size modulo 2^24 with its congruence fibers, or the exact 48-byte overhead of a written frame as a function of data size. Prior blueprint work on RLPx covers the handshake, ECIES and frame reading/writing round trips; none states this wire-size frontier. This is behavioral framing arithmetic - exact formula, sharp fibers and inverse, and a size-field wrap - not a decoder taxonomy.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Networking/Rlpx/Frame.lean",
+      "relationship": "Pinned definitions of paddedSize, header, readSize and writeFrame; upstream proofs cover read/write round trips but state no size staircase, fibers, budget inverse, size-field wrap or frame overhead formula."
+    },
+    {
+      "reference": "RLPx framing and MAC sections of ethereum/devp2p rlpx.md, as cited in EthLib comments",
+      "relationship": "Protocol source of the 16-byte header, three-byte frame size, zero padding to a 16-byte boundary and the two MACs; the contribution is the formal size frontier of the pinned EthLib functions, not the protocol rules themselves."
+    }
+  ],
+  "research_direction": "IV-H exact EthLib invariants: RLPx frame wire-size and padding frontier in data size.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Rlpx/Frame.lean",
+        "title": "EthLib Networking.Rlpx.Frame at e01e5968",
+        "relationship": "Pinned definitions of paddedSize, header, readSize and writeFrame characterized here.",
+        "priority_evidence": "The EthLib definitions and RLPx framing rules predate this work; only the size-staircase, fiber, budget-inverse, size-field-wrap and overhead frontier characterization is claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched 2026-12-27 before building: GitHub PR search (open+closed) in MuncleUscles/pq-evm-blueprints for 'paddedSize rlpx' (0), 'rlpx frame padding frontier' (0), 'readSize header frame-size' (0), 'writeFrame paddedSize' (0). Research-branch grep at ae75dbb407e8: paddedSize and readSize in 0 of 1492 submissions. Neighbouring semantic areas surveyed and abandoned as covered include QUIC varint laws (closed #2771), discv5 logDistance census (closed #984), logs Bloom soundness (closed #5607), EIP-2124 fork-id acceptance (merged #3807), advertised earliest slot (closed #3667), capabilityLength spectrum (closed #2424), DER ECDSA encoding fibers (closed #1565), keystore KDF cost model (closed #4819) and EIP-3860 init-code frontier (closed #3580)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-rlpx-frame-size-padding-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-rlpx-frame-size-padding-frontier.json --lean. Locally verified with Lean 4.36.0 --trust=0 -DwarningAsError=true against the 45-module EthLib closure at pin e01e59681bcd8bafc31f57d379922995829e2a2c: exit 0 in about 1.1 s; axioms exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA8963657e30B983d31b955F96eF1E31A07256c7D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof by the contributor's agent (Muse) under Gm's direction: candidate selection after open+closed PR searches showed neighbouring semantic frontiers covered, statement design, proof, and local verification. No model attribution is invented beyond this."
+  },
+  "limitations": "Characterizes frame sizes only: it does not prove MAC correctness, cipher confidentiality, handshake security, or that a peer accepts a frame. The 16-byte block, three-byte size field and 48-byte overhead are taken as pinned in EthLib; if RLPx framing parameters change, the constants must be re-verified."
+}
