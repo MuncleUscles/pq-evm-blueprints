@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact valid prefix for two-phase wide stores against EthLib Snappy copyBytes",
+  "claim": "With distance d > 0, run k full-width w stores from the pattern base, doubling the logical distance each time, then m full stores with both cursors advancing by w. Doubling steps start with distance at most w. Sliding steps require distance at least w. All stores fit and the requested n bytes match EthLib copyBytes for every prefix, pattern and initial scratch of size room iff the last store of each nonempty phase fits and d+n ≤ d·2^k + m·w.",
+  "novelty": "The space check and the guaranteed prefix can differ. At distance 1 and width 8, three expansions require room for 11 new bytes but guarantee only seven. A one-valued pattern with zero scratch separates the next byte whenever that byte is present and uncommitted. The proof tracks agreement and propagation of this separating input through both phases, extending the periodic byte-copy specification to a fixed schedule of wide stores.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4923",
+      "relationship": "copyBytes_app and copyBytes_closed give the periodic result of a live copy. Full stores can propagate bytes outside that result and overwrite them later."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5914",
+      "relationship": "core and declared_mono constrain the recursive decoder. They leave wide intermediate buffer contents unspecified. See also https://github.com/MuncleUscles/pq-evm-blueprints/pull/6173 . The decodeChunks fuel result concerns chunk counts. The continuation here consumes bytes produced by a fixed-width schedule."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5623",
+      "relationship": "Unfolding parser guards leaves the successful recursive call. Here the buffer used by that call comes from two phases of wide stores. See also https://github.com/MuncleUscles/pq-evm-blueprints/pull/5288 . The copy tag expansion in this invalid record exposes the successful recursive call. Replacing its buffer still requires agreement for every scratch value."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6029",
+      "relationship": "attain optimizes encoded copy tags. Here one tag can require multiple machine-sized stores with a partially valid last word."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5574",
+      "relationship": "snappy_block_expansion_max counts final output bytes per wire input. It does not determine the scratch high-water mark or justified prefix."
+    },
+    {
+      "reference": "https://github.com/google/snappy/blob/6af9287fbdb913f0794d0148c6aa43b58e63c8e3/snappy.cc#L539-L608",
+      "relationship": "IncrementalCopy already explains the 11-byte guard and paired loads. This proof relates both phases to EthLib for variable widths, including the exact limit beyond which arbitrary scratch can change the result."
+    },
+    {
+      "reference": "https://github.com/golang/go/blob/ed07b321aef7632f956ce991dd10fdd7e1abd827/src/compress/flate/dict_decoder.go#L148-L169",
+      "relationship": "DEFLATE tryWriteCopy already doubles the pattern with bounded slices. Each slice ends at the current cursor, so it avoids speculative loads from scratch."
+    },
+    {
+      "reference": "https://github.com/golang/snappy/blob/43d5d4cd4e0e3390b0b645d5c3ef1187642403d8/decode_other.go#L89-L109",
+      "relationship": "The Go decoder uses a forward loop in the overlap case. It supplies the natural scalar baseline, without the full-width stores."
+    }
+  ],
+  "research_direction": "Refine the non-shuffle IncrementalCopy path in Google Snappy 1.2.2 against the forward copy in EthLib Networking Snappy Block.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Derived independently from the pinned EthLib definitions and baseline lemmas after searching public Blueprints records, open titles and available proof sources. Related work is listed in prior_art. The search does not cover unpublished work or every revision."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/snappy-wide-copy-frontier.json",
+    "reproduce": "Run pnp check research/submissions/snappy-wide-copy-frontier.json --lean in the pinned environment."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Devin developed the submitted Lean proof and comparisons. Codex reviewed the scope, checked the bundle independently and revised the description."
+  },
+  "limitations": "The schedule uses list snapshots and initialized scratch. Only the requested prefix is observable. Google Snappy already documents the expansion technique and 8, 10 and 11 byte guards. The scalar characterization covers variable widths. A separate local application treats the two-byte offset branch with distances 1 through 7 and paired 8-byte stores. The modeled schedule may differ from the C++ tail strategy. Compiler semantics, pointers, runtime, memory safety and equivalence of a full decoder are outside the result."
+}
