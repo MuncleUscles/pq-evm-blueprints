@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.BeaconApi.Responses",
+    "EthLib.Consensus.Proofs.BeaconApi.Encoding",
+    "EthLib.Serialization.Proofs.Ssz.Typed.ForkKind",
+    "EthLib.Consensus.Proofs.Containers.Requests"
+  ],
+  "source": "/-!\n# The pending-consolidations query never answers 500\n\n`BeaconApi.stateQuery` answers the pending-consolidations query with the versioned\npending consolidations of a state, or the error with code 400 for a state before\nElectra. The only 500 source is the JSON writer, and it always succeeds.\n\nThis file proves the endpoint's error always carries code **400**.\n\nChecked against EthLib@e01e59681: 0 errors, no `sorry`, both theorems on\n`[propext, Classical.choice, Quot.sound]`.\n-/\n\nnamespace LeanConsensusStateQuery\n\nopen EthLib.Consensus\nopen EthLib.Base\nopen EthLib.Consensus.BeaconApi\n\nvariable {preset : Preset} {fork : Fork}\n\n/-- **The pending consolidations never error with code 500.**\n\n`BeaconApi.pendingConsolidations` is `sinceFork \"pending_consolidations\" .pectra`, so it\nis the 400 before-fork error exactly when the state is before Electra, and\nthe consolidations themselves otherwise. -/\ntheorem pendingConsolidations_never_internal (state : BeaconState preset fork)\n    {fault : BeaconApi.ErrorMessage} (h : BeaconApi.pendingConsolidations state = .error fault) :\n    fault.code = 400 := by\n  unfold BeaconApi.pendingConsolidations BeaconApi.sinceFork at h\n  by_cases hs : .pectra ≤ fork\n  · simp [hs] at h\n  · simp [hs] at h\n    rw [← h]\n    rfl\n\n/-- **The pending-consolidations query never answers 500.** -/\ntheorem stateQuery_pendingConsolidations_never_internal (state : BeaconState preset fork)\n    {fault : BeaconApi.ErrorMessage} (failed : BeaconApi.stateQuery state .pendingConsolidations = .error fault) :\n    fault.code = 400 := by\n  have written : ∀ value, BeaconApi.pendingConsolidations state = .ok value →\n      ∃ document, BeaconApi.toApiJson value = .ok document := fun value _ =>\n    BeaconApi.toApiJson_total value\n  have field : BeaconApi.pendingConsolidations state = .error fault :=\n    (BeaconApi.versioned_eq_error_iff written).mp failed\n  exact pendingConsolidations_never_internal state field\n\nend LeanConsensusStateQuery\n",
+  "theorem": "LeanConsensusStateQuery.stateQuery_pendingConsolidations_never_internal",
+  "dependencies": []
+}

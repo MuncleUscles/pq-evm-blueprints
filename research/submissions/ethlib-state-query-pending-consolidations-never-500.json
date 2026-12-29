@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The pending-consolidations query never answers 500: the only error is the 400 before-fork error",
+  "claim": "`BeaconApi.stateQuery`, the endpoint behind the pending-consolidations query of the Beacon API, never answers code 500. Every error it gives carries code 400, the code the specification names for a state before the fork that adds the field. Selected theorems: `pendingConsolidations_never_internal`, `stateQuery_pendingConsolidations_never_internal`. `stateQuery` answers the pending-consolidations query with `versioned`, which passes the field's error through unchanged; the only other error source is the JSON writer, and `toApiJson` always succeeds on the pending consolidations. `pendingConsolidations_never_internal` closes the case split: `pendingConsolidations` is `sinceFork` on Electra, so it is the 400 before-fork error exactly when the state is before Electra, and the consolidations themselves otherwise.",
+  "novelty": "`BeaconApi.stateQuery` on `.pendingConsolidations`, `pendingConsolidations` and `sinceFork` are at zero coverage: the library proves nothing about any success or refusal of this endpoint. The obstruction is a genuine gap, not missing bookkeeping: `versioned` passes the field's error through unchanged, so the endpoint's error is exactly the field's error, but nothing in the tree states or uses the fact that the field errors only with the 400 before-fork error, nor that the JSON writer always succeeds on the consolidations. The argument is not an encoding fact -- it turns the `sinceFork` case split and the totality of `toApiJson` into the unreachability of the endpoint's own 500 path.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints PR #6116 (PowerVANO, merged and credited +150)",
+      "relationship": "The RANDAO never-500 record, the first of the ten BeaconApi.stateQuery cases. Its Limitations name the other nine cases as untouched and needing their own records, and its research_direction names this refile. This record takes the pending-consolidations case, one of those nine, with the same never-500 shape and a different field (a Since-gated queue, not a buffer read)."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #6559 (open, queued-for-worker)",
+      "relationship": "The pending-deposits never-500 record, the second of the ten BeaconApi.stateQuery cases, built with the identical method (versioned error passthrough plus the totality of toApiJson, with the field classification proved directly from sinceFork). This record takes the pending-consolidations case, the next Since-gated Electra queue, with the same never-500 shape and a different field (consolidations, not deposits)."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #5564 (PowerVANO, closed on the 32 KB statement limit, not on merit)",
+      "relationship": "The original filing selected a larger theorem, stateQuery_never_internal, covering all ten BeaconApi.stateQuery cases together. The combined statement exceeded the protocol's 32,768-byte statement limit and was refused before merit review. This record narrows the claim to the pending-consolidations case alone, following the narrowed-refile pattern #6116 established."
+    }
+  ],
+  "research_direction": "Refile the remaining stateQuery cases (fork, finalityCheckpoints, the other Since-gated queues) as their own narrow records.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read BeaconApi.stateQuery and pendingConsolidations directly against the pinned EthLib checkout, noticed the library proves nothing about either, and traced the one real obligation -- whether the endpoint can answer 500 -- to the versioned error passthrough and the totality of toApiJson on the consolidations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-state-query-pending-consolidations-never-500.json",
+    "reproduce": "lake env lean against EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with Lean 4.36.0; the artifact's source compiles standalone with zero errors, zero sorry, and both theorems' axioms are exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized and proved pendingConsolidations_never_internal and stateQuery_pendingConsolidations_never_internal against the pinned EthLib checkout."
+  },
+  "limitations": "Covers only the pending-consolidations endpoint, one of ten BeaconApi.stateQuery cases; the other seven (the state root, the fork, the finality checkpoints, the pending partial withdrawals, the proposer lookahead and the two builder queues) are untouched here and need their own records."
+}
