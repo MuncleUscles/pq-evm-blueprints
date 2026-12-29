@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "A light client that processes the ranked winners reaches every attainable committee horizon up to its page budget",
+  "claim": "Define the horizon H of a light client store as the sync committee period of its finalized header, plus one if it knows the next committee. Fix any preset, configuration, receiving fork, signature checks, clock slot, genesis validators root and initial store. Let base be the initial horizon. Suppose bestUpdatesByPeriod succeeds on a pool of candidates that may come from different forks.\n\nChoose n <= lightClientUpdatesLimit(count). Request updatesInRange from base with that count. Take the first n rows, or the whole answer if it is shorter. Suppose each row upgrades to the receiving fork and the client successfully processes the upgraded page in order with processLightClientUpdate. On this page, every update with a nonzero next committee branch must carry a next committee different from the empty value.\n\nFor every natural number k, the resulting horizon is at least k if and only if k <= base + n and some successful sequence from the same initial store reaches a horizon of at least k. Each update in that sequence must be a successful upgrade of a pool member to the receiving fork. The sequence can have any finite length, omit, repeat or reorder candidates, and use candidates the full node ignored. It uses the same processing parameters. The condition on empty committees applies only to the page.",
+  "novelty": "The server ranks candidates without the receiving store. The client checks each signature against a store that can change after each call. The missing link is that crossing any period q in a competing run forces a winner at q that puts the client past q when processed on the page.\n\nA successful step gains at most one period. To cross q it needs at least two thirds participation, both proof branches and finalized, attested and signature slots all in period q. These conditions give the best possible first five rank entries. An upgrade preserves them, so the original candidate counts and the winner has them too. Rank tests the committee branch, whereas the store tests the committee value. The page condition bridges that difference.\n\nSuppose the page ends at q below base + n and another run passes q. The other run forces a winner at every period from base through q. The ordered search must start at base, and the range scan cannot stop before q because every lookup succeeds and both limits allow that row. Processing the winner at q puts the store past q. The horizon never decreases, so the page cannot end at q. This derives coverage even for a short answer. The page itself witnesses the other direction.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/LightClient/FullNode.lean#L240-L292",
+      "relationship": "The full node counts candidates whose attested and signature periods match. It retains the first highest ranked candidate of each period in its original fork. This is the selection tested here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/LightClient/BestUpdates.lean#L57-L544",
+      "relationship": "Upgrade preserves rank. The table records a pool member at each counted period and no counted rival ranks higher. These facts transfer a crossing update to a winner, not necessarily the same update."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/LightClient.lean#L133-L161",
+      "relationship": "The range query starts at the earliest known period and stops at a gap or the request limit. I prove directly from the ordered search and the bounded scan that a competing advance puts the required row inside the page."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/LightClient/Sync.lean",
+      "relationship": "The success criteria for validation and processing describe the signature window and the resulting store. The ranking key orders individual updates. The proof relates its leading entries to changes in the horizon."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/LightClient/Accountable.lean#L46-L82",
+      "relationship": "A successful update with enough signers and a newer finalized slot changes the finalized header. Such a change requires a finality branch. This covers the case where the client rotates committees."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/baa575e043d533967de5579f8accf9b5db5cab19/research/submissions/period-history.json",
+      "relationship": "This result minimizes the candidate history needed to reproduce range answers across changes to a batch. It compares server answers, not progress after the client processes them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ae477b2cd48440fa468d22198775a9e98eff7d66/research/submissions/committee-route.json",
+      "relationship": "This result traces committee installations through one history from bootstrap, including timeouts. It also bounds progress per call. Here that bound is an intermediate fact for comparing different runs from any initial store."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/631dece51d90622445eae29ae8d379180e1c77a3/research/submissions/ethlib-light-client-shortest-committee-replay.json",
+      "relationship": "The replay proposal keeps the first qualifying receipt for each period in a successful log on one fork. It proves acceptance on replay. Here the server chooses by rank across forks, and the comparison covers all successful schedules from the pool, conditional on page success."
+    }
+  ],
+  "research_direction": "Consensus light clients: how selecting one update per period affects the committee horizon after a Beacon API range request.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the EthLib full node selector, range query, upgrade and store transitions at e01e59681bcd8bafc31f57d379922995829e2a2c. I searched the light client and Beacon API proofs and later EthLib pq history through 672ccd9b47cb94a2c61628ba78e82c3ca1040b65, plus open upstream issues and pull requests on light clients. I searched MuncleUscles/pq-evm-blueprints research artifacts and submissions through 087470063193a4b3be56621bb34310fa7103b298 for bestUpdatesByPeriod, updatesInRange and processLightClientUpdate, and reviewed related open proposals. I distinguished recovery of a server answer from two tables, uniqueness of winners on one chain, and replay of a single client history from the comparison here. None of those results compares progress after a client processes the actual range with every successful schedule from the pool. The search of external literature was not exhaustive. I make no claim of global priority."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/light-client-range-winner-progress.json",
+    "reproduce": "Run pnp check research/submissions/light-client-range-winner-progress.json --lean with the track configuration and pinned Lean 4.36.0 image. The standalone artifact proves theorem result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I developed the bounded comparison and the standalone Lean proof with AI assistance. The proof uses the pinned EthLib range query and its theorems about selection, upgrades, processing and folds."
+  },
+  "limitations": "The result assumes successful selection, page upgrades and ordinary processing. It does not show that any particular fork can accept the page or that a full node can derive the pool from a canonical chain. A nonzero committee branch alone does not state that the committee value differs from the empty value. The comparison fixes one receiving fork and clock and excludes forced updates after a timeout. It compares horizons only, not committee values, finalized headers or entire stores. If the page gains all n periods, a longer schedule might go further."
+}
