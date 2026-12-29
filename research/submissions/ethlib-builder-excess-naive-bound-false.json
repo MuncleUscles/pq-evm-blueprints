@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib: EIP-8282's inhibitor-lock reset falsifies the naive EIP-7002-style lower bound on builder-queue excess, with a two-block witness",
+  "claim": "Over pinned EthLib, EIP-8282's builder-queue excess update (afterSystemCall/nextExcess in EthLib.Execution.Blocks.BuilderQueue) has an inhibitor lock absent from EIP-7002/7251: a block with nonempty input sets slot 0 to EXCESS_INHIBITOR, and the next empty-input block resets it to 0. This record exhibits a concrete two-block run, starting from excess 100 with target 2, where a nonempty-input block (count 0) followed by an empty-input block (count 10) ends at excess 0, strictly below previousExcess(s0 0) + sum(counts) - length*target, falsifying the EIP-7002-style naive lower bound 'eₙ + n*target >= e0 + sum(counts)' that would otherwise hold for a queue without the inhibitor lock, and that PR 2427 states for EIP-7002/7251's own simpler clock.",
+  "novelty": "EthLib.Execution.Proofs.Blocks.SystemCall.BuilderQueue models the EIP-8282 inhibitor lock directly (nextExcess sets EXCESS_INHIBITOR on nonempty input, and clears it to 0 on the next empty-input block), but no theorem anywhere in the proofs tree draws a multi-block consequence from that reset: there is no theorem naming nextExcess over a list of blocks, and no theorem showing the reset breaks any bound that would otherwise hold. This record is a sharp witness, not a classification: it exhibits the exact two-block sequence where the reset erases both the starting excess and the second block's own count, which is the simplest possible counterexample to the naive lower bound (a bound that is real for the sibling EIP-7002/7251 queues, which have no inhibitor lock, per the merged PR 2427's own single-step clock).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/SystemCall/BuilderQueue.lean",
+      "relationship": "Defines afterSystemCall, nextExcess, previousExcess and the inhibitor lock (EXCESS_INHIBITOR set on nonempty input, cleared on the next empty-input block); proves only single-block facts, none over a sequence of blocks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2427",
+      "relationship": "Merged rival claim on the sibling EIP-7002/7251 clock: e -> e + count - target in truncated subtraction, with no inhibitor lock. This record shows the EIP-8282 lock breaks the analogous lower bound that holds for that sibling queue."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6395",
+      "relationship": "Merged (1,200 points): the multi-block cumulative blob-gas-excess bound, a different subject in the same sharpness/accumulator genre, cited as precedent for the genre's value only."
+    }
+  ],
+  "research_direction": "Two-block witness: EIP-8282's inhibitor-lock reset breaks the naive EIP-7002-style lower bound on builder-queue excess.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read EthLib.Execution.Blocks.BuilderQueue's model of the inhibitor lock (nextExcess/EXCESS_INHIBITOR) and searched the whole proofs tree for any theorem naming nextExcess, afterSystemCall or EXCESS_INHIBITOR over a List of blocks: none exists. Constructed the two-block sequence by hand to find the simplest reset witness, then verified it by decide. Screened all PRs on MuncleUscles/pq-evm-blueprints, every state, for nextExcess, EXCESS_INHIBITOR, afterSystemCall and BuilderQueue in the claim body: no open rival names any of them. PR 2427 (merged, read in full) is the sibling-clock precedent this record distinguishes against.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/SystemCall/BuilderQueue.lean",
+        "title": "EthLib, builder-queue excess/inhibitor-lock proofs",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines the inhibitor lock this record shows has no multi-block characterization.",
+        "priority_evidence": "Read in full on 2026-12-29: zero theorems iterate nextExcess/afterSystemCall over a list of blocks."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-builder-excess-naive-bound-false.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0). Theorem EthLib.Execution.Blocks.BuilderQueue.builderExcessRun_naive_lower_bound_false over pinned EthLib@e01e5968; axioms propext only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Submitted by PowerVANO; compiled with Lean 4.36.0 at --trust=0, no warnings, axioms checked, leak-check clean."
+  },
+  "limitations": "This is a single sharp counterexample, not a general multi-block characterization of the inhibitor-lock queue: it establishes that no EIP-7002-style naive lower bound can hold in general, but does not itself state what bound, if any, does hold once the inhibitor lock is accounted for. The witness uses target 2 and max 16 (EIP-8282's own exit-queue parameters); the same construction adapts directly to any target and max since the lock's reset behavior does not depend on them."
+}
