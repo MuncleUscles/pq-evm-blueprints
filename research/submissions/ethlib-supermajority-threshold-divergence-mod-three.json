@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's two sync-committee supermajority tests diverge exactly on committee sizes divisible by three",
+  "research_direction": "EthLib light client: the exact frontier between the strict gossip supermajority gate and the non-strict test the forced-update ranking uses.",
+  "claim": "Over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, Candidate.result settles the divergence between the library's two sync-committee supermajority tests. The gossip gate SyncAggregate.hasSupermajority (Consensus/Gossip/LightClient.lean:38) tests participants*3 > SYNC_COMMITTEE_SIZE*2, strictly; the forced-update ranking isBetterUpdate (Consensus/LightClient/Sync.lean:440) tests the same two quantities with >=. Four statements, all with no hypothesis beyond the one named. First, the exact criterion with a witness: a legal signer count that the ranking counts as a supermajority while the gossip gate rejects it exists if and only if the committee size is divisible by three, and the witness is 2n/3, which is at most n. Second, the behaviour of the library's own definition at that boundary: for every aggregate whose participants satisfy participants*3 = SYNC_COMMITTEE_SIZE*2, hasSupermajority returns false while the ranking's test holds, so the divergence is a property of the definitions and not only of the arithmetic. Third, away from multiples of three the two tests agree for every signer count, which is the agreement the gate's docstring asserts. Fourth, and this is what makes the agreement half bite: for every exponent the two tests agree at committee size 2^exponent, proved from the fact that a power of two is never divisible by three. Both presets the library ships set SYNC_COMMITTEE_SIZE to a power of two, 2^9 and 2^5, so neither reaches the divergence.",
+  "novelty": "Neither the divergence nor the agreement is stated anywhere in the pinned tree, and no proofs directory mentions hasSupermajority at all. The gate's docstring asserts the agreement in prose and the ranking's comment states its own threshold in prose; nothing connects them. Screened by claim body across all submission states. The merged PR 2024 classifies the gossip light-client update validation and states that hasSupermajority is exactly participants*3 > SYNC_COMMITTEE_SIZE*2, which is the definition this record takes as given rather than re-proves; it does not compare the gate with the ranking and states no divisibility criterion. Open PR 6231 proves isBetterUpdate is a strict order, which is about the ranking's order properties and not its threshold. Open PR 4441 is the signature committee period selector, and open PR 6450 is the Beacon API syncAggregates partition under a four-divisibility frontier over a different function.",
+  "limitations": "The second statement is conditional on an aggregate whose participant count sits exactly at two thirds; the record does not construct such an aggregate, because that means inhabiting a Bitvector of the preset's committee size with a prescribed population count. The first statement establishes when such a count exists as arithmetic over the committee size, so existence and behaviour are proved separately rather than as one witnessed theorem. The ranking side is taken as the comparison isBetterUpdate performs on these quantities, not as a named predicate, because the test is a let inside that function and has no definition of its own; nothing is claimed about the rest of isBetterUpdate's ordering, which is the subject of PR 6231, nor about any consequence for which update a node forwards or forces. The record does not claim the divergence is a defect: the two tests serve different purposes, and the fourth statement shows no shipped preset reaches it.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Consensus/Gossip/LightClient.lean:31-38 (SyncAggregate.hasSupermajority, with the agreement claim in its docstring at :33-35) and EthLib/Consensus/LightClient/Sync.lean:434-446 (isBetterUpdate, with its own threshold comment at :440)",
+      "relationship": "The two prose statements this record connects. The docstring asserts the agreement for sizes that are not multiples of three; nothing in the library states it or the divergence."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 2024 (merged, credited): exact classification of EthLib gossip light-client update validation",
+      "relationship": "States that hasSupermajority is exactly participants*3 > SYNC_COMMITTEE_SIZE*2. This record takes that definitional reading as given and proves what 2024 does not address: how the gate relates to the ranking's non-strict test, and the exact divisibility criterion for their divergence."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR 6231 (open): light-client best-update order exact, the supermajority-twist ranking is a strict order",
+      "relationship": "Concerns irreflexivity, transitivity and asymmetry of isBetterUpdate's order. Disjoint from the threshold comparison proved here, which is about where the ranking's supermajority test and the gossip gate differ."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A census of EthLib definitions whose docstrings promise always, never, exactly or cannot, scored by theorem coverage of the enclosing definition across the whole tree; 269 such definitions, 51 with no coverage. hasSupermajority was the one whose promise compared two code paths rather than describing one, which located a cross-module frontier rather than a classification."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-supermajority-threshold-divergence-mod-three.json",
+    "reproduce": "Build the artifact source against pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c with Lean v4.36.0, importing EthLib.Consensus.Gossip.LightClient. The artifact is 2734 bytes, sha256 0bf431171682cbca5a0aae5a9411a8280e8a0f26ccccc3d7183f52b4124f5901. #print axioms Candidate.result reports exactly [propext, Classical.choice, Quot.sound]; the build exits 0 with no warnings and no sorry, admit or native_decide. hasSupermajority is structurally recursive, so its reading is tied to the pinned definition by a rfl restatement rather than by unfolding; the divisibility reasoning is discharged by omega, which handles the modulus by a numeral, and the power-of-two case by induction on the exponent."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Built the docstring-promise census, noticed that this promise compares two code paths, located the non-strict test inside isBetterUpdate, proved the divisibility criterion exact with its witness, tied the boundary case to the library's own gate, and proved the agreement reaches every power-of-two committee size, which covers both presets the library ships."
+  }
+}
