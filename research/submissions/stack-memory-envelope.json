@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "All live EVM linear memories together stay below 19,329,248 bytes at 2^24 held gas, including suspended callers",
+  "claim": "Hearth.envelope for EthLib ffee2219, from Tangerine Whistle. Use any lawful meter for which a successful execution charge fits gasLeft. In any RunStack from a call or creation, start with the memoryGasCost of the reached frame. Fold outward through the waiting callers, replacing g by memoryGasCost of that caller's byte length plus 99 + g + floor((g+62)/63). This bill cannot exceed the starting meter's gasHeld. At most 2^24 held gas therefore implies strictly less than 19329248 bytes in all those memories together. Even arbitrary byte lists with this bill at most 2^24 obey the bound. For this numerical relaxation, 160 callers plus a last frame with positive word-aligned sizes total 19328672 bytes at bill 16777200.",
+  "novelty": "One-frame memory and call-depth caps multiplied together would allow over a gigabyte. The stack-wide bill with the linear 3 gas per word alone gives about 179 MB. Accounting for the quadratic term brings that down to 19.3 MB. The callers already paid for the memory they retain while their child runs, including output ranges expanded on CALL. The proof prices those actual sizes simultaneously, with the EIP-150 discount applied after charging each expansion. It handles the value stipend, split state-gas payment, creations and resumed frames. The upper cutoff is within 576 bytes of an explicit feasible point of the price relaxation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/RefundStack.lean#L34",
+      "relationship": "Uses the pinned RunStack with actual waiting callers and certified child runs, not an assumed list of frame depths."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/ChildGas.lean#L94",
+      "relationship": "Adapts payment decomposition to keep the expansion cost in the cap. The gas-only bound on a child discards it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/MemoryPaid.lean#L266",
+      "relationship": "Uses potentialKept_step and follows its memory accounting in the CALL and CREATE branches. The joint discount and the stack-wide bill are additional."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/634",
+      "relationship": "Bounds an individual frame and a trace entry via potential. The live footprint here includes retained callers at the same instant."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3993",
+      "relationship": "Valid-transaction and raw gas ceilings for one frame. See also SOUNDNESS.md lines 14939-14954 at the pin. Neither a maximum over frames nor a depth bound controls their sum this tightly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2371",
+      "relationship": "Iterates the inverse grant for a prescribed chain of caps. See also #2356. Here memory demand competes with the grant at every level, and both depth and allocation are free."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2568",
+      "relationship": "Open: in a pure forwarding model, the sum of forwarded gas along a call stack is at most 64g + 63(d+1). Here the sum is over memory in actual RunStack frames, priced jointly with child grants without prescribing the depth. See also #6610 and #6627 on per-depth gas."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7686",
+      "relationship": "Its Motivation identifies the difficulty of calculating maximum memory with quadratic pricing and the 63/64 rule. This gives a certified upper bound under those existing rules, not under the proposed replacement."
+    }
+  ],
+  "research_direction": "EVM resource bounds for client memory provisioning: simultaneous linear memory across live calls and creations",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Derived a discounted gas inequality comparing each parent before the step with its grown memory plus the child grant. On the resulting price recurrence used affine certificates with slope rising by a factor near 64/63 until the linear tariff alone suffices. Bounding each quadratic remainder and accounting for the integer rounding gives a finite calculation for unbounded list length."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/stack-memory-envelope.json",
+    "reproduce": "pnp check research/submissions/stack-memory-envelope.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to derive the joint memory and child-gas inequality, optimize and certify the envelope, and check the Lean proof locally."
+  },
+  "limitations": "Only the sum of EVM memory sizes, not heap usage, returndata, calldata, operand stacks, trace buffers or a sum over time. Requires the stated held-gas cap for the numeric conclusion on runs. The explicit list witnesses feasibility in the pricing relaxation only, not a reachable execution. No claim of exact optimality."
+}
