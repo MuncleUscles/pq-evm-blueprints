@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 native VOUCH runs: replay any final vouch slot from the frame list, receipt statuses and two words",
+  "claim": "Every frame of the segment must be a value-0 native VOUCH at the sender (checked once, in the initial state). Assume runFrames succeeds starting at a clean batch boundary with index equal to the prior receipt count. For any address and slot, the final getVouchStorage equals a fold over the frames paired with final receipt statuses after the old prefix. Start current and saved words at the initial slot value. Failure restores saved; success applies a matching sender-key write (including zero); skip keeps current. After each unflagged frame replace saved by current. This works even if the segment ends inside a batch.",
+  "novelty": "Success status alone does not imply a surviving write: rollback keeps status while undoing vouches. This gives an exact per-slot replay algorithm requiring neither the checkpoint states nor the gas/approval history. The induction relates a scalar checkpoint and the surviving receipt prefix to EthLib's live loop, including refills, unrolling, skipped frames, failed entries, closing failures and a possible unfinished batch. It proves the dispatch test stays valid from the initial state, rather than assuming every intermediate call already satisfies the native selector. The result handles any number of rollbacks and repeated writes to the same slot. Unlike #6683, which rebuilds a restart loop inside an open batch, this recovers storage contents.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/Vouch.lean",
+      "relationship": "Single native execution, failed-frame preservation and rollback from a specified failing frame through its batch boundary. No reconstruction from the final receipt statuses over arbitrary sequences."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Transactions/FrameProcess.lean",
+      "relationship": "Defines runFrames, checkpoint, unrolling and state-gas refunds. These alter receipts even after execution."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/FrameReceiptTransport.lean",
+      "relationship": "Supplies executeFrame_run_receipts. General pointwise receipt transport does not relate final slot state to the ordered history."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/478",
+      "relationship": "Credited failed-batch rollback, skipped receipts and resumption. Here the question is how to recover one EIP-8565 slot without knowing intermediate snapshots or which earlier successful calls survived."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/582",
+      "relationship": "Credited receipt status, skip provenance and logs. We recover vouch values, including the effects of erased writes whose status remained successful."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6677",
+      "relationship": "Earlier five-frame ECRECOVER scenario involving TSTORE. Here the state component is EIP-8565 vouchStorage, not transient storage, and frames use native VOUCH, not recovery code."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6324",
+      "relationship": "Message-level TSTORE replay through nested call rollbacks; here frame-level EIP-8565 vouch storage across atomic batches, using the frame list with final receipt statuses only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6321",
+      "relationship": "Receipt relation through refunds and rollback (upstreamed as EthLib #7544, FrameReceiptTransport, imported here); no final-state content."
+    }
+  ],
+  "research_direction": "IV-H EIP-8141 × EIP-8565: reconstructing vouch storage for inspection of frame batches after atomic rollback",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A boundary word suffices because a failed batch restores the whole checkpoint, not just its failed frame. The complication is showing that replay over the final statuses sees the original sequence through receipt rewrites."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/vouch-checkpoint-replay.json",
+    "reproduce": "pnp check research/submissions/vouch-checkpoint-replay.json --lean. BP 21e342f5, EthLib ffee2219."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The OpenClaw AI agent derived the criterion, wrote the Lean proofs and checked the bundle."
+  },
+  "limitations": "A segment of the native sender path of runFrames, not the start of an unapproved transaction, a whole-transaction reachability result or arbitrary bytecode. Requires the frame list as well as statuses and initial slot value. Not a statement about ECRECOVER, transient TSTORE, persistent state, validity of signatures or minimal memory. Two words refer to fold state per queried slot."
+}
