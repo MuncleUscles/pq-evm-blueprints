@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.ForkChoice.Handlers"
+  ],
+  "theorem": "Contribution.attester_slashings_disabled_exact_frontier",
+  "dependencies": [],
+  "source": "\nnamespace Contribution\nopen EthLib.Consensus\nvariable {preset : EthLib.Consensus.Preset} {fork : EthLib.Base.Fork}\n/-- Exact EIP-8560 frontier for the attester-slashing pause in a block.\n\nThe gate refuses a block exactly in the Fulu-to-PQ fork window, at or after\nthe disabled epoch, when the block carries an attester slashing. -/\ntheorem attester_slashings_disabled_exact_frontier\n    (config : Config) (block : BeaconBlock preset fork) :\n    attesterSlashingsAllowed config block = false ↔\n      (.fusaka ≤ fork ∧ fork < .pq) ∧\n        config.ATTESTER_SLASHINGS_DISABLED_EPOCH.toNat ≤\n          (computeEpochAtSlot preset block.slot).toNat ∧\n        0 < block.body.attesterSlashings.data.size := by\n  unfold attesterSlashingsAllowed\n  simp only [Bool.or_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq]\n  constructor\n  · rintro ⟨⟨hfork, hepoch⟩, hdata⟩\n    refine ⟨hfork, ?_, ?_⟩\n    · exact Nat.le_of_not_lt fun h => by\n        simp [UInt64.lt_iff_toNat_lt, h] at hepoch\n    · exact Nat.pos_of_ne_zero fun hs => by\n        simp [Array.isEmpty, hs] at hdata\n  · rintro ⟨hfork, hepoch, hdata⟩\n    refine ⟨⟨hfork, ?_⟩, ?_⟩\n    · simp [UInt64.lt_iff_toNat_lt, Nat.not_lt_of_le hepoch]\n    · simp [Array.isEmpty, Nat.pos_iff_ne_zero.mp hdata]\n\nend Contribution\n"
+}
