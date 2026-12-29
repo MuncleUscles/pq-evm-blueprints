@@ -1,0 +1,55 @@
+{
+  "attribution": {
+    "contributions": "Proved EthLib Keymanager settings mappings survive key deletion, are unclearable through the API for unmanaged keys, remain readable, and resurrect on re-import. Written with AI assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "claim": "EthLib keeps a validator key's fee recipient, gas limit, graffiti and builder configuration as mappings in KeyState, separate from the local and remote key lists. Deleting the key, locally or remotely, in a single call or a batch, filters only the key list and leaves every setting mapping untouched. The orphan mappings then cannot be cleared through the API: Setting.delete and the setting calls refuse every call on a key the client does not manage with HTTP 404, the delete call included, and leave the state unchanged. Yet Setting.get never asks whether the key is managed, so the orphan graffiti and gas limit are still the values of the deleted key, and importing the same key again as a remote key succeeds with the deleted key's graffiti still in effect instead of the client's configured default. While the key is managed, deleting its setting succeeds and the value falls back to the default, so the only window to clear a key's settings is before deleting the key, and nothing in the delete response says so. Downstream, an operator rotating or retiring a validator key must clear its fee recipient, gas limit, graffiti and builder configuration before deleting it, or a later import of the same key silently inherits them.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/keymanager-orphan-settings-after-delete.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/keymanager-orphan-settings-after-delete.json --lean."
+  },
+  "kind": "algorithm",
+  "limitations": "The theorem is about the EthLib KeyState model: a client that clears settings in its own storage layer on deletion is not affected. It does not classify the slashing-protection export, the import flows beyond the remote re-import clause, or builder-configuration resolution.",
+  "novelty": "Prior Keymanager work covers routing by path segments, empty imports and the slashing-protection export of deleted keys. No credited, open or closed work isolates the settings mappings across deletion: that deleteLocalKey and deleteRemoteKey leave feeRecipients, gasLimits, graffiti and builderConfigs untouched, that the orphan mappings are then unclearable through the API because unmanaged keys are refused, and that re-import resurrects them over the configured defaults. The closest pieces treat deletion as removing the key; this piece prices what deletion leaves behind.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Consensus/KeymanagerApi/DeleteKeys.lean",
+      "relationship": "EthLib source defining deleteLocalKey and the batch deletion at the pinned revision; the theorem characterizes the settings mappings it leaves behind."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Consensus/KeymanagerApi/Settings.lean",
+      "relationship": "EthLib source defining Setting.get, Setting.delete and SettingCalls.handle; the theorem characterizes the refusal on unmanaged keys and the unchecked read."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Source audit of EthLib KeymanagerApi deleteLocalKey/deleteRemoteKey against the KeyState settings mappings, with collision search over credited/open/closed titles and limitations; live closed double-check 2026-12-29 empty. Provenance schema repaired 2026-12-29 after sign rejected writer string-source shape; fresh claim-gate rerun before preclaim.",
+    "mode": "integration",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "EthLib revision e01e59681 on the pq branch; live gh double search 2026-12-29 keymanager orphan settings delete / deleteLocalKey feeRecipients graffiti open+closed empty.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Consensus/KeymanagerApi/DeleteKeys.lean",
+        "relationship": "Defines deleteLocalKey/deleteRemoteKey filtering only the key lists, leaving KeyState settings mappings untouched, as proved here.",
+        "title": "Pinned EthLib KeymanagerApi delete keys"
+      },
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "EthLib revision e01e59681 on the pq branch; nearest neighbours #4110/#4050/#5046 cover remote keys and builder config roundtrip, not settings across deletion.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681/EthLib/Consensus/KeymanagerApi/Settings.lean",
+        "relationship": "Defines Setting.get/delete and setting calls: unmanaged keys refused with HTTP 404 while get never checks managed status, so orphan settings are unclearable yet readable and resurrected on re-import.",
+        "title": "Pinned EthLib KeymanagerApi settings"
+      }
+    ]
+  },
+  "research_direction": "Keymanager API key deletion and per-key settings for validator operators rotating or retiring keys",
+  "schema_version": 3,
+  "title": "EthLib Keymanager: deleting a validator key leaves its fee recipient, gas limit and graffiti behind, unclearable and resurrected on re-import (formal)"
+}
