@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Two gas thresholds characterize all clean StateGasMeter runs of GasMonoCode, including SSTORE refills",
+  "claim": "Cone.cone at EthLib ffee2219. Fix any fork and EVM frame passing GasMonoCode, with its valid jump destinations and AtOpcode. Suppose a runFrame ends without error from a meter with zero spill or empty reservoir. There are constants E and T such that for every replacement meter with zero spill or empty reservoir, every covering bound and every message runner, runFrame ends without error iff gasLeft + spill ≥ E and gasLeft + reservoir ≥ T. Only the meter changes. In particular, for a fresh meter the least execution gas at reservoir r is max(E,T-r).",
+  "novelty": "Proves the shape of the entire success region for interpreter executions, not just monotonicity under componentwise increases. A third meter need only meet the smaller held gas and the smaller total from two clean runs, even when different runs supply the two minima. This gives both the trade of reservoir for execution gas and the corner where a further increase of reservoir stops helping. Includes SSTORE's stipend guard, refills and frame-specific slot ownership, jumps, and memory expansion. The second threshold is on gasLeft + reservoir itself, not on a signed difference as in #6726.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6556",
+      "relationship": "Open: the max of two thresholds for a fixed list of execution charges followed by signed state charges or refills. The shape in that model is prior art. Here no list of charges, path or gas-independent trace is assumed: the actual EVM loop must remain clean. SSTORE can refill before the charge and tests a stipend before either."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6726",
+      "relationship": "Open: one test path for replacement across StateGasMeter.Runs, using held gas and a signed reservoir-minus-spill gap. The theorem here uses absolute total and held gas on the actual single-frame interpreter, with no path supplied. No calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4838",
+      "relationship": "Compares a poorer frame to a richer one with nonnegative extra execution and reservoir. Does not combine the resources of two successful but incomparable runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6371",
+      "relationship": "Threshold for failure of a single reached SSTORE and its rollback. Here potentially many writes interact with control flow and with one another."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3317",
+      "relationship": "Closed comparator on a two-dimensional frontier in the EIP-8141 frame gas meter. Different meter and problem: here a whole run, not exhaustion of a payment budget."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/LessStateGas.lean#L407",
+      "relationship": "Adapts the structure of the storage simulation to three frames. StateGasDom requires ordered reservoir and spill. The crossed lower bounds here require neither ordering."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/MeterExact.lean#L70",
+      "relationship": "Uses the one-counter bridge for opcodes other than SSTORE. The direct meter transfer there needs zero spill and baseline equal to reservoir."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/RebaseInstructions.lean#L329",
+      "relationship": "Reuses its instruction cases outside stores to transfer the one-counter bridge at arbitrary baseline and committed amounts. SSTORE itself is handled by a separate joint step proof."
+    }
+  ],
+  "research_direction": "EIP-8037 execution and reservoir budgeting: exact feasibility of a whole EVM frame with storage writes",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A meter with zero reservoir or zero spill has gas left equal to the smaller of its two resources. Propagated the lower envelope of two runs in these coordinates through every step, then independently minimized each coordinate. The proof uses the actual charge, refill, rebase and runFrame rules."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-clean-budget-cone.json",
+    "reproduce": "pnp check research/submissions/frame-clean-budget-cone.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to derive the three-frame simulation, prove the interpreter budget law in Lean and check it locally."
+  },
+  "limitations": "Existential thresholds given one clean run; no threshold computation algorithm or bound on search. GasMonoCode excludes GAS, calls, creations, SELFDESTRUCT and some other instructions. Clean excludes reverts. Changing a transaction's allocation might also change the message, state or environment; the theorem changes only the frame meter."
+}
