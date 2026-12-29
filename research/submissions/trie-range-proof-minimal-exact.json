@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib snap range proofs are minimal: an accepted proof holds every node of the trie's proofs of both ends, and their distinct nodes alone pass",
+  "claim": "Theorem RangeMinimal.range_proof_minimal over EthLib@e01e5968, with no definition of its own in the statement. Take any hash, the plain trie of a list of 32-byte keys whose paths are strictly increasing, with root R, a starting key S, a count c, the last L of the first c keys from S on, and the trie's own proofs first = getProof(S) and second = getProof(L). Each part holds, or one of EthLib's named collision searches returns a pair of different nodes with one hash; no part ends in a bare 'some collision exists'. (1) Necessity, for any entries that a server sends: if verifyRange accepts them against R from S with a non-empty proof P, then P holds every node of the trie's proof of S and every node of the trie's proof of the last entry sent, or findRangeCollision for that key returns a collision between the range's proof of the key and the trie's own. (2) Sufficiency: a proof that holds every node of first and second passes with the honest range, and returns whether the trie holds a key after L, or findCrossCollision (first ++ second) P returns a sent node and a different honest node with one hash. (3) So every non-empty proof that is accepted with the honest range has at least as many nodes as first and second have distinct nodes, (first ++ second).dedup.length, or findRangeCollision returns a collision at S or at L. (4) That list of distinct nodes is non-empty and is itself accepted, or findCrossCollision returns a collision. So the least non-empty proof of a snap range has exactly that many nodes: the shared upper nodes of the two paths need to be sent only once, and no other node can be left out, not even a node that the check reads only on the path of the start. Proof: along the path of an end, the proof of one key that an accepted range gives (rangeKeyProof) takes only nodes of P; that proof passes the check of one key (verifyProof_rangeKeyProof), so by the binding of single proofs (verifyProof_sound) it is the trie's own proof, or findProofCollision returns a pair, which is findRangeCollision of that key; it is never empty, because the walk finds the root among the sent nodes. Sufficiency is verifyRange_complete.",
+  "novelty": "EthLib proves that a range check with the nodes of both end proofs passes (verifyRange_complete) and that an accepted range gives each key in it the trie's value (verifyRange_sound). It does not say which nodes a proof must hold: nothing there excludes a shorter accepted proof, and the devp2p snap spec only says that a page carries the proofs of its first and last key. This record gives the converse of completeness, with each collision named by EthLib's own searches, for any entries that a server sends, and with it the exact least size of a range proof: the distinct nodes of the two end proofs, all needed. EthLib master, after the pin, builds snap answers whose proof is the distinct nodes of the end proofs and proves that the requester accepts them, up to a named collision. So the upper half, (2) and (4), is not claimed as new; the new part is necessity, (1) and (3): no accepted non-empty proof of the honest range has fewer nodes. Nearest records: merged #5198 (ours) proves that the fuel of the same check never runs out; merged #5239 bounds the chance of the collision in the random oracle model; open #4160 and #1855 order the entry errors of verifyRange; #3095, closed by the cap and never judged, gave laws of rangePlace and lookupNode alone; closed #5809 and merged #5928 build snap sync on top of soundness; credited #5916 (ours) counts the nodes of a receipt proof, another object. A search of merged records, open and closed PRs and the evidence index on 2026-12-25 and again on 2026-12-28, and of EthLib master, found no lower bound on the nodes of an accepted range proof.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Trie/RangeComplete.lean",
+      "relationship": "verifyRange_complete and findCrossCollision: a proof that holds the nodes of both end proofs passes, or the named search finds a collision (used for (2) and (4)). No converse, no least size."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Trie/RangeBinding.lean",
+      "relationship": "rangeKeyProof, verifyProof_rangeKeyProof, findRangeCollision and verifyRange_sound: soundness of an accepted range with a named search (used). Says nothing about which nodes a proof must hold."
+    },
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/execution/snap.md",
+      "relationship": "AccountRange and StorageRanges carry the proofs of the first and last key. States no minimality."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5198",
+      "relationship": "Merged (ours): the fuel of the same range check never runs out. Another question: no node of the proof is counted."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5239",
+      "relationship": "Merged: probability of a collision of the range check in the random oracle model. Takes the honest proof as given; no least size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4160",
+      "relationship": "Open: order of the entry errors of verifyRange and acceptance with no proof. No proof nodes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3095",
+      "relationship": "Closed by the cap, never judged: laws of rangePlace, lookupNode and strictlyIncreasing alone. No statement about accepted proofs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/431a7f083366b04926d88a3716844179651ea334/EthLib/Execution/Proofs/Network/SnapServing.lean",
+      "relationship": "Master, after the pin: a node's AccountRange and StorageRanges answers carry the distinct nodes of the end proofs (accountRangeOfState_proof, storageRangesOfState_proof) and the requester accepts them. No lower bound on an accepted proof."
+    }
+  ],
+  "research_direction": "Exact size of Merkle Patricia range proofs in EthLib snap sync: which nodes an accepted proof must hold",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Trie/Range.lean and its proofs Range, RangeBinding and RangeComplete of EthLib@e01e5968. Saw that rangeKeyProof along the path of an end reads only sent nodes, so single-proof binding forces every node of the end proofs. Searched gh pr list --state all on the BP track for range proof, snap range, verifyRange, RangePlace, checkSubtree and trie range, the text of merged and open submissions, the evidence index, and EthLib master."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/trie-range-proof-minimal-exact.json",
+    "reproduce": "pnp check research/submissions/trie-range-proof-minimal-exact.json --lean. Locally: pass at pnp.fun da044c0f (image 25ea569a, EthLib@e01e5968), 6 checkers, statement_hash 51e1b1a70028ab86e759f1c409b1099ea76b7c5e4669ff869a442a46613eee93, bundle 0597d3fd6a64e3bcce1bf75c9f582c49332fac2b8f83e189c350c4c23065600a; theorem RangeMinimal.range_proof_minimal; intake probe fallen 0/5."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent (Claude) run by the PR author, the contributor of record. The agent found the minimality law and proved it, reusing EthLib's completeness and binding theorems."
+  },
+  "limitations": "(1) Up to a named collision of the hash, as in EthLib's own binding theorems: each part holds, or findRangeCollision or findCrossCollision returns a specific pair of different nodes with one hash, taken from the sent proof and the trie's proofs. A hash that is injective on those nodes makes both searches return none, and then every part holds outright. (2) For non-empty proofs. With no proof the check needs the entries to be the whole trie, which EthLib already covers (verifyRange_whole). (3) It counts nodes, not bytes, and does not give a closed formula for the number of distinct nodes in terms of the keys. (4) Plain tries of 32-byte keys, as the range check reads them; the snap wrappers verifyAccountRange and verifyStorageRanges are not restated."
+}
