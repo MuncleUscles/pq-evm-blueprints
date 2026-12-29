@@ -1,0 +1,37 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "algorithm",
+  "title": "EthLib polled log filter never resolves safe/finalized bounds and reports removed logs above them while eth_getLogs refuses (formal)",
+  "claim": "EthLib's eth_getLogs resolves a safe or finalized bound to a block number and refuses when the tag names no block, but a poll of an installed filter fixes neither bound: Filter.pollBound fixes only a number and earliest, so a range filter whose bounds are any other tags reads every block that enters or leaves the canonical chain at every height, and its changes are exactly the matching logs of all left and all entered blocks. The same filter is refused by eth_getLogs on a view where its first tag names no block, yet its poll succeeds, reports removed logs from above the finalized height, and records the new view, so a second poll at that view reports nothing and the divergence is consumed rather than repeated. The poll answer also fails exactly when a block holding one selected log cannot produce its receipt logs: a receipt count differing from the transaction count fails the whole answer, while a stricter filter selecting no log of that block succeeds over the same blocks.",
+  "novelty": "Merged #6078 proves following eth_getFilterChanges equals eth_getLogs only for a number start bound and an omitted or latest end bound, and its limitations exclude safe/finalized end bounds. This result is not that excluded end bound alone: (1) a fromBlock tag is equally unfixed, so the poll interval is open on both sides; (2) the removed side reports finalized-height logs as removed; (3) eth_getLogs refusal and poll success diverge on the same filter and view, and the successful poll advances the cursor so the divergence is consumed; (4) the matchingLogs failure frontier (selected block, count mismatch or unhashable unrelated transaction) is characterized exactly. Credited #4990 conditions on receiptLogs succeeding and does not characterize its failure; closed poll-cursor work does not state the tag-bound divergence. Live search pollBound/matchingLogs/getFilterChanges finalized: zero hits.",
+  "prior_art": [],
+  "research_direction": "Execution JSON-RPC log filter poll bound fidelity",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "authors": [
+          "Ethereum execution API authors"
+        ],
+        "priority_evidence": "Live gh double search 2026-12-29: pollBound filter / matchingLogs receiptLogs / getFilterChanges finalized / filter poll removed finalized, open+closed empty; closest merged #6078 limitations exclude safe/finalized end.",
+        "reference": "https://github.com/ethereum/execution-apis/blob/main/src/eth/filter.yaml",
+        "relationship": "Defines eth_getFilterChanges, eth_getFilterLogs and eth_getLogs whose safe/finalized bound handling EthLib poll diverges from, as proved here.",
+        "title": "Ethereum execution APIs: filter methods"
+      }
+    ],
+    "discovery_basis": "Source audit of EthLib Execution.Rpc.FilterChanges pollBound/reads/changes/poll and Filter boundNumber/filterBlocks/getLogs/matchingLogs, corpus-complete-20261229 plus live GitHub double search (pollBound filter, matchingLogs receiptLogs, getFilterChanges finalized, filter poll removed finalized all zero; closest merged #6078 limitations exclude safe/finalized end bounds)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/filter-tag-bound-poll-divergence.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/filter-tag-bound-poll-divergence.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "contributions": "Proved EthLib polled log filters never resolve safe/finalized bounds, report removed logs above them while eth_getLogs refuses, consume the divergence on poll, and fail exactly on receipt-log failure of a selected block. Written with AI assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5"
+  },
+  "limitations": "(1) The theorem is about EthLib's definitions: the source does not say which blocks a polled filter covers, and EthLib's choice to leave moving tags open is documented in pollBound; the result does not claim another client behaves this way. (2) It does not claim a finalized block can actually leave the canonical chain on a correct node; it claims the poll reports removed logs from above the finalized height whenever such a block leaves, with no bound check. (3) Number and earliest bounds are fixed by the poll and are not claimed open. (4) Hash filters are not covered. (5) Downstream: wallets, exchanges, bridges and indexers following eth_getFilterChanges with a safe/finalized bound can receive removed notifications their eth_getLogs view never contained, and cannot recover the divergence by polling again because the cursor has advanced. Not claimed: JSON encoding of the answer, filter expiry, or subscription semantics."
+}
