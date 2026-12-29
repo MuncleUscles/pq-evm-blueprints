@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141: all-digest stored-key approval inclusion iff every live frame has one digest-independent covering frame",
+  "claim": "Take two FrameTxEnvs A and B. Assume proof claims fit their input, B has fewer than 2^64 frames, IndicatorsNotEmpty and a base state. At a fixed fork, target and initial warm set, checkAccountKey approval by A implies approval by B at every common 40-byte digest, state and gas iff, for each verifier, key of length 32..64 and frame of A that satisfies singleton provesKey for some digest, there is a SINGLE frame of B satisfying that same key query whenever this A frame does, uniformly across digests. The chosen B frame may depend on the verifier, key and A frame.",
+  "novelty": "The contribution is the quantifier exchange: pointwise coverage permits different frames at different digests, yet one frame of B suffices for the entire support of each live A frame (at each verifier/key pair). Covering a 32-byte prefix class with fewer than 256^8 frames repeats a witness on distinct suffixes, forcing it to cover the whole class. A second pigeonhole over varying prefixes handles universal support. The support classification itself follows from the distinctions in #3990/#3534 and #5349: zero messages resolve against every digest, explicit messages are portable, and the prefix fiber fixes just the first 32 bytes. The outer state and gas reduction uses upstream storeKey_isOk, checkAccountKey_of_storeKey and checkAccountKey_eq_some_true_iff directly.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/FrameKey.lean",
+      "relationship": "Upstream single-state iff and post-store law; SetKey.storeKey_isOk supplies the installation. They remove the storage quantifier, not the choice of a different frame per digest."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/FrameTransactions/Claims.lean",
+      "relationship": "Resolution preserves the initial claim bytes and length. Execution/Evm/FrameContext defines digest projection and claim search; Transactions/Envelope defines elision."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1115",
+      "relationship": "Earlier proposal on equalities between encodings under resolution; no finite-cover quantifier exchange."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6546",
+      "relationship": "Closed proposal on validity, idempotence and size of resolution, not uniform representatives."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6762",
+      "relationship": "Non-sender protection given no matching proof for a fixed installed key. Here the target is refinement of two environments across all stored keys and digest parameters."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3990",
+      "relationship": "Closed proposal: explicit messages are portable, zero messages resolve to the digest. This gives the universal versus fixed distinction, not a uniform cover."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3534",
+      "relationship": "Earlier proposal on the same portability distinction; not the quantifier exchange over frames."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5349",
+      "relationship": "Rejected prefix-fiber result. Agreement in the first 32 bytes gives the prefix classes used here; not claimed as novel."
+    }
+  ],
+  "research_direction": "IV-H EIP-8141 native key checks: certify refinement of proof-frame collections independently of the supplied signature-hash parameter",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The 32-byte and 40-byte alternatives overlap, but a frame reading a 40-byte literal covers only a point. Covering every extension of a shorter digest forces a uniform representative once the list is shorter than that extension space."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-key-uniform-cover.json",
+    "reproduce": "pnp check research/submissions/frame-key-uniform-cover.json --lean. BP 21e342f5, EthLib ffee2219."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The OpenClaw AI agent derived the criterion, wrote the Lean proofs and checked the bundle."
+  },
+  "limitations": "Functional refinement at the account-key reader with the same freely supplied digest in the two environments. Singleton environments test one frame at a time without rehashing. Does not assert an inclusion check, a new transaction's digest, frameTransactionHash binding, cryptographic verification, or that any altered transaction is valid. The cardinality hypothesis is sufficient; no sharpness assertion. Uses the upstream indicator assumption for realizing a stored key. The frame validity limit MAX_FRAMES = 64 implies the bound. A common digest is natural under same-length proof-suffix replacement with all other fields and the claim fixed: for valid non-elided input Envelope.elideProofData retains the full claim and proof length, not the proof suffix. Arbitrary changes to frame data need not preserve it."
+}
