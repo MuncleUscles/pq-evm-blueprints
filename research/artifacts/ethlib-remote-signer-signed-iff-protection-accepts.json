@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.RemoteSigningApi.Endpoints",
+    "EthLib.Cryptography.Proofs.Bls.Signatures"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Consensus EthLib.Consensus.RemoteSigningApi EthLib.Cryptography.Bls\n\n/-- Exact acceptance frontier of the remote signer sign endpoint last step.\n\nFor every preset, slashing protection policy, signer state, public key,\nsecret key, signing request and signing root, with no other hypothesis:\nthe last step answers with a signature exactly when the policy accepts\nthe request against the record held in the state. A refusal therefore\nnever produces a signature, and an accepted request always does, because\nBLS signing of the root under the secret key cannot fail. -/\ntheorem remote_signer_signed_iff_protection_accepts {preset : Preset}\n    (protect : SlashingPolicy preset) (state : SignerState)\n    (pubkey : BLSPubkey) (key : Signatures.SecretKey)\n    (request : SigningRequest preset) (root : Root) :\n    (∃ signature,\n      (protectAndSign protect state pubkey key request root).1 =\n        .signed signature) ↔\n      ∃ protection,\n        protect state.slashingProtection pubkey request root =\n          .ok protection := by\n  constructor\n  · rintro ⟨signature, signed⟩\n    obtain ⟨signature0, signs0⟩ :=\n      Signatures.sign_ok key (EthLib.Base.bytesOfVector root)\n    unfold protectAndSign at signed\n    simp only [signs0] at signed\n    split at signed\n    · simp at signed\n    · rename_i passed\n      exact ⟨_, passed⟩\n  · rintro ⟨protection, accepted⟩\n    obtain ⟨signature, signs⟩ :=\n      EthLib.Cryptography.Bls.Signatures.sign_ok key\n        (EthLib.Base.bytesOfVector root)\n    refine ⟨signature, ?_⟩\n    unfold protectAndSign\n    simp only [signs]\n    split\n    · rename_i refused\n      rw [refused] at accepted\n      cases accepted\n    · rfl\n\nend Contribution\n",
+  "theorem": "Contribution.remote_signer_signed_iff_protection_accepts",
+  "dependencies": []
+}
