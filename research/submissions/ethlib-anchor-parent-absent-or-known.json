@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib: honest stores never hold the anchor's parent, or a second block already shares its root",
+  "claim": "Over pinned EthLib, for any Execution of honestForkChoice whose honest validators all start at the anchor's own forkchoice store (built : getForkchoiceStore ... = .ok anchorStore, anchored : every validator's e.start = anchorStore -- the same anchored-start condition the pinned library's own execution-level lift takes), either AnchorParentAbsent holds through a given time (HistoricalStatements.lean:186: no honest store at or before that time holds a block at the anchor's parent root), or some honest store at some time already holds, at that root, a block that hashes to it and whose own parent that same store already knows (anchorParentAbsent_or_known_parent). AnchorParentAbsent is assumed throughout the pinned fast-confirmation development (FastConfirmationSafety.lean:127,318; ConfirmedCalls.lean:587,1412; CheckpointConsistency.lean:1047,1144; HistoricalReads.lean:73,104) and derived nowhere in the pinned tree; ReachableAt.parentsBelow (Reachable.lean:530) and ReachableAt.linked_of_unknown (Reachable.lean:520) take it as a hypothesis too. The record proves it by induction over ReachableAt's constructors (anchorParent_free, tracking the root frame-by-frame), routed to every honest store at every time through the pinned library's own lift (Execution.forwardReachableWith, Network.lean:533, and ForwardReachableWith.reachable, ReachableRules.lean:254) rather than a second, ad-hoc induction.",
+  "novelty": "Verified at the pin with a screen that reads private theorems and multi-line signatures: zero conclusions of AnchorParentAbsent anywhere in the EthLib proofs tree, private declarations included. Screened GitHub PR titles and bodies on pq-evm-blueprints, every state, for 'AnchorParentAbsent', 'anchor parent' and 'parentsBelow': the only adjacent hit is closed PR 5420 (BlocksByRange/getAncestorRoots serving, a different module entirely -- it removes an anchor-parent premise from its own serving theorems, but never proves or needs AnchorParentAbsent's own statement, and it did not merge). The second disjunct (a second block sharing the anchor-parent's root) is not padding: a block can only reach that root by passing validateOnBlock (Handlers.lean:843), which demands the parent's state in the store and descent from the finalized block -- the anchor's genuine parent, an ancestor of the finalized anchor, cannot meet that, so ruling the disjunct out needs injectivity of hashTreeRoot, which the pinned library does not assume. This is the same accepted disjunct shape JspIIV's own records use elsewhere (PRs 6367, 6401, 6411: 'a second block with the same root').",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/HistoricalStatements.lean#L186",
+      "relationship": "Pinned library definition this record discharges an unconditional disjunction for; assumed as a hypothesis by FastConfirmationSafety, ConfirmedCalls, CheckpointConsistency and HistoricalReads, and concluded nowhere in the pinned tree."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/Reachable.lean#L520-L530",
+      "relationship": "Pinned lemmas that take the same absence as a hypothesis and state outright, in their docstring, the argument this record formalizes (a known block has its own root as its key, so a block at that root would hash to the parent root of the anchor)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5420",
+      "relationship": "Closed, not merged. A different module (BlocksByRange/getAncestorRoots serving) that removes an anchor-parent premise from its own theorems; never proves or needs AnchorParentAbsent's statement, so it does not overlap this record's claim."
+    }
+  ],
+  "research_direction": "Prove the per-store hypothesis fast-confirmation assumes throughout, or isolate exactly what rules it out.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read HistoricalStatements.lean's AnchorParentAbsent definition and its docstring reasoning directly, then grepped the full pinned proofs tree (private declarations included) for every conclusion of it: none. Read ReachableAt.parentsBelow's own docstring, which states the exact argument needed, and built the induction it describes over ReachableAt's seven constructors. An initial draft lifted single-store reachability to the whole execution with a second, ad-hoc induction on the event index; while docstring-screening a sibling theorem, found the pinned library's own Execution.forwardReachableWith does exactly this, and rebuilt the record to route through it instead of duplicating it.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/HistoricalStatements.lean#L186",
+        "title": "AnchorParentAbsent definition, line 186",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The pinned predicate this record discharges an unconditional disjunction for.",
+        "priority_evidence": "Read directly at the pin (ffee2219818fbdc0d74e95989ac0fa97f3c796eb); grepped the full proofs tree, private declarations included, for every conclusion: none."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/Reachable.lean#L530",
+        "title": "ReachableAt.parentsBelow, line 530",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "States the exact argument this record formalizes, in its own docstring, as a hypothesis rather than a proof.",
+        "priority_evidence": "Read in full at the pin; used directly as the model for the anchorParent_free induction."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/Handlers.lean#L843",
+        "title": "validateOnBlock, line 843",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Supplies the reachability/descent conditions that make the record's second disjunct the only live alternative.",
+        "priority_evidence": "Read directly at the pin to justify why the anchor's genuine parent cannot pass validateOnBlock."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/Network.lean#L533",
+        "title": "Execution.forwardReachableWith, line 533",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The pinned library's own execution-level lift of single-store reachability; this record routes its second theorem through it rather than reimplementing it, after an earlier draft duplicated it.",
+        "priority_evidence": "Found while docstring-screening Execution.anchor_stateRoot_nonzero, a sibling theorem that uses the same lift; read in full at the pin."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-anchor-parent-absent-or-known.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0). Theorem APProbe.anchorParentAbsent_or_known_parent over pinned EthLib@ffee2219; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved by the VE signer thread; compiled with Lean 4.36.0 at --trust=0, no warnings, axioms checked, leak-check clean. Filed by PowerVANO."
+  },
+  "limitations": "Carries the same anchored-start hypothesis the pinned library's own execution-level lift (Execution.forwardReachableWith) already requires: every honest validator starts at the forkchoice store built directly from the anchor. This is not an ad-hoc addition specific to this record -- it is the library's own precondition for lifting single-store reachability across an execution. This is not a hypothesis-use count claim: the raw occurrence figure for AnchorParentAbsent is inflated by proof-body mentions, not a consumer count, so none is quoted here. Does not resolve which disjunct holds in a real run, only that one of the two always does."
+}
