@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib TLS certificate reader accepts a commonName longer than 64 characters (RFC 5280 Appendix A.1)",
+  "claim": "Defect in EthLib libp2p TLS certificate parsing at EthLib@e01e5968: Tls.readCertificate accepts a certificate whose issuer Name contains a commonName attribute (OID 2.5.4.3) whose value is a UTF8String of 65 'A' characters. RFC 5280 section 4.1.2.4 defines issuer as the X.501 Name type with AttributeValue ANY DEFINED BY AttributeType, and Appendix A.1 defines X520CommonName as DirectoryString {ub-common-name} with ub-common-name = 64, so every DirectoryString choice including UTF8String has SIZE (1..64). The accepted value has the right UTF8String tag but length 65, one past the bound; the theorem exhibits the accepted certificate with an issuer encoding of 78 bytes whose bytes at offsets 10, 11, 12 are 0x03 (last OID arc), 0x0c (UTF8String tag) and 65 (the length).",
+  "novelty": "Duplicate check 2026-12-29: GitHub PR searches in pq-evm-blueprints for commonName 64, X520CommonName, ub-common-name and common name 65 found no matching PR; slug absent from credited submissions on research. Closest prior work: #6381 commonName attribute with a BOOLEAN value (wrong value type, merged), #6613 countryName three-character PrintableString (SIZE (2) for a different attribute), #6607 duplicate organizationName in one RDN, and #6633 serialNumber over 20 octets. None covers the commonName DirectoryString size bound.",
+  "prior_art": [
+    {
+      "reference": "RFC 5280 Appendix A.1 (X520CommonName, DirectoryString, ub-common-name = 64)",
+      "relationship": "Normative size bound the accepted 65-character UTF8String exceeds."
+    },
+    {
+      "reference": "RFC 5280 sections 4.1.2.4 and 4.1.2.6 (issuer and subject Name)",
+      "relationship": "Attribute values are defined by their attribute type in both Names."
+    },
+    {
+      "reference": "ethereum/EthLib@e01e5968 EthLib/Networking/Libp2p/Tls.lean readCertificate, readName",
+      "relationship": "Pinned implementation under test; readName validates the OID and DER validity of the value but no attribute-specific size."
+    }
+  ],
+  "research_direction": "EthLib libp2p TLS X.509 Name attribute size validation",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#appendix-A.1",
+        "title": "RFC 5280 Appendix A.1 ASN.1 module",
+        "authors": [
+          "IETF"
+        ],
+        "relationship": "Defines X520CommonName as DirectoryString {ub-common-name} with ub-common-name 64.",
+        "priority_evidence": "Appendix A.1 is the normative ASN.1 definition of the commonName attribute type and its size bound."
+      }
+    ],
+    "discovery_basis": "Read Tls.readName: it checks each AttributeTypeAndValue OID and Der.validate on the value, with no per-attribute type or size check, so a commonName UTF8String of length 65 passes although Appendix A.1 bounds it to 64."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-certificate-common-name-over-64.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 (--trust=0) against EthLib.Networking.Libp2p.Tls from EthLib@e01e5968; Contribution.result compiles with axioms propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe0c9fE1885867762E2B6DEdba9Da634B27e45F8c",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target, ran duplicate checks, and wrote the Lean proof and submission metadata."
+  },
+  "limitations": "The result exhibits one accepted certificate with a 65-character commonName in the issuer Name; it does not characterize acceptance for other attribute types or lengths."
+}
