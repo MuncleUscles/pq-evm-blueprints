@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Fusaka, stack operands cut EthLib transaction step depth from 501 to 493; a Fusaka frame descent reaches 493",
+  "claim": "Rung.height at EthLib ffee2219: for any successful processTransactionWith from Fusaka with execution allocation at most 2^24, any record invariant preserved at authorization refunds and message ends need only be preserved at steps satisfying three bounds: depth d at most 493; message gas at most the d-fold iterate of g ↦ maxMessageCallGas (g - 112) from 2^24; gas held plus twice the stack length at most message gas. Applies to both meters used by the transaction runner and arbitrary record updates of the stated form. Independently at Fusaka, take actual Logic.Step transitions or a running step producing a call child, following Entered to its non-precompile startFrame. From a depth-zero startFrame with gas at most 2^24 all frames reached by these transitions have depth ≤493. Starting with 2^24−21000 gas and the seven bytes in the statement, a running frame at depth 493 with 98 gas is reached whenever address zero is warm, its code lookup returns those bytes, the transaction is not pure and its precompile map fixes zero.",
+  "novelty": "Every running frame starts with no operands. A stack word costs at least two held gas to produce, including words copied with the immediate-byte instructions. This remains true through child returns: the caller can recover gas but resumes with a smaller stack. A call must have prepaid at least six operands before even paying its minimum warm price. A creation can start with fewer, so the proof retains more of its base charge instead. This removes eight levels from the pinned worst-case recursion allowance: the 112 recurrence gives just 106 at depth 493, enough to execute code but not to send another message. No assumptions on the program or warm set. The lower half is a matching reachability result under the Fusaka descent relation. Five PUSH0s, GAS and STATICCALL consume exactly the operand budget per level and keep the same code lookup warm. The proof constructs the path, including the intermediate account reads and message entries; it does not just evaluate a recurrence.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/Depth.lean#L445",
+      "relationship": "processTransactionWith_inv_of_fusaka gives 501 from a 100-cost recurrence, with memory. We use the same first-frame and observer infrastructure with a distinct stack potential."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/ChildGas.lean#L225",
+      "relationship": "Uses the public 100 payment for calls. Adapts the creation branch to keep 112 rather than discarding the difference."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/OpTables.lean#L38",
+      "relationship": "The tables constrain one opcode; they do not price a whole live stack through nested runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6627",
+      "relationship": "Also #6610. Extends an observed gas-per-depth bound to earlier forks, not the extra operand payment or 493."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2403",
+      "relationship": "Pure forwarding model with warm overhead 100 and depth 501; not an interpreter-level result."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2568",
+      "relationship": "Inverse iteration for a forwarding model; does not account for paying for operands on actual frame steps."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Call.lean#L135",
+      "relationship": "callStep_staticcall handles the individual call from a supplied stack. We build that stack on each descent, re-establish the child precondition and iterate to depth 493."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2371",
+      "relationship": "Exact inverse of iterated maxMessageCallGas and reserve bounds, without a per-frame operand budget or a path of actual opcodes. No inversion is needed here."
+    }
+  ],
+  "research_direction": "Resource bounds for the execution client: reduce worst-case transaction recursion by charging the live stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Combined the per-opcode production cost with the strictly shrinking stack at a resumed frame. Charged creation separately, then propagated the resulting bound through observers using the pinned frame induction principle. For the matching frame witness, represented a descent by actual steps joined at call entries, then used a self-repeating warm target and the GAS opcode to realize the recurrence."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/stack-funded-depth-ceiling.json",
+    "reproduce": "pnp check research/submissions/stack-funded-depth-ceiling.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to derive and prove the stack-funded recurrence, adapt pinned EthLib proof patterns and run local checks."
+  },
+  "limitations": "The 493 bound for processTransactionWith requires the displayed allocation cap (standard for valid transactions by allocateGas_execution_le_txMax). Its record invariant is for successful runs. The attaining path is for frame descent at Fusaka, not an end-to-end transaction witness. Begins at startFrame with the specified state, code and substate hypotheses; does not construct chain state, unwind calls or show a successful transaction. No claim about host-language stack usage."
+}
