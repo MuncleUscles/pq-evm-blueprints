@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "computeAggregationCommittees errors on the shuffle for empty committees at 300 rounds",
+  "claim": "Under a preset with SHUFFLE_ROUND_COUNT 300, on a phase0 state with no active validators, `computeAggregationCommittees` returns `.error (.shuffle (.roundCountTooLarge 300))` for slot 0, while the same state's beacon committee is `.ok #[]` and the aggregation committee of that empty beacon committee is `.ok ⟨#[]⟩`. The aggregation committees of an empty slot should be empty, not an error: EIP-8530 (Draft, d44d2fd4) samples aggregation committees from beacon committees by effective balance, and the empty committee reads no shuffle (the same principle as EthLib#6399, which fixed `getBeaconCommittee`). The defect is the eager evaluation of `aggregationInputs` — `attesterShuffle` runs before `aggregationCommitteesAt`'s perSlot check — combined with `computeShuffledPermutation` rejecting >256 rounds before checking that the count is zero. This is a #6399 sibling: `aggregationInputs` / `computeAggregationCommittees` were not covered by that fix and are not listed among the documented departures in SOUNDNESS.md.",
+  "novelty": "No open or closed issue/PR covers this: GitHub search 30 Dec 2026 over ethereum/EthLib and MuncleUscles/pq-evm-blueprints finds only #6399 (beacon committees, fixed) and unrelated aggregation items; SOUNDNESS.md documents three other shuffle-first callers but not this one; the file is unchanged between pin ffee2219 and tip.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/issues/6399",
+      "relationship": "Closest prior fix: made getBeaconCommittee skip the shuffle for an empty beacon committee. computeAggregationCommittees and aggregationInputs were not covered by that fix and fail the same way on the shuffle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/issues/624",
+      "relationship": "Documents the EIP-8530 draw rule at the cap: each aggregation committee is the first four members of its beacon committee. It covers non-empty committees only and says nothing about the empty-committee shuffle error."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/issues/2682",
+      "relationship": "Related aggregation-committee edge case (a committee-less attestation accepted by a PQ block). A different defect: no shuffle failure and no empty-committee error."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md",
+      "relationship": "Documents three shuffle-first callers (committees of a slot, payload timeliness committee, Beacon API committees) at lines 15049-15056. computeAggregationCommittees and aggregationInputs are not among them."
+    },
+    {
+      "reference": "EIP-8530 (Draft, commit d44d2fd4)",
+      "relationship": "Normative source: each attestation committee has an aggregation committee of four validators sampled by effective balance, so an empty beacon committee has an empty aggregation committee, not an error."
+    }
+  ],
+  "research_direction": "EthLib consensus bug-hunting: empty-committee shuffle failure in computeAggregationCommittees, a #6399 sibling",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib, pq branch at ffee2219",
+        "relationship": "Pinned library. It defines computeAggregationCommittees, aggregationInputs, attesterShuffle and computeShuffledPermutation; the defect is in this code.",
+        "priority_evidence": "Consensus/AggregationCommittee.lean:101 passes eager aggregationInputs to aggregationCommitteesAt; Consensus/Accessors.lean:401 attesterShuffle calls computeShuffledPermutation, which rejects rounds above 256 in Consensus/Shuffle.lean:165 before checking the count is zero.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md",
+        "title": "EthLib SOUNDNESS.md at ffee2219",
+        "relationship": "Documents the known shuffle-first departures; the three listed callers are the committees of a slot, the payload timeliness committee and the Beacon API committees, and computeAggregationCommittees is not among them.",
+        "priority_evidence": "SOUNDNESS.md lines 15049-15056 list the shuffle-first callers; neither computeAggregationCommittees nor aggregationInputs appears anywhere in the file.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "GitHub search 30 Dec 2026 over ethereum/EthLib and MuncleUscles/pq-evm-blueprints for aggregation, shuffle, roundCountTooLarge, computeAggregationCommittees and empty committee; open PRs on the blueprints research branch and EthLib pulls re-checked immediately before submission; EthLib SOUNDNESS.md at pinned ffee2219 checked for aggregation and shuffle departures; AggregationCommittee.lean unchanged between pin ffee2219 and tip. Limits: search relied on GitHub keyword search and the SOUNDNESS.md text; an undisclosed private report of the same defect would not appear."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-aggregation-committees-empty-300-rounds.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-aggregation-committees-empty-300-rounds.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x92b40baba14e1e7c9873edfec198d993f26ef945",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the defect by auditing computeAggregationCommittees and aggregationInputs against the EthLib#6399 fix, built the Lean 4.36.0 proof (single existential theorem, witness inlined, all conjuncts by rfl) against EthLib@ffee2219, and verified it locally (elaborates clean; axioms propext, Classical.choice and Quot.sound only; no sorryAx). Prepared the submission record and artifact. No other assistance."
+  },
+  "limitations": "Witness uses a 300-round preset; mainnet uses 90 rounds, so the failure needs a preset with >256 rounds. Only the empty-committee case is shown; non-empty committees at >256 rounds fail identically by the same round check and are not part of this claim."
+}
