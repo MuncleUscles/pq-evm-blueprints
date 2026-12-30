@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Fast confirmation rule shuffling mismatch across the post-quantum upgrade yields a concrete witness for both presets",
+  "claim": "Theorem result proves two statements over ethereum/EthLib at commit e01e5968 with no local definitions in its type and no dependencies. (1) For both Preset.mainnet and Preset.minimal with cfg obtained by setting ALTAIR_FORK_EPOCH through HEZE_FORK_EPOCH to 0 and PQ_FORK_EPOCH to 1, cfg satisfies Config.ForkEpochsOrdered. There exist an anchorState of type BeaconState p .hegota at epoch-boundary slot 0, an anchorBlock at slot 0, a head root, a Store p, a pulled-up state spq of type BeaconState p .pq at slot P, a participant set participants, and a list pqPast. The anchor state has genesisTime = c.MIN_GENESIS_TIME and forkVersions = (c.GLOAS_FORK_VERSION, c.HEZE_FORK_VERSION, 0). Here P equals p.SLOTS_PER_EPOCH. The anchor state has 4 * P unslashed validators, each with effectiveBalance 2048 * 10 ^ 9 Gwei, active at epoch 1, and pairwise distinct BLS pubkeys. Its getValidatorPqRegistrations array has size 4 with pairwise distinct validatorIndex values and pairwise distinct pqKey values. The store is reachable via Store.ForwardReachableWith cfg .bls anchorState anchorBlock store, has empty latestMessages, and has a node returned by store.getHead cfg .pq with node.root = head. It satisfies store.blockState .hegota head = .ok anchorState, store.getCurrentSlot cfg = .ok (P + P - 1), and store.getPulledUpHeadState cfg head = .ok (ForkedBeaconState.mk .pq spq), with spq.slot = P. State spq has getTotalActiveBalance = .ok (4 * 2048 * 10 ^ 9), four active validator indices at epoch 1, and store.getCurrentTargetScore cfg .pq head = .ok 0. The elapsed committees in slots [P, P + P - 2] contain only validators with isActiveAt spq 1 v.toNat = false, so computeCommitteeWeightBetweenSlots returns .ok p.EFFECTIVE_BALANCE_INCREMENT. Meanwhile pqPast is duplicate-free of length 3, with every member active at epoch 1 in spq at balance 2048 * 10 ^ 9 Gwei and assigned to committee 0 of some slot in [P, P + P - 2] under spq. Both store.willNoConflictingCheckpointBeJustified cfg .pq head and store.willCurrentTargetBeJustified cfg .pq head return .ok true. (2) For every upgradeToPq cfg pre = .ok post, getActiveValidatorIndices post (getCurrentEpoch pre) equals getActiveValidatorIndices pre (getCurrentEpoch pre) iff every validator active in pre at getCurrentEpoch pre appears in getValidatorPqRegistrations pre. When that condition holds, getBeaconCommittee cfg pre slot index rulesFork equals getBeaconCommittee cfg post slot index rulesFork for every slot in that epoch, every committee index, and every rulesFork of type Base.Fork.",
+  "novelty": "In ethereum/EthLib at e01e5968, Store.getSlotCommittee (FastConfirmation.lean lines 157-167) reads shufflingSource from store.forkedBlockState head (pre-upgrade .hegota state at slot 0) while applying the caller fork. By contrast, Store.getCurrentTargetScore, Store.computeHonestFfgSupportForCurrentTarget, Store.willNoConflictingCheckpointBeJustified, and Store.willCurrentTargetBeJustified read balances and total active stake from store.getPulledUpHeadState config head (post-upgrade .pq state at slot P), passing that pulled-up state as balanceSource to Store.computeCommitteeWeightBetweenSlots. TargetCount.lean lines 185-205 prove active-validator inclusion within MAX_SEED_LOOKAHEAD epochs. In SOUNDNESS.md, line 6475 notes the rule checks neither stake bound, lines 6486-6487 note that shuffling from the pulled-up state would change the rule, and lines 6898-6900 (ConfirmedCallStep.lean line 962) scope the pin and confirming-walk safety statements to forks before .pq, whereas the executable rule itself crosses upgrades (FastConfirmation.lean line 209) and the honest target count (SOUNDNESS.md line 6477) is stated at every fork. All four surviving validators satisfy active-validator inclusion, yet committee agreement breaks across upgradeToPq because unregistered validators exit at the upgrade epoch. Registering only the 4 validators in the last pre-upgrade slot committee of epoch 1 collapses elapsed weight to the 1 ETH floor. From the exposed total stake (8192 ETH), elapsed weight (1 ETH), target score (0), zero equivocation score (empty latestMessages), and CONFIRMATION_BYZANTINE_THRESHOLD = 25 (Config.lean line 356), arithmetic yields 0.25 ETH adversarial weight and 6143.25 ETH honest FFG support, so both justification indicators return .ok true while 3 of the 4 surviving validators held past duties. Part (2) extends UpgradePq.lean lines 439-444 to exact active-index preservation and uniform committee equality across upgradeToPq.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ForkChoice/FastConfirmation.lean#L157-L167",
+      "relationship": "Defines Store.getSlotCommittee, which reads shufflingSource from store.forkedBlockState head while passing the caller fork to getCommitteeCountPerSlot and getBeaconCommittee. Also defines getPulledUpHeadState (line 212), getCurrentTargetScore (line 435), willNoConflictingCheckpointBeJustified (line 488), and willCurrentTargetBeJustified (line 502)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L6077-L6095",
+      "relationship": "Documents that sub_computeCommitteeWeightBetweenSlots_le needs no agreement between head shuffling and pulled-up state (line 6077) and summarizes active-validator inclusion within MAX_SEED_LOOKAHEAD epochs (line 6090). Later, line 6475 notes the rule checks neither stake bound, lines 6486-6487 note that shuffling from the pulled-up state would change the rule, and lines 6898-6900 (ConfirmedCallStep.lean line 962) scope the pin and confirming-walk safety statements to forks before .pq, whereas the executable rule crosses upgrades (FastConfirmation.lean line 209) and honest target counting (line 6477) is stated at every fork. Our witness exhibits what breaks and Part (2) characterizes committee preservation at the .pq boundary."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/TargetCount.lean#L185-L205",
+      "relationship": "Proves that post-active validators are pre-active under a single-fork transition. All four surviving validators satisfy that inclusion, while committee agreement breaks across upgradeToPq."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/UpgradePq.lean#L55-L94",
+      "relationship": "Defines validatorPqData and computeValidators, setting exitEpoch := min validator.exitEpoch epoch at line 93 for unregistered validators during upgradeToPq (lines 234-255, whose docstring notes missed duties for unregistered validators)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/UpgradePq.lean#L439-L444",
+      "relationship": "Provides upgradeToPq_isActiveAt, reused directly to prove part (2) active-index preservation and the sufficient committee-equality condition across upgradeToPq."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/ForkChoice/FastConfirmation/Indicators.lean#L513-L594",
+      "relationship": "Provides sub_computeCommitteeWeightBetweenSlots_le (requiring no activity inclusion) and sub_computeCommitteeWeightBetweenSlots_le_remaining (explicitly assuming active-validator inclusion while permitting a separate balance-source fork), bounding remaining committee weight."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/cc905c9a57e4664e83f761686367436bec9ee37a/research/submissions/fast-confirmation-stale-head-activation-margin.json",
+      "relationship": "Characterizes stale-head TargetCountBounds stake margins across upgrades while explicitly noting it does not identify head committees with actual voting duties. Our theorem constructs the concrete both-preset witness where head and pulled-up committees diverge across upgradeToPq and characterizes committee preservation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/052433f06274a09c2fb263952d9355cf1c306423/research/submissions/pq-lookahead-active-after-upgrade.json",
+      "relationship": "Analyzes post-upgrade proposer-lookahead survival after unregistered exits under upgradeToPq, whereas our theorem analyzes the distinct fast-confirmation committee-weight and justification-indicator consumer (Store.getSlotCommittee vs getPulledUpHeadState) and exact committee preservation."
+    }
+  ],
+  "research_direction": "Post-quantum upgrade soundness for the Ethereum Fast Confirmation Rule in EthLib.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/ForkChoice/FastConfirmation.lean#L157-L167",
+        "title": "EthLib FastConfirmation.lean at e01e5968",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned implementation of Store.getSlotCommittee, getPulledUpHeadState, getCurrentTargetScore, willNoConflictingCheckpointBeJustified, and willCurrentTargetBeJustified analyzed by this theorem.",
+        "priority_evidence": "Committed upstream at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Transition/UpgradePq.lean#L55-L255",
+        "title": "EthLib UpgradePq.lean at e01e5968",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned implementation of validatorPqData, computeValidators, and upgradeToPq that exits unregistered validators at the upgrade boundary.",
+        "priority_evidence": "Committed upstream at e01e59681bcd8bafc31f57d379922995829e2a2c."
+      }
+    ],
+    "discovery_basis": "Direct inspection of Store.getSlotCommittee and Store.getPulledUpHeadState alongside upgradeToPq validator exit semantics and SOUNDNESS.md lines 6077-6095, 6475, 6486-6487, and 6898-6900 in ethereum/EthLib at e01e5968. Prior-work and semantic-overlap checks covered ethereum/EthLib master at c65c03561 and pq at a228776ab, plus MuncleUscles/pq-evm-blueprints upstream/research through 070b704ad8. External academic papers and private discussions outside those repositories were not exhaustively surveyed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-upgrade-fast-confirmation-shuffling-mismatch.json",
+    "reproduce": "pnp check research/submissions/ethlib-pq-upgrade-fast-confirmation-shuffling-mismatch.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification with AI assistance."
+  },
+  "limitations": "The concrete witness in part (1) sets ALTAIR_FORK_EPOCH through HEZE_FORK_EPOCH to 0 and PQ_FORK_EPOCH to 1 because the default mainnet configuration schedules PQ_FORK_EPOCH at FAR_FUTURE_EPOCH. The synthetic anchor uses distinct index-tagged BLS bytes (less than 0x80, not compressed-key validated), 128 mainnet or 32 minimal validators (below genesis minima of 16384 or 64), and four distinct non-legacy PQ registrations. The store is built strictly via .anchor and .tick steps under SignatureChecks.bls with empty latestMessages and no block or attestation imports or conflicting finalization. Epoch 1 bypasses ordinary justification updates, and the two justification indicators are not independent. No execution is constructed in which either indicator's prediction fails under the Byzantine stake threshold (configured at 25 percent in EthLib, free parameter beta in arXiv 2405.00549v4) and synchrony assumptions. In SOUNDNESS.md, line 6475 notes the rule checks neither stake bound, lines 6486-6487 note that shuffling from the pulled-up state would change the rule, and lines 6898-6900 (ConfirmedCallStep.lean line 962) scope the pin and confirming-walk safety statements to forks before .pq, whereas the executable rule crosses upgrades (FastConfirmation.lean line 209) and honest target counting (line 6477) is stated at every fork. Adversarial weight (0.25 ETH) and honest FFG support (6143.25 ETH) follow directly by arithmetic from the exposed 8192 ETH total stake, 1 ETH elapsed weight, zero target score, zero equivocation score (empty latestMessages), and CONFIRMATION_BYZANTINE_THRESHOLD = 25 (Config.lean line 356). Part (2) holds universally for valid upgradeToPq transitions, giving an iff for active-index equality and a sufficient condition equating Except results of getBeaconCommittee for every committee-rules fork, without proposing a fix or proving liveness."
+}
