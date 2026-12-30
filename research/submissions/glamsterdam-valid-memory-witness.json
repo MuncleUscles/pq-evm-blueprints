@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Glamsterdam first-message memory: 2,940,256 bytes attained by a warm delegated self-call, at most 2,940,000 for other recipients",
+  "claim": "Warm.peak, EthLib ffee2219. If validateTransaction at Glamsterdam returns fee, a message starts with execution gas from allocateGas at that fee, prepareFirstFrame succeeds with its authorizations and the StateGasMeter processMessage succeeds, the final memory size is at most 2940256 bytes. More than 2940000 requires tx.to = some sender. Take a Glamsterdam environment with non-precompile coinbase, an Included record with intrinsicGas 12000, and a transaction state at message entry whose sender code delegates to that beneficiary and whose beneficiary code is 62 2c dd 60 5f f3. The legacy self-call (nonce 0, gas price 1, gas limit 2^24, zero value, empty data, arbitrary v/r/s) passes validateTransaction. For its allocateGas and transactionMessage, prepareFirstFrame succeeds with 16765116 gas and code address coinbase. With StateGasMeter the actual processMessage stops without error with 2940256 memory bytes; processMessageCall returns 2940256 bytes with 233 gas left. Every successful processTransaction for this Included record and transaction whose buyGas produced that state has this output length.",
+  "novelty": "The fork-specific client memory bound in SOUNDNESS.md needs more than a frame started with a guessed amount of gas. A direct call to another contract already pays too much. Instead use a zero-value self-call that follows the existing delegation to the EIP-3651 warm beneficiary. Its 100 gas access still leaves room for PUSH3, PUSH0 and RETURN, which expands memory to the exact byte bound and exposes that size as return data. The proof connects transaction validation, access initialization and first-frame charging to actual two-pool execution, including the precompile routing gate, and carries the size through the message and transaction output projections.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L14951-L14954",
+      "relationship": "States that reaching 2940256 bytes from Glamsterdam has not been shown. Here a message reaches it under the actual meter and a transaction's allocated gas, given the code layout."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/MemoryBound.lean#L263",
+      "relationship": "The upper bound concerns pre-step memory. Its two witnesses are Nat-meter MSTORE runs. Here the attained size is the stopped frame memory and output of a RETURN, not a claim about the pre-step trace."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3993",
+      "relationship": "Includes a Nat-meter runFrame MSTORE witness with 2^24-12000 stipulated, and the valid-transaction upper bound. Does not obtain a StateGasMeter frame through actual validation, allocation and delegation, or an external output of this size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6704",
+      "relationship": "First-frame code and entry cost for EIP-7702. This proof has no authorization updates and uses an existing warm delegation to execute to the client memory limit; no dependency."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/MeterExact.lean",
+      "relationship": "Uses the onMeter bridge for the three-instruction program; the bridge alone supplies neither validation nor the actual entry budget or return size."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5403",
+      "relationship": "Withdrawn Fusaka trace result. The Glamsterdam warm-delegation route and the necessary self-call condition are different from an MLOAD trace."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/634",
+      "relationship": "Potential and tracing bound, not a validated warm delegation, processMessage output or recipient exclusion."
+    }
+  ],
+  "research_direction": "Glamsterdam execution-client memory and return buffers at the EIP-7825 cap, with EIP-7702 and EIP-3651",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Computed the word-price slack at the fork bound and compared direct, cold and warm entry. Chose a self-call to a pre-existing delegation and an observable RETURN instead of a private memory write, then verified the path from validation to the meter and message output."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/glamsterdam-valid-memory-witness.json",
+    "reproduce": "pnp check research/submissions/glamsterdam-valid-memory-witness.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to identify the warm beneficiary route, construct the bytecode, prove the transaction and message properties in Lean and run local checks."
+  },
+  "limitations": "Validation means validateTransaction, not signature recovery or checkInclusion. The code layout is a premise on the state supplied to message execution; no deployment or chain reachability is claimed. The processMessage and processMessageCall successes are proved. The final processTransaction projection assumes successful purchase and transaction execution, not settlement existence. No claim about a step observer seeing the size before RETURN. The bound uses the successful processMessage path, not processCreateMessage or lifted RPC limits. No optimality claim for the non-self subcase."
+}
