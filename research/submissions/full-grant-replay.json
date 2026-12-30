@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "In EthLib a two-gas test decides CALL child stability, and full grants let the whole calling frame replay with any gas surplus",
+  "claim": "Grant.stability at EthLib ffee2219, Nat meter from Tangerine Whistle. For a step sending a child with CALL-family charge evidence: the grant equals the request iff adding just 2 gas to the parent still sends the same message. Equivalently every increase k sends that same message from the same suspended caller plus k gas, with every successful resumption on any given child returning the same resumed frame plus k. Moreover take an error-free stopped frame reached by StepBy with the actual processRunner from a frame within its gas bound. At each parent step require an opcode passing gasMonoOp, a position past the code, or a CALL-family charge with the full request granted. Then for every k the interpreter runFrame from the initial frame plus k gas, with the bound raised by k too, returns exactly the original final frame plus k gas.",
+  "novelty": "For a child, checking one perturbation of two units decides invariance for all increases: at most one unit of the two can be retained by the 63/64 rule. This holds through the interpreter's dispatch, delegation, memory and account charges, not only the scalar payment formula. On full grants it is the suspended caller that keeps the surplus. The child is run on identical inputs by processRunner, so its code need not be gas-monotone: it may read GAS, fail or revert. The proof transports the continuation across gas absorption on return and iterates the argument between ordinary steps, including calls skipped for balance or depth when charged in full.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L3382",
+      "relationship": "The one-counter monotonicity discussion excludes steps sending messages. This result handles such calls in the upward direction under a grant test."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/GasMonoCode.lean#L116",
+      "relationship": "Uses runMono_of_gasMonoOp for ordinary opcodes, but not a whole-code condition; the charged calls use a separate continuation simulation."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/Charges.lean#L153",
+      "relationship": "Extracts payment and accesses from one charge record, not counterfactual message equality."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/MeterCall.lean#L822",
+      "relationship": "A cross-meter bridge permits larger child grants and MessageCovers. Here both runs are on Nat, with exact equality of messages and an iff."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4838",
+      "relationship": "Simulations for the post-Glamsterdam meters and stuck states, not deciding exact message stability using the observed grant."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3187",
+      "relationship": "Scalar payCall spill and retained gas for StateGasMeter. No continuation or runFrame replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5530",
+      "relationship": "Intervals for RPC estimates on empty targets and precompiles. Here the consequence is an exact runFrame output for a class of programs with arbitrary child code."
+    }
+  ],
+  "research_direction": "Executable EVM program logic: reuse a successful call-bearing frame trace across larger one-counter gas budgets",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the cap at two adjacent increments, then isolated which side of suspension can hold every extra unit. Proved the corresponding transport on charged calls, including accessDelegation and resumeCall, and propagated it over StepBy."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/full-grant-replay.json",
+    "reproduce": "pnp check research/submissions/full-grant-replay.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to derive the two-gas criterion, formalize interpreter replay and run local checks."
+  },
+  "limitations": "The two-gas iff concerns a call that actually sends a child, not skipped calls. The replay criterion is sufficient, not necessary for outer success. It assumes a successful StepBy path with the stated local tests, not just a static byte scan. Does not cover CREATE or GAS in the parent. The Nat meter is the standard pre-Glamsterdam one, not a claim for StateGasMeter or FrameGasMeter, transaction admission or RPC estimates."
+}
