@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "With 36 to 54 million ETH staked, a set of validators that starts at 100,000 ETH needs 184 days of deposits and rewards to reach a third (Electra, Fulu)",
+  "claim": "Over pinned EthLib@ffee2219, mainnet preset, any config and any signature checks. Take a run of slots and blocks from a genesis state to x, at Electra or later, and on from x to y, before Glamsterdam. Take any set of validator indices, `mine`, such that in every state from x to y a queued consolidation into a validator of the set has its source in the set too. BuyIn.result bounds the stake that this set votes with at y. Further premises: the config delays withdrawals by at least one epoch, and there is a number `most`, at least 1 ETH, such that in every state from x to y the effective balances of all validators sum to at most `most` and the active ones to at least two thirds of `most`. Within this range, no premise limits deposits, slashings, exits or who proposes. Let votes be the effective balance at y of the active, unslashed validators of the set. For a set and a state, let holds be the sum of max(effective balance, balance) over its validators that are not slashed and not yet withdrawable. Let carry be depositBalanceToConsume at x, epochs the number of epochs from x to y, churn the config value MAX_PER_EPOCH_ACTIVATION_EXIT_CHURN_LIMIT, and rewards = 128 * (sqrt(most) + 2), all in Gwei, with the integer square root. (1) 4095 * votes <= 4095 * (holds(mine) at x + carry) + holds(all validators) at x + carry + 4096 * (epochs * (churn + rewards) + rewards). So per epoch the set gains at most 4096/4095 of the churn plus `rewards`, a bound on all that the protocol issues in an epoch, all of it given to the set. The part with holds(all) pays for the rewards for reported offences; no premise counts these offences. (2) Let `most` be 54 million ETH, so that at least 36 million ETH stay active, let churn be at most 256 ETH, let the set hold at most 100,000 ETH at x with the carry, and let all validators hold at most 60 million ETH at x. If votes is at least a third of the active balance of y, then epochs >= 41,500, which is 184 days at 384 seconds each. If it is at least two thirds, then epochs >= 83,500, which is 371 days. For scale, by arithmetic: deposits alone at 256 ETH in every epoch take 46,485 and 93,360 epochs from 100,000 ETH to 12 and 24 million ETH, so the numbers are at most 11% below that pace.",
+  "novelty": "The churn limit is meant to keep anyone from buying a share of the stake fast. The library has the parts: the churn of one epoch, the deposits that all validators receive, and the rise of the stake over the short windows of its safety proof. SOUNDNESS.md states the rate of an epoch in words. No theorem or credited record bounds what a chosen set of validators can gain over a long run. New in the proof: (a) a ledger for any set of indices over one step: what the set holds after it, plus what its leaving members held, is at most what it held before plus the credits to members that stay (split). (b) Consolidations move stake between validators, so a set is not closed under them. A pass over the queue credits an index only what its own sources give (pass_point), and what enters a set that contains its sources left it at a member in the same step (merge_le). (c) So one step raises what the set holds by rewards and churned deposits alone, blocks and slots included (slot_credits, step_held). (d) Rewards for reports need no premise on slashings: 4096 times such a reward leaves with the slashed validator, and this is carried along the run beside the ledger (slash_le, step_all, run_held). (e) The issuance bound of an epoch is taken from epoch to epoch over a run of any length, from the range of the total stake instead of the guard of the safety proof (issued, issued_le). That guard holds only for short windows, and the runs here last months. Nearest in the library: riseCorrection_le_gainBudget bounds the rise of all validators together in a guarded window, by a budget that is defined by recursion. A private lemma of Whistleblower.lean has the ledger for all validators at once; its steps are adapted here to a set. Nearest credited: #6436 bounds what the protocol issues in a year. It says nothing about deposits, consolidations or the share of a set. Searched on 2026-12-30: 785 open PRs, all verdict titles and the claims of merged records.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DirectSafety/RiseBudget.lean",
+      "relationship": "Nearest in the library: riseCorrection_le_gainBudget. Over a window that meets the guard of the safety proof, the unslashed active stake of all validators rises by at most a budget. Here: any set of validators, a run of any length, consolidations into the set, and a closed form. Run.activeSetChange_le (ActiveSetChange.lean) is related too: it weighs who enters or leaves the active set at the first state, where new deposits have no weight. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DirectSafety/Apriori/Whistleblower.lean",
+      "relationship": "Used and adapted. Its private lemmas give one step of the ledger for all validators at once. The parts up to deposit_le_funding are taken over with small changes; the ledger of a set, the consolidation pass for a set and the step for a set are new."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DirectSafety/IntervalFunding.lean",
+      "relationship": "Used: funding_deposit_run_rate, the deposits that count over a run are paid by the carry and a rate for each epoch, and the balance events of a step. It speaks of the deposits to all validators, not of who holds stake at the end."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DirectSafety/Apriori/Ceiling.lean",
+      "relationship": "Used and adapted: the issuance of one epoch (epoch_prefix_issuance_le, and private lemmas done again here). The bounds there over several epochs need the guard of the safety proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6436",
+      "relationship": "Credited, our own: at most 1.25 million ETH a year is issued at 40 million ETH staked. One of the two sources of growth, for all validators at once. Here the main source is the deposits, and the bound is for a set. The issuance part is proved here in another way, from the balance events of the library. #6327 (credited) bounds the total gain of accounts and validators over a run, without a rate for the deposits."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6698",
+      "relationship": "Open, our own: on a branch that does not finalize past its split, deposits add no voter. Here the chain may finalize, deposits do add voters, and the theorem says how fast. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5311",
+      "relationship": "Credited: weak subjectivity on two runs, with balance paths as input. #5666 and #5703 (credited) bound the change of the active set for the same purpose, and #6827 (open) bounds the period. They compare two branches; this follows the holdings of a set on one chain. Not used."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7251",
+      "relationship": "The balance churn for deposits and exits, and consolidations. A consolidation asks the owner of the source, not of the target. #1066 and #3899 (credited), #4844 (rejected) and #6722 (open) describe the churn limits as functions; only the cap of the config is used here."
+    }
+  ],
+  "research_direction": "EthLib consensus: how fast the share of a set of validators in the stake can grow",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Asked on 2026-12-30 how long the protocol makes a buyer of stake wait. EthLib bounds the deposits of an epoch and the rise of all stake in a short window; no theorem or credited record bounds the share of a set of validators over months."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-how-fast-new-deposits-buy-a-share-of-the-stake.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-how-fast-new-deposits-buy-a-share-of-the-stake.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "The set is a set of validator indices, not of owners. Whoever buys the keys of existing validators, or runs them for others, gains votes outside the protocol, and the theorem does not see it. Such validators have to be counted in the set from the start. The same holds for validators that merge into the set: their stake at x counts in holds(mine). The premise on consolidations is met by adding the sources to the set, and theirs. The range of the total stake is a premise, in every state from x to y. It is not derived: the theorem does not show that others keep 36 million ETH active, and with less active stake a third can be reached sooner. The numbers in part (2) are an example; part (1) holds for any `most`. All rewards of the protocol are given to the set, at twice the issuance bound of the library for an epoch, so the bound is not claimed to be the best one. No run is shown that comes close to it; the comparison with 256 ETH per epoch is arithmetic. The bound uses the largest churn of the config, also when the churn of an epoch is lower. The time is counted from x. Deposits processed before x count in holds(mine), and waiting in the deposit queue behind others is not counted. The result covers Electra and Fulu. From Glamsterdam the churn has other rules, and runs that reach it are not covered. No run is constructed: the theorem holds for every run that meets the premises and does not say that one exists. The result is about the EthLib model; that clients agree with it is not proved here."
+}
