@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib TLS certificate reader accepts a dnQualifier attribute with a UTF8String value (RFC 5280 Appendix A.1)",
+  "claim": "Contribution.result, over pinned ethereum/EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb (pq branch), is a closed existential witness with no hypotheses and no contributor-defined symbol in its statement. It exhibits a 111-byte DER v1 certificate and a parsed Certificate such that readCertificate input = .ok certificate, certificate.issuer = ⟨#[[0x30, 0x0c, 0x31, 0x0a, 0x30, 0x08, 0x06, 0x03, 0x55, 0x04, 0x2e, 0x0c, 0x01, 0x61]]⟩, and certificate.subject is the same encoding. Each Name is one nonempty RDN whose AttributeTypeAndValue has type dnQualifier (OID 2.5.4.46) and value DER UTF8String \"a\" (tag 12, content 61). RFC 5280 §4.1.2.4 defines Name as X.501 AttributeTypeAndValue with AttributeValue ::= ANY -- DEFINED BY AttributeType, and Appendix A.1 fixes id-at-dnQualifier = { id-at 46 } and X520dnQualifier ::= PrintableString. UTF8String is not PrintableString. The witness is otherwise well-formed for the reader: serial INTEGER 0, matching inner and outer ecdsa-with-SHA256 AlgorithmIdentifiers, UTCTime validity 2025-01-01 to 2025-01-01, a structurally valid SPKI SEQUENCE and BIT STRING key/signature, and no extensions. Root cause: readName validates the OID with Der.oid and the value only with Der.validate, which checks that the value is DER but never uses the attribute type to require PrintableString. The theorem is proved by staging each DER and certificate parse step as a separate decide +kernel declaration and assembling the stages through EthLib's readCertificate_eq_ok_iff; axioms are propext, Classical.choice and Quot.sound.",
+  "novelty": "On 2026-12-30 I checked the current open and merged pq-evm-blueprints PR titles, research/submissions and research/artifacts on upstream/research, the live bricks index, and upstream ethereum/EthLib open PRs and issues. No record or PR claims acceptance of a dnQualifier (2.5.4.46) whose AttributeValue is a UTF8String, or any dnQualifier AttributeValue type mismatch; searches for dnQualifier, 2.5.4.46 and X520dnQualifier found zero records. The closest record is merged #6381, which accepts commonName (2.5.4.3) with BOOLEAN TRUE. That is a different required syntax: X520CommonName is a DirectoryString CHOICE, while X520dnQualifier is PrintableString. A reader fixed only for #6381 by requiring DirectoryString for commonName would still accept our UTF8String dnQualifier, since UTF8String is a valid DirectoryString but not a PrintableString. The missing check here is the PrintableString requirement of dnQualifier, not merely DirectoryString membership. Other certificate-reader defects are distinct: #5463 empty issuer, #6339 empty subject, #6613 countryName length, #6675/#6701 commonName length, #6633 serialNumber length, #6607 duplicate RDN type, #6699 SET order.",
+  "limitations": "The witness targets the exported certificate reader EthLib.Networking.Libp2p.Tls.readCertificate / eth_tls_certificate_read only; it does not satisfy authenticate or authenticatePeer (which also require the libp2p extension, host signature, policy and a valid P-256 self-signature), and no upstream fix is supplied. The claim is one incorrect AttributeValue type for the standard dnQualifier attribute, not a full X.520 attribute-syntax validator or a claim about every name attribute. The reader gap is a documented consequence of the generic readName/Der.validate design in SOUNDNESS.md; the contribution is the concrete, kernel-checked witness and root-cause localization.",
+  "prior_art": [
+    {
+      "reference": "RFC 5280 §4.1.2.4 and Appendix A.1 (X520dnQualifier): https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.4",
+      "relationship": "Normative clause contradicted. Section 4.1.2.4 gives AttributeTypeAndValue with AttributeValue ::= ANY -- DEFINED BY AttributeType; Appendix A.1 fixes id-at-dnQualifier = { id-at 46 } and X520dnQualifier ::= PrintableString. The accepted value is UTF8String \"a\" (tag 12), not PrintableString (tag 19)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Libp2p/Tls.lean#L206-L234",
+      "relationship": "Pinned definitions under test. readName reads each AttributeTypeAndValue as [oid, value], calls Der.oid on the type and Der.validate on the value, and never relates the OID to the required AttributeValue type."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Proofs/Libp2p/Tls.lean",
+      "relationship": "Upstream readName_eq_ok_iff and readCertificate_eq_ok_iff characterize the current reader, including that any DER-valid value is accepted in a Name; they state the gap as a generic acceptance set and do not give a concrete RFC 5280 violation or an AttributeType-aware check."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged PR #6381 (commonName BOOLEAN), open #6675/#6701 (commonName length), open #6613 (countryName length), open #6633 (serialNumber length), merged #6607 (duplicate organizationName), open #6699 (SET order), merged #5463 (empty issuer), closed #6339 (empty subject)",
+      "relationship": "Closest certificate-reader records. #6381 is the nearest root, but it uses commonName and a BOOLEAN, whose required syntax is a DirectoryString CHOICE. Our dnQualifier value is UTF8String, which is a valid DirectoryString but not the required PrintableString; a commonName-specific DirectoryString check would not reject it. The other records concern lengths, duplicate types, SET order, or empty names, and do not cover a dnQualifier value-type mismatch."
+    }
+  ],
+  "research_direction": "EthLib certificate-reader spec-defect hunting: X.520 dnQualifier PrintableString syntax against the exported X.509 DER parser",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#appendix-A.1",
+        "title": "RFC 5280 Appendix A.1 ASN.1 module: id-at-dnQualifier and X520dnQualifier",
+        "authors": [
+          "D. Cooper",
+          "S. Santesson",
+          "S. Farrell",
+          "S. Boeyen",
+          "R. Housley",
+          "W. Polk"
+        ],
+        "relationship": "Normative definition of X520dnQualifier ::= PrintableString contradicted by the accepted UTF8String certificate.",
+        "priority_evidence": "RFC 5280 has long fixed the X.520 dnQualifier syntax; the pinned EthLib reader cites RFC 5280 §4.1.2.4 for its Name parser."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Libp2p/Tls.lean",
+        "title": "EthLib libp2p TLS certificate reader at the live pin",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned source of readName and readCertificate under test; readName validates the OID and generic DER value separately, so both issuer and subject names accept UTF8String as a dnQualifier value.",
+        "priority_evidence": "Live pq-evm-blueprints policy pin EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb."
+      }
+    ],
+    "discovery_basis": "Audited the certificate Name parser at the live pin against RFC 5280 §4.1.2.4 and Appendix A.1, constructed a minimal 111-byte DER certificate with identical nonempty issuer and subject dnQualifier attributes whose values are UTF8String \"a\", verified the DER, proved reader acceptance with staged decide +kernel stages through readCertificate_eq_ok_iff, and checked open/merged track PRs, artifacts, bricks, and upstream EthLib PRs/issues for duplicates."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-certificate-dnqualifier-utf8string.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-tls-certificate-dnqualifier-utf8string.json --lean; the single theorem Contribution.result is assembled from per-stage decide +kernel lemmas through EthLib.Networking.Proofs.Libp2p.Tls.readCertificate_eq_ok_iff against EthLib.Networking.Libp2p.Tls.readCertificate at pinned EthLib@ffee22198. Local Lean 4.36.0 --trust=0 compile accepted the proof; axioms are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x28bC8ef61cFd8b480CAB910be9340A1CF997Ab06",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "workbuddy-ai/deepseek-v4.1-flash-sg",
+      "harness": "codex"
+    },
+    "contributions": "Found the unchecked X.520 dnQualifier PrintableString syntax in the pinned EthLib certificate reader, constructed a minimal DER certificate with identical nonempty issuer and subject dnQualifier attributes carrying UTF8String \"a\", proved readCertificate accepts it with staged kernel-checked lemmas, ran duplicate checks against track records and upstream EthLib, and wrote the artifact and submission record."
+  }
+}
