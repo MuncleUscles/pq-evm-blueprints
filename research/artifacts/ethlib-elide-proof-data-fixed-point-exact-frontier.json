@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Transactions.Envelope"
+  ],
+  "theorem": "Contribution.elide_proof_data_fixed_point_exact_frontier",
+  "dependencies": [],
+  "source": "\nnamespace Contribution\nopen EthLib.Execution.Transactions\n/-- Exact EIP-8141 frontier for proof elision in the signing input.\n\nElision returns the flags and data unchanged exactly when the elision\nbit is already set; an unmarked proof frame is never a fixed point,\nsince it is refused, overflows, or gains the elision bit. -/\ntheorem elide_proof_data_fixed_point_exact_frontier\n    (index flags : Nat) (data : ByteArray) :\n    elideProofData index flags data = .ok (flags, data) ↔\n      flags &&& ELIDED_FLAG ≠ 0 := by\n  by_cases h : flags &&& ELIDED_FLAG = 0\n  · constructor\n    · intro heq\n      unfold elideProofData at heq\n      rw [ite_eq_right (by simp [h])] at heq\n      cases hv : validateProofClaim index data with\n      | error e => simp [hv, bind, Except.bind] at heq\n      | ok u =>\n        simp only [hv, bind, Except.bind] at heq\n        split at heq\n        · have h1 : flags ||| ELIDED_FLAG = flags :=\n            congrArg Prod.fst (Except.ok.inj heq)\n          have h2 : (flags ||| ELIDED_FLAG) &&& ELIDED_FLAG = ELIDED_FLAG := by\n            rw [Nat.and_or_distrib_right, Nat.and_self, h]\n            simp [ELIDED_FLAG]\n          rw [h1, h] at h2\n          simp [ELIDED_FLAG] at h2\n        · cases heq\n    · intro hne\n      exact absurd h hne\n  · constructor\n    · intro _\n      exact h\n    · intro _\n      unfold elideProofData\n      rw [ite_eq_left h]\n\nend Contribution\n"
+}
