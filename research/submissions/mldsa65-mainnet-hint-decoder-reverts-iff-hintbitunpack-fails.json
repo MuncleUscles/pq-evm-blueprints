@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet MLDSA65 hint decoder reverts with word 0 exactly when FIPS 204 HintBitUnpack fails, and otherwise stores the six hint rows, for every input",
+  "claim": "The hint decoder of the mainnet ML-DSA-65 verifier reverts with the word 0 exactly when FIPS 204 Algorithm 21 (HintBitUnpack) returns bottom on the 61 hint bytes, and otherwise stores the six hint rows as bitsets, for every input. The code is MLDSA65 at 0x999f5435c4d9f9c09208520fdfe51a60654ac5da (nconsigny/evm-pq-verifiers@1329b29e, src/mldsa/65/geas/MLDSA65.hex, runtime Keccak-256 0xa7117580967ef2bed553ead7ff00233baf38be37d08ef642fcdf4b746c18d80d, recomputed): its routine %Hints at runtime bytes 42 to 195 (lib/MLDSAKCore.eas L1054-1163, inlined by %MLDSAJVerify, lib/MLDSAJTwo.eas L259), the position ladder at bytes 15,099 to 15,652 (%HintStep and %HintLadder, lib/MLDSAKCore.eas L992-1052) and the refusal block Reject at bytes 5,637 to 5,644 (lib/MLDSAJTwo.eas L326-332). Over EthLib@ffee2219.\nTheorem MldsaHint.result, stated with EthLib definitions only (Hoare, At, Holds). Take any fork from Shapella under EthLib's one-counter gas meter; any code that holds the deployed bytes 0 to 195, 5,605 to 5,644 and 15,068 to 15,652 (written in the statement; the jump destinations are derived from these bytes, whatever the others are); any message; and a frame at byte 42 with empty memory, at most 1,000 words on the stack and at least 4,800 gas, the state in which the verifier's entry checks leave it. Let y(k) be call-data byte 3,288 + k (zero past the end), c(0) = 0 and c(i) = y(54 + i) for i from 1 to 6. Call the input refused when some count y(55 + i), i < 6, is below c(i) or above 55, or two positions y(k), y(k + 1) with c(i) <= k and k + 1 < c(i + 1) do not increase, or some y(k) with c(6) <= k < 55 is not 0: exactly the inputs on which Algorithm 21 returns bottom (its lines 4, 8 and 12). If the input is refused, the frame stops with the revert error and the output word 0. If not, it reaches byte 196 with the same stack, state and substate, 1,792 bytes of memory and at most 4,800 gas spent, and for each row i the word at 1,600 + 32i is the sum of 2^y(k) over c(i) <= k < c(i + 1), that is h[i] of Algorithm 21 read as a number.",
+  "novelty": "New here:\n1. The refusal side of HintBitUnpack on the deployed bytes, for every malformed hint encoding: a count of any of the six rows above 55 or below the one before, positions that do not increase within a row (also across the routine's reads of a row in pieces of 32 bytes, where the order flag is carried and tested only after the padding), and a nonzero byte after the last row. With the accepting side, the routine's outcome equals Algorithm 21's on every input.\n2. On the accepting side, the routine-level gas bound of 4,800 and 1,792 B of memory, with the six row words (#6984: from byte 0, 100,000 gas).\n3. Loop invariants for the routine's computed jump into its 32-step ladder, its row, piece and padding loops, with a gas potential.\nReused or proved again: for well-formed lists the accepting side is also the content of #6984 (open, another account, from byte 0 with the hints assumed well formed), and the refusal on the first count that of #6925 (open). The derivation of jump destinations over unknown surrounding bytes follows #6984's method. EthLib's rules and step tactic are used by name. No difference between the code and Algorithm 21 was found: the agreement is proved.",
+  "limitations": "One routine of the verifier is covered. The entry at byte 42 with an empty stack and memory is the state the entry checks at bytes 0 to 41 leave, read from the code and not proved here (#6925 treats those checks). The verifier's later checks are not covered, so an input that is not refused here may still be refused later. Only frames with at least 4,800 gas are covered, under EthLib's one-counter gas meter (the meter of every fork before Glamsterdam). The code is fixed only on the three ranges the routine runs; that the literal is the deployed code rests on the repository's file and its Keccak-256, with no read of the chain. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e and the mainnet MLDSA65 verifier, and asks for functional equivalence and rejection of malformed inputs on the deployed bytes."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/geas/lib/MLDSAKCore.eas",
+      "relationship": "The source of the routine (%HintStep, %HintLadder and %Hints, L981-1163), with lib/MLDSAJTwo.eas for the caller and Reject; the theorem is on the assembled bytes of src/mldsa/65/geas/MLDSA65.hex."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6984",
+      "relationship": "Open, another account: from byte 0 of MLDSA65, with the six hint lists assumed well formed, the frame reaches byte 210 with the rows as bitsets. It says it does not establish malformed-input behaviour, which is this result's new side."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6925",
+      "relationship": "Open, another account: MLDSA65 refuses truncated calls, ether, wrong key-code lengths and a first hint count above 55; it says it does not treat the other counts, the order of the positions or the padding, which this result covers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6960",
+      "relationship": "Our open PR on the next routine of the same verifier, the z decoder; another method (a bit-level analysis), no shared proof."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204: HintBitUnpack (Algorithm 21) returns bottom on a count above omega = 55 or below the last, on positions that do not increase within a row, and on nonzero padding; otherwise the hint rows h[i]."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+      "relationship": "EthLib's rules for the opcodes over frames described by At, with Steps.lean's step tactic and Region.lean's Holds, used by name."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the deployed ML-DSA-65 verifier bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched all track pull requests (open, merged and closed) on 2026-12-31, titles and bodies, for HintBitUnpack, hint, Algorithm 21, MakeHint, UseHint, 6925 and 6984, every PR above 7000, and the credited records of this and the other tracks for HintBitUnpack and Algorithm 21. #6925 (open) refuses only on the first count; #6984 (open) assumes well-formed hints. No credited record treats the deployed hint decoder.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Triple.lean",
+        "title": "EthLib, triples over EVM frames",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Hoare, the relation the theorem states: from every frame of the precondition the EVM steps reach a frame of the postcondition."
+      },
+      {
+        "priority_evidence": "Searched all track pull requests (open, merged and closed) on 2026-12-31, titles and bodies, for HintBitUnpack, hint, Algorithm 21, MakeHint, UseHint, 6925 and 6984, every PR above 7000, and the credited records of this and the other tracks for HintBitUnpack and Algorithm 21. #6925 (open) refuses only on the first count; #6984 (open) assumes well-formed hints. No credited record treats the deployed hint decoder.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+        "title": "EthLib, rules for opcodes",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The per-opcode rules over At frames that each block of the proof applies."
+      }
+    ],
+    "discovery_basis": "Searched all track pull requests (open, merged and closed) on 2026-12-31, titles and bodies, for HintBitUnpack, hint, Algorithm 21, MakeHint, UseHint, 6925 and 6984, every PR above 7000, and the credited records of this and the other tracks for HintBitUnpack and Algorithm 21. #6925 (open) refuses only on the first count; #6984 (open) assumes well-formed hints. No credited record treats the deployed hint decoder."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa65-mainnet-hint-decoder-reverts-iff-hintbitunpack-fails.json",
+    "reproduce": "Run pnp check research/submissions/mldsa65-mainnet-hint-decoder-reverts-iff-hintbitunpack-fails.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
