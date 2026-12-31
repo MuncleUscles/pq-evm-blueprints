@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Epoch slot enumeration overflows on the next epoch, not its own slots",
+  "claim": "At EthLib@ffee2219, epochSlots enumerates the slots of an epoch by first computing its start slot epoch * SLOTS_PER_EPOCH with checked multiplication and then checking start + SLOTS_PER_EPOCH, the first slot of the next epoch, before listing start + offset for each offset. The enumeration therefore succeeds exactly when (epoch + 1) * SLOTS_PER_EPOCH < 2^64, the next epoch starts inside the 64-bit range, and otherwise fails with the overflow error and no other error. This frontier is a whole epoch stricter than the epoch own start: in the gap regime epoch * SLOTS_PER_EPOCH < 2^64 <= (epoch + 1) * SLOTS_PER_EPOCH the start slot exists but the enumeration overflows, and at the exact equality boundary (epoch + 1) * SLOTS_PER_EPOCH = 2^64 every slot of the epoch itself fits in 64 bits, the last at 2^64 - 1, so the overflow is spurious there, caused only by checking the slot after the epoch. The gap regime is nonempty for every preset with at least two slots per epoch, witnessed by the last epoch whose start fits. A successful enumeration lists exactly SLOTS_PER_EPOCH slots, each at start + offset, and each listed slot lies in the epoch. A degenerate preset with zero slots per epoch is silently accepted everywhere: every epoch enumerates as the empty list, every epoch starts at slot 0, and every slot lies in epoch 0.",
+  "novelty": "Duplicate scan 30/12/2026 (GitHub search_issues with is:pr, repo:MuncleUscles/pq-evm-blueprints): 'epochSlots' hits closed #950 (exact epoch slot enumeration, membership and period composition), closed #1713 (epoch slot lists partition the slot line) and open #6718 (PTC duties fetched ahead, not an epochSlots characterization). No open duplicate. This submission does not restate the enumeration formula, membership or partition laws of #950 and #1713. Its content is the next-epoch frontier as a consequence: success is equivalent to the next epoch starting inside 64 bits, the gap regime where the start exists but enumeration overflows is nonempty for every preset with at least two slots per epoch, at the exact equality boundary every slot of the epoch fits and the overflow is spurious, and the zero-slots preset collapses enumeration, epoch start and epoch-of-slot silently. Upstream EthLib Consensus/Proofs/Time.lean proves epochSlots_eq_ok_iff, epochSlots_eq_error, epochSlots_length and mem_epochSlots_iff in start-plus-length form; it does not state the next-epoch equivalence, the nonempty gap, the spurious equality boundary, or the zero-slots collapse as consequences.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/Time.lean epochSlots, computeStartSlotAtEpoch, computeEpochAtSlot (pinned source)",
+      "relationship": "Pinned EthLib@ffee2219 source supplying the enumeration rule characterized here: checked start, checked start plus epoch length, then the offset list. The definitions are prior work; the next-epoch frontier consequences are original to this submission."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/Time.lean (upstream, in pin): epochSlots_eq_ok_iff, epochSlots_eq_error, epochSlots_length, mem_epochSlots_iff",
+      "relationship": "Prior work giving exact success, error, length and membership in start-plus-length form. It does not state that success is equivalent to the next epoch starting inside 64 bits, that the gap between start and enumeration is nonempty, that the equality boundary overflow is spurious because every slot of the epoch fits, or that a zero-slots preset collapses all three functions; those consequences are proved here from the pinned definition without importing upstream Proofs modules."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #950 (closed), PR #1713 (closed), PR #6718 (open)",
+      "relationship": "Nearest blueprint submissions from the duplicate scan: #950 is the exact enumeration, membership and period composition, #1713 the partition of the slot line by epoch slot lists, #6718 PTC duties fetched ahead. None foregrounds the next-epoch overflow frontier, its nonempty gap, the spurious equality boundary, or the zero-slots collapse proved here."
+    }
+  ],
+  "research_direction": "Epoch slot enumeration: next-epoch overflow frontier, spurious equality boundary, zero-slots collapse",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@ffee2219 Consensus/Time.lean epochSlots. The checked sum is the first slot of the next epoch, so enumeration succeeds exactly when the next epoch starts inside 64 bits, a whole epoch stricter than the epoch own start, with a spurious overflow at the exact equality boundary. Duplicate scan 30/12/2026 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/epoch-slots-next-epoch-overflow.json",
+    "reproduce": "Run pnp check research/submissions/epoch-slots-next-epoch-overflow.json --lean under the current Blueprints policy 88119c10eea069632c4023b44e95c4d1c25b319eddd7e84982e197793919d188, Lean 4.36.0, EthLib@ffee2219. Select EpochSlotsNextEpochOverflow.result. Artifact SHA-256 fc8d436abe97e06d04b60adf0e86eb9b6f9df26053f7dd8099ed2764f7046974."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): theorem covering the next-epoch success frontier of epochSlots, overflow as the only failure, the gap regime with existing start and spurious equality-boundary overflow, nonemptiness of the gap for presets with at least two slots per epoch, the exact listed slots and their epoch, and the zero-slots preset collapse, proved from the pinned definition (single import EthLib.Consensus.Time). Compiled green at EthLib@ffee2219, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "This characterizes epochSlots for arbitrary preset and epoch. The gap and equality regimes sit at epochs near 2^64 / SLOTS_PER_EPOCH, far beyond any reachable beacon epoch, and a zero-slots preset is not a valid mainnet preset; the frontier is a property of the enumeration rule and of any preset feeding it. Upstream exact enumeration theorems and the closed enumeration submissions are disclosed in prior art; the claimed content is the next-epoch frontier consequence and its boundary cases."
+}
