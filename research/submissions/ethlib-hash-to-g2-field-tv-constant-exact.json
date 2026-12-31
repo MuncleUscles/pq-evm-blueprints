@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Hash-to-field TV bias at exact constant: count*5/2^136 in place of count/2^133, G2 indifferentiability q*(5/2^135+eps)",
+  "claim": "Cuts the hash-to-field total-variation term by a factor of about 1.604 at every count: for ethereum/EthLib@ffee2219 (Cryptography/Proofs/Bls/HashToFieldUniform.lean), reading count Fp2 elements from uniform bytes via elementsZMod is within count * 5 / 2^136 of uniform, in place of upstream discreteTVDist_elementsZMod_le's count / 2^133, and the named consumer indifferentiableRo_encodeG2 (Cryptography/Proofs/Bls/HashToG2Indifferentiable.lean) improves from q * (2 / 2^133 + eps) to q * (5 / 2^135 + eps) for q calls, under the same hypothesis that the sum of the two curve maps is within eps of uniform. Upstream proves the exact per-coordinate distance b (p - b) / (p 2^512) with b = 2^512 mod p for the BLS12-381 prime p (discreteTVDist_fpFromBytesL) but then rounds it to below 1 / 2^134 (discreteTVDist_fpFromBytesL_lt) and sums 2 * count copies of the round bound. The exact ratio is 4.988... / 2^137, so each coordinate is at most 5 / 2^137 (integer form b (p - b) 2^137 < 5 p 2^512, decided exactly), and summing the exact constant over the 2 * count coordinates in place of the round one gives the factor 8/5 = 1.6, within 0.24 percent of the best constant this coordinate-sum route can give. Consumer: every bound that charges the field-reading bias of BLS hash-to-G2 (RFC 9380 sections 5 and 8.8.2) through indifferentiableRo_encodeG2, where the 2^-132 field term is the only proved part and eps is the unproved curve-map term; the proved part drops from 2 / 2^133 to 5 / 2^135 per call.",
+  "novelty": "Fresh GitHub PR search 2027-01-01 on pq-evm-blueprints: discreteTVDist_elementsZMod 0 hits, indifferentiableRo_encodeG2 0 hits, elementsZMod 0 hits, encodeG2 0 hits, hashToFieldUniform 1 hit (closed #5365, XMD expansion query separation, unrelated), hashToFieldFp2 2 hits (closed #5365 and #1800, neither bounding the field-reading distance). Delta: the elementsZMod distance bound and the encodeG2 indifferentiability constant both drop by the factor 8/5 obtained by carrying the exact per-coordinate distance b (p - b) / (p 2^512) <= 5 / 2^137 through the coordinate sum instead of rounding each coordinate to 1 / 2^134 first; upstream states only the rounded forms.",
+  "prior_art": [
+    {
+      "reference": "EthLib@ffee2219 EthLib.Cryptography.Bls.HashToCurve.discreteTVDist_fpFromBytesL (Cryptography/Proofs/Bls/HashToFieldUniform.lean:109)",
+      "relationship": "Upstream exact per-coordinate distance b (p - b) / (p 2^512), b = 2^512 mod p. This result evaluates that exact value against 5 / 2^137 (ratio 4.988... / 2^137) instead of the round 1 / 2^134 of discreteTVDist_fpFromBytesL_lt (same file, line 126)."
+    },
+    {
+      "reference": "EthLib@ffee2219 discreteTVDist_elementsZMod_le (same file, line 187) and discreteTVDist_sampleUniformPreimage_elementsZMod_le (line 237)",
+      "relationship": "Upstream count / 2^133 bound from summing 2 * count round coordinate bounds. This result sums the exact constant, giving count * 5 / 2^136; the byte-splitting and pairing decomposition is re-derived locally because upstream's splitBytes/pairUp/readFp are private."
+    },
+    {
+      "reference": "EthLib@ffee2219 indifferentiableRo_encodeG2 (Cryptography/Proofs/Bls/HashToG2Indifferentiable.lean:85)",
+      "relationship": "Named consumer: upstream q * (2 / 2^133 + eps) indifferentiability of encodeG2 under the curve-map eps hypothesis. This result restates it at q * (5 / 2^135 + eps) with the same hypothesis, by feeding the improved elementsZMod bound into the same admissible-encoding composition."
+    },
+    {
+      "reference": "pq-evm-blueprints closed #5365 (EthLib BLS XMD exact SHA-256 query separation) and closed #1800",
+      "relationship": "Nearest PR neighbours by keyword (hashToFieldUniform / hashToFieldFp2): expansion-oracle query separation and classification, neither bounding the total-variation distance of the field reading or the encodeG2 constant. No statement is reused."
+    },
+    {
+      "reference": "RFC 9380 sections 5, 8.8.2, 10.5",
+      "relationship": "The standard bounds the hash-to-field bias by 2^-128 for any prime of this size (k = 128 security parameter); EthLib's exact distance for this prime is about 2^-134.68 per coordinate. This result carries that prime-specific constant through to the G2 indifferentiability term."
+    }
+  ],
+  "research_direction": "SOUNDNESS.md BLS hash-to-curve section: exact-constant total-variation bound for hash-to-field feeding encodeG2 indifferentiability",
+  "provenance": {
+    "discovery_basis": "EthLib@ffee2219 SOUNDNESS/source scan 2027-01-01: discreteTVDist_fpFromBytesL exact distance rounded to 1/2^134 in discreteTVDist_fpFromBytesL_lt and summed to count/2^133, feeding indifferentiableRo_encodeG2 at 2/2^133; exact ratio 4.988.../2^137 gives count*5/2^136 and 5/2^135. Candidate true-compiled assembled (imports + namespace B_ wrapper) against pinned/EthLib-ffee with elan Lean 4.36.0 lean --trust=0, axioms propext/Classical.choice/Quot.sound only.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-hash-to-g2-field-tv-constant-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-hash-to-g2-field-tv-constant-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact-constant hash-to-field TV bound count * 5 / 2^136 in place of count / 2^133 for elementsZMod, and the encodeG2 indifferentiability constant 5 / 2^135 in place of 2 / 2^133 per call, a 1.6x cut in the only proved term of the BLS hash-to-G2 bound."
+  },
+  "limitations": "The bound is the coordinate-sum bound at the exact per-coordinate constant; the true total-variation distance of the product distribution is smaller still (coordinates are independent, not adversarially coupled), and no exact product distance is claimed. The eps curve-map hypothesis of indifferentiableRo_encodeG2 is unchanged and remains unproved upstream; only the proved field-reading term improves. The sampler form discreteTVDist_sampleUniformPreimage_elementsZMod_le is not restated, though it would improve by the same factor."
+}
