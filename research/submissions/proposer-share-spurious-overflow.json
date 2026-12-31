@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Proposer share of a whistleblower reward overflows at 2^61 from Altair",
+  "claim": "At EthLib@ffee2219, proposerShare splits a whistleblower reward in the slashing step: the proposer earns a share and the whistleblower keeps the rest. From Altair the share is floor(w * PROPOSER_WEIGHT / WEIGHT_DENOMINATOR) = floor(w * 8 / 64) = floor(w / 8), but the multiplication by 8 is checked before the division, so the share exists exactly when w < 2^61 and is an arithmetic overflow error for every reward w >= 2^61, although the eighth itself is always below 2^61 and fits in 64 bits: the overflow is spurious, caused only by scaling before dividing. Before Altair there is no checked multiplication and the share is w / PROPOSER_REWARD_QUOTIENT, which always succeeds: a quotient of 0 silently gives the proposer nothing, a quotient of 1 gives the whole reward, and the mainnet quotient 8 gives the same floor(w / 8) as Altair with no overflow gate at any reward. The fork boundary is therefore discontinuous at large rewards: the same reward of 2^61 or more pays floor(w / 8) before Altair and errors from Altair, although both formulas name the same eighth. Whenever the share exists it never exceeds the reward, so the whistleblower remainder w - share conserves the reward exactly, and a zero reward gives a zero share in both regimes.",
+  "novelty": "Duplicate scan 30/12/2026 (GitHub search_issues with is:pr, repo:MuncleUscles/pq-evm-blueprints): 'proposerShare' hits closed #4055 (whistleblower proposer-share exact frontier: Altair eighth below 2^61, overflow iff above, pre-Altair quotient) and closed #1080 (slashing-penalty amounts exact). No open duplicate. This submission does not restate the exact frontier of #4055 as a classification. Its content is the consequence framing: the Altair overflow is spurious because the eighth always fits, the pre-Altair quotient silently collapses at 0 and 1, at the mainnet quotient 8 the fork boundary is discontinuous for rewards of 2^61 or more although both regimes name the same eighth, and the split conserves the reward through the whistleblower remainder whenever it exists. Upstream EthLib Consensus/Proofs/Mutators.lean proves proposerShare_eq_ok_iff and proposerShare_le; it does not state the spurious-overflow reading, the quotient collapse, the fork discontinuity, or remainder conservation as consequences for the slashing split.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/Mutators.lean proposerShare, whistleblowerReward, slashValidator (pinned source)",
+      "relationship": "Pinned EthLib@ffee2219 source supplying the share rule characterized here and its slashing caller, which pays the proposer the share and the whistleblower the remainder. The definitions are prior work; the spurious-overflow and fork-discontinuity consequences are original to this submission."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/Mutators.lean (upstream, in pin): proposerShare_eq_ok_iff, proposerShare_le",
+      "relationship": "Prior work giving the exact success condition and the bound of the share. It does not state that the Altair overflow is spurious because the eighth always fits, that a pre-Altair quotient of 0 or 1 collapses the split, that the fork boundary is discontinuous at rewards of 2^61 or more under the mainnet quotient, or that the whistleblower remainder conserves the reward; those consequences are proved here from the pinned definition without importing upstream Proofs modules."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #4055 (closed), PR #1080 (closed)",
+      "relationship": "Nearest blueprint submissions from the duplicate scan: #4055 is the exact proposer-share frontier, #1080 exact slashing-penalty amounts. Neither foregrounds the spurious-overflow reading, the quotient collapse, the fork discontinuity at the same eighth, or remainder conservation proved here."
+    }
+  ],
+  "research_direction": "Whistleblower reward split: spurious Altair overflow, quotient collapse, fork discontinuity, conservation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@ffee2219 Consensus/Mutators.lean proposerShare and its slashValidator caller. From Altair the checked multiplication by 8 gates a share that is only an eighth, so rewards of 2^61 or more overflow although the share fits, while the pre-Altair quotient form always succeeds. Duplicate scan 30/12/2026 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/proposer-share-spurious-overflow.json",
+    "reproduce": "Run pnp check research/submissions/proposer-share-spurious-overflow.json --lean under the current Blueprints policy 88119c10eea069632c4023b44e95c4d1c25b319eddd7e84982e197793919d188, Lean 4.36.0, EthLib@ffee2219. Select ProposerShareSpuriousOverflow.result. Artifact SHA-256 00c5cb05f04645ee3544132e2bb1e0536df3c83f46a986199c33cc015abee30e."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): theorem covering the exact Altair frontier of proposerShare at 2^61 with share floor(w / 8), the always-succeeding pre-Altair quotient form with collapse at quotient 0 and 1 and the mainnet quotient 8 eighth, the fork discontinuity at large rewards, and remainder conservation with zero-reward share, proved from the pinned definition (single import EthLib.Consensus.Mutators). Compiled green at EthLib@ffee2219, axioms [propext, Quot.sound]."
+  },
+  "limitations": "This characterizes proposerShare for arbitrary preset, fork and reward. A whistleblower reward of 2^61 Gwei or more is far beyond any reachable effective balance, and a preset quotient of 0 or 1 is not the mainnet preset; the overflow and collapse are properties of the share rule and of any preset or reward feeding it. The upstream exact success theorem and the closed exact-frontier submission are disclosed in prior art; the claimed content is the spurious-overflow consequence, the fork discontinuity and remainder conservation."
+}
