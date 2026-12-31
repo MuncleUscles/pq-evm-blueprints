@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Eth block-exchange item decoding exact first-failure taxonomy: 32-byte start is a hash, else a number (EthLib@ffee2219)",
+  "claim": "EthBlocksDecodeTaxonomy.eth_blocks_item_error_iff classifies every RlpError of the three eth block-exchange item decoders in EthLib/Execution/Network/Blocks.lean at EthLib@ffee2219, with no self-defined constant in the statement. For BlockId.ofItem, every item and every error e, decoding fails with e iff e is the first failure: a list gives listAsBytes; a byte string of exactly 32 bytes is read by the Hash32 codec and its error passes through unwrapped; a byte string of any other length is read by the UInt64 codec and its error passes through unwrapped, so the length alone selects hash against number and no inField wrapper ever appears. For HeaderRequest.ofItem ([start, limit, skip, reverse]) and BlockAnnouncement.ofItem ([hash, number]), a byte string gives bytesAsList and a list of another length gives wrongFieldCount 4 or 2 with the actual length, before any field is read; on a list of the right length the fields are read in order and the first field whose codec fails gives inField k re at its own index k, wrapping that field codec error re, while every earlier field decodes and every later field is masked. The request fields are the BlockId start, the Nat limit, the Nat skip and the Bool reverse at indices 0 to 3; the announcement fields are the Hash32 hash and the Nat number. No other error is reachable from any of the three decoders.",
+  "novelty": "Upstream EthLib proves only ok-case roundtrips for these decoders (LawfulCodec instances for BlockId, HeaderRequest and BlockAnnouncement in Execution/Proofs/Network/Blocks.lean, plus checkHeaders and followsIn facts about answers that pass); nothing determines which RlpError a rejected start block, header request or block announcement reports. In particular no upstream or credited result states that BlockId dispatch is by length alone, with exactly 32 bytes taking the hash codec and every other length the UInt64 number codec, both errors unwrapped, while a list fails as listAsBytes rather than bytesAsList; nor that the request and announcement shape gates fire before any field is read and their fields then fail in start, limit, skip, reverse and hash, number order with the first failure masking the rest. The assigned Header and Withdrawal areas and the precompile input decoders were covered or too deep: Header.ofItem has 23 fork-dependent fields, Withdrawal.ofItem is open PR #5359, alt_bn128 decoding is closed PR #930 and #4854 with roundtrips open PR #5600, BLAKE2F merged PR #968, point evaluation merged PR #988, MODEXP merged PR #1144, P256VERIFY merged PR #1271, and BLS12-381 MSM and pairing entries are open PR #2746 and #1250. This pivots within EthLib.Execution.Network to the uncovered block-exchange item decoder family, proved as one conjunction so the family is not split across submissions.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb EthLib/Execution/Proofs/Network/Blocks.lean",
+      "relationship": "Upstream proves LawfulCodec roundtrips for BlockId, HeaderRequest and BlockAnnouncement and checkHeaders/followsIn facts for answers that pass; the roundtrips do not determine which RlpError a rejected item reports, the 32-byte length dispatch of BlockId, or the precedence among shape and field failures proved here."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4944 and PR #1343 (closed)",
+      "relationship": "Characterize the header field readers headerParent, headerDifficulty, headerNumber and headerTimestamp and the checkHeaders first-error precedence over decoded headers; they do not classify the RlpError of BlockId.ofItem, HeaderRequest.ofItem or BlockAnnouncement.ofItem."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5359 (open), PR #930 and PR #4854 (closed), PR #5600 (open), PR #968, PR #988, PR #1144 and PR #1271 (merged), PR #2746 and PR #1250 (open)",
+      "relationship": "Cover the assigned withdrawal decoder and the alt_bn128, BLAKE2F, point evaluation, MODEXP, P256VERIFY and BLS12-381 precompile input decoders; this result is the eth block-exchange item decoder family, a different entry point with its own length-selected start-block codec."
+    }
+  ],
+  "research_direction": "IV-H exact EthLib invariants: first-failure taxonomy of the eth block-exchange item decoders, upstream-ready for EthLib codec proofs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Network/Blocks.lean",
+        "title": "EthLib Execution.Network.Blocks at ffee2219",
+        "relationship": "Pinned definitions of the three item decoders characterized here.",
+        "priority_evidence": "The EthLib definitions predate this work; only the exact error characterization is claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched 2026-12-24: GitHub PR search in MuncleUscles/pq-evm-blueprints for HeaderRequest.ofItem, BlockAnnouncement.ofItem and BlockId.ofItem (no hits), headerNumber and headerParent (closed PR #4944, header field readers), checkHeaders (closed PR #1343), Announcement.ofItem (open PR #2314, transaction announcements), bytesToG1 and bytesToG2 (closed PR #5154 and open PR #5600 roundtrips, closed PR #930 alt_bn128 taxonomy), decodePair (closed PR #4854), blake2f (merged PR #968), pointEvaluation (merged PR #988), checkLengths and lengthTooLarge (merged PR #1144), unpadG1 and unpadG2 (closed PR #1158, BLS fixed-gas dispatch), decodeNode and emptyExtension (closed PR #1406, open PR #5679); grep of the research branch at 2824b22b0 found no submission mentioning BlockAnnouncement or BlockId.ofItem and HeaderRequest only in eth-header-follows-serving-exact-classification, which classifies followsIn and checkHeaders over decoded requests, not the item decoders. Upstream EthLib proves no error characterization of these three decoders."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-eth-blocks-item-decode-first-failure-taxonomy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-eth-blocks-item-decode-first-failure-taxonomy.json --lean. Locally verified with Lean 4.36.0 --trust=0 -DwarningAsError=true against EthLib@ffee2219 (13-module closure of EthLib.Execution.Network.Blocks), exit 0; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA8963657e30B983d31b955F96eF1E31A07256c7D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof by the contributor's agent (Muse) under Gm's direction: candidate selection after duplication searches showed the assigned Header, Withdrawal and precompile input decoders covered or too deep for an exact statement, statement design over pinned EthLib types with zero self-defined constants, bidirectional case analysis over the BlockId length dispatch, the shape gates and each field stage of the three decoders, and local kernel compilation with axiom check."
+  },
+  "limitations": "Characterizes the three item decoders only; the field codecs (Hash32, UInt64, Nat and Bool, and BlockId inside the request start field) are treated as black boxes whose own scalar taxonomies are separate results, so a failing start field is reported as inField 0 around the BlockId error without unfolding it further in that clause. The header field readers, checkHeaders validation and the ok-case roundtrips upstream are not restated. Hosted six-checker verification runs after submission."
+}
