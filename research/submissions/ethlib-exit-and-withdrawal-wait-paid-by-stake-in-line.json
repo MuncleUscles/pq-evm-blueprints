@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "An exit waits only for the stake in line: from Electra through PQ, at most one epoch per 128 ETH on mainnet, and then the withdrawal delay",
+  "claim": "Over pinned EthLib@ffee2219, any preset, config with a positive MIN_VALIDATOR_WITHDRAWABILITY_DELAY, and signature checks. ExitWait.result takes a run (slots with fork upgrades, and signed blocks) from a state x to a state y, both at Electra or later, PQ included. C > 0 is a rate in Gwei per epoch. It may be any rate up to min(MAX_PER_EPOCH_ACTIVATION_EXIT_CHURN_LIMIT, MIN_PER_EPOCH_CHURN_LIMIT_ELECTRA rounded down to an increment), 128 ETH on mainnet: then nothing is assumed about the states of the run. Or it is a higher rate that the exit churn limit does not fall below on the run and at y. F is the later of the end of the exit queue at x (earliestExitEpoch) and the epoch of y + 1 + MAX_SEED_LOOKAHEAD, the first epoch at which an exit started at y may leave. \"line\" is the sum of two parts, in Gwei. (1) The effective balance, before the step, of each validator whose exit the run sets to an epoch past F (Run.departureCharges of EthLib); if the run crosses the upgrade to PQ, those of at most EJECTION_BALANCE count too, wherever they land. (2) The amount of each partial withdrawal pending at y whose withdrawable epoch is past F + MIN_VALIDATOR_WITHDRAWABILITY_DELAY. Then: (a) the exit queue at y ends by epoch B = F + ceil(line / C). (b) Every validator that has an exit epoch at y, and had none at x or was not in the registry there, exits by B, however the exit began, unless it is slashed or the source of a pending consolidation at y. Its withdrawable epoch is at most B + MIN_VALIDATOR_WITHDRAWABILITY_DELAY; only if the run crosses the upgrade to PQ, it may instead be at most the epoch of y + UNREGISTERED_VALIDATOR_WITHDRAWABILITY_DELAY, the delay which that upgrade gives to validators without PQ keys. On every run that goes on from y, its exit epoch never moves later. (c) If a validator with no exit epoch starts its exit at y, and this succeeds, its exit epoch is at most F + ceil((line + its effective balance) / C), and its withdrawable epoch is exactly MIN_VALIDATOR_WITHDRAWABILITY_DELAY later. For example, on mainnet with C = 128 ETH and 12,800 ETH in line, a validator of 32 ETH that exits now leaves by epoch F + 101 and may withdraw by F + 357.",
+  "novelty": "Known before: upstream bounds from above how much stake leaves by an epoch (safety). For the end of the queue it has only a ceiling against 2^64 overflow (#500: one epoch per ETH of all stake that has not exited). #6423 bounds the consolidation queue on a supplied trace. #1233 adds up exits in one state. #5882 proves that a validator that may withdraw is paid within a bounded number of blocks; its limitations leave open \"how long the exit takes before that\". None says how long an exit waits on a chain. This does, up to the epoch where #5882 starts. New here: (a) the invariant. Paid says that the queue ends by F, or that the epochs after F, all but the last, are full of stake in line. paid_call keeps it through one queue call at any rate of at least C, also when the call drops unused churn. (b) all writers. Moves carries it through each operation of a block. Partial withdrawals take churn but set no exit, so they are read from the pending queue. (c) the epoch. Only ejections move the queue there (slot_moves), and later stages change balances, so stake is counted before the step. (d) PQ. The upgrade lowers exit epochs of unregistered validators but keeps the end of the queue. A validator ejected just before has moved the queue, yet leaves at once, so balances up to EJECTION_BALANCE are added. (e) each exit. held_run follows one validator through all steps: its exit is within the queue, or it is slashed or a queued consolidation source. Held.pass shows that the queue of consolidations drops a source only if it is slashed or exits by the next epoch. (f) the withdrawable epoch. The same invariant carries it, with no premise that the run starts at genesis; a source dropped from the consolidation queue has it by the next epoch. (g) run_pays ties this to the charges of EthLib over the whole run. Merged records, verdicts and the open PRs up to #6970 were searched on 2026-12-31 for exit, queue, churn, wait, deadline and withdrawable epoch.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5882",
+      "relationship": "Merged: on Electra and Fulu a validator that may withdraw is paid its whole balance within a bounded number of blocks. Its limitations say that the time of the exit before that is not covered. This result bounds that time, across forks. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/500",
+      "relationship": "Merged: from PQ the exit queue stays below a ceiling for one epoch of steps. The ceiling is room against overflow, one epoch per ETH of the stake that has not exited. Here one epoch per C (128 ETH or more on mainnet), only for stake that asked to leave, over whole runs. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6423",
+      "relationship": "Merged: capacity and demand bounds for a trace of accepted consolidation requests before PQ, which the caller supplies with its links. Another queue; no run, no slots, no upgrade. Here the calls are found from the run itself. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6635",
+      "relationship": "Merged, by the same contributor: when a queued consolidation pays, counted from the withdrawable epoch of its source. It does not bound that epoch. Consolidations use another queue; here their sources are left out. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5230",
+      "relationship": "Merged: at the upgrade to PQ the end of the exit queue is kept while queued validators may leave. It describes one upgrade. This is the case that makes the count at PQ delicate here; F includes the end of the queue at x. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1233",
+      "relationship": "Merged: from PQ, exits queued in turn in one state leave where one exit of their sum would. No blocks, slots or changing rate. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6284",
+      "relationship": "Merged, by the same contributor: a deadline for pending deposits, the way into the registry. Another queue, drained by epochs; the exit queue is a pair of an epoch and a remainder that operations of blocks write. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/DepartureQueue/Charges.lean",
+      "relationship": "Used: Run.departureCharges, the exits that each step sets, with balances before the step. Its theorems bound how much stake leaves by an epoch, the safety side; none bounds how late one leaves. Also used: PendingConsolidations.lean beside it, for which steps keep the queue of pending consolidations."
+    }
+  ],
+  "research_direction": "EthLib consensus: how long a validator waits to exit",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the proofs of EthLib on the departure queue and the credited records on churn, exits and payouts on 2026-12-29 and 2026-12-31. They bound the stake that leaves, for safety, or start once a validator may withdraw; the wait of one validator had no bound over a chain. An earlier form, PR #6625 of the same contributor, stopped at the compile step because it was built at the previous EthLib commit; it had no merit review."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-exit-and-withdrawal-wait-paid-by-stake-in-line.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-exit-and-withdrawal-wait-paid-by-stake-in-line.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "This follows from the consensus specification that EthLib models. It bounds the exit epoch once the exit starts; that a request reaches a block, or that the exit succeeds, is not shown. The time from the withdrawable epoch to the payout is not included; #5882 has it for one fork, Electra or Fulu. After a run that crosses into PQ, the bound on the withdrawable epoch does not say which of the two delays a validator has. The wait before F is not explained by the run: F takes the end of the queue at x as given. The bound is sufficient, not exact: C is one rate for the whole run, so it is loose when the churn is higher for most of it. Run.departureCharges also lists sources of consolidations, which use another queue; they can only make the bound looser. Their own exits follow that other queue and are not bounded here; a slashed validator is left out since it may have been such a source. Across the upgrade to PQ, small balances count even if they land by F. For a C above the configuration rate, the caller must show that the churn of the run stays at or above it; up to that rate nothing is to be shown. A later slashing keeps the exit epoch but may move the withdrawable epoch. No example run is constructed."
+}
