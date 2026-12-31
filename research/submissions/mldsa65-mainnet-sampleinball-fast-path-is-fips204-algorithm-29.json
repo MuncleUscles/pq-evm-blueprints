@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet MLDSA65 SampleInBall fast path (bytes 1,039-3,095) writes FIPS 204 Algorithm 29's c and falls back exactly when Algorithm 29 reads past byte 103",
+  "claim": "The SampleInBall fast path of the mainnet ML-DSA-65 verifier writes FIPS 204 Algorithm 29's c (tau = 49) from the first block of the SHAKE256 state held in memory, and flags its slow path exactly when Algorithm 29 needs a byte past byte 103 of that block, for every entry state meeting the hypotheses below. The code is MLDSA65 at 0x999f5435c4d9f9c09208520fdfe51a60654ac5da (nconsigny/evm-pq-verifiers@1329b29e, src/mldsa/65/geas/MLDSA65.hex, runtime Keccak-256 0xa7117580...d80d, recomputed): runtime bytes 1,039 to 3,095, %BallFast of lib/MLDSAKCore.eas L1167-1461 with %BallValues (lib/MLDSAJHashKeccak1y.eas L52-63) and %BallSigns1/%BallDraws1 (lib/MLDSA65KZ.eas L152-167), placed at lib/MLDSAJTwo.eas L286. Over EthLib@ffee2219.\nTheorem MldsaBall.result, stated with EthLib definitions only (Hoare and At). Take any fork from Dencun under EthLib's one-counter gas meter; any code whose bytes 1,039 to 3,095 are these 2,057 bytes (written in the statement) and in which 1,334, 1,440, 2,423 and 2,498 are valid jump destinations; any message; a frame at 1,039 (the return point of the permutation) with at most 1,012 words of stack, memory a whole number of words whose 2,048 bytes at 0x3000 read as zero, and gas at least 25,400 plus the price of growing memory to 20,896 bytes. Let lane k be the low 64 bits of the memory word at 88 + 32k, byte n of the block byte n mod 8 (little-endian) of lane n/8, and h = lane 0. Algorithm 29 is written out in the statement as a fold over i = 207..255: skip the next bytes above i, take j, set c[i] = c[j] and c[j] = (-1)^(bit i - 207 of h), reading bytes 8 to 103. Then the EVM reaches the JUMPI to BallSlow at 3,095 with [13646, cond] above the same words, and cond = 0 exactly when Algorithm 29 finishes within those bytes. In that case the run took exactly 3,239 gas plus 115 per byte Algorithm 29 refuses, plus the memory growth, and each coefficient n of c is the 8 big-endian bytes at 0x3000 + 8 (n xor 3) as c[n] mod q (0, 1 or q - 1), where the verifier's kernels read c.",
+  "novelty": "New here:\n1. The first theorem on SampleInBall in deployed EVM code: the batched draw (32 candidate bytes at once, refused bytes found by one addition and removed lowest first, signs spread by products) equals the sequential Algorithm 29, with the exact fallback test and exact gas.\n2. The lemmas behind it: the lowest flagged byte of the window test is the lowest refused byte; erasing it changes neither the draws nor the bytes left; the 64 zero bytes after byte 103 give the same draws whenever Algorithm 29 finishes by then.\n3. An interpreter over expressions with memory writes (stores, 8-byte copies at computed addresses, loads checked apart from them), proved sound against EthLib's rules; the kernel runs it on the seven straight parts of the code.\nReused: EthLib's opcode rules by name; the method of our open #6960 and credited #6948 (an interpreter run by the kernel), with new soundness proofs.",
+  "limitations": "Only the fast path is covered. When cond is not 0 nothing is said about memory; BallSlow, which then makes c again, is not covered, and the JUMPI is not taken. That lanes 0 to 12 at 88 + 32k hold the state after SHAKE256 absorbed c~ and was permuted, and that nothing wrote at 0x3000 before (so it reads zero), is read from the verifier's source, not proved. The code's other bytes are left free, so the four jump destinations, true of the deployed code, are assumed. The other bytes this part writes (the stream at 0x5100, the two values, the word kept at 0x780) are not described. Only frames with enough gas are covered, under EthLib's one-counter meter. That the literal is the deployed code rests on the repository's file and its Keccak-256. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e and the mainnet MLDSA65 verifier, and asks for functional equivalence results on the deployed bytes."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/geas/lib/MLDSAKCore.eas",
+      "relationship": "The source of the routine (%BallFast and %BallSift, L1167-1461), with lib/MLDSA65KZ.eas and lib/MLDSAJHashKeccak1y.eas; the theorem is on the assembled bytes of src/mldsa/65/geas/MLDSA65.hex."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204, Algorithm 29 SampleInBall (tau = 49 for ML-DSA-65), written out in the statement; Algorithm 8 computes c from c~ with it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1594",
+      "relationship": "Closed, another account: abstract counting facts about SampleInBall's outputs (number of challenges, norm), on no code. This result is about the deployed bytecode and the algorithm's exact output."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6960",
+      "relationship": "Our open PR on the z decoder of the same contract; its interpreter-run-by-the-kernel method is reused here with a new domain and new soundness proofs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+      "relationship": "EthLib's rules for PUSH, DUP, MLOAD, MSTORE, JUMP, JUMPI, JUMPDEST and the arithmetic and bitwise opcodes over frames described by At (with Stack.lean and Copy.lean for SWAP, POP, PUSH0 and MCOPY), used by name."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the deployed ML-DSA-65 verifier bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2026-12-31 (all states, titles and bodies) for SampleInBall, BallFast, BallSlow, challenge polynomial, Algorithm 29, tau = 49 and c tilde, and the credited records and EthLib for SampleInBall. Only closed #1594 (abstract counting, no code) names SampleInBall. No PR or credited record treats the deployed SampleInBall code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Triple.lean",
+        "title": "EthLib, triples over EVM frames",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Hoare, the relation the theorem states: from every frame of the precondition the EVM steps reach a frame of the postcondition."
+      },
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2026-12-31 (all states, titles and bodies) for SampleInBall, BallFast, BallSlow, challenge polynomial, Algorithm 29, tau = 49 and c tilde, and the credited records and EthLib for SampleInBall. Only closed #1594 (abstract counting, no code) names SampleInBall. No PR or credited record treats the deployed SampleInBall code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+        "title": "EthLib, rules for opcodes",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The per-opcode rules over At frames that each step of the interpreter applies."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2026-12-31 (all states, titles and bodies) for SampleInBall, BallFast, BallSlow, challenge polynomial, Algorithm 29, tau = 49 and c tilde, and the credited records and EthLib for SampleInBall. Only closed #1594 (abstract counting, no code) names SampleInBall. No PR or credited record treats the deployed SampleInBall code."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa65-mainnet-sampleinball-fast-path-is-fips204-algorithm-29.json",
+    "reproduce": "Run pnp check research/submissions/mldsa65-mainnet-sampleinball-fast-path-is-fips204-algorithm-29.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
