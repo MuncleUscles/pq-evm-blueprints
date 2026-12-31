@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Aggregate-call keys per block cut 13.2x on mainnet: fork-era max in place of product of maxima",
+  "claim": "Cuts the per-block aggregate-call key bound on mainnet from 17,301,504 to 1,310,720 (13.2x): for any run (ethereum/EthLib@ffee2219, Consensus/Proofs/DirectSafety/AttestationCalls.lean), the keys listed by run.aggregateCallList, counted with repetition, sum to at most blockCount times the larger of the two fork-era products (2*MAX_ATTESTER_SLASHINGS+MAX_ATTESTATIONS)*MAX_VALIDATORS_PER_COMMITTEE before Electra and (2*MAX_ATTESTER_SLASHINGS_ELECTRA+MAX_ATTESTATIONS_ELECTRA)*(MAX_VALIDATORS_PER_COMMITTEE*MAX_COMMITTEES_PER_SLOT) from Electra; on mainnet that maximum is 1,310,720, while upstream Preset.largestAggregateCallsPerBlock * Preset.largestAttesters = 17,301,504. Upstream Run.length_aggregateCallList_le bounds calls per block by largestAggregateCallsPerBlock = max(132, 10) = 132 and Run.keyCount_aggregateCallList_le bounds keys per call by largestAttesters = max(2048, 131072) = 131072, but the two maxima occur in different eras: 132 calls only before Electra, when each call lists at most 2048 keys (270,336 per block), and 131072 keys only from Electra, when a block gives at most 10 calls. SOUNDNESS.md lines 16555-16560 states this looseness explicitly: before Electra an indexed attestation lists at most 2048 keys, from Electra a block gives at most 10 calls, and the product of the two bounds is about 13 times the most keys the block limits allow from Electra. The proof joins the call count and the keys per call at the same fork (pectra split; from PQ no call is made) and sums the per-block bound over the run. Consumer: the DirectSafety two-runs aggregate forgery bounds charge deposit hash calls against K = B * largestAggregateCallsPerBlock * largestAttesters for B blocks (the qD + 2K term, under 2*(qD + 2K) + 1 <= r); this bound drops K per block 13.2x on mainnet, loosening that condition and term for every B.",
+  "novelty": "Fresh GitHub PR search 2026-12-31 on pq-evm-blueprints: largestAttesters 0 hits, aggregateCallList 0 hits, keyCount 0 hits, largestAggregateCallsPerBlock 0 hits; 'attestation keys per block' 13 hits, all gossip-validation classification or PQ aggregate work, none bounding the aggregate-call key count. Delta: the generic per-block key bound itself drops from the product of two era maxima to the maximum of the two era products, 17,301,504 to 1,310,720 keys per block on mainnet, closing the factor-13 looseness SOUNDNESS.md documents for every downstream K at once.",
+  "prior_art": [
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.Run.length_aggregateCallList_le and Preset.largestAggregateCallsPerBlock (Consensus/Proofs/DirectSafety/AttestationCalls.lean:156,286)",
+      "relationship": "Upstream call-count bound at the era maximum max(2*MAX_ATTESTER_SLASHINGS+MAX_ATTESTATIONS, 2*MAX_ATTESTER_SLASHINGS_ELECTRA+MAX_ATTESTATIONS_ELECTRA) = 132 on mainnet. This result keeps the two eras separate instead of taking the maximum before multiplying."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.Run.keyCount_aggregateCallList_le and Preset.largestAttesters (same file, lines 161,296)",
+      "relationship": "Upstream keys-per-call bound at max(MAX_VALIDATORS_PER_COMMITTEE, MAX_VALIDATORS_PER_COMMITTEE*MAX_COMMITTEES_PER_SLOT) = 131072 on mainnet, and the run key sum as length times that maximum. This result bounds the sum directly per era, which is where the 13.2x is recovered."
+    },
+    {
+      "reference": "EthLib@ffee2219 SOUNDNESS.md lines 16555-16560",
+      "relationship": "Documents the looseness explicitly: the key bound is loose before Electra (at most 2048 keys), a block gives at most 10 calls from Electra, and the product is about 13 times the most keys the block limits allow from Electra. This result removes that factor."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.maxAttesters_of_lt / maxAttesters_of_le (Consensus/Proofs/Containers/Attestation.lean:30,35) and Preset.parameters (Consensus/Preset.lean:605)",
+      "relationship": "Upstream era facts used here: an indexed attestation lists at most MAX_VALIDATORS_PER_COMMITTEE indices before Electra and that times MAX_COMMITTEES_PER_SLOT from Electra (before PQ), and the block operation limits switch at pectra. The joint per-era product and the run sum are the new content."
+    },
+    {
+      "reference": "EthLib@ffee2219 DirectSafety.twoRunsAggregateAnyFailProbability_le_coCdhAdvantage_of_blockCount_le (Consensus/Proofs/DirectSafety/SignedAggregateForgeryStep.lean), SOUNDNESS.md lines 16560-16562",
+      "relationship": "Named consumer: it applies the forgery bound at H = B * largestAggregateCallsPerBlock and K = H * largestAttesters. Substituting this bound for K per block loosens the 2*(qD + 2K) + 1 <= r condition and the qD + 2K term; the forgery bound itself is not restated here."
+    }
+  ],
+  "research_direction": "SOUNDNESS.md direct-safety aggregate-call section: fork-era key-count bound replacing the product of era maxima",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "EthLib@ffee2219 SOUNDNESS decl scan 2026-12-31: documented factor-13 looseness of largestAggregateCallsPerBlock * largestAttesters (SOUNDNESS.md:16555-16560); candidate true-compiled assembled against pinned/EthLib-ffee lean --trust=0, axioms propext/Classical.choice/Quot.sound"
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-aggregate-call-key-count-fork-bound.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-aggregate-call-key-count-fork-bound.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Fork-era per-block key bound for aggregate calls, summed over a run: mainnet 1,310,720 keys per block in place of the upstream product 17,301,504, a 13.2x cut in the K charged by the direct-safety forgery bounds."
+  },
+  "limitations": "The bound is the maximum of the two era products; no attainability witness shows a block reaching 1,310,720 listed keys, so sharpness is not claimed. It covers aggregate attestation calls only, not payload-attestation, sync-aggregate or header calls, and it does not restate the DirectSafety forgery bound with the smaller K substituted."
+}
