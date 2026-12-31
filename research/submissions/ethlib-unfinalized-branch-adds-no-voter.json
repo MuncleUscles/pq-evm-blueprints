@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Until a branch finalizes past its split, deposits add no voter: all its active validators were registered at the split, and its new deposit requests stay queued",
+  "claim": "Over pinned EthLib@ffee2219. Branch.result takes a chain from a genesis state built from deposits (any successful slots, signed blocks and fork upgrades) to a state x at Electra or later, and any continuation of it, the branch, to a state y, across any later upgrades through PQ. The one condition on the branch is that the finalized epoch of y is at most the epoch of x. (1) Let v be the validator at place i of the registry of y, active at some epoch, past or future. Then the registry of x already has a validator w at place i, and the eligibility epoch of w at x is at most the finalized epoch of y. So nobody who joined the registry on the branch is active, and nobody whose eligibility the branch has not finalized. The keys of v and w are equal if the branch does not cross into PQ, whose upgrade rewrites every key. (2) Call a pending deposit late if its slot is after the first slot of the finalized epoch of y and it has no builder credentials. The late deposits in the queue of y are the late deposits in the queue of x, all of them and in the same order, followed by others whose slot is at least the slot of x. Each keeps its amount, credentials, signature and slot, and its key too if the branch does not cross into PQ. So no late deposit was credited, dropped or overtaken by another late one. There is no premise on the preset, the config, the signature checks, the stake, or on who built the blocks.",
+  "novelty": "SOUNDNESS.md at the pin says in prose (L6885-6887) that a pending deposit enters the registry only once the finalized epoch reaches its slot, that its validator activates only after its eligibility is finalized, and that in a stall none of these validators activates. No theorem there states it for a run. What it adds: Run.activeSetChange_le bounds the stake that joins on a run by preActiveStake x, all who wait at x, and L6955 notes that this can be large after a long stall. By (1), until the branch finalizes past x, only those with eligibility finalized at y can join; the rest of preActiveStake x cannot. L8012 fixes the active set from x for the seed lookahead, 4 epochs on mainnet; here the length is not limited. New in the proof: (a) the queue as a conserved list over a run (Grew): every block operation, epoch and upgrade keeps the late deposits in order and only appends. The pass stops before the first late deposit; the builder onboarding of Gloas keeps the others (onboard_late); PQ changes keys only. (b) eligibility per place of the registry, also for places still empty at x (Waits). That a set eligibility epoch stays is already in #5648; new is where an unset one, or that of a new entry, can land. (c) both over runs across upgrades (run_kept). Nearest: PendingTail.lean has the registry part inside one fork, nothing on the queue. processPendingDeposits_finalized is one epoch step. Our own #6311 dates an activation from the finality of the eligibility; it does not say who can be in the registry. Our own #6284 bounds how long a finalized deposit waits; here the deposits are not finalized and must not move. Searched on 2026-12-29: claims of 1,689 merged records and titles of 737 open PRs. We found none that says this of new deposits.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L6879-L6890",
+      "relationship": "Describes in prose how pending deposits and activations wait for finality, inside the reason why the window of joins fails. No theorem over runs is named. Here it is proved for every branch across upgrades. The window of joins itself is not repaired."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/PendingTail.lean",
+      "relationship": "Entries from one position on stay pending through slots and blocks of one fork. Here also through upgrades, for single places, and with the queue of deposits. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/EpochPending.lean",
+      "relationship": "Used: passPendingDeposits_applied and processPendingDeposits_pass, the facts on one pass over the queue. processPendingDeposits_finalized there says for one epoch step that what leaves the queue was finalized. Run.eligibility_le_finalized of ActivationExitOrder.lean is used too: an activated validator has an eligibility epoch at most the finalized epoch of the same state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DirectSafety/ActiveSetChange.lean",
+      "relationship": "Run.activeSetChange_le: before Gloas, the joins of a run weigh at most preActiveStake x, which counts everyone who waits at x. It does not read finality. Here finality decides who of them can join. Exits are not treated here. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5666",
+      "relationship": "Credited: extends Run.activeSetChange_le and its use in accountable safety to runs through PQ, with the same term preActiveStake x for the joins. It does not say which waiting validators can join, nor treat the deposit queue. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6311",
+      "relationship": "Our own, credited: a validator has an activation epoch exactly when its eligibility is finalized, and which one. Same state only for that part, and nothing on deposits. With it, under its premises on the preset, a branch that finalizes nothing new sets no activation epoch for anyone who is not already scheduled at x. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6284",
+      "relationship": "Our own, credited: a finalized pending deposit is reached by a deadline. The opposite side: here the deposits that are not finalized, and that they stay. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5648",
+      "relationship": "Credited: on every run the status of a validator only moves forward, with two exceptions. Its proof shows that a set eligibility epoch stays, which our proof shows again for its own bound. It has no link to finality, new registry entries or the deposit queue. Not used."
+    }
+  ],
+  "research_direction": "EthLib consensus: what an unfinalized branch can change in the validator set",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Asked on 2026-12-29 whether an attacker, or a chain in a stall of finality, can add voters by new deposits. SOUNDNESS.md answers in prose for one state after another; no theorem or credited record states it for runs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-unfinalized-branch-adds-no-voter.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-unfinalized-branch-adds-no-voter.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "It is about who votes, not how much each vote weighs. The balances of validators that are already registered can still rise on the branch: by deposits queued before the finalized slot, by consolidations and by rewards. Entries of the queue with the genesis slot are not late and not covered: the excess balance of a validator that switches to compounding credentials, and in Electra the deposits of the old mechanism, which a block can still bring in. Such an entry can top up a registered validator on the branch. It can also add one to the registry, but by (1) that one is not active. Late deposits with builder credentials are left out, since the upgrade to Gloas can take them out of the queue. From Gloas, builders have deposit requests of their own outside this queue; they are not validators and do not attest. The start x is at Electra or later. Nothing is said on when finality resumes, and the weak subjectivity period is not bounded: when finality resumes, the waiting validators can activate together. That such branches exist is not part of the theorem; the run with no step, from x to x, is one. The result is about the EthLib model; that clients agree with it is not proved here."
+}
