@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "One dependent root fixes the proposer, payload committee and attester duties that any two beacon nodes answer, before PQ and after it",
+  "claim": "Over pinned EthLib@ffee2219. SameDuties.result is about dutiesResponse, the answer of the Beacon API duties endpoints, for each kind of duty whose answer names a dependent root: attester, proposer v1, proposer v2 and payload timeliness committee (PTC). Setting. Two nodes run one chain configuration. Each starts from its own state, a genesis state or the state after any block, and follows its own slots and blocks (Run) to its own state. The two may have different starts, be on different branches, at different slots and at different forks. Both answer a request of one kind, for one epoch and one list of validators, and the two answers name one dependent root. Result. The two answers are equal: the same validators, slots, committees, positions and public keys. Or the nodes hold a SHA-256 collision, in the hashing of the two block headers under that root or of the two states under those headers. Or a state on one of the two runs has the all-zero root, the value that marks a header not yet filled in. Premises. (1) The fork epochs are in order. (2) A start has its latest header at its own slot with no state root yet, keeps EthLib's Invariant, is at the fork of its epoch, and stores only proposers and payload committees of its registry. genesis_start proves all of this for a genesis of deposits with the upgrades due there, and block_start for the state after any block on a run from such a start. (3) The lag of a kind is how many epochs before the duties the dependent slot is: 0 for proposer v1, for proposer v2 up to the Fulu fork epoch and for the PTC at the Gloas fork epoch, else 1. Each node starts before the epoch that is the lag before the duties, or both start from one state in it, such as genesis. (4) Both states are before PQ, or that epoch is the PQ fork epoch or a later one. (5) The preset has both seed lookaheads of at least one epoch, a ring of RANDAO mixes longer than the minimum lookahead plus one, and a window of payload committees shorter than 2^64; presets_fit shows it for mainnet and minimal. Nothing is assumed on signatures, finality or honesty.",
+  "novelty": "PR #6390 of this repository (credited) proves this for attester duties with both nodes before PQ; its limitations name proposer duties, PTC duties and PQ as open. For starts that a chain reaches, on EthLib's presets, its case is the attester case here. New, each with its own obstacle: (a) From Fulu, proposers are read from a stored lookahead, not drawn. proposers_eq shows that two runs from one state read one proposer for every slot of the epoch, also slots already past. (b) Before Fulu the draw reads effective balances, so it is fixed only inside its epoch (draw_same, early_proposers); there the lag is 0. (c) The answers carry public keys, and a key is fixed only for a validator in the registry of the common state. For the PTC this needs a new invariant: every seat of the stored window is a registered validator (seats_run), through slots, blocks and each upgrade. The upgrade to Gloas fills the seats of the previous epoch with validator 0, and that to PQ cuts each committee. (d) PQ: a state has other fields, smaller committees and leanXMSS keys. state_eq_or_clash binds a root to one state at every fork, and key_kept follows both kinds of key. (e) The lag depends on the kind and on two fork epochs; one proof covers all, and also epochs 0 and 1, which #6390 leaves out. #6718 (credited) keeps PTC duties along chain steps from one shared state, which it assumes. #6184 does so for attesters before PQ. #6424 is on sync duties, whose answer names no root. #6790 says which blocks of a store share a dependent root, not what the duties are. Taken over: the way from a root to a common state (names_of_run, common_state, state_eq_or_clash) follows the proof of #6390, by another contributor, rewritten for Run and extended to PQ. Searched on 2027-01-01: merged records, verdicts and open PRs up to #7076. Open #7021 is on attester head events.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6390",
+      "relationship": "Credited, by another contributor: the same statement for attester duties only, with both nodes before PQ and from epoch 2 on. Here: also proposer and payload committee duties, PQ, and epochs 0 and 1. For attesters this theorem asks a little more: that a start stores only registered proposers and committees, and that the ring of mixes is long enough; genesis_start, block_start and presets_fit prove both. Its steps from a root to a common state are followed and rewritten here; it is not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6718",
+      "relationship": "Credited, by another contributor: PTC duties along chain steps from one state, with what the cut at PQ does to them. The shared state is assumed there and comes from equal roots here. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6184",
+      "relationship": "Credited, by another contributor: attester duties on branches from one shared state before PQ. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6424",
+      "relationship": "Credited, by another contributor: sync committee duties from one shared state. A sync answer names no dependent root, so this theorem leaves it out. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6506",
+      "relationship": "Not accepted, by the contributor of #6390: at the PQ fork epoch itself one dependent root goes with two attester answers, since the upgrade ends unregistered validators. Premise (4) leaves that epoch out for attesters."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/BeaconApi/Duties.lean",
+      "relationship": "The functions under study: dutiesResponse and the duties and dependent roots that it reads."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/PtcKept.lean",
+      "relationship": "Used: getPtc_eq_of_chainSteps, one payload committee for a slot on two chains from one state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/ProposerLookahead.lean",
+      "relationship": "Used: how the stored lookahead moves. Two of its private lemmas are copied, as they cannot be called; so are two of AssignedProposers.lean beside it, on the upgrades, for a genesis with later forks."
+    }
+  ],
+  "research_direction": "EthLib Beacon API duties: what a dependent root tells a validator client, for each kind of duty and through the PQ upgrade",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-01 from the limitations of the credited PR 6390, which name proposer duties, payload committee duties and PQ as open, and from the duties endpoints at the pin. Its merged proof was read, and its steps to a common state are followed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-one-dependent-root-fixes-all-duties-across-pq.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-one-dependent-root-fixes-all-duties-across-pq.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "Sync committee duties are not covered, since their answer names no dependent root. When a node is at PQ, epochs whose dependent slot is more than one slot before the PQ fork epoch are left out: attester duties of the PQ fork epoch, for example, can differ under one dependent root, as PR 6506 describes. Both answers must be successes. When one node answers with an error, such as for an epoch too far ahead or too long ago, nothing is said about it. The conditions on a start are proved for genesis and after any block of a run; for a downloaded checkpoint they are a check on that state, which the theorem does not make. The theorem does not say that equal duties need equal roots: two roots can go with the same duties. SHA-256 is not assumed to be free of collisions; that case and the case of a state with the zero root stay in the conclusion. The flag execution_optimistic is not in the answer that is modelled. No concrete run with two branches is given as an example. The theorem is about EthLib's definitions, not about a deployed client."
+}
