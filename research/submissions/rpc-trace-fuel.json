@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib opcode tracer: even nested calls and creations fit in execution gas plus one rows, attained by fresh frames",
+  "claim": "Tally.tally (EthLib ffee2219): at any fork, every successful traceRun with limit zero emits at most G+1 logs, G = (allocateGas fork tx included.intrinsicGas lifted).execution. Includes both Nat and StateGasMeter and arbitrary lifted rules. Also, for every natural g, template Fusaka message, state, substate and child runner, some g+1 bytes of code run in a fresh frame with g gas, recording g+1 steps with EthLib's countSteps, stopping with zero gas and no error.",
+  "novelty": "A capacity rule for an uncapped RPC trace across the entire run, not just one stack level. The final stop can be free in EACH frame, including children whose callers get gas back. Nevertheless only one extra trace row is needed in total. Establishes that budget directly on the observing interpreter. At the frame interface +1 is necessary for every gas amount, even zero.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Rpc/Trace.lean#L367",
+      "relationship": "traceRun_count identifies the log size with this observer's counter on processTransactionWith. No upper bound on that run is needed for the identity."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/ObserveFrames.lean",
+      "relationship": "Adapts the StateT induction. An invariant of observer state alone does not suffice here. The new postcondition bounds the counter increment plus residual held gas for each subrun, funding child and continuation together."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/OpTables/Messages.lean",
+      "relationship": "Adapts the CALL and CREATE decompositions, retaining simultaneous caller and child gas and two units to pay for the dispatch and the child's last step; the static-price table does not keep this sum."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/Depth.lean#L53",
+      "relationship": "Uses the pinned first frame estimate. A depth bound limits simultaneous frames but not the total number of observed steps."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/634",
+      "relationship": "Memory held at a trace entry, not how many entries, including successive subcalls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4448",
+      "relationship": "EIP-3155 export success and agreement with the unobserved transaction on its summary, not trace capacity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6342",
+      "relationship": "SSTORE correction between adjacent trace rows, not a bound across the call tree."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6706",
+      "relationship": "Projection between field selections at the same step limit. Here the question is how many rows suffice with no configured limit."
+    }
+  ],
+  "research_direction": "Bounding RPC and EIP-3155 opcode trace buffers in terms of EVM execution gas",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Count one free final step if running. At a message step show that paid gas covers the caller's reserve, the child's grant and at least two units even after the stipend; charge back the child's unused gas just once. Prove the inequality through runFrameWith, messages, creations and transaction preparation. For equality run g JUMPDEST instructions followed by STOP."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-trace-fuel.json",
+    "reproduce": "pnp check research/submissions/rpc-trace-fuel.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to derive the observed run invariant, prove the interpreter and RPC results and check the bundle locally."
+  },
+  "limitations": "The upper bound is for rows of traceRun, not encoded bytes, tracer work per row, transaction fees or block totals. Attainment is for startFrame/runFrameWith, not for an includable transaction at every gas amount; arbitrary code sizes need not be deployable."
+}
