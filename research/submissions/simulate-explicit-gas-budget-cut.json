@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact budget for replaying validated eth_simulateV1 call filling when every call names its gas",
+  "claim": "Replay.cut, EthLib ffee2219. Suppose fillCalls with validation on and explicit gas for every call succeeds with budget b, returning pairs ts and remaining gas r. For any new budget a the exact answer is as follows. At each index i with call x, filling the first i calls at the original b must succeed with some remainder w satisfying b-w plus the gas named by x ≤ a. Also require b-r ≤ a. If all inequalities hold the output pairs are exactly ts in order and the remainder is a-(b-r). Otherwise the result is exactly the clientLimitExceeded RPC error with gas budget exceeded data. This gives the least sufficient budget from the original run's prefix balances and the final debit.",
+  "novelty": "Unlike #6708, one successful explicit-gas run decides even smaller budgets and fixes the exact error below the cut. For nonempty lists the reservation threshold is the largest value of (gas spent before call i) + (gas named by call i). The budget is not a request field: it starts as the node's SimulateChoices.gasCap (Simulate.lean, default 50,000,000); later blocks get the remainder via SimulateStep.budget. This matters when the node changes gasCap or the same calls follow blocks that spent more or less gas. Unlike #6195's call-count bound at one budget, this compares budgets. The theorem classifies all new budgets from one successful baseline, with no execution-success assumption for the new budget. The proof separates default filling from billing even for pre-London type repair and blob fee removal. It then couples the two indexed folds at every prefix: body state and filled pairs agree, the debit is unchanged, and the first unaffordable step aborts before any different transaction can run. It does not rely on monotonicity of EVM execution in a transaction's own gas limit.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Rpc/Simulate/Blocks.lean#L308",
+      "relationship": "Pinned fillCalls. Its fold step fillCall (L255) checks the named reservation and debits actual use separately."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4903",
+      "relationship": "Exposes the filled list of a successful simulateBlock and conserves gas in guarded execution at the given budget. Not a comparison of different budgets or a characterization of failures. No dependence on that proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7101",
+      "relationship": "Now pinned: fillCalls_replay (EthLib/Execution/Proofs/Rpc/SimulateBlocks.lean L1745) gives replay and remaining + gas used = budget at one budget. Here both runs perform filling."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/5132",
+      "relationship": "Implements bounding a single call by the remaining simulation budget. This proof solves the inverse question for an entire call list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3292",
+      "relationship": "Closed classification of the filling step and fold, not the multi-budget result."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6195",
+      "relationship": "Credited: a budget invariant through fillCalls, gap blocks and requested blocks bounds call counts at one budget; no cross-budget replay or failure classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6708",
+      "relationship": "Plateau.stable extends the smaller of two successful budgets with matching gas-limit vectors upward, including omitted gas. It does not determine smaller budgets or failure."
+    }
+  ],
+  "research_direction": "Necessary and sufficient global gas reservations in the validated call executor of eth_simulateV1",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "An explicit gas field removes the budget dependence of withDefaults. Once the reservation passes it also removes dependence of the transaction limit. A successful last-step decomposition then gives an exact replay equation, including the budget error, by induction from the end."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/simulate-explicit-gas-budget-cut.json",
+    "reproduce": "pnp check research/submissions/simulate-explicit-gas-budget-cut.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The author used an OpenClaw AI coding agent to derive the budget criterion, prove the coupled executions in Lean and run local checks."
+  },
+  "limitations": "One block's fillCalls stage with fixed environment, precompiles and initial body, not the entire multi-block RPC or any later guard. Requires a successful baseline, validation enabled and all gas fields supplied. The prefix balances can be obtained from the baseline prefix executions; they need not be exposed in a normal client response. No claim about requests with gas defaults or clipping. simulateBlock passes validation, body and budget straight to fillCalls (Blocks.lean L358); no lift to simulateBlock is claimed. The error is EthLib's choice, -38026. L298 says the check only guards subtraction. The proof keeps the final debit b-r ≤ a because it does not use processTransaction_gasUsed_le_gas; that bound would let the last reservation imply the debit for nonempty lists, an implication not formalized here."
+}
