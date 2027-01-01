@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Network.SnapRange",
+    "EthLib.Execution.Proofs.Trie.Range",
+    "EthLib.Execution.Proofs.Trie.Root"
+  ],
+  "source": "/-!\nSnap StorageRanges client/server asymmetry in pinned EthLib@ffee2219.\nA two-account GetStorageRanges answer truncated to one empty range\nverifies as `toEnd` for every second storage root, although the\nserver rule rejects the same zero-slot answer when slots exist.\n-/\nnamespace Contribution\n\nopen EthLib.Execution.Network EthLib.Execution.Trie EthLib.Base\n\ntheorem result (r a b : Hash32) (e : RangeEntry ByteArray) :\n    verifyStorageRanges\n        [emptyTrieRoot EthLib.Cryptography.Hash.Keccak.keccak256, r]\n        (Vector.replicate 32 0) [[]] [] = .ok .toEnd ∧\n      servesStorageRanges (fun _ => some fun _ => some [e])\n        (Vector.replicate 32 0) [a, b] (Vector.replicate 32 0) [[]] [] = false := by\n  constructor\n  · have h := verifyRange_eq EthLib.Cryptography.Hash.Keccak.keccak256\n      (emptyTrieRoot EthLib.Cryptography.Hash.Keccak.keccak256)\n      (Vector.replicate 32 0) [] [] rfl (by simp) (by simp)\n    simp only [List.isEmpty_nil, ↓reduceIte, List.map_nil] at h\n    have hroot : root EthLib.Cryptography.Hash.Keccak.keccak256\n        { secured := false, data := [] } =\n        .ok (EthLib.Cryptography.Hash.Keccak.keccak256 ⟨#[0x80]⟩) := root_empty _ false\n    rw [hroot] at h\n    have h2 : verifyRange EthLib.Cryptography.Hash.Keccak.keccak256\n        (emptyTrieRoot EthLib.Cryptography.Hash.Keccak.keccak256)\n        (Vector.replicate 32 0) [] [] = .ok false := by\n      rw [h]\n      simp only [emptyTrieRoot]\n      exact if_pos rfl\n    unfold verifyStorageRanges\n    simp [h2, RangeAnswer.ofMore]\n    rfl\n  · simp [servesStorageRanges, storageRangesWanted, rangesPrefix]\n\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

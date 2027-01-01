@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib snap StorageRanges defect: truncated zero-slot answer verifies as toEnd while the server rule rejects it (formal)",
+  "claim": "Over pinned EthLib@ffee2219, the snap StorageRanges client check accepts a truncated zero-slot answer as reaching the end. For every second storage root r, verifyStorageRanges [emptyTrieRoot keccak256, r] 0 [[]] [] = .ok .toEnd: the answer carries one empty range for a two-account request, the zip with roots drops the second account entirely, and its root is never inspected, so a sync client is told the storage is complete while the second account may hold slots. The same answer is rejected by EthLib's own server rule: for any accounts a b and slot entry e, servesStorageRanges (fun _ => some fun _ => some [e]) 0 [a, b] 0 [[]] [] = false, encoding the devp2p snap GetStorageRanges (0x02) rule that the node must return at least one slot unless none exists. The exported eth_snap_verify_storage_ranges documents its result as whether the last account holds a slot after its range; here it reports toEnd without examining the last account at all.",
+  "novelty": "Closest credited precedent is peb-snap1-storage-ranges-server-client-bridge (merged PR #5459), which characterizes served pages and proves a served page accepted by the client has no slots in its omitted suffix. This defect is exactly the unserved gap that bridge assumes away: an answer the server rule forbids (zero slots while slots exist) is nevertheless accepted by the client check with the toEnd signal, for an arbitrary uninspected second root. Dedup 2026-12-30: research submissions/artifacts slug lists have no truncated/zero-slot storage-ranges slug; GitHub search verifyStorageRanges/servesStorageRanges shows #5459, open #6793 (GetAccountRange serving), #6663 (range proof minimality), #6815 (snap/2 reorg entriesToFetch), none stating this acceptance. Objective #1 bug-hunting: top-level snap entry point, valid caller (two requested accounts, start 0, peer answer), concrete existential witness, normative must clause plus internal server/client contradiction.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #5459: EthLib snap/1 GetStorageRanges server-client bridge (merged)",
+      "relationship": "Characterizes served pages; its converse assumes the page is served, so it does not cover this forbidden zero-slot page the client accepts as toEnd."
+    },
+    {
+      "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/execution/snap.md#getstorageranges-0x02",
+      "relationship": "Normative GetStorageRanges rule: the node must return at least one slot unless none exists; multiple accounts return entire ranges up to the packet limit."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Network/SnapRange.lean",
+      "relationship": "Pinned verifyStorageRanges: roots.zip slots drops unreturned accounts and answers from the last returned range."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Network/Snap.lean",
+      "relationship": "Pinned servesStorageRanges: encodes the at-least-one-slot rule the client check omits."
+    }
+  ],
+  "research_direction": "EL snap sync bug-hunting: StorageRanges client acceptance versus server rule at the top-level verify entry point.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/execution/snap.md#getstorageranges-0x02",
+        "title": "devp2p snap GetStorageRanges (0x02)",
+        "authors": [
+          "Ethereum contributors"
+        ],
+        "relationship": "Normative at-least-one-slot must clause.",
+        "priority_evidence": "Pinned devp2p snap.md commit cited by EthLib SnapRange source header."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Exports/Snap.lean",
+        "title": "EthLib snap exports",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Exported eth_snap_verify_storage_ranges documents the result as whether the last account holds a slot after its range.",
+        "priority_evidence": "Pinned EthLib@ffee2219."
+      }
+    ],
+    "discovery_basis": "Deep recon of snap/2 session surface at EthLib@ffee2219 (2026-12-30): compared verifyStorageRanges zip truncation against servesStorageRanges at-least-one clause and the devp2p snap must rule; dedup against research slug lists and GitHub PR search on both function names."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-snap-storage-ranges-truncated-empty-toend-defect.json",
+    "reproduce": "Lean 4.36.0 against pinned EthLib@ffee2219: lake build EthLib.Execution.Network.SnapRange EthLib.Execution.Proofs.Trie.Range EthLib.Execution.Proofs.Trie.Root, then lake env lean --trust=0 on the assembled bundle (import Init, artifact imports, namespace wrapper, artifact source); passes, axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe6Ef83f89E6BAC22A874FfAd0C23686a1174baC5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the truncated zero-slot StorageRanges acceptance by comparing the client zip truncation with the server at-least-one rule, stated it over pinned EthLib declarations with no custom definitions in the statement, and proved it in the pinned environment.",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The witness fixes the first account empty and the answer truncated to its empty range; it does not characterize other truncation shapes, limit-hash handling, or range-proof soundness, which prior work covers separately. The server-rule half uses a storage view where each account holds the slot entry e."
+}
