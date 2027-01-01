@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Glamsterdam state gas pays for the new slots, accounts and code bytes of a block's transactions: 97,920/slot + 183,600/account + 1,530/byte <= gas used",
+  "claim": "StateGrowth.result, over ethereum/EthLib at the pinned commit ffee2219, with no dependency and no definition of its own in the statement. For block : Block .glamsterdam Transaction the only hypothesis is stateTransition chain block checkSeal = .ok post. The theorem recovers the recent hashes, the state after the starting system calls and the output txs of applyTransactions, and gives finite sets S of (i, address, key), A of (i, address) and C of (i, codeHash, j), tagged by transaction index i, with\n97920 * |S| + 183600 * |A| + 1530 * |C| <= txs.gas.state <= block.header.gasUsed.\nThe prices are EthLib's EIP-8037 constants STORAGE_SET_STATE_GAS = 64 * CPSB, NEW_ACCOUNT_STATE_GAS = 120 * CPSB and CPSB = 1530. Compare the states after the first i and the first i + 1 transactions, both run from the same start:\n- (i, a, k) is in S exactly when the word at key k of a goes from zero to nonzero;\n- (i, a) is in A exactly when a has no account before and an account after, and a is neither the sender that recoverSender gives for transaction i nor the header's coinbase;\n- (i, h, j) is in C exactly when h is not the empty code hash, some address has the empty code hash before and h after, and the code under h after has a byte at position j.\nSo one state-gas budget covers all three kinds at once: gas that pays for a slot cannot also pay for an account or a code byte. A code is counted once per code hash and transaction, and EIP-7702 delegation indicators are among the codes. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "New: credited #6848 bounds the new slots of a Glamsterdam block by state gas and says 'Other charges can consume state gas, so the bound need not be tight.' This record shows what those other charges pay for, in the same budget: every account and every code byte that a transaction adds. The argument is a joint surplus: EthLib's slotSurplus (SlotSurplus.lean) less 183,600 per new account and 1,530 per new code byte, carried through every frame step. SSTORE keeps it by EthLib's paysSlots_instruction. CALL with value to an address with no account, CREATE/CREATE2, SELFDESTRUCT to an address with no account, code deposit, the first message and EIP-7702 authorizations (23 bytes each) each charge state gas for what they add. An account appears when the child frame starts but the caller pays for it, so each message carries a prepaid credit that is spent only if the child succeeds; open #7016 carries such a credit on gas left before Glamsterdam, here it is charged and refilled on the state-gas meter. The failure paths keep the surplus too: refills, restores to the baseline on revert or error, and halts, each together with the rollback of the state. Above the message the proof follows the fee purchase, the settlement and the deletions, then the block by induction on prefixes. Credited #6667 says for forks before Glamsterdam 'Slots are counted, not bytes on disk: accounts, code and trie nodes are not covered.' Here accounts and code are covered from Glamsterdam. Open #7016 gives a joint budget for slots, accounts and code bytes before Glamsterdam and lists Glamsterdam as not covered; EIP-8037 moves these charges into a separate state-gas meter with a reservoir, spill, refills for a failed or skipped child and restores on revert, so its potential over gas left and refunds is replaced here by EthLib's slot surplus.",
+  "limitations": "A lower bound on the state gas of the block, not a size on disk: trie nodes, history and receipts are not counted. Two accounts are left out of A: the sender of each transaction, whose account the fee purchase and the refund write outside any message, and the fee recipient, which the priority fee credits without state gas. The sets compare the states between transactions, from the state after the system calls at the start of the block: those system calls, the withdrawals and the requests at the end of the block are not counted, and a withdrawal can add an account with no gas. A code is counted once per code hash and transaction, even when several addresses take it. State that a later transaction removes and makes again counts again. The bound applies to accepted blocks only and need not be tight: intrinsic state gas and other charges can be larger. The storage part alone, S, is the result of credited #6848; its argument (an account left with no nonce or code keeps or loses all its storage, the fresh-slot filter, the tagging by prefix) is carried here inside the joint induction and is not claimed as new. The result is about the EthLib model.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6848",
+      "relationship": "Credited, playfaculty: new slots of one accepted Glamsterdam block from state gas; it says 'Other charges can consume state gas, so the bound need not be tight.' Its bound is the S part here; this record adds accounts and code bytes to the same budget. Not used as a dependency; its keep-or-wipe step and block scaffold are followed here for the storage part."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6667",
+      "relationship": "Credited, githubbjj: state growth before Glamsterdam by gas used; it says 'Slots are counted, not bytes on disk: accounts, code and trie nodes are not covered.' Accounts and code are covered here from Glamsterdam; trie nodes are still not. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7016",
+      "relationship": "Open, githubbjj: one gas budget for new slots, accounts and code bytes from Spurious Dragon to BPO5; it lists the forks from Glamsterdam as not covered. This record is that budget at Glamsterdam, by a different argument over the EIP-8037 state-gas meter. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6853",
+      "relationship": "Credited, alaminvyn: adjacent. It replays the Glamsterdam CALL state-gas payment (chargeState, payCall) over its inputs, without refill, restore or halt. Here the same payment is one case of the joint surplus, together with the failure paths. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/SlotSurplus.lean#L220",
+      "relationship": "slotSurplus and PaysSlots (L265), EthLib's slot surplus of a frame, with paysSlots_instruction (SlotSurplusSteps.lean L530). The joint surplus subtracts the state gas of new accounts and code from it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Evm/Gas/StateGas.lean#L95",
+      "relationship": "StateGasMeter with chargeState, refill, commit, restore and halt (L165-L239) and stateGasUsed (L334); the constants CPSB, STORAGE_SET_STATE_GAS and NEW_ACCOUNT_STATE_GAS (L29-L66)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Transactions/Inclusion.lean#L274",
+      "relationship": "checkInclusion_eq_ok_iff: the sender of an included transaction is the one recoverSender gives. The statement names the sender this way."
+    }
+  ],
+  "research_direction": "EthLib execution layer soundness: EIP-8037 state gas pays for all state that accepted Glamsterdam blocks add",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib, pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the EIP-8037 state-gas meter, the transaction and block transitions, and proves the slot surplus steps, the frame run rules and the transaction and block unfolding lemmas used here.",
+        "priority_evidence": "Those definitions and lemmas are upstream's and predate this work. Only the joint surplus with its message credits, the authorization, transaction and block budgets and the final theorem are claimed."
+      }
+    ],
+    "discovery_basis": "Credited #6848 leaves the other state-gas charges unexplained and credited #6667 leaves accounts and code out; EIP-8037 prices both in state gas from Glamsterdam."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/glamsterdam-state-growth.json",
+    "reproduce": "Run pnp check research/submissions/glamsterdam-state-growth.json --lean (Policy v7, EthLib@ffee2219). The axioms of StateGrowth.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the joint surplus and its message credits, the authorization invariant, the transaction and block budgets, with their proofs, and the submission, written with Claude (Anthropic). The state-gas meter, the slot surplus steps and the transition lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
