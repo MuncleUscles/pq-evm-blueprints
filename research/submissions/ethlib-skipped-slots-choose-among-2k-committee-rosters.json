@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Proposers who can skip k slots of an epoch choose among at most 2^k committee rosters, whatever they sign and on all branches of a chain",
+  "claim": "Over pinned EthLib@ffee2219, Randao.result proves the following. Let x be a state that a run of slots and signed blocks (Run) reaches from genesis, at any fork. Take any family of branches from x: runs that may differ in every block and empty slot. Let skippable be a set of k slots such that every branch has a block at each other slot that is left in the epoch of x. Let seeded be the epoch MIN_SEED_LOOKAHEAD + 1 after that epoch, whose seed reads its RANDAO mix. Then there is one list of 2^k entries, and each branch has an entry in it that gives (1) getSeed of its last state for seeded, for every domain, and (2) if the branch does not cross into PQ, getBeaconCommittee of its last state for every slot of seeded and every index, errors included. So the blocks at the slots outside skippable, two different blocks for one slot, and all later blocks add no choice. The one alternative needs PQ at x: two blocks of the branches at one slot carry two different VRF reveals that both open the VRF root of one validator of x. EthLib's isValidVrfProof_eq_or_collision turns such a pair into two inputs with one SHAKE256 output. Before PQ there is no alternative. Premises: the BLS check of the run accepts at most one signature for a key and a message (bls_single in the artifact proves this for EthLib's own check, SignatureChecks.bls), at least one slot per epoch, MIN_SEED_LOOKAHEAD + 2 < EPOCHS_PER_HISTORICAL_VECTOR, MIN_SEED_LOOKAHEAD < MAX_SEED_LOOKAHEAD (mainnet_fits: true on mainnet), no 64-bit overflow at seeded, and last states that still hold the mix. Further theorems, for branches that end before PQ: any_branches, with EthLib's BLS check and no premise on signatures or on which slots have blocks, at most 2^SLOTS_PER_EPOCH entries serve any family; settled, once x has the block of the last slot of its epoch, all branches have the same seeds and committees for seeded.",
+  "novelty": "EthLib fixes the committees of an epoch along a run up to MIN_SEED_LOOKAHEAD epochs after its start. For the epoch after that SOUNDNESS.md says: 'The shuffle of an epoch more than the least seed lookahead after the current epoch of x is not known at x, so the hypothesis ranges over every such set'. Here it is one of 2^k shuffles, with k the slots that may be skipped, so a bound on what one slot can hold has 2^k rosters to cover instead of every set of validators. The hard step is reveal_agree: two branches that share only x, and may have different blocks before a slot, still move the mix in the same way at that slot. It needs the same proposer on both (by the lookahead from Fulu; before Fulu by a draw whose seed, active set and effective balances no block of the epoch changes), read in the middle of a block, after the parent payload, header and withdrawals (executed_reads, executed_vrf); a proposer that x already has (proposer_old); the same key and domain; and one valid signature or VRF opening. From PQ the mix is a hash chain, in which order matters, so no XOR argument applies; same_fold shows that the filled slots alone decide it. Activity up to MAX_SEED_LOOKAHEAD, fixed at x, carries the bound from seeds to committees. Credited work: #4166 counts subset XORs of hashes that are fixed by hypothesis, and its limitations leave out reveal validity, proposers and the PQ mix. #4407 folds the mix along one run and claims nothing on withheld blocks. #6364 keeps the committees of this epoch only under slot steps and says that blocks do not fit it. #5762 fixes the mix given the parent block. Searched on 2026-12-31: merged records, verdicts and open PRs up to #7000.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/RandaoRun.lean",
+      "relationship": "Used: Run.getSeed_eq_fold, the seed as a fold of the reveals of one run. It does not compare two runs or bound the values."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/RunKept.lean",
+      "relationship": "Upstream: a run keeps the committees of an epoch up to MIN_SEED_LOOKAHEAD epochs after its start. The epoch here is one later. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Proofs/Bls/SignaturesUnique.lean",
+      "relationship": "Used in bls_single, which shows that EthLib's BLS check meets the premise on signatures. It is about one key and one message, which two branches must first be shown to share."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4166",
+      "relationship": "Merged, by another contributor: at most 2^k subset XORs of k fixed hashes. No chain, reveal check, proposer or PQ mix. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4407",
+      "relationship": "Merged, by another contributor: the mix and seeds of one run as a fold of its reveals. Nothing on withheld blocks or on committees. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6364",
+      "relationship": "Merged, by another contributor: committees one epoch past the seed lookahead are kept by slot steps alone. With blocks they are not kept; the result here says how many there can be. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5762",
+      "relationship": "Merged, by another contributor: PREVRANDAO of a block is fixed by its parent block. It fixes one value on one parent. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6184",
+      "relationship": "Merged, by another contributor: an attester duty fetched one epoch ahead is the same on every branch before PQ. It assumes that both states hold the same seed mix. Not used."
+    }
+  ],
+  "research_direction": "EthLib consensus: how far proposers can steer the duties of a later epoch by skipping blocks",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the limitations of merged records on the RANDAO mix on 2026-12-31. None covers withheld blocks on real chains. Asked what two branches from one state must share at a slot, found that it is the whole effect of the reveal on the mix, and then that activity fixed four epochs ahead carries the count over to the committees, where SOUNDNESS.md speaks of every such set."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-skipped-slots-choose-among-2k-committee-rosters.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-skipped-slots-choose-among-2k-committee-rosters.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "An upper bound only. It is not shown that 2^k different rosters can be reached, and nothing is said on how good the best of them is for an attacker, on probabilities, or on the cost of a skipped block. That each slot outside skippable has a block on every branch is a premise; any_branches drops it, with the bound 2^SLOTS_PER_EPOCH, which is 2^32 on mainnet. The bound is for one epoch and starts at x. If the attacker also had choices before x, that is a new count for each x. The committees are the beacon committees of branches that do not cross into PQ, whose upgrade exits validators; the seeds are covered across it. Proposers, sync committees and payload committees are also drawn from these seeds but read effective balances, which may differ between branches, so nothing is claimed for them. From PQ the result rests on the absence of two valid openings of one VRF root; this is an explicit alternative and is not proved impossible. That a key has at most one valid signature for a message is a premise on the checks, as they are a parameter of Run. bls_single discharges it for SignatureChecks.bls, and any_branches uses that; they are separate theorems of the artifact, since the curve proofs below it are too large to export together with the result. The artifact has no example run from a genesis state."
+}
