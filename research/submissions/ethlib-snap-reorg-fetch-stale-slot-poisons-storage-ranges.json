@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib snap/2 reorg defect: entriesToFetch stale slot forces empty GetStorageRanges reply for a present account too",
+  "claim": "Contribution.result proves a cross-function defect between the snap/2 reorganization recovery list and the snap storage serving rule in the pinned EthLib. There are old-fork and new-fork block access list runs, distinct addresses stale and live, and a storage key such that (stale, key) and (live, key) both lie in the slots component of entriesToFetch old new: the old fork wrote that slot at both accounts and the new fork wrote it at neither, so EthLib's fetch rule names both slots for refetching at the new pivot. But when the peer's storage at the requested root has no entry for FlatState.keyHash stale (the account exists only on the old fork, so it is absent at the new pivot), a GetStorageRanges request naming [keyHash stale, keyHash live] has storageRangesWanted = none, and every answer that servesStorageRanges accepts for it is the empty reply slots = [] and proof = []. The contrast conjunct shows the present account alone is servable: with slotsOf (keyHash live) = some liveSlots, the single-account request [keyHash live] has storageRangesWanted different from none. So one stale slot entry that entriesToFetch itself produced poisons the whole multi-account request: following the fetch list as written returns no slots even for the account that is present, contradicting the purpose of entriesToFetch (the accounts and slots to fetch again after a reorganization past the pivot, EIP-8189 synchronization algorithm) composed with the GetStorageRanges rule that a request naming a missing account gets only the empty reply. The witness is concrete: one old-fork list writing balance and slot 0 at two addresses, an empty new fork.",
+  "novelty": "Dedup 2026-12-30 (plain unquoted keywords, open+merged+closed, repo MuncleUscles/pq-evm-blueprints): entriesToFetch total 1 (open #6805, distinguished below); storageRangesWanted total 0; servesStorageRanges total 2 (merged #5459 snap/1 GetStorageRanges server/client equivalence, closed unmerged #2125 snap serving answer export classification); GetStorageRanges total 1 (#5459); snap reorg total 1 (#6805). ethereum/EthLib open issues/PRs: entriesToFetch 0, snap reorg fetch 0. The merged #5459 classifies when a server may send a storage page and what the client verifier guarantees; it has no reorganization fetch list, no entriesToFetch or needsFetch, and no statement that a fetch-list entry forces the empty reply for a present account. Upstream EthLib proves the fetch list membership characterizations (mem_fst/snd_entriesToFetch_iff) and the serving rule separately, and its soundness notes record that slots of an account only the old fork creates must be dropped by the node with no theorem covering that step; no upstream or credited result composes the two. The distinct core is that composition: a slot the fetch rule itself names, at an account absent at the new pivot, makes storageRangesWanted none and collapses every servesStorageRanges-accepted answer to the empty reply, while the present account named in the same fetch list is servable on its own. This is not the open #6805 snap-reorg-repair family: that PR proves exactly which stale accounts/slots must be erased before writePart merges a downloaded part (client-side state patching masks); it has no storageRangesWanted, no servesStorageRanges and no statement that a fetch-list entry forces the empty GetStorageRanges reply for a present account, which is the defect here (server-side serving consumer). Nor is this the merit-rejected BAL storage-clear omission family (#4475): nothing is omitted from a block access list; the defect is an entry the recovery list includes that its own consumer cannot serve.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5459",
+      "relationship": "Merged snap/1 GetStorageRanges server-client equivalence: exact noState condition and what an accepted client reply guarantees. No entriesToFetch/needsFetch reorganization fetch list and no empty-reply poisoning by a stale fetch entry."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2125",
+      "relationship": "Closed unmerged classification of snap serving answer export entries (codesAnswerExport, trieNodesAnswerExport, accessListsAnswerExport). Export surface only; no fetch list, no servesStorageRanges composition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4020",
+      "relationship": "Closed unmerged snap StorageRanges verifier frontier (verifyStorageRanges start-hash fiber). Client verifier classification; no reorganization recovery list and no serving-rule poisoning statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6805",
+      "relationship": "Open competitor snap-reorg-repair: exact pre-erasure masks before writePart for the entriesToFetch plan (client-side patching). No storageRangesWanted/servesStorageRanges serving composition and no empty-reply poisoning of a present account."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4475",
+      "relationship": "Closed merit-rejected BAL storage-clear omission. Different mechanism and consumer: an omitted storage change in the EIP-7928 list, versus here an included stale slot in the EIP-8189 recovery fetch list that the GetStorageRanges serving rule cannot answer."
+    }
+  ],
+  "research_direction": "EthLib snap/2 (EIP-8189) reorganization recovery: defect at the entriesToFetch / GetStorageRanges serving boundary.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-8189",
+        "title": "EIP-8189: snap/2 block access list catch-up",
+        "authors": [
+          "Ethereum Improvement Proposals"
+        ],
+        "relationship": "Normative source for the synchronization algorithm whose reorganization recovery entriesToFetch implements: entries the old fork mutated and the new fork did not are fetched again at the new pivot.",
+        "priority_evidence": "Public EIP cited in the pinned EthLib SnapCatchUp and ApplyAccessList module headers."
+      },
+      {
+        "reference": "https://github.com/ethereum/devp2p/blob/9a2eb4d5b9f652063eb28e55753fb877a311e07d/execution/snap.md#getstorageranges-0x02",
+        "title": "devp2p snap GetStorageRanges (0x02)",
+        "authors": [
+          "ethereum/devp2p"
+        ],
+        "relationship": "Normative source for the serving rule servesStorageRanges implements: a node without the state for the requested root, or for any requested account, must return an empty reply.",
+        "priority_evidence": "Public devp2p snap specification cited in the pinned EthLib Snap module."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7928",
+        "title": "EIP-7928: Block-Level Access Lists",
+        "authors": [
+          "Ethereum Improvement Proposals"
+        ],
+        "relationship": "Normative source for the block access list entries whose writes needsFetch and entriesToFetch compare across the two forks.",
+        "priority_evidence": "Public EIP cited in the pinned EthLib ApplyAccessList module header."
+      }
+    ],
+    "discovery_basis": "Prepared 2026-12-30 after the previous bp reserve (TXTRACE creation wipe) was invalidated by the EthLib pin ffee2219 deleting EIP-7906/TransactionDiff. Exploration targeted the new pin surface: snap block-access-list catch-up (FlatState, writePart, snapSync, catchUp, servesAccessLists, entriesToFetch), req/resp serving (blocks/columns/envelopes by range, root and head), discv5 table and exchange, ENR update, EIP-8483 predeploys, EIP-8560 attester slashing pause, Engine hex readers and keystore length. Discv5 table/exchange was discarded because open competitor PRs #6756, #6759 and #6760 already occupy that family at this pin; serving areas were discarded because upstream theorems already give exact characterizations. The entriesToFetch composition was selected: zero competitor hits on storageRangesWanted and the serving functions (open #6805 entriesToFetch repair read and distinguished in novelty), a concrete witness, and a downstream consumer (servesStorageRanges) in the root conjunction. Dedup by plain-keyword GitHub search as recorded in novelty, nearest claims read and distinguished, upstream EthLib open PRs/issues checked read-only. Proof written from scratch in Lean 4.36.0 over the pinned definitions; no unfold/simp of upstream match definitions beyond simp on the named serving definitions with the witness hypotheses."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-snap-reorg-fetch-stale-slot-poisons-storage-ranges.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-snap-reorg-fetch-stale-slot-poisons-storage-ranges.json. The selected theorem is Contribution.result. Verified locally 2026-12-30 by true compilation in the EthLib@ffee2219 worktree root (lake env lean --trust=0 on the verifier assembly imports + B_ namespace + source + end + #print axioms: exit code 0, no warnings, axioms exactly propext, Classical.choice, Quot.sound). Source has zero import lines, namespace/end Contribution closed, no sorry, native_decide or bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1D455d22292785FDFcbb275c5d89B4c82F32C0Aa",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Explored the EthLib@ffee2219 new surface after the TXTRACE reserve was invalidated, discarded occupied or upstream-characterized areas, selected the entriesToFetch/GetStorageRanges composition after dedup against open/merged/closed neighbours and upstream, wrote and verified the Lean 4.36 proof against the pinned EthLib worktree, packaged the submission. AI-assisted (Muse Spark via Muse harness, directed by the wallet owner)."
+  },
+  "limitations": "The witness old fork is one block access list writing balance and slot 0 at two addresses and the new fork is empty; absence at the new pivot is stated through the peer storage function slotsOf having no entry for the stale account hash, which is how servesStorageRanges reads a missing account. The statement covers the two-account request in fetch-list order and the single-account contrast; it does not model the node's account-range fetch that would reveal the absence, nor code-byte refetching after a reorganization."
+}
