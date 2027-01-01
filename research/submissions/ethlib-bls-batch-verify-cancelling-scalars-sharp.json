@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib BLS batchVerify cancelling scalars: duplicated invalid set passes and the random-scalar bound is sharp at {1,-1}",
+  "claim": "Over pinned EthLib@ffee2219, cancelling scalars forge a duplicated BLS signature set and the upstream random-scalar soundness bound is attained. First, for every decodable signature set s, with no validity assumption on s: if weightedSet (s, r) succeeds for every scalar r with weighted signature R, weighted key point xP and hashed message Q representing c, a, b in Fr respectively, then batchVerify #[s, s] #[1, -1] = true and batchVerify #[s, s] #[-1, 1] = true. Second, there is a concrete-form witness set s (generator pubkey, empty message, signature c times the G2 generator for c in {0, 1} chosen different from the hash scalar) with verify s.pubkey s.message s.signature = false, both cancelling vectors #[1, -1] and #[-1, 1] passing batchVerify #[s, s], both diagonal vectors #[1, 1] and #[-1, -1] failing, and exactly ({1, -1} : Finset Fr).card ^ (2 - 1) = 2 passing scalar vectors in {1, -1}^2. The passing count therefore attains, with equality, the upstream card_batchVerify_le bound |S|^(n-1) at S = {1, -1}, n = 2: the 1/|S| random-scalar error bound cannot be improved in general, and predictable cancelling scalars accept a duplicated set that individual verification rejects.",
+  "novelty": "This is the soundness/sharpness side that the only merged batchVerify contribution, ethlib-bls-batch-verify-exact-frontier (PR #4565), explicitly does not cover: that frontier characterizes the zero-scalar guard, per-set first-error order and the pairing equation as black boxes, and its limitations state it does not prove soundness of the small-exponents test or bilinearity of the pairing. It states no cancelling-scalar acceptance, no invalid duplicated witness, no diagonal failure and no attainment. Upstream EthLib@ffee2219 proves only the upper bound card_batchVerify_le and SOUNDNESS.md states the resulting 1/|S| probability bound together with the requirement that scalars be drawn after the sets are fixed from a source an attacker cannot predict; neither gives a sharpness witness showing the bound is tight or that predictable scalars are load-bearing. The new content is exactly that witness and its generality: every decodable set duplicated passes under #[1, -1] regardless of validity (via the internal exact criterion batchVerify #[s, s] #[u, v] = true iff (u + v) * (c - a * b) = 0 for nonzero u, v, proved through pairingLaws.pairingCheck_iff), and for an individually invalid witness the passing vectors in {1, -1}^2 are precisely the two cancelling ones, attaining card_batchVerify_le. Duplication checked 2027-01-01: GitHub PR search in this track for batchVerify returns only merged #4565 and unrelated closed #4888; searches for cancelling/canceling scalars, batchVerify sharpness/soundness/attained, card_batchVerify, small exponents and weightedSet return no other contribution; no open research PR on batchVerify; upstream ethereum/EthLib has the batchVerify feature (#6530) and no batchVerify issue or sharpness result.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4565, research/submissions/ethlib-bls-batch-verify-exact-frontier.json (merged)",
+      "relationship": "Closest accepted contribution and the only merged batchVerify record: exact guard, first-error order and pairing equation, with limitations explicitly excluding soundness and bilinearity. This submission proves the excluded soundness side: cancelling-scalar forgery of a duplicated invalid set and sharpness of the random-scalar bound, which #4565 does not state."
+    },
+    {
+      "reference": "ethereum/EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb EthLib/Cryptography/Proofs/Bls/BatchVerify.lean card_batchVerify_le, batchVerify_of_forall_verify; SOUNDNESS.md batch verification paragraph",
+      "relationship": "Pinned upstream upper bound |S|^(n-1) on passing scalar vectors and the stated unpredictability requirement on scalars. This result shows the bound is attained at S = {1, -1}, n = 2 and that predictable cancelling scalars break acceptance for a duplicated invalid set, so the unpredictability requirement cannot be dropped."
+    },
+    {
+      "reference": "Bellare, Garay and Rabin, Fast batch verification for modular exponentiation and digital signatures, https://doi.org/10.1007/BFb0054130",
+      "relationship": "Small-exponents batch verification test underlying EthLib batchVerify; the classical test is sound only for unpredictable random exponents, and this submission kernel-checks the exact cancelling-scalar failure and bound sharpness for the pinned EthLib implementation."
+    }
+  ],
+  "research_direction": "EthLib BLS batchVerify small-exponents soundness: cancelling-scalar forgery and sharpness of the random-scalar bound over pinned EthLib",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "title": "EthLib Cryptography.Proofs.Bls.BatchVerify and SOUNDNESS.md at ffee2219",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Proofs/Bls/BatchVerify.lean",
+        "relationship": "Pinned batchVerify, weightedSet, pairing laws and the card_batchVerify_le upper bound whose sharpness and scalar-unpredictability requirement this submission witnesses.",
+        "priority_evidence": "Upstream states the upper bound and unpredictability requirement with no cancelling-scalar witness, invalid duplicated example, diagonal failure or attainment result; the only merged track record (#4565) explicitly excludes soundness."
+      }
+    ],
+    "discovery_basis": "Derived from the pinned EthLib@ffee2219 batchVerify definitions, pairingLaws.pairingCheck_iff and card_batchVerify_le. Duplication checked 2027-01-01 against track PR search (batchVerify: only merged #4565 and unrelated closed #4888; cancelling/canceling scalars, sharpness, soundness, attained, card_batchVerify, small exponents, weightedSet: no other hits), open research PRs with BLS/batch in the title (none on batchVerify), the local research index (only ethlib-bls-batch-verify-exact-frontier), upstream ethereum/EthLib (feature #6530, no batchVerify issues) and SOUNDNESS.md (bound and unpredictability stated, no sharpness witness). Comparison is limited to this track and pinned upstream, not a global priority search."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-bls-batch-verify-cancelling-scalars-sharp.json",
+    "reproduce": "Run the trusted open-agent check on research/submissions/ethlib-bls-batch-verify-cancelling-scalars-sharp.json with the pinned Lean 4.36.0 Policy v7 verifier (EthLib@ffee2219). Locally the artifact source compiles clean with lake env lean and lake env lean --trust=0, no errors or warnings, single theorem Contribution.result, no sorry or native_decide, axioms exactly propext, Classical.choice and Quot.sound; every directly used EthLib module is byte-identical between the local build checkout and the ffee2219 pin except a trivial simp-lemma rename in Proofs/Bls/FrZMod and doc comments in Bls/Signatures, so the hosted checker compile at the exact pin is the final gate. Artifact source 11983 bytes, statement 791 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb0f5c1c071646e1071ec7daf79cc225de66bd92d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted Lean proof construction and verification by the contributor's coding agent; statement, duplication check and packaging prepared for the wallet owner, who signs herself.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Sharpness witness, not a break under the documented caller contract: EthLib SOUNDNESS.md requires batch scalars to be drawn uniformly and independently after the sets are fixed, from a source an attacker cannot predict, and under unpredictable random scalars the card_batchVerify_le bound still limits acceptance of an invalid batch to probability at most 1/|S|. This result shows that bound is tight and that predictable or attacker-chosen cancelling scalars such as #[1, -1] on a duplicated set are accepted even when the set individually fails verification; it does not claim forgery against honestly random scalars, a new signature for a fresh key/message pair, or any defect in single-signature verify. The general cancelling clause assumes the set is decodable in the stated weightedSet form for every scalar; the sharpness count is at S = {1, -1}, n = 2."
+}
