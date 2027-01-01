@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Across the fork upgrades from Electra to PQ the sweep still pays an exited validator its whole balance, though from Gloas builders may leave it one place",
+  "claim": "Over pinned EthLib@ffee2219. When does a validator that has left get its stake back? Credited #5882 answers for Electra and Fulu on a chain at one fork and stops there, because 'from Gloas builders share the payload'. This theorem answers for runs from Electra on that cross any of the upgrades to Fulu, Gloas, Heze and PQ. What changes at Gloas. Withdrawals run only in a block whose bid builds on the payload of its parent (EIP-7732). In such a block builder payments, queued partial withdrawals and the sweep of builders come first and may fill MAX_WITHDRAWALS_PER_PAYLOAD - 1 places, 15 of 16 on mainnet. Before Gloas the sweep of validators was sure of 8 places; now it is sure of one. The requests of the parent payload run in the same block before the sweep. Setting. Take any EthLib Run from a state at Electra or later to a state `last`: slots (with epoch transitions and the fork upgrades that are due) and signed blocks that applySignedBlock accepts. Take a validator of the first state with execution withdrawal credentials (0x01 or 0x02) whose exit epoch and withdrawable epoch are not after the current epoch. It may be slashed or not. Premises on sizes: the registry of `last` has at most BUILDER_INDEX_FLAG = 2^40 validators, so that no validator index carries the flag of a builder (2^40 is the registry limit of mainnet), an epoch has two slots or more, a sweep may visit one validator or more, and the caps on the effective balance are in order (CapOrder); mainnet and minimal meet them. Count. Let F be Run.fullParentCount, the number of blocks of the run from Gloas on whose bid builds on the payload of their parent. Either (a) the registry of `last` has at most F validators, or (b) every step of the run charges fewer than MAX_WITHDRAWALS_PER_PAYLOAD withdrawals and the registry of `last` has at most MAX_VALIDATORS_PER_WITHDRAWALS_SWEEP times F validators (16384 F on mainnet). Conclusion. A block of the run itself (Run.Contains) pays the validator in full. Let b be its balance before the block or, from Gloas, after the requests of the parent payload (processParentExecutionPayload), on which the bid of the block then builds. The withdrawals that the block charges (Step.chargedWithdrawals: before Gloas those of its payload, from Gloas the list it records for the next payload) take b in total from this validator (withdrawnFrom). Each of them pays the address in the withdrawal credentials that the validator had at the start of the run. So no builder payment, partial withdrawal, deposit, slashing, request, epoch transition or fork upgrade can keep the stake of an exited validator in the beacon chain for more than one block on a full parent for each validator of the registry. When payloads are not full, 16384 times fewer blocks are enough. This holds for every config, execution engine and signature check.",
+  "novelty": "Closest results, with the limits they state. #5882 (credited): Electra and Fulu, 'the whole chain is at one fork: from Gloas builders share the payload'. It says that the usual wait is shorter when a payload has room and does not prove it. Here the run crosses the upgrades, Gloas and later forks are covered, and count (b) proves the short wait. #6617 (credited, ours): the sweep of builders pays an exited builder. Another registry and another sweep; EthLib master has it as Run.builderSwept_of_round. For the sweep of validators the pin, master and the pq branch have no such theorem. #6869 (credited): queued partial withdrawals from Gloas at one fork; no payout amount, no fork upgrades. What is new in the proof. (a) The sweep, step by step (loop_cases, loop_walk): each visit pays a withdrawable validator its whole balance, and the sweep ends after the limit of visits or on a full list; upstream states what a sweep pays, not which validators it visits. (b) One sweep pays the validator or moves the start of the next sweep past at least one validator, and past a whole sweep when the list is not full (sweep_step, apply_cursor). (c) From Gloas the sweep reads the state after the requests of the parent payload. hold_headed shows that an exited validator is still withdrawable there and keeps its address (addr_withdrawal, addr_consolidation, addr_exitRequest). (d) One block lemma for every fork from Electra (still_run, hold_run, block_step): a block on an empty parent and all other steps of a block keep the start of the sweep; so do slots and the upgrades to Fulu, Gloas, Heze and PQ (still_slot, upgrades). (e) A measure that works while the registry grows (ahead, ahead_step), and the induction over the run (walk). Searched on 2027-01-02: merged records, verdicts, open PRs up to #7127, SOUNDNESS.md of EthLib at the pin, on master and on the pq branch. No result gives a deadline for the sweep of validators from Gloas or across a fork.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5882",
+      "relationship": "Credited, by another contributor: the same question for Electra and Fulu on a chain at one fork, with 8 sure places in each block. It names Gloas as its limit. Here: runs that cross the upgrades, Gloas and later with one sure place and full parents only, the short wait when payloads are not full, and the address. Its count before Gloas is not restated. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6617",
+      "relationship": "Credited, ours: an exited builder is paid by the sweep of builders from Gloas through PQ. It is about the registry of builders and needs facts on bid payments. The measure `ahead` has the same form; the sweep, the premises and the conclusion differ. Not used (it is over an older pin)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/WithdrawalAmounts.lean",
+      "relationship": "Upstream: what one sweep of validators pays (getValidatorsSweepWithdrawals_pays) and the parts of the expected withdrawals. Used for the parts. It has no statement on which validators a sweep visits or on several blocks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/WithdrawalRun.lean",
+      "relationship": "Upstream: Step.chargedWithdrawals and Run.fullParentCount. The two definitions are used in the statement. The file has no deadline for the sweep of validators."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6869",
+      "relationship": "Credited, by another contributor: how many due partial withdrawal requests are read from Gloas, at one fork. It is about the queue of requests, not the sweep, and gives no payout amount. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7038",
+      "relationship": "Open, by another contributor: an exited validator that may withdraw loses balance only to its own withdrawals, across the PQ upgrade. It says where the balance can go, not that it is paid or when. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7051",
+      "relationship": "Open, ours: from Gloas the withdrawals recorded for the next payload reach the execution layer once. Together with this theorem the recorded payment arrives; the two are not joined here. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6514",
+      "relationship": "Credited, ours: a queued partial withdrawal is paid or dropped by a deadline on Electra and Fulu. Partial withdrawals, before Gloas. Not used."
+    }
+  ],
+  "research_direction": "EthLib consensus layer: when a validator that has left gets its stake back, across the forks from Electra to PQ",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-02 from the limitation of record #5882 (Electra and Fulu at one fork; from Gloas builders share the payload). Asked what is left of the deadline when builders may take all places but one, withdrawals run only on full parents, and the run crosses the upgrades from Fulu to Gloas, Heze and PQ."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-sweep-pays-an-exited-validator-in-full-electra-to-pq.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-sweep-pays-an-exited-validator-in-full-electra-to-pq.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "The deadline counts blocks from Gloas on whose bid builds on the payload of their parent, not time: empty slots and blocks on an empty parent make it longer, and the theorem does not say how often such blocks come. Blocks before Gloas are not counted, though the paying block may be one of them. For a chain that stays before Gloas the count is zero and the theorem says nothing; #5882 gives a deadline there. Count (a) is a worst case with one validator visited in each counted block; it is not shown that a chain can reach it. Count (b) needs that no payload of the run is full. The validator has exited and may withdraw at the start of the run: how long the exit and the wait for the withdrawable epoch take is not covered. For a validator with an execution address that the upgrade to PQ removes, the theorem applies from a state in which its exit epoch and its withdrawable epoch have passed. The balance b can be zero, and then the withdrawals for the validator add up to zero. Earlier blocks of the run may have paid it before. From Gloas the payment is stated as the withdrawals that the block records for the next payload. That the next payload carries them and credits the address on the execution layer is not stated here. Only a validator in the registry at the start of the run is covered. No concrete run is given. The theorem is about EthLib's definitions, not about a deployed client."
+}
