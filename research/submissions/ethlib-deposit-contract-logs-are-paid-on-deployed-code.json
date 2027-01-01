@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Every deposit that the deployed deposit contract of mainnet logs is paid: ether for it stays in the contract, over any run of blocks (SOUNDNESS.md:6576)",
+  "claim": "Over pinned EthLib@ffee2219. PaidDeposits.result takes any run of blocks that stateTransitionWith accepts, each at a fork from Dencun on and before Hegota, with any transactions, callers and call data. A contract holds the 6358 bytes of code that mainnet holds at the deposit contract 0x00000000219ab540356cBB839Cbe05303d7705Fa, stored under its Keccak-256 hash. No system call and no transaction of the blocks outputs or sets another code with that hash: this is BlockApart of EthLib, which holds unless these blocks show an explicit collision of Keccak-256. Take the deposit logs of that contract in the blocks: its logs whose first topic is the deposit event, the ones that EIP-6110 reads. Then each block k has a list of consensus DepositRequests, deposits k, such that: (1) The list has one entry for each deposit log of the block, in order. depositRequestOfEvent accepts the data of the log, and gives the SSZ bytes of the entry. So the contract never emits a deposit log that EIP-6110 would refuse, which would make the block invalid. (2) From Pectra on, when this contract is the deposit contract of the chain, depositRequests succeeds on the logs of the block, and the block gives its bytes to the consensus layer first, before all other requests. (3) The balance of the contract before the run, plus 10^9 wei for each gwei of amount in all these requests, is at most its balance after the run. So no call, no nested call, no revert and no reentry makes the contract announce a deposit whose ether it did not receive and keep. Nothing is assumed about the storage of the contract.",
+  "novelty": "SOUNDNESS.md at the pin, L6576 and L6578, on the deposit contract: 'The logs are a hypothesis: the execution of the contract in the EVM is outside the model' and 'The ether that a deposit sends stays in the balance of the contract, which the model does not hold'. This theorem derives both facts from the deployed bytes, for the layout and the amount of each log. Credited results near it stop before this. #6329: the balance never falls; its limitations say it 'does not say that each deposit raises the balance by its amount'. #6343: the counter never falls. #6327 counts a deposit on both layers and 'does not show that the contract holds it'. #5883 binds requests to logs and 'does not say which calls made them'. None of them reads what the contract writes in a log. New obstacles: (a) The amount passes through memory: it is turned around byte by byte with MSTORE8 in one buffer and copied to another by MLOAD and MSTORE, beside fields copied from call data. #6329 and #6343 follow only the stack. Here walk and next_right follow stack and memory together, with words known as numbers, as the gwei of the call, or as bytes of it. (b) walk_deposit, checked by the kernel, covers all paths of the 6358 bytes, and logged_fits and logged_wei show that the 576 bytes at LOG1 have the layout and the amount of the call. (c) Ether and logs move apart in time: the ether comes before the log, a call can revert after logging, and a STATICCALL runs in between. Sound and Stands carry a debt that only the log may use, through nested messages (run_sound), with the logs of reverted calls dropped. #6351 (WETH) does this for stored balances; here the liabilities are logs. Of 257 declarations, 36 are taken unchanged from the proofs of #6343 and #6351, by another contributor, and 97 are adapted from them; 124 are new. Searched on 2027-01-01: merged records, verdicts, open PRs up to #7089, and EthLib master.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L6570-L6578",
+      "relationship": "Names the gap: the logs of the deposit contract are a hypothesis of the EthLib theorems, and its ether is not in the model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6329",
+      "relationship": "Credited, by another contributor: the deployed deposit contract never loses ether. That is the case of (3) here with no deposit counted. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6343",
+      "relationship": "Credited, by the same contributor: the counter of the deployed contract. Its STATICCALL lemmas, its step lemmas for the stack, the quoted code words and the way the walk stands for a run are copied or adapted here. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6351",
+      "relationship": "Credited, by the same contributor: the deployed WETH contract covers its stored balances. The lift from a frame to transactions and blocks is copied or adapted from its proof, with logs in place of storage. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5883",
+      "relationship": "Credited, by the same contributor: at Electra and Fulu the deposits of a beacon block are the logs of the contract. It starts where this ends. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6327",
+      "relationship": "Credited, by the same contributor: a bound on the ether of both layers, which leaves open whether the contract holds the deposits. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Engine/Proofs/DepositContract.lean",
+      "relationship": "The EthLib theorems on a run of the abstract contract, which take the logs as given. The proof that a request serializes to its five fields follows a private lemma there."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-6110",
+      "relationship": "How a block reads deposit requests from the logs of the deposit contract, and that a log with another layout makes the block invalid."
+    }
+  ],
+  "research_direction": "EthLib deposits across both layers: from the bytecode of the deposit contract to the requests that the consensus layer credits",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-01 from the limits that SOUNDNESS.md names for the deposit contract and from the limitations of the credited PRs 6329, 6343, 6327 and 5883. The merged proofs of 6343 and 6351 were read, and parts of them are followed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-deposit-contract-logs-are-paid-on-deployed-code.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-deposit-contract-logs-are-paid-on-deployed-code.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "(3) is a lower bound on the balance: ether can also be forced into the contract, and a log counts whole gwei only. The theorem reads the logs; it does not say that a call with good arguments succeeds, nor that the key, credentials, signature and index in a log are those of the call. It does not follow the requests into the beacon state; credited PR 5883 does this for Electra and Fulu. Logs of system calls are not among the logs of a block, in EthLib as in the protocol. The code is a premise: the statement quotes the bytes that mainnet serves at that address, as in credited PR 6343, and does not prove which address holds them. The premise BlockApart on hash collisions, the one that EthLib's own theorems on stored code use, is not proved for given blocks. Forks before Dencun are not covered, nor is Hegota, where frame transactions need another argument. The artifact has no example run with a deposit. The theorem is about EthLib's definitions, not about a deployed client."
+}
