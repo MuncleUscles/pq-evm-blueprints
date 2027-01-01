@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Determine each withdrawal request’s date from the charges through its position",
+  "claim": "From Electra, take a successful processWithdrawalRequest array fold and a positive withdrawal delay D. At any position either the request does nothing or it adds one (amount, withdrawable epoch) record retained by later requests. Let S be the later of the initial queue epoch and the first permitted epoch, A the allowance at S and C the starting exit churn. The record meets deadline d iff d is at least S+D and the charges through this position sum to at most A+(d-S-D)*C. Charges come from newly assigned exits and pending partial withdrawals, with multiplicities.",
+  "novelty": "Full exits write the registry, partial withdrawals append their accepted amount, and ignored requests contribute nothing. The current active total stays fixed through these writes. Comparing the actual records recovers the earlier charges without a supplied acceptance trace. The batch theorem also determines the final queue and remaining churn.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6294",
+      "relationship": "Proves the sum law for consecutive reservations. Here full exits and partial withdrawals change other state between calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6567",
+      "relationship": "Partitions an amount under one deadline. Here request order is fixed and each position has its own test."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6423",
+      "relationship": "Bounds an accepted consolidation backlog. This proof recovers actual exit charges in a withdrawal batch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4078",
+      "relationship": "Composes two queue placements. Here the array can include ignored requests and clipped amounts."
+    }
+  ],
+  "research_direction": "Exit churn and withdrawal eligibility in payload order",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/Requests.lean",
+        "title": "Request outcomes",
+        "relationship": "Identifies skipped requests, full exits and partial withdrawals.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/EffectiveKept.lean",
+        "title": "Preserving the churn rate",
+        "relationship": "Gives effective balance preservation and active total congruence.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Churn.lean",
+        "title": "Exit queue arithmetic",
+        "relationship": "Supplies the exact queue count for the charges extracted from the fold.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ChurnReservations.lean",
+        "title": "Consecutive reservations",
+        "relationship": "The sum law excludes intervening validator and pending queue writes.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      }
+    ],
+    "discovery_basis": "Compared the pinned queue sum laws, request cases and replay proofs, run bounds and previously identified Blueprints work on placement, partitioning and consolidation traces."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-exit-deadlines.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-exit-deadlines.json --lean in the pinned Blueprints environment. Inspect EthLib.Consensus.processWithdrawalRequest_deadline_at and its helper proofs in the artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex for evgk proved ordered withdrawal accounting, the common deadline and the exact test at each array position."
+  },
+  "limitations": "One successful withdrawal pass, in order. The test uses the earlier state changes and the charge actually accepted. It does not predict acceptance, permit reordering, span epochs or guarantee payment by the recorded date. A positive delay keeps an assigned full exit below the unset sentinel."
+}
