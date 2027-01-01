@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Blocks.ApplyAccessList"
+  ],
+  "theorem": "Contribution.new_codes_membership_exact_frontier",
+  "dependencies": [],
+  "source": "\n\nnamespace Contribution\nopen EthLib.Base EthLib.Execution.Blocks EthLib.Execution.State\nopen EthLib.Cryptography.Hash.Keccak (keccak256)\n/-- Exact code-admission frontier for a block access list entry.\n\nThe codes an entry keeps are exactly its recorded codes whose hash is\nnot the empty-code hash, each kept under its own Keccak-256 hash:\nevery recorded code is kept, not only the last one, and the empty\ncode is the only recorded code left out. These are the codes that\napplying the entry writes to the code store, in both the state and\nthe flat snap state. -/\ntheorem new_codes_membership_exact_frontier (changes : AccountChanges)\n    (hash : Hash32) (code : ByteArray) :\n    (hash, code) ∈ changes.newCodes ↔\n      hash ≠ EMPTY_CODE_HASH ∧ keccak256 code = hash ∧\n        ∃ change ∈ changes.codeChanges, change.code = code := by\n  unfold AccountChanges.newCodes\n  simp only [List.mem_filterMap]\n  constructor\n  · rintro ⟨change, hmem, hsome⟩\n    split at hsome\n    · cases hsome\n    · rename_i h\n      simp only [Option.some.injEq] at hsome\n      obtain ⟨rfl, rfl⟩ := hsome\n      exact ⟨h, rfl, change, hmem, rfl⟩\n  · rintro ⟨hne, rfl, change, hmem, rfl⟩\n    exact ⟨change, hmem, by simp [hne]⟩\nend Contribution\n"
+}
