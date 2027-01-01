@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet MLDSA65Register RejNTTPoly block reader (bytes 734-1,096 and 9,850-9,943) appends FIPS 204 Algorithm 30's coefficients from one SHAKE128 block",
+  "claim": "One SHAKE128 block of RejNTTPoly (FIPS 204 Algorithm 30, which ExpandA runs for each entry of the matrix A) in the mainnet ML-DSA-65 key registry appends exactly the block's candidates below q, in stream order, until 256 coefficients are taken, for every entry state meeting the hypotheses below. The code is MLDSA65Register at 0xaa22a11b469ff751f126988b4376a7c43901c5c4 (nconsigny/evm-pq-verifiers@1329b29e, src/mldsa/65/geas/MLDSA65Register.hex, the same file at the deployed commit f8d52b9b; runtime Keccak-256 0x0854f88e...41b3, recomputed): runtime bytes 734 to 1,096 (Group to BlockEnd's POP, lib/MLDSAExpand.eas L867-941, with %ExpandSpread L130-142) and 9,850 to 9,943 (Slow to SlowFull, L1021-1061), with A_BELOW = q (MLDSA65Register.eas L52). Over EthLib@ffee2219.\nTheorem MldsaRej.result, stated with EthLib definitions only (Hoare and At). Take any fork from Dencun under EthLib's one-counter gas meter; any code whose bytes 734 to 1,096 and 9,850 to 9,943 are these 457 bytes (written in the statement) and in which 737, 1,082, 1,095, 9,850, 9,878, 9,915, 9,924 and 9,938 are valid jump destinations; any message; a frame at byte 734 with [pz, sh, zb] on top of at most 1,015 words, memory a whole number of words, 960 <= zb < 2^32, zb + 2,144 <= memory size, n <= 256 coefficients already taken and pz = zb + 2,112 - 8n; gas at least 7,860. Let lane j be the 64 bits at bit sh of the memory word at 288 + 32j, byte i of the block byte i mod 8 (little-endian) of lane i/8, and candidate t (t < 56) b(3t) + 256 b(3t+1) + 65536 (b(3t+2) mod 128), Algorithm 14 CoeffFromThreeBytes before its test; let T be the candidates below q = 8,380,417 in stream order, cut to the first 256 - n. Then the EVM reaches byte 1,097 with [zb + 2,112 - 8(n + |T|), sh, zb] above the same words, having used at most 7,860 gas; memory keeps its size; coefficient n + k is T[k], as the 8 big-endian bytes at zb + 2,136 - 8(n + k) (the layout of lib/MLDSAExpand.eas L55-59); every byte below zb + 2,120 - 8(n + |T|) or from zb + 2,144 - 8n on is unchanged.",
+  "novelty": "New here:\n1. The first theorem on RejNTTPoly, the sampling step of ExpandA, in deployed EVM code: the fast path that takes eight candidates at once and the one-by-one slow path together append exactly Algorithm 30's coefficients from one block, with the stop at 256 and a gas bound.\n2. The bit lemmas behind the fast path: adding 8,191 to each 24-bit field sets its bit 23 exactly when the candidate is not below q, so one AND tests all eight; %ExpandSpread's two products put four 23-bit fields in the four 64-bit lanes of a word.\n3. An interpreter over expressions with a branch list for JUMPI and stores at computed addresses, proved sound against EthLib's rules; the kernel runs it on the ten paths of the code, and the two loops go by induction.\nReused: EthLib's opcode rules by name; the method of our open #6960 and #7017 (an interpreter run by the kernel), with the soundness proof adapted from #7017's and new cases for JUMPI and computed stores.",
+  "limitations": "Only one block is covered. The rounds around it (starting a stream, the Keccak4y permutation that leaves the block, moving the finished polynomial into the key) are not, so that lane j holds lane j of the SHAKE128 state of rho || s || r is read from the source, not proved. The theorem holds for any sh and zb meeting the hypotheses; that the program passes sh = 64 j and zb = 1,888 + 2,144 j for its state j is read from the source. The code's other bytes are left free, so the eight jump destinations, true of the deployed code, are assumed. The bytes between zb + 2,120 - 8(n + |T|) and the last coefficient's place may be cleared and are not described. Only frames with at least 7,860 gas are covered, under EthLib's one-counter meter; the gas is bounded, not exact (the worst real path measured 7,797). That the literal is the deployed code rests on the repository's file at the deployed commit and its Keccak-256. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e and the mainnet MLDSA65Register, and asks for functional equivalence results on the deployed bytes."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/geas/lib/MLDSAExpand.eas",
+      "relationship": "The source of the routine (Group to BlockEnd L867-941, Slow to SlowFull L1021-1061, %ExpandSpread L130-142); the theorem is on the assembled bytes of src/mldsa/65/geas/MLDSA65Register.hex."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204: Algorithm 30 RejNTTPoly with Algorithm 14 CoeffFromThreeBytes, one block of which is written out in the statement; Algorithm 32 ExpandA calls it for each entry of A."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1606",
+      "relationship": "Closed, another account: an abstract law of ML-KEM's SampleNTT rejection step (counts of accepted triples), on no code. This result is about ML-DSA's RejNTTPoly in deployed bytecode."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6926",
+      "relationship": "Open, another account: MLDSA65Register refuses malformed calls; it says it proves nothing of the expansion of the key. Its #6999 is the CREATE2 address. Neither treats RejNTTPoly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7017",
+      "relationship": "Our open PR on SampleInBall's fast path in MLDSA65; its interpreter and soundness proof are adapted here, with a branch list for JUMPI and stores at computed addresses."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+      "relationship": "EthLib's rules for PUSH, DUP, MLOAD, MSTORE, JUMP, JUMPI, JUMPDEST and the arithmetic and bitwise opcodes over frames described by At (with Stack.lean for SWAP and POP), used by name."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the deployed ML-DSA-65 key registry bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-01 (all states, titles and bodies up to #7035) for RejNTTPoly, SampleNTT, ExpandA, rejection sampling, matrix expansion, MLDSAExpand, MLDSA65Register and Algorithm 30, and the credited records and their bundle sources for the same words. Only closed #1606 (abstract ML-KEM SampleNTT law, no code) names the sampling step. No PR or credited record treats the deployed RejNTTPoly code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Triple.lean",
+        "title": "EthLib, triples over EVM frames",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Hoare, the relation the theorem states: from every frame of the precondition the EVM steps reach a frame of the postcondition."
+      },
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-01 (all states, titles and bodies up to #7035) for RejNTTPoly, SampleNTT, ExpandA, rejection sampling, matrix expansion, MLDSAExpand, MLDSA65Register and Algorithm 30, and the credited records and their bundle sources for the same words. Only closed #1606 (abstract ML-KEM SampleNTT law, no code) names the sampling step. No PR or credited record treats the deployed RejNTTPoly code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+        "title": "EthLib, rules for opcodes",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The per-opcode rules over At frames that each step of the interpreter applies."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2027-01-01 (all states, titles and bodies up to #7035) for RejNTTPoly, SampleNTT, ExpandA, rejection sampling, matrix expansion, MLDSAExpand, MLDSA65Register and Algorithm 30, and the credited records and their bundle sources for the same words. Only closed #1606 (abstract ML-KEM SampleNTT law, no code) names the sampling step. No PR or credited record treats the deployed RejNTTPoly code."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa65-register-rejnttpoly-block-is-fips204-algorithm-30.json",
+    "reproduce": "Run pnp check research/submissions/mldsa65-register-rejnttpoly-block-is-fips204-algorithm-30.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
