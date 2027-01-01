@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "When does pruning change a pair of block access list RPC responses?",
+  "claim": "Send eth_getBlockAccessList and debug_getRawBlockAccessList in one batch, in that order, with the same parsed block parameter. The response from ChainView.serve changes exactly when the parameter resolves to a block from Glamsterdam or later with a retained list and pruning names its number. Both replies then give error 4444, except that the JSON reply for pending stays null. Two 4444 replies after pruning mean exactly that a non-pending parameter selected a block from Glamsterdam or later and either its list was already absent or pruning names its number. For a valid view and a block number below 2^252, the proof also distinguishes numbers outside the canonical range, blocks before the fork and known blocks with a missing list. For a checked block after the lowest, the two successful replies recover the same list while it is retained.",
+  "novelty": "A pruning error alone does not tell a client what changed. The proof characterizes both a change in the actual JSON-RPC response and the observation of two pruning errors. It handles the request identifiers, batch order and the different behavior of the getters for pending. The result for block numbers separates a known block with no list, including the lowest block of an exported chain, from a number outside the chain.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/2417",
+      "relationship": "Adds both getters and relates successful replies to a common retained list."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7532",
+      "relationship": "Preserves valid views under pruning. Our change criterion works on any view. Its numbered corollary uses validity of the original view."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1561",
+      "relationship": "Classifies the retained record gate and composition of pruning operations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1933",
+      "relationship": "Describes both getters on one view. We characterize a change to their joint JSON-RPC response and give the exact responses at the ends of the chain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5266",
+      "relationship": "Pruning commutes with resolution. This is an intermediate fact here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5631",
+      "relationship": "Relates pruning to capabilities and configuration, which stay fixed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6386",
+      "relationship": "Recovers raw block bytes and sizes that stay fixed when lists are pruned."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Rpc/AccessList.lean#L409-L445",
+      "relationship": "Gives the common retained list for individual method calls. We lift this to the ordered batch before and after pruning."
+    }
+  ],
+  "research_direction": "Exact observable behavior of EIP-7928 block access list getters under pruning",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/AccessList.lean#L164-L215",
+        "relationship": "Defines both getters and the height-based pruning operator used throughout.",
+        "title": "EthLib execution RPC block access lists",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned implementation e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Rpc/View.lean#L210-L264",
+        "relationship": "Specifies lookup by number, hash and tag, including the canonical requirement.",
+        "title": "EthLib chain view and block selection",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned implementation e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/eth/block.yaml#L343-L366",
+        "relationship": "Specifies the JSON method, including null for pending and code 4444 for pruned lists.",
+        "title": "Execution API eth_getBlockAccessList",
+        "authors": [
+          "Ethereum execution API contributors"
+        ],
+        "priority_evidence": "Historical input to the e01e5968 review. Both checked EthLib revisions, ffee2219 and 191df0f2, cite execution-apis 074c220c."
+      },
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/debug/getters.yaml#L96-L117",
+        "relationship": "Specifies raw RLP data and the errors for unknown blocks and pruned lists.",
+        "title": "Execution API debug_getRawBlockAccessList",
+        "authors": [
+          "Ethereum execution API contributors"
+        ],
+        "priority_evidence": "Historical input to the e01e5968 review. Both checked EthLib revisions, ffee2219 and 191df0f2, cite execution-apis 074c220c."
+      }
+    ],
+    "discovery_basis": "The original review covered the two getters, resolution and pruning in EthLib and Blueprints. This revision checked the local batch handler, request and response round trips, valid canonical views, access list proofs and the Python tests for pruned history. The original links identify the implementation and API sources behind the getter behavior."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-access-list-retention.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-access-list-retention.json --lean in the pinned Blueprints environment. Inspect EthLib.Execution.Rpc.ChainView.serve_blockAccessLists_pruneAccessLists and its helper proofs in the artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex derived the paired response criterion for evgk, proved the batch behavior and checked the numbered and retained-list cases on both EthLib versions."
+  },
+  "limitations": "The result concerns typed EthLib requests, with a successfully parsed block selector, on a fixed view. It makes no claim about transport, notifications or the order chosen by other servers. The numbered result excludes 64-digit quantities that may parse as hashes. At ffee2219 an unknown number gives JSON null and raw -32001 on either side of the chain. At 191df0f2 the raw reply below the lowest block is 4444 instead. The successful decoding result assumes a retained list at a checked canonical index after the lowest and excludes pending."
+}
