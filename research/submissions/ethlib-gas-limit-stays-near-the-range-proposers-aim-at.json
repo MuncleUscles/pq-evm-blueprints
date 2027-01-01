@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "If enough proposers aim the gas limit into a range, it stays near that range on a chain of any length, whatever the other proposers do",
+  "claim": "Over pinned EthLib@ffee2219, GasVote.result proves the following. Take any run of blocks from London on in which each block passes the full state transition on the chain after the blocks before it (ChainRun). The block before the run may be the last one before London; its gas limit then counts double, as in the rule. Take a range [m, M] that holds this gas limit, and a set A of positions whose blocks each lie between one step of gasLimitToward toward m and one step toward M from their parent, as a block does whose proposer has any target in the range. The other blocks may take any gas limit that passes the transition. Let k be such that in no stretch of consecutive blocks do the others outnumber those in A by more than k. Then (1) every block of the run has a gas limit of at most (1025/1024)^k * M. Neither its position nor the length of the run appears in the bound. (2) While that value is below 2^63, every block of the run before Glamsterdam records a cumulative gas below 2^64 in each receipt. (3) From below the rule is not symmetric, because a step up is a share of a limit that is already lower. If in each stretch 512 times the others is at most 511 times those in A plus 512 * k, and (1023/1024)^k * m is at least 2^21, then every block has a gas limit of at least (1023/1024)^k * m. Further theorems in the artifact: built_aims, a block made by EthLib's payload builder (buildPayload) with a target in the range is as asked for in A; bid_aims, the same for a bid whose gas limit passes isGasLimitTargetCompatible for such a target; never_doubles, if among every 1420 consecutive blocks at most 710 are outside A, no gas limit of the run reaches 2 * M; stays_between, with the margin of (3) for k = 709 and m at least 2^22, each gas limit of the run is above m / 2 and below 2 * M; pair_loses, from 2^21 on a step down and then a step up ends below the start; no_cap, from 5000 on valid steps of the header rule alone pass every number, so some bound on the others is needed.",
+  "novelty": "EthLib bounds the gas limit along a run by a power whose exponent is the position of the block (ChainRun.gasLimit_lt). SOUNDNESS.md says of it: 'The bound grows with the length of the run, so there is still no cap.' From 30,000,000 it ends at 27,100 blocks, under four days of slots. Here the exponent is a surplus of blocks, so both bounds hold on runs of any length. The two sides need different arguments. Above: a block that aims low undoes one step up from any height, since its step is taken from the raised limit (aim_undoes). Below: a step up does not undo a step down (pair_loses), so with equal numbers the limit drifts away. The proof prices this drift: 512 steps up pay for 511 steps down once the limit is at least 2^21 (climb_pays), which gives a walk in 512ths of a step (Above, above_up, above_down) and the margin in the premise. Both walks are cut off at 0 and bounded by the largest weighted surplus of a stretch (height_le). They run along ChainRun, with each parent read from the chain that its transition used, over the doubling at London (along). Credited work on this rule is about one step or one chooser: #669, #3230 (bounds that grow with the number of steps), #4999, #3300, #1012, #954. None has different proposers in one run, and none is stated over the state transition. Searched on 2026-12-31: merged records, verdicts, open PRs up to #6985, and EthLib's branches pq and master, which still have the quoted sentence.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/GasLimitChain.lean",
+      "relationship": "The upstream bound ChainRun.gasLimit_lt and gasLimitsFit, for every run, with an exponent that grows with the position. Not used. With A empty and k the length of the run, the result gives a bound of the same kind."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/BodyGas.lean",
+      "relationship": "Used: stateTransition_gas_lt_of_lt, which gives receipts below 2^64 for a block whose parent limit is below 2^63. That bound on the parent is its hypothesis; here it is derived at every block of the run."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Engine/Proofs/BuildPayload.lean",
+      "relationship": "Used: buildPayload_fields, the gas limit that the payload builder chooses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/669",
+      "relationship": "Merged, by another contributor: whenever valid gas limits reach a target in k blocks, k steps of gasLimitToward reach it. It is on sequences of numbers with one chooser. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3230",
+      "relationship": "Merged, by another contributor: k valid steps stay within (1023/1024)^k and (1025/1024)^k of the start. Those bounds grow with the number of steps. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4999",
+      "relationship": "Merged, by another contributor: one step of the gas limit and of the base fee, with the header check of the builder step. One parent and one child. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3300",
+      "relationship": "Merged, by another contributor: when the limit that a Gloas bid must have is below the 5000 of the header rule. One step. Not used."
+    }
+  ],
+  "research_direction": "EthLib execution: what the per-block gas limit rule guarantees over chains of any length",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read SOUNDNESS.md for sentences that say what no theorem gives, on 2026-12-31. The one on the gas limit says that there is no cap. Tried random mixes of blocks that aim at a target and blocks that raise the limit, saw that the height above the target never passes the surplus of the latter, while below it equal numbers drift down, and looked for the margin that stops the drift."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gas-limit-stays-near-the-range-proposers-aim-at.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-gas-limit-stays-near-the-range-proposers-aim-at.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "That enough blocks aim into the range, with the surplus k, is a premise; nothing is proved on how proposers choose. With A empty and k the length of the run the premises of (1) always hold, and that bound is then of the upstream kind. So this is no cap for a chain in which most proposers raise the limit, and it gives no bound from genesis without such a premise. The lower bound needs a margin of one block in 512 over the others and a bound of at least 2^21; whether a smaller margin is enough is not shown. pair_loses is on one pair of steps, not on a chain. Blocks of the run are from London on; the block before it may be earlier. Part (2) is for blocks before Glamsterdam. no_cap is about numbers that pass checkGasLimit, not about a chain of blocks. The bounds are slightly wider than what k steps can reach, because a step is a 1024th less one, rounded down. built_aims is about the chain that buildPayload is given; that the same chain comes before the block in the run is for the caller. bid_aims reads the parent limit given to the check; it does not follow a bid through the consensus layer to an execution block."
+}
