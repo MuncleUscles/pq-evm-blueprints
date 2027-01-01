@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Least storage rows for the same final reads under EthLib applyAccessList, uniformly over any family of starting states",
+  "claim": "Thin.minimum (EthLib ffee2219): fix any ordered BlockAccessList, including a concatenation for local replay, with distinct storage slots per account entry and a nonempty change history per slot. Fix any predicate P on starting states. Among lists obtained by independently taking a sublist of each storageChanges list, requiring the same final getStorage at every address and key under applyAccessList for every state in P, one solution has no repeated (address, slot) pairs. Its pairs are exactly those where some state in P gives different final reads with the original list and with all storageChanges removed. Every solution contains all these pairs and has at least this many SlotChanges rows.",
+  "novelty": "For local EIP-7928 replay, dropping storage rows does not drop account deletions. An explicit nonzero write followed by deletion need not be retained, while a later recreation can make a read differ from an all-rows-removed replay even if it equals its starting value. The reference for the minimum is therefore another replay, not the initial words or the set of slots touched. A backwards demand invariant produces one row sublist for every entry simultaneously, without knowing which starting state will be used. For any requested set of keys it restores the full reads there and the erased reads everywhere else, despite the dependence of deletion on evolving account fields. A separate forced-occurrence lemma proves optimality.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/ApplyAccessList.lean#L112",
+      "relationship": "Uses getStorage_applyAccountChanges and getAccountOptional_applyAccountChanges for one entry. Derives a uniform optimization over all row sublists for an arbitrary sequence, including repeated addresses."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/AccessListRepair.lean",
+      "relationship": "Repair across forks and fields to fetch. Here inputs are fixed and the choice is which rows to keep locally."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5973",
+      "relationship": "Correctness of catch-up with authenticated lists, not the minimum rows in a local replay after verification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6272",
+      "relationship": "Order tests for replicated writes into the recordCall builder. This result instead prunes already formed lists consumed by applyAccessList."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6435",
+      "relationship": "Support of actual block execution, including reads; our optimum is for terminal storage only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4523",
+      "relationship": "Minimum account coverage rather than deletion-sensitive storage replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6253",
+      "relationship": "Terminal balance audit of an executed block, not storage compaction."
+    }
+  ],
+  "research_direction": "EIP-7928 block access lists: reducing storage writes in local replay for execution-layer sync",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the two one-entry projection lemmas, separated implicit clearing from explicit slot rows and proved a demand-directed reverse induction coupled to the replay with no slot rows."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bal-storage-compaction.json",
+    "reproduce": "pnp check research/submissions/bal-storage-compaction.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The PR author used an OpenClaw AI coding agent to identify the erased-replay baseline, formulate the uniform minimum, prove it in Lean and run local checks."
+  },
+  "limitations": "Local application only, not an alternative wire list, validation, hash, state root, intermediate reads, or permission to discard authenticated data. Minimizes SlotChanges rows, not bytes, individual changes or CPU time. P can be arbitrary; the existential support test need not be decidable by an implementation. The theorem does not require that the list came from a valid block."
+}
