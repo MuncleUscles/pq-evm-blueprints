@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Consensus.Proofs.Signing"
+  ],
+  "source": "/-!\n# One signing root binds the object and the domain, or SHA-256 collides\n\nSPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nTwo objects of one lawful SSZ type that share a signing root\nare the same object signed in the same domain, unless a\nSHA-256 message collision exists in the signing messages of\nthe two objects or in the signing-data messages of their\nobject roots. The pinned EthLib declarations are\n`EthLib.Consensus.computeSigningRoot`,\n`computeSigningRoot_ne_or_collision` and\n`computeSigningRoot_ne_or_collision_of_domain_ne`.\n-/\n\nopen EthLib.Consensus\nopen EthLib.Serialization.Ssz\nopen EthLib.Serialization.Ssz.SszType\n\nnamespace SigningRootBinding\n\ntheorem signingRootBindingExact {α : Type} [SszType α] [LawfulSszType α]\n    {a b : α} {d e : Domain}\n    {u v root : Root}\n    (hs : CommitmentSized (desc α) (toValue a))\n    (ht : CommitmentSized (desc α) (toValue b))\n    (hu : hashTreeRoot a = .ok u)\n    (hv : hashTreeRoot b = .ok v)\n    (hr : computeSigningRoot a d = .ok root)\n    (hq : computeSigningRoot b e = .ok root) :\n    (a = b ∧ d = e) ∨\n      (∃ x ∈ signingMessages a d,\n        ∃ y ∈ signingMessages b e, MessageCollision x y) ∨\n      ∃ x ∈ signingDataMessages u d,\n        ∃ y ∈ signingDataMessages v e,\n          MessageCollision x y := by\n  by_cases ho : a = b\n  · by_cases hd : d = e\n    · exact .inl ⟨ho, hd⟩\n    · rcases computeSigningRoot_ne_or_collision_of_domain_ne hd\n          hu hv hr hq with\n        hne | hc\n      · exact absurd rfl hne\n      · exact .inr (.inr hc)\n  · rcases computeSigningRoot_ne_or_collision hs ht\n        ho hr hq with\n      hne | hc\n    · exact absurd rfl hne\n    · exact .inr (.inl hc)\n\nend SigningRootBinding\n\n",
+  "theorem": "SigningRootBinding.signingRootBindingExact",
+  "dependencies": []
+}
