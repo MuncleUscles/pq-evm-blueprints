@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib t8n defect: sole receipt of a one-transaction block carries transactionIndex 0x1 after a rejected first input (formal)",
+  "claim": "Over pinned EthLib@ffee2219, the t8n transition tool numbers the sole receipt of a one-transaction block with transactionIndex 0x1 when the first input transaction is rejected. admitTransactions env block start [bad, tx] with rejected indices [0] forces ran = [(1, tx)]: the second input runs at block position 0 (applyTransaction is called with ran.length), yet it is stored with its input index 1. t8nResultJson on the block whose transactions are ran.map Prod.snd then emits exactly one receipt, and that receipt and its first log both read back transactionIndex = \"0x1\", while the same log reads logIndex = \"0x0\". The index therefore points outside the one-transaction block that the same result.json commits to in txRoot, and the two numberings inside one log object disagree. EthLib's own RPC receipt field is documented as \"The index of the transaction in the block, from 0\" (Rpc/Receipt.lean), and the reference t8n tool derives receipt and log indices from the included-transaction position, so a consumer joining result.json receipts or logs back to block transactions by transactionIndex is sent to a transaction that never entered the block. Objective rung: repo-wide bug-hunting at a top-level EL entry point under valid caller preconditions (a rejected first transaction is the routine input the rejected mechanism exists for), with a concrete existential witness and an internal soundness contradiction in one output object.",
+  "novelty": "Closest credited precedent is ethlib-receipt-logs-numbering-exact (merged PR #4990), which proves the RPC receipt/log numbering invariant: transactionIndex values 0,1,... in order and below the transaction count. This is the t8n entry point breaking that same invariant for the same field name: index 1 in a one-receipt result, with logIndex 0 in the same log object, so it is a defect against the credited invariant rather than a restatement of it. Dedup 2027-01-02: research submissions/artifacts slug lists (1884 submissions) contain no t8n slug; GitHub PR search for t8n, admitTransactions, t8nResultJson and result.json returns no prior claim, and transactionIndex hits are the RPC numbering family (#4990 and relatives), none at the t8n entry.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4990: ethlib-receipt-logs-numbering-exact (merged)",
+      "relationship": "Credited RPC numbering invariant (transactionIndex 0,1,... below the transaction count); the t8n result breaks it, which this defect exhibits."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Exports/T8n.lean",
+      "relationship": "Pinned admitTransactions stores the input index while executing at ran.length; t8nResultJson writes that index as transactionIndex while logIndex counts block logs."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Rpc/Receipt.lean",
+      "relationship": "ReceiptInfo.transactionIndex is documented as the index of the transaction in the block, from 0."
+    },
+    {
+      "reference": "https://github.com/ethereum/go-ethereum/blob/master/cmd/evm/internal/t8ntool/execution.go",
+      "relationship": "Reference t8n tool sets the transaction context from len(receipts) and derives receipt/log indices from included position, opposite to the pinned behaviour."
+    }
+  ],
+  "research_direction": "EL t8n transition-tool bug-hunting: result.json receipt/log numbering versus the block the same output commits to.",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Deep recon of t8n/statetest surface at EthLib@ffee2219 (2027-01-02): compared admitTransactions input-index storage against its block-position execution and t8nResultJson logIndex counting; dedup against research slug lists and GitHub PR search on t8n, admitTransactions, t8nResultJson and transactionIndex.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Exports/T8n.lean",
+        "title": "EthLib Exports.T8n",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned admitTransactions and t8nResultJson definitions.",
+        "priority_evidence": "Pinned EthLib@ffee2219 source read directly."
+      },
+      {
+        "reference": "https://github.com/ethereum/go-ethereum/blob/master/cmd/evm/internal/t8ntool/execution.go",
+        "title": "geth t8ntool execution",
+        "authors": [
+          "go-ethereum contributors"
+        ],
+        "relationship": "Reference t8n numbering by included position.",
+        "priority_evidence": "Reference implementation of the same tool interface."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-t8n-receipt-transaction-index-input-position-defect.json",
+    "reproduce": "Lean 4.36.0 against pinned EthLib@ffee2219: lake build EthLib.Execution.Exports.T8n EthLib.Base.Proofs.Json.Object, then lake env lean --trust=0 on the assembled bundle (import Init, artifact imports, namespace wrapper, artifact source); passes, axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe6Ef83f89E6BAC22A874FfAd0C23686a1174baC5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the input-index numbering in t8n result.json by comparing admitTransactions storage with its block-position execution and with logIndex counting, stated it over pinned EthLib declarations with no custom definitions in the statement, and proved it in the pinned environment.",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The witness fixes two input transactions with the first rejected and a receipt carrying at least one log; it does not characterize longer inputs or other result.json fields. The output roots and roots fields are not claimed wrong; only the transactionIndex numbering is."
+}
