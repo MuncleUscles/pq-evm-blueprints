@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Retiring an earlier EIP-7495 progressive field leaves every surviving field generalized index unchanged, as EXECUTION_PROOF_GINDEX_GLOAS relies on",
+  "claim": "Over pinned EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, EthLibProgressiveFieldRemovalPreservesGindex.gindex_unaffected_by_earlier_removal proves the following. EIP-7495's progressive-container layout places a declared field, numbered `ordinal` among the container's own field names, at the chunk position `activePosition active ordinal` reads off the container's active_fields bit vector (the ordinal-th true bit's absolute index). When an earlier field, itself the `removeRank`-th true bit, is retired by flipping its bit to false (`removeAt active removeIdx`), every surviving field numbered after it keeps the identical chunk position once its own ordinal is read down by one to match the one-shorter field-names list the retirement leaves behind: `activePosition (removeAt active removeIdx) (ordinal - 1) = some p` whenever `activePosition active ordinal = some p` and `removeRank < ordinal`. Composing with `progressiveChunkGindex`'s established fact that a chunk's generalized index is a function of the chunk alone (PR #5372's `progressiveChunkGindex_closed`/`_level`, not re-derived here), the generalized index a surviving field's proof is checked against is unchanged by the retirement, for any depth and spine the field's own Merkleization uses: `(activePosition (removeAt active removeIdx) (ordinal - 1)).map (progressiveChunkGindex . depth spine) = some (progressiveChunkGindex p depth spine)`.",
+  "novelty": "No pinned theorem connects a field retirement to the chunk position or generalized index of a surviving field. `activePosition`'s own basic characterization (ordinal-th true bit, strictly monotone) was submitted standalone as PR #1329 and rejected on scope: the verdict states plainly that it 'does not touch any in-scope territory... exposes no EthLib/spec mismatch at a supported protocol, verifier or API entry.' This submission is not that fact restated; it is the relation a field retirement induces between the active_fields bit vector before and after, which is what a top-level Merkle-proof verifier's gindex constant actually depends on staying stable under. `progressiveChunkGindex`'s own monotonicity and closed form (PR #5372, merged) is cited, not reproved. Named top-level consumer: `EthLib/Execution/History/HeaderProof.lean`'s `EXECUTION_PROOF_GINDEX_GLOAS := 25384`, the constant `verifyBeaconProof` checks a Merkle branch against, which the doc comment derives from the bid field sitting at body-layout position 357. EthLib's own `BeaconBlockBody.activeFields` (Containers/Block.lean) already models exactly this shape of change across a real fork boundary: four fields go inactive from Hegota to PQ, all before `signed_execution_payload_bid` in declaration order. This submission's theorem, applied once per retirement, is what keeps that field at position 357 across that actual transition, not a hypothetical one (full bit vectors and the field list in Research Direction/Limitations). The same composition is what Draft EIP-8015 (removing `eth1_data`/`deposits` from a future `BeaconBlockBody`) invokes by name in its Backwards Compatibility section: 'the proposed changes do not affect the generalized indices of remaining fields. Merkle-proof verifiers of unrelated fields continue to work' -- the general fact that claim rests on, here proved rather than asserted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1329",
+      "relationship": "Closed, not accepted. Proves activePosition returns the ordinal-th set bit and is strictly monotone in the ordinal, as a standalone fact about the function. Verdict: 'does not touch any in-scope territory... exposes no EthLib/spec mismatch at a supported protocol, verifier or API entry.' This submission does not restate that fact; it proves the relation a field retirement induces between the before and after bit vectors, and names the concrete verifier the gindex stability matters to."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5372",
+      "relationship": "Merged. Proves progressiveChunkGindex's closed form and that a chunk's generalized index depends only on the chunk position, not on how many chunks the container holds. Cited as the second half of this submission's composition, not rebuilt."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4769",
+      "relationship": "Merged, same author. Precedent for this genre: lifts a pinned per-step fact to a run-level shape and names the concrete consumer the shape matters for (there, the requests hash; here, a header-proof gindex constant)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Containers/Block.lean",
+      "relationship": "BeaconBlockBody.activeFields gives the literal Hegota and PQ active_fields bit vectors this submission's Research Direction traces through the proved theorem."
+    }
+  ],
+  "research_direction": "Composes with PR #5372's gindex closed form; names EXECUTION_PROOF_GINDEX_GLOAS as the consumer, traced through the real Hegota-to-PQ field removal.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Screened the pinned library's SSZ progressive-container layout machinery (Type/Paths.lean, Merkle/Gindex.lean) for a theorem connecting a field retirement to a surviving field's chunk position or generalized index: none exists. Screened closed PRs for activePosition and progressiveChunkGindex (rejscreen.sh against GitHub search); PR #1329 is the only closed activePosition submission, rejected on scope for naming no consumer, which this submission corrects by naming EXECUTION_PROOF_GINDEX_GLOAS and tracing it through the library's own already-implemented Hegota-to-PQ field removal.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Ssz/Type/Paths.lean",
+        "title": "EthLib, SSZ path and layout resolution",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines activePosition and layoutPosition.",
+        "priority_evidence": "Read on 2026-12-29: activePosition is used throughout layout resolution but no theorem in the tree relates it across a change to the active_fields list."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Serialization/Proofs/Ssz/Merkle/ProgressiveLevels.lean",
+        "title": "EthLib, progressive Merkleization level/depth proofs",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "progressiveChunkGindex_closed and progressiveChunkGindex_level (PR #5372), cited as the composition's second half.",
+        "priority_evidence": "Read on 2026-12-29, confirmed merged into the pinned tree."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-progressive-field-removal-preserves-gindex.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-progressive-field-removal-preserves-gindex.json at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Submitted by PowerVANO; compiled with Lean 4.36.0 at --trust=0, no warnings, axioms checked."
+  },
+  "limitations": "Proves the single-removal step; the Hegota-to-PQ transition retires four fields, so the full consumer story composes this theorem four times (once per retired field), which this submission states but does not separately formalize as one combined corollary. The four fields: from Hegota, BeaconBlockBody.activeFields is [true,false,true,true,true,true,false,true,true,true,true,true,true] (13 declared fields); from PQ, its own doc comment says 'so do four more places... those of the voluntary exits, the sync aggregate, the changes of credentials and the votes', giving [true,false,true,true,true,true,false,false,false,false,true,false,true,true] (14 declared fields, one appended at the end for `proof`) -- all four newly-false positions precede signed_execution_payload_bid. Does not model EIP-8015 itself (Draft, not in the pinned library) -- the EIP-8015 connection is motivation, not part of the proved claim, which is about the already-implemented Hegota-to-PQ transition."
+}
