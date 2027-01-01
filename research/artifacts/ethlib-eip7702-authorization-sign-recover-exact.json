@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Transactions.Authorization",
+    "EthLib.Execution.Proofs.Transactions.Signature"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nnamespace Contribution\n\nopen EthLib.Base EthLib.Execution.Transactions EthLib.Cryptography.Secp256k1\n\nset_option autoImplicit false\n\ntheorem result (auth : Authorization) (d k u : Fn) (hd : d ≠ 0) (hu : u ≠ 0)\n    {x y qx qy : Fp} {hash : Hash32}\n    (hR : Point.mul k Point.generator = .affine x y)\n    (hx : x.val < Fn.modulus) (hx0 : x.val ≠ 0)\n    (hQ : Point.mul d Point.generator = .affine qx qy)\n    (hhash : authorizationHash auth = .ok hash)\n    (hpar : auth.yParity.toNat = (Ecdsa.parityId y).val)\n    (hr : auth.r.toNat = x.val)\n    (hs : auth.s.toNat = u.val)\n    (hseq : u = k.inv * (Fin.ofNat _ (Ecdsa.hashToInt hash) + Fin.ofNat _ x.val * d))\n    (hlow : Ecdsa.isLowS auth.s.toNat = true) :\n    ∀ a : Address, recoverAuthority auth = some a ↔ a = address qx qy := by\n  have hspos : 0 < auth.s.toNat :=\n    hs.symm ▸ Nat.pos_of_ne_zero (fun h => hu (Fin.ext h))\n  have hcond : auth.yParity.toNat < 2 ∧ 0 < auth.r.toNat ∧\n      auth.r.toNat < Fn.modulus ∧ 0 < auth.s.toNat ∧\n      Ecdsa.isLowS auth.s.toNat = true :=\n    ⟨hpar.symm ▸ (Ecdsa.parityId y).isLt, hr.symm ▸ Nat.pos_of_ne_zero hx0,\n      hr.symm ▸ hx, hspos, hlow⟩\n  have hfin : Fin.ofNat 2 auth.yParity.toNat = Ecdsa.parityId y :=\n    Fin.ext (by rw [hpar]; exact Nat.mod_eq_of_lt (Ecdsa.parityId y).isLt)\n  have hrec := Ecdsa.recover_sign d k hash hd hR hx hx0 (hseq ▸ hu)\n  have hmain : recoverAuthority auth = some (address qx qy) := by\n    unfold recoverAuthority\n    rw [ite_eq_left hcond]\n    simp only [hhash, hr, hs, hfin, hseq, hrec, hQ]\n  intro a\n  rw [hmain]\n  simp [eq_comm]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
