@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "State growth before Glamsterdam: one gas budget bounds the new slots, accounts and code bytes of any run of blocks from Spurious Dragon to BPO5",
+  "claim": "Over pinned EthLib@ffee2219. StateGrowth.result takes any run of blocks that stateTransition accepts (ChainRunTo), from any chain, with each block at a fork from Spurious Dragon to BPO5; the run may cross upgrades between them. State is counted in bytes: a storage slot and an account count STORAGE_SET / CODE_DEPOSIT_PER_BYTE = 100 each, and a code counts its length. The price of a byte is CODE_DEPOSIT_PER_BYTE less its largest refund share: 160 gas from London, 100 gas before London. (1) Created state. Take any transactions of the run. For each one take any finite set of slots that it takes from zero to a nonzero word, of accounts that it takes from empty to not empty, and of codes that it stores and that the state did not have, all in the states just before and just after that transaction. The account of the fee recipient is left out. The bytes of all these sets together are at most the sum over the blocks of floor(header.gasUsed / price). It is one budget: gas that pays for a slot cannot also pay for an account or for code. State that is removed and made again by a later transaction counts again. (2) Net growth. For any finite sets of slots, addresses and code hashes, the bytes that they hold after the run are at most the bytes before it, plus the same sum, plus for each block two parts that its gas does not pay: 150,000 bytes for each system contract of the fork (none before Dencun, one at Dencun, four from Pectra), and 100 bytes for each account that the protocol may credit for free: the fee recipient, the DAO transfer at its block, each ommer before Paris and each withdrawal from Shapella. This part counts every change of a block. There is no premise on the state before the run, on the code of any contract or on gas limits. For a block with 60,000,000 gas used, (1) gives at most 375,000 bytes: 3,750 slots and accounts, or 375,000 bytes of new code, or a mix.",
+  "novelty": "SOUNDNESS.md at the pin, L2484, on the prices of SSTORE: 'The theorems read the prices and refunds of single writes that stay, not a run of the interpreter'. Our credited #6667 did this for slots alone, and its limitations say 'accounts, code and trie nodes are not covered'. Here accounts and code join the slots on one budget. At these forks, (1) with no accounts and no codes is part (1) of #6667. For slots alone #6667 stays better in two ways: its net bound has no term for free accounts, and it starts at Frontier. Three separate bounds would each allow the full gas used. One sum needs one potential: 20,000 * (new slots + new accounts) + 200 * (new code bytes) + gas left never rises. Accounts and code do not change in one paid instruction: (a) an account is paid for in the frame of the caller, by CALL or CREATE, but appears when the child starts, and goes away if the child fails. A credit that the message carries follows it (call_prepaid, create_prepaid, messages_worth). (b) ether creates accounts by five routes with different prices: the value of a call, a creation, SELFDESTRUCT, the first message and an EIP-7702 authorization, whose 25,000 gas must cover an account and the 23 bytes of its delegation (auth_worth). (c) code is paid for when a creation ends, against a state that may already hold it (deposit_cases). (d) Some credits have no gas, so the sum over a block must tell them from the paid ones (body_size, freeAccounts). The run starts at Spurious Dragon since these prices do not hold earlier: before EIP-161 a call pays for an account that is missing, not for one that is there but empty. Nearest others: open #6848 bounds the new slots of one Glamsterdam block from the state gas of EIP-8037, a meter that these forks do not have. #6487 (credited) and open #6754 say that blocks add no empty account and have no gas. Searched on 2026-12-31: merged records, verdicts and open PRs up to #7010. None bounds new accounts or new code by gas.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L2480-L2485",
+      "relationship": "Describes the SSTORE price theorems and their limit: single writes that stay, not a run of the interpreter, nor a frame that reverts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6667",
+      "relationship": "Our own credited result: storage slots only, Frontier to BPO5. Its counting of slots is extended here to accounts and code on the same budget. The potential, the credit of messages and all account and code steps are new. Not imported; the shared slot lemmas are proved again."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/Run.lean",
+      "relationship": "Used: the induction over nested messages. The relation that is carried through it, with a prepaid credit, is new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6848",
+      "relationship": "Open, by another contributor: new slots of one Glamsterdam block, from state gas (97,920 per slot). No accounts, no code, no runs of blocks. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5124",
+      "relationship": "Credited, by another contributor: bytes of receipts are at most gas used / 8 from London to BPO5. It is about logs and not about state. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6487",
+      "relationship": "Credited, by another contributor: from Paris no block adds an empty account. It says nothing on accounts that are not empty, or on gas. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6754",
+      "relationship": "Open, by another contributor: the same as #6487 from Spurious Dragon to before Paris. Not used."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-161",
+      "relationship": "Charges a new account when value goes to a dead address, and removes empty accounts. The bound starts at the fork that has it."
+    }
+  ],
+  "research_direction": "EthLib execution: resource bounds on the state from the gas of blocks",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2026-12-31 from the limitation of our record #6667, that accounts and code are not covered. Listed every route by which a block can make an account or store code and compared its price with 20,000 gas per account and 200 per byte. The question was then whether one budget can pay for all three."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gas-used-bounds-slots-accounts-and-code-on-one-budget.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-gas-used-bounds-slots-accounts-and-code-on-one-budget.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "An upper bound. No block that reaches it is constructed. Intrinsic gas, cold accesses and the higher price of most routes to a new account (25,000 and more) keep real blocks below it. The byte is a unit of account, not a size on disk: 100 bytes for a slot or an account is the ratio of the two gas prices. Trie nodes, history and receipts are not covered. The price takes the refund at its cap, so 160 gas from London is not expected to be the best constant. Code is counted once for each code hash, as the state of EthLib stores it. A second account with a code that the state already has counts as an account only. Part (1) leaves out the account of the fee recipient, which the fee can create, and compares the states before and after a transaction, so what is made and removed within one transaction does not count. What system calls, withdrawals and rewards make is in part (2) only. The 150,000 bytes of a system call follow from its 30,000,000 gas alone. The deployed system contracts write far less; their code is not used, so this term is loose. Not covered: forks before Spurious Dragon, where a new account has no such price on every route, and forks from Glamsterdam, where EIP-8037 prices state in its own gas. The artifact has no example run. The result is about the EthLib model; that clients agree with it is not proved here."
+}
