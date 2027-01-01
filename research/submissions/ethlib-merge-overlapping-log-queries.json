@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exactly when overlapping eth_getLogs replies across views reconstruct a target query",
+  "claim": "Fix a valid target view and a filter whose block scope resolves. Take a finite list of successful eth_getLogs queries, each on its own view, whose scopes contain only block records in the target scope. Concatenate the replies, keep target matches, remove duplicates by (blockNumber, logIndex) and sort by that pair. The target succeeds and returns exactly this ordered list of LogInfo objects if and only if, for every target block and every target match in its stored receipts, some query reads that same block and selects that log.",
+  "novelty": "The criterion uses the logs that actually occur. It permits different selectors, overlaps and a moving latest bound. Source success and coverage already force target success. If the resolved target fails, a block with a match fails to yield its logs and every successful query reading that block skips all its logs. On success, strict order and uniqueness of returned positions preserve repeated emissions even when their payloads are identical.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6479",
+      "relationship": "Tests selector coverage for all logs on common blocks and constructs one scan. Here existing answers may span different views and ranges."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7602",
+      "relationship": "Provides a finite selector test and a shared receipt scan. The criterion here concerns the matches actually stored in the target blocks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5722",
+      "relationship": "Concatenates adjacent ranges for one selector. Here requests may overlap, arrive out of order and use different selectors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5755",
+      "relationship": "Tests uniform coverage by one selector. Several queries can cover the actual events together."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6293",
+      "relationship": "Tests expressibility of a union by a single selector. The target here is given and extra matches in source replies are allowed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6078",
+      "relationship": "Uses removals and additions to replay polling across views. Here every source record survives in the target scope."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4990",
+      "relationship": "Derives log indices in one block. The proof here establishes strict order and uniqueness across a complete filtered answer."
+    }
+  ],
+  "research_direction": "Ordered reconstruction of log queries from replies cached at different chain heads",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Rpc/Filter.lean",
+        "title": "Log queries and their errors",
+        "relationship": "Uses getLogs_eq_ok, getLogs_eq_error, getLogs_sound and getLogs_complete_receiptLogs to connect success and failure to stored matches.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Rpc/Receipt.lean",
+        "title": "Log positions within one block",
+        "relationship": "Uses receiptLogs_eq_ok to identify stored payloads and original log indices before filtering.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Rpc/View.lean",
+        "title": "Canonical block numbers",
+        "relationship": "Uses Valid.number to order the target blocks and to identify records within a resolved scope.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      }
+    ],
+    "discovery_basis": "Compared the pinned filter, receipt and view proofs with Blueprints work on adjacent ranges, refiltering, polling and selector unions. Compared the finite selector coverage and shared scan of EthLib 7602 with reconstruction from existing replies on different views."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-merge-overlapping-log-queries.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-merge-overlapping-log-queries.json --lean in the pinned Blueprints environment. Inspect EthLib.Execution.Rpc.ChainView.getLogs_merge_iff and its helper proofs in the artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex developed the proof of ordered log positions, failure witness and exact reconstruction across views for evgk."
+  },
+  "limitations": "Each source scope must lie inside the target as full block records, including receipts. Height alone is insufficient after a reorganization. Checking the criterion can require stored receipts. The theorem concerns typed EthLib answers and makes no claim about transport errors or running time."
+}
