@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Validator proofs from Gloas through PQ: one block root settles every record at one fixed index, while PQ moves its fields and ends old-layout proofs",
+  "claim": "Over pinned EthLib@ffee2219. BlockRootValidators.result is about a contract that knows the root of a beacon block and checks Merkle branches for validators, at forks from Gloas through PQ. (1) One index. There is one function place from registry positions to generalized indices. For every preset, every fork from Gloas and every position, it is the index that stateGindex gives the validator record. Before PQ the eight fields of the record are at place*8 + ordinal. From PQ the record has nine fields, the VRF root second, and they are at place*16 + ordinal. For (2) to (5), let applySignedBlock with root checks accept a signed block at a fork from Gloas, and let its message have a known root. Then there is a header with that root that names the state root after the block, and the following holds at every position. (2) Complete. For each record in the registry, computeMerkleProof builds a branch at place that isValidNormalizedMerkleBranch accepts against the state root of that header. (3) Sound. Let anyone send a header with the block root, a record, and a branch that passes at place for the root of the record. Then the registry has a validator there, and the sent record agrees with it in every field of the layout (from PQ the leanXMSS key and the VRF root, before PQ the BLS key). The only other cases name their messages. Either the registry ends before the position, and a 64-byte message hashed for the sent data has 32 zero bytes as SHA-256 digest. Or such a message collides under SHA-256 with one hashed for the true header, the true record or an honest branch. The position may lie anywhere past the end of the registry. (4) Old field index, from PQ. The index that the withdrawal credentials had before PQ, place*8 + 1, now opens to the SHA-256 hash of the credentials and the balance root. A branch that passes there for the credentials themselves gives a named collision, or the credentials equal that hash. (5) Old record layout, from PQ. Let a record hashed in the eight-field layout from before PQ have a passing branch at the place of a validator. Then there is a named collision, or the hash of the true slashed flag and activation eligibility epoch is a balance followed by 24 zero bytes. So a contract that proves whole records can keep its index through PQ but must hash the new layout, and one that proves single fields must also change its index.",
+  "novelty": "The nearest result is credited #5783 by another contributor: completeness and soundness for a record under a block root from Deneb to Fulu. Its limitations say 'from Gloas the state is another kind of tree with other indices'. This theorem proves that case and adds two things: one index for all forks and presets, and what PQ does to old proofs. What is different in the proof: (a) From Gloas the state and the registry are progressive trees (EIP-7688, EIP-7916), and the registry has no limit. Before, each position below the limit has a node, which is a zero chunk past the end. Here the tree stops after the last level in use, so for most positions past the end no node exists and there is no honest branch to compare with. The lemma cut turns a passing branch into a passing branch at any node above the place, and past_walk and past_end find a zero node on the way up. This excludes false proofs there with no premise on the length. (b) The index is found through two progressive steps for an arbitrary position (address, place_ok, field_ok), not by evaluating it. (c) For (4) and (5) container_tree writes the tree of a record as a perfect tree over its field trees, and split walks the eight-leaf tree of the old layout against the sixteen-leaf tree of PQ. The balance then meets the hash of the slashed flag and an epoch (old_record). In the library, lightClientGindices_eq_of_glamsterdam_le and getGeneralizedIndex_hegota give indices of top fields of the state. Neither reaches into the registry. #5372 has the closed form of a chunk index in one progressive tree. Open #6603 shows that removing an earlier progressive field keeps an index, and open #7033 shows that from Gloas EIP-4788 holds the true parent root, which is where a contract gets the root that is the input here. Searched on 2027-01-01: merged records, verdicts and open PRs up to #7043. None proves validator records from Gloas, or compares the record layouts before and from PQ.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5783",
+      "relationship": "Credited, by another contributor: the same question from Deneb to Fulu, where the trees have a fixed depth. The form of the soundness part is taken from it. Not imported; its indices and its argument for empty places do not hold from Gloas."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/LightClient/Containers.lean",
+      "relationship": "Upstream: the three light client indices of top fields of the state, also from Gloas. Nothing below the validators field."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Containers/State.lean",
+      "relationship": "Used for the state type. getGeneralizedIndex_hegota keeps the index of a top field from Gloas to Heze; it does not cover PQ or elements of a list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5372",
+      "relationship": "Credited, by another contributor: closed form and order of chunk indices in one progressive tree. No state, no branch check. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6603",
+      "relationship": "Open, by another contributor: removing an earlier field of a progressive container keeps the indices of the other fields. Generic, no list elements and no proofs of values. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7033",
+      "relationship": "Open, by another contributor: from Gloas the EIP-4788 contract holds the true root of the parent beacon block. It gives a contract the root that this theorem starts from. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5881",
+      "relationship": "Credited, by another contributor: header proofs of history files pass, through Gloas. Other leaves (block hashes) and completeness only. Not used."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7688",
+      "relationship": "Moves the consensus containers to progressive trees so that indices stay the same over upgrades. Part (1) proves this for each validator record, and parts (4) and (5) show what it does not give inside the record."
+    }
+  ],
+  "research_direction": "EthLib consensus: what contracts can prove about validators from a beacon block root, across forks",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-01 from the limitation of record #5783, that from Gloas the state is another kind of tree. Asked whether one block root still settles every validator record there, whether the index survives Heze and PQ, and what becomes of proofs written for the record layout before PQ."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-block-root-settles-validator-records-gloas-through-pq.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-block-root-settles-validator-records-gloas-through-pq.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "The state type is assumed to be a lawful SSZ type. EthLib has this for presets with nonzero sizes, such as mainnet; the artifact holds no example instance. SHA-256 is not assumed to be collision free or to avoid a zero digest. These cases stay in the conclusion, with their messages named. In (5) the named message is one of 2^65 possible ones, two flags times 2^64 epochs; nothing here shows that none of them has such a digest. The contract is modelled by EthLib's branch check and by the hashing of a header and a record, not by EVM code. The theorem starts at the block root and not at a call of the EIP-4788 contract. The record is the one after that block, so a contract must still judge how old the block is. The effective balance is not the actual balance, which is in another list. The position of the VRF root and the order of the PQ fields are those of EthLib's Validator.sszPq. EIP-8530, a draft, adds the VRF root to the validator and gives no order, so (1) for PQ fields, (4) and (5) may change with the specification. (5) treats a whole record in the old layout at the record index, where the registry has a validator. (4) treats only the withdrawal credentials; other single fields at their old indices are not treated. Before Gloas the index is another one, which is not part of the theorem (evaluated at position 5: 164926744166405 at Fulu, 91744 from Gloas). The length of a branch grows with the position; no bound on it is stated. It is about EthLib's definitions, not about a deployed client or contract."
+}
