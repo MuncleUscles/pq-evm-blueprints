@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The header-proof exports separate an unreadable argument from a rejected proof, and classify the accumulator check exactly",
+  "research_direction": "Priority 2, upstream-ready CL: the fault discipline an export layer shows its caller, where the core is proved and the boundary is not.",
+  "claim": "Over pinned EthLib@e01e5968, one theorem settles how the C-ABI header-proof exports (`EthLib/Execution/Exports/HeaderProof.lean`) report a fault to their Python caller, a layer with no theorem of its own and no mention anywhere in the Proofs tree. Three parts fix the order and the outcome of `verifyHeaderProofOf`: an unnamed network is refused with the error `namedConfigOf` gives, whatever the proof-type number is; with the network named and the number outside the table of five types the result is exactly `(0, \"no proof type n\")`; and otherwise the export is exactly `toResult \"header proof rejected\"` of the core check, so it succeeds exactly when the core check does and carries the core code. A fourth part proves no constructor of `HeaderProofError` has code 0, the code the export convention reserves for an argument that does not read, and the library's own comment admits some error types break that reservation. Together these make code 0 a sound and complete test for an argument fault in this family. Three further parts classify `checkEpochRootOf` exactly: a starting number that is not a multiple of 8192 is refused with code 13 whatever the trusted roots are, a missing epoch root with code 9, a mismatched accumulator with code 14, and a matching one succeeds. Two last parts bound the other two exports: `checkMainnetEpochRootsOf` never reports code 0, and every rejection of `frozenAccumulatorRootOf` carries code 7 exactly.",
+  "novelty": "Screened on 2026-12-25 per definition over the whole pinned tree. All six definitions of `Exports/HeaderProof.lean` -- `verifyHeaderProofOf`, `verifyEreProofOf`, `verifyE2hsProofOf`, `checkEpochRootOf`, `checkMainnetEpochRootsOf`, `frozenAccumulatorRootOf`, with `rootsOf` -- have ZERO mentions across the 10.7 MB of `EthLib/Execution/Proofs` and `EthLib/Engine/Proofs`, and the module carries no theorem of its own. `Proofs/History/HeaderProof.lean` covers the CORE thoroughly (20 theorems, among them `verifyHeaderProof_eq_ok_iff`, `verifyEreProof_none/typed/genesis`, `verifyE2hsProof_eq_ok_iff`, `checkEpochRoot_eq_ok_iff`) and stops at the core: it never mentions an export, so nothing there says what a caller reading a code and a message can conclude. That is the gap, and it is not cosmetic: `EthLib/Base/Exports/Result.lean` states the convention in its own docstring -- \"Code 0 is left for an argument that does not read\" -- and then concedes in the next line that \"Some cases of specification error types have code 0 too, when no code of theirs covers them\". So the separation holds per error type or not at all, and for this family nothing proved it. No theorem anywhere in the tree mentions `toResult` or `rejectArgument`. Also screened against the 1,274 records filed on this track: zero hits for any of these names. NOT A RESTATEMENT, AND MEASURED, with three negative controls that each fail to compile. Asserting the proof-type rejection without the network premise leaves `do let _ <- namedConfigOf network; rejectArgument ... = Except.error (0, ...)` unproved, which is exactly the claim that the network is read first. Swapping code 13 for 9 in the starting-number clause leaves a residual term headed `if False then match epochs.toArray[...]?`, and swapping 9 for 14 leaves one headed `if True then throw (noRoot ...)`: the order of the three checks is observable and the classification is exact.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Exports/HeaderProof.lean (rootsOf, frozenAccumulatorRootOf, checkMainnetEpochRootsOf, verifyHeaderProofOf, verifyEreProofOf, verifyE2hsProofOf, checkEpochRootOf)",
+      "relationship": "Pinned source of every definition in the statement. The module defines all of them and proves nothing about any of them; none of the seven is mentioned anywhere in either Proofs tree at this pin."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Proofs/History/HeaderProof.lean (verifyHeaderProof_eq_ok_iff, checkEpochRoot_eq_ok_iff, verifyEreProof_none, verifyEreProof_typed, verifyEreProof_genesis_eq_ok_iff, verifyE2hsProof_eq_ok_iff, HeaderProofError.code_injective)",
+      "relationship": "Closest prior work and the reason this record exists. It proves the core checks in both directions, and stops below the export boundary: no theorem there mentions an export, a result code or a message, so none of them says what the Python caller may conclude from the code it receives. This record composes with that work rather than repeating it, and the classification clauses are about the export's own ordering, which the core theorems do not fix."
+    },
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Base/Exports/Result.lean (Result, ExportError, toResult, rejectArgument, UnreadArgument)",
+      "relationship": "Source of the convention the record settles. Its docstring reserves code 0 for an argument that does not read and then admits that some specification error types use code 0 as well, so the reservation is a per-type property. No theorem in the tree mentions toResult or rejectArgument, so it had never been established for any family."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A per-definition census over the non-Proofs Execution and Engine trees ranked theorem-free modules by how often their definitions are mentioned in the Proofs trees; Exports/HeaderProof.lean came back at zero across all seven, and reading it against Base/Exports/Result.lean showed the code-0 reservation to be an unproved per-type property."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/header-proof-exports-fault-codes.json",
+    "reproduce": "pnp check research/submissions/header-proof-exports-fault-codes.json --lean on the pinned Policy v7 verifier. One import, EthLib.Execution.Exports.HeaderProof; axioms [propext, Classical.choice, Quot.sound]; no sorry; longest line 98 characters. The three negative controls are not part of the artifact: in the second clause drop the hypothesis namedConfigOf network = .ok config, and in the fifth and sixth clauses write 9 for 13 and 14 for 9; each then fails under the same tactic script."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Ran the per-definition census that found the module, read the export layer against the result convention it depends on, proved the nine parts, and measured all three negative controls."
+  },
+  "limitations": "The record is about the boundary, not the cryptography: it treats verifyHeaderProof, verifyEreProof, verifyE2hsProof, checkEpochRoot, checkMainnetEpochRoots and frozenAccumulatorRoot as given and says nothing about whether a Merkle branch is checked correctly, which Proofs/History/HeaderProof.lean already settles. The classification of verifyHeaderProofOf is stated through namedConfigOf rather than by naming the three configured networks, so it does not say which names are known. verifyEreProofOf and verifyE2hsProofOf are not classified here beyond what the shared code-0 fact gives, and nothing is claimed about the pyExport wrappers, which read Python values and can fail before any of this is reached."
+}
