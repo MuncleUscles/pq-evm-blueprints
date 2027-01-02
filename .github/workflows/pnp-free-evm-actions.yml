@@ -1,0 +1,79 @@
+name: PNP free EVM reproduction
+
+on:
+  push:
+    branches: ["ci/**"]
+    paths:
+      - "baselines/evm-leanpcs-verifier/**"
+      - "research/notes/whir-horner-square.md"
+      - ".github/workflows/pnp-free-evm-actions.yml"
+  pull_request:
+    paths:
+      - "baselines/evm-leanpcs-verifier/**"
+      - "research/notes/whir-horner-square.md"
+      - ".github/workflows/pnp-free-evm-actions.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact test revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Checkout the pinned WHIR baseline
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: MuncleUscles/pq-evm-blueprints
+          ref: 4f856d4fbe2f9e253cac58a9ac6476ecbe6caa82
+          path: baseline
+          persist-credentials: false
+
+      - name: Verify the pinned baseline revision
+        run: test "$(git -C baseline rev-parse HEAD)" = "4f856d4fbe2f9e253cac58a9ac6476ecbe6caa82"
+
+      - name: Install Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.3
+
+      - name: Install Anvil and Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.7.1
+          cache: false
+
+      - name: Install exact Solidity compiler
+        run: npm install --prefix /tmp/whir-runner --no-audit --no-fund solc@0.8.37
+
+      - name: Reproduce the merged WHIR baseline comparison
+        run: |
+          set -euo pipefail
+          anvil --port 18548 --hardfork osaka --silent > /tmp/anvil.log 2>&1 &
+          anvil_pid=$!
+          trap 'kill "$anvil_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if cast block-number --rpc-url http://127.0.0.1:18548 >/dev/null 2>&1; then
+              anvil --version
+              cast block-number --rpc-url http://127.0.0.1:18548
+              break
+            fi
+            sleep 1
+          done
+          cast block-number --rpc-url http://127.0.0.1:18548 >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          note = Path("research/notes/whir-horner-square.md").read_text()
+          start = note.index("```javascript\n") + len("```javascript\n")
+          end = note.index("\n```", start)
+          Path("/tmp/whir-runner/check.mjs").write_text(note[start:end] + "\n")
+          PY
+          NODE_PATH=/tmp/whir-runner/node_modules node /tmp/whir-runner/check.mjs \
+            baseline/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol \
+            baseline/baselines/evm-leanpcs-verifier/artifacts/vectors.json
+
