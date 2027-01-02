@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet spotlight: Sha512.hex 80-round 2-way SIMD bytecode equals n-block FIPS 180-4 SHA-512 chaining with exact 372 + 19,610*n + (65 + 4*n)^2/512 gas dichotomy",
+  "claim": "Over pinned EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb, Sha512Unit.result verifies the exact 8,405-byte runtime bytecode of units/Sha512.hex (raw bytecode SHA-256 fb80d367835d55f30097001ff0e8d7f4b441836a5b772a2a8d60f23a1ffe12e8; hex file SHA-256 39add728d83a871535b2865e650fd171d71f49b9e5da55fe8cb538cdd5f8a424) in nconsigny/evm-pq-verifiers@1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff, which wraps the 2-way SIMD 80-round SHA-512 compression subroutine src/slhdsa/geas/lib/Sha512.eas (used in SLHDSA192s). For every fork >= Shapella, arbitrary TransactionState, Substate, returnData, MessageRunner, and Evm state at pc 0 with empty stack and empty memory, executing EthLib.Execution.Evm.runFrame satisfies a complete three-mode functional equivalence and sharp gas dichotomy: (1) Empty calldata (msg.calldata.size = 0): exact gas threshold 119; when 119 <= gas, halts cleanly with s.gas = gas - 119, unchanged state/substate, 256-byte output encoding the 8 FIPS 180-4 initial hash words EthLib.Cryptography.Hash.Sha512.initial; when gas < 119, halts with s.error != none. (2) Zero-block identity (msg.calldata.size = 256): exact gas threshold 201; when 201 <= gas, halts cleanly with s.gas = gas - 201, unchanged state/substate, and 256-byte output byte-for-byte equal to msg.calldata[0..256); when gas < 201, halts with s.error != none. (3) Arbitrary n-block compression (1 <= n, msg.calldata.size = 256 + 128 * n, 2048 + 128 * n < 2^256): with initial state H0 parsed as the low 64 bits of the 8 big-endian 32-byte words calldata[0..256), exact gas threshold cost = 372 + 19610 * n + ((65 + 4 * n) * (65 + 4 * n)) / 512; when cost <= gas, halts cleanly with s.running = false, s.error = none, s.gas = gas - cost, unchanged state/substate, 256-byte output whose 8 big-endian 32-byte words equal the 8 64-bit state words of EthLib.Cryptography.Hash.Sha512.chain msg.calldata n 256 _ H0; when gas < cost, every Except.ok s halts with s.error != none.",
+  "novelty": "First kernel-verified full-bytecode equivalence and exact quadratic-memory gas dichotomy for the entire 8,405-byte units/Sha512.hex compression unit (src/slhdsa/geas/lib/Sha512.eas), covering all 80 unrolled SHA-512 rounds, all 32 2-way SIMD message schedule steps, and arbitrary n-block FIPS 180-4 chaining. The bytecode packs two 64-bit message words per 256-bit EVM word with 64-bit zero guards between lanes, computes smallSigma0 and smallSigma1 in 2-way SIMD via multiplication by CC = 0x100000000000000010000000000000001 (duplicating each 64-bit word into its adjacent upper 64 bits for shift-based rotation) and masking with MM = 0x0000000000000000ffffffffffffffff0000000000000000ffffffffffffffff, and executes 80 unrolled rounds with a 7-step rotating stack frame and bigSigma0/bigSigma1/Ch/Maj identities (using the algebraically equivalent (a &&& b) ^^^ ((a ^^^ b) &&& c) form for Maj and b ^^^ c carried on-stack). In addition, formal verification exposes an exact memory-expansion detail in the wrapper: on the final block b = n - 1, unpack step k = 7 (pc 319..323) executes MLOAD(p + 112) where p + 112 = 2048 + 128 * n - 16, reading 16 bytes beyond the CALLDATACOPY buffer end 2048 + 128 * n and expanding EVM memory by one extra 32-byte word to 65 + 4 * n words (2080 + 128 * n bytes), making the exact gas threshold 372 + 19610 * n + (65 + 4 * n)^2 / 512 rather than the naive 64 + 4 * n word formula. We verify the exact 8,405 bytes via a template-factored Base64 decoding proof (16,720 B canonical statement, 0 self-defs), a parametric symbolic EVM executor (exOps_ok) over the header, 8 unpack slices (splitting the final-block MLOAD expansion at pc 323), 32 schedule slices, state load, 80 round slices, and epilogue, compose with the outer n-block loop and 0-block modes, and prove sharp out-of-gas necessity via SpecG.halted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7053",
+      "relationship": "Verifies only the two 0-block wrapper fast-paths of units/Sha512.hex (empty calldata -> IV at 119 gas; 256-byte calldata -> identity at 201 gas) without entering Sha512Block (pc 151..8404). This contribution verifies the complete 8,405-byte Sha512.hex including the entire Sha512Block compression subroutine (unpack, 32 2-way SIMD schedule steps, all 80 unrolled rounds, state feed-forward epilogue), arbitrary n >= 1 block FIPS 180-4 EthLib.Cryptography.Hash.Sha512.chain equivalence, and the exact quadratic memory-expansion gas threshold 372 + 19,610*n + (65 + 4*n)^2/512 including the final-block MLOAD(p + 112) 1-word expansion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "Establishes the nconsigny/evm-pq-verifiers@1329b29 mainnet verification spotlight and unit bytecode targets. This contribution proves full functional equivalence to FIPS 180-4 EthLib.Cryptography.Hash.Sha512.chain and sharp gas dichotomy for units/Sha512.hex."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6951",
+      "relationship": "Verifies units/Keccak1yCompact.hex (FIPS 202 1-way Keccak-f[1600]). This contribution verifies the distinct SHA-512 compression unit units/Sha512.hex (FIPS 180-4, 8,405 bytes, 2-way SIMD message schedule and 80 unrolled rounds)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7044",
+      "relationship": "Verifies units/Keccak4y.hex (FIPS 202 4-way SIMD Keccak-f[1600]). This contribution verifies units/Sha512.hex (FIPS 180-4 SHA-512 compression for SLH-DSA-SHA2-192s) with a 2-way SIMD schedule, 7-step rotating 80-round stack frame, and exact quadratic EVM memory-expansion gas cost."
+    },
+    {
+      "reference": "NIST FIPS 180-4 (Secure Hash Standard, Section 6.4 SHA-512), NIST FIPS 205 (SLH-DSA, SHA2 parameter sets), and EthLib@ffee2219 EthLib/Cryptography/Hash/Sha512.lean",
+      "relationship": "Provides the normative specification of SHA-512 compression and block chaining (EthLib.Cryptography.Hash.Sha512.{initial,compress,chain}) against which units/Sha512.hex is proved equivalent."
+    }
+  ],
+  "research_direction": "IV-H Mainnet Spotlight: verify units/Sha512.hex full 80-round 2-way SIMD equivalence to FIPS 180-4 SHA-512 chaining and exact gas in EthLib EVM",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "title": "Sha512.hex standalone unit bytecode",
+        "authors": [
+          "nconsigny/evm-pq-verifiers contributors"
+        ],
+        "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/units/Sha512.hex",
+        "relationship": "The 8,405-byte code literal in Sha512Unit.result (decoded via EthLib.Base.Base64.decode) matches units/Sha512.hex byte-for-byte (raw bytecode SHA-256 fb80d367835d55f30097001ff0e8d7f4b441836a5b772a2a8d60f23a1ffe12e8; hex file SHA-256 39add728d83a871535b2865e650fd171d71f49b9e5da55fe8cb538cdd5f8a424).",
+        "priority_evidence": "Checked open, merged, and closed PRs on MuncleUscles/pq-evm-blueprints through #7059: PR #7053 covers only the 0-block wrapper fast-paths (size 0 and size 256) without entering Sha512Block; zero prior formal proofs of Sha512Block, the 2-way SIMD message schedule, the 80 unrolled SHA-512 rounds, or n-block FIPS 180-4 chaining on units/Sha512.hex exist."
+      }
+    ],
+    "discovery_basis": "Formal EVM bytecode verification of units/Sha512.hex (nconsigny/evm-pq-verifiers@1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff) over EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb using EthLib.Execution.Evm.Logic.{Rules,Stack,Copy,NatCode,LessGas,Region,GasMonoCode}."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sha512-fips180-4-equiv.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7, ethlibLint: true, 6 independent kernels: leanchecker 74.92s, leanchecker-paranoid 101.16s, lean4lean 102.00s, nanoda_bin 27.09s, con-leche 73.28s, con-ron 83.30s). Theorem Sha512Unit.result over EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb; bundle 252,529 B (source 247,319 B); candidate.ndjson 118,173,613 B; formal_statement 16,720 B (0 self-defs, baseline-only); IntakeProbe 0/1 fallen; statement_hash cc2c69e5b16e5d6a9be1938bd47ce2e5551a6bf9941b6b8c30b8771f38f68d0d; bundle_hash e548a6d6e8b92760f38dfc9b2790f41346b39c0583084eaa59f08a35e6c67d0c; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the template-factored Base64 bytecode decoding proof, 2-way SIMD CC-multiplication/MM-masking algebraic equivalence for smallSigma0/smallSigma1/add4, bigSigma0/bigSigma1/Ch/Maj round equivalence, parametric symbolic EVM executor over header/unpack/32-step schedule/80-round/epilogue slices, exact final-block MLOAD(p + 112) 1-word memory expansion proof, n-block Sha512.chain loop and 0-block modes, sharp out-of-gas necessity bound, and full Policy v7 / 6-kernel verification for units/Sha512.hex."
+  },
+  "limitations": "Assumes fork >= Shapella (the bytecode executes PUSH0 0x5f), calldata length in {0, 256} or 256 + 128 * n for n >= 1 with 2048 + 128 * n < 2^256 (matching the unit harness's block-aligned input contract; non-multiple-of-128 trailing calldata bytes would cause the pointer equality test p == 2048 + (calldatasize - 256) to skip termination). For n >= 1, initial state words are parsed modulo 2^64 (low 64 bits of each 32-byte input word), matching the bytecode's M64 masking in the epilogue; for n = 0 (size 256), the bytecode copies and returns calldata[0..256) verbatim without masking. The unit verifies raw block compression/chaining without FIPS 180-4 message padding; composing with SLH-DSA-SHA2-192s requires adding SHA-512 padding and the remaining FIPS 205 stages."
+}
