@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Kernel-checked witness of the pinned EthLib@e01e5968 Engine API uppercase-hex rejection defect",
+  "claim": "Contribution.result is a complete kernel-checked bug witness for the pinned EthLib@e01e5968 Engine API JSON parameter readers: EthLib.Engine.getPayloadParams (Engine/GetPayload.lean lines 219-225), EthLib.Engine.getBlobsParams (Engine/GetBlobs.lean lines 178-191), and the shared readers in Serialization/JsonRpc.lean (bytesOf lines 56-66, bytes 69, fixedBytes 72-79, address 82, uintDigits 95-101, quantity 103-113, uint64 121-122). The Engine API encoding (execution-apis src/engine/common.md#encoding at the commit 1ca0818 the Engine modules cite, and at 074c220) requires every DATA value to match ^0x(?:[a-fA-F0-9]{2})*$ and every QUANTITY value to match ^0x(?:0|(?:[a-fA-F1-9][a-fA-F0-9]*))$, so uppercase digits A-F are valid. In the pinned code the shared readers run with upper := false: bytesOf rejects any digit list containing an uppercase character (`if !upper && chars.any Char.isUpper then reject`), fixedBytes, bytes and bytesMax default upper := false, and uintDigits tests asciiHexValue false; only address passes upper := true. The theorem exhibits: (1) getPayloadParams applied to the valid 8-byte DATA value \"0x00000000000000FF\" returns .error (.invalidParams \"payloadId: not a hex digit\"); (2) on the lowercase form \"0x00000000000000ff\" it returns .ok (ByteOrder.toBE 8 255); (3) getBlobsParams 1 applied to a valid 32-byte versioned hash ending in FF returns .error (.invalidParams \"versioned hash: not a hex digit\"); (4) the lowercase form returns .ok with the single VersionedHash (toBE 32 255); (5) the shared DATA reader bytes rejects the valid two-digit DATA \"0xAB\" as \"blockAccessList: not a hex digit\"; (6) the address reader accepts \"0x00000000000000000000000000000000000000FF\" and returns toBE 20 255, showing the asymmetric upper flag; (7) no Nat v decodes quantity \"baseFeePerGas\" 256 (a 256-bit QUANTITY field) from the valid QUANTITY \"0x1F\", and no UInt64 x decodes uint64 \"blockNumber\" (a 64-bit QUANTITY field) from \"0x1F\", proved via the pinned characterizations quantity_eq_ok_iff and uint64_eq_ok_iff_quantityJson; (8) the lowercase forms \"0x1f\" decode to 31 for both readers. Thus a conforming Engine API request that spells a hex digit in uppercase is answered with -32602 Invalid params instead of being decoded, for DATA and for QUANTITY fields alike.",
+  "novelty": "The pinned EthLib@e01e5968 Engine API readers reuse the shared JSON-RPC hex readers whose upper flag defaults to false, so uppercase A-F is rejected in every Engine API DATA and QUANTITY field although the Engine API encoding (common.md#encoding at the pinned cited commit 1ca0818) specifies ^0x(?:[a-fA-F0-9]{2})*$ and ^0x(?:0|(?:[a-fA-F1-9][a-fA-F0-9]*))$. No theorem in pinned EthLib characterizes uppercase-hex acceptance or these Engine reader outcomes; the Engine proofs cover payload status/attributes shape, not hex case. Duplicate check on the live pq-evm-blueprints evidence index (4221 entries, snapshot updated 2026-12-26T12:23Z) and 793 open PR titles (same snapshot): 'uppercase' 1 index hit (#4625 rejected, base36 digit frontier) and 0 open-PR hits; 'upper' 2 index hits (#4625, #4362 Snappy framed encoder) and 3 unrelated open-PR hits; 'A-F' 2 index hits (#3915 rejected C-ABI hex reader aliasing, #2313 unrelated) and 0 open-PR hits; 'hex digit' 2 index hits (#4874 ERC-2335 keystore UUID, #2215 rejected hex digit laws) and 0 open-PR hits; 'case-insensitive' 0 index hits and 0 open-PR hits; 'getPayloadParams' 0 index hits and 0 open-PR hits; 'getBlobsParams' 1 rejected index hit (#5088 Engine getBlobs v4 indices bitarray and arity, no hex case) and 0 open-PR hits; 'fixedBytes' 1 rejected index hit (#5065 Engine forkchoice custody parameters, no hex case) and 0 open-PR hits; 'payloadId' 8 index hits (Engine payload ID build/dispatch results, none on hex decoding) and 0 open-PR hits; 'quantity' 3 rejected index hits (#5361 first-failure precedence assuming lowercase-only, #4486, #4891, none on Engine hex case) and 0 open-PR hits; 'hex' 15 index hits (trie hex-prefix, hexString encoder, keystore UUID, genesis file reader, none on Engine uppercase) and 0 open-PR hits. The theorem is a completed kernel witness with concrete uppercase and lowercase Engine inputs, not a conditional outline.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e5968 Serialization/JsonRpc.lean lines 42-122: asciiHexValue, hexDigits, bytesOf, bytes, fixedBytes, address, hexNumber, uintDigits, uint, quantity, bytesMax, uint64",
+      "relationship": "Pinned definitions under test. bytesOf rejects uppercase when upper := false; bytes/fixedBytes/bytesMax/uintDigits/quantity/uint64 carry no upper := true (the default false), while address passes upper := true. Our witness kernel-reduces their concrete outcomes on uppercase and lowercase Engine inputs."
+    },
+    {
+      "reference": "EthLib@e01e5968 Engine/GetPayload.lean lines 219-225: getPayloadParams; Engine/GetBlobs.lean lines 178-191: getBlobsParams; Engine/Json.lean lines 47-55: Decode, invalid, lift",
+      "relationship": "Pinned supported Engine API parameter entry points and their -32602 invalidParams mapping. The Engine module headers cite execution-apis commit 1ca0818. The witness proves the top-level decoders reject a valid uppercase DATA request with invalidParams while accepting the lowercase form."
+    },
+    {
+      "reference": "EthLib@e01e5968 Serialization/Proofs/JsonRpc.lean lines 373, 388, 745, 762: asciiHexValue_digitChar, toDigits_hex, quantity_eq_ok_iff, uint64_eq_ok_iff_quantityJson",
+      "relationship": "Pinned lemmas used to prove the QUANTITY clauses: quantity and uint64 accept exactly quantityJson values, whose digits are the lowercase Nat.toDigits 16 output. The lemmas characterize the pinned reader's lowercase-only behaviour; they do not state the Engine API encoding requirement, which is the defect, so the result supports rather than duplicates them."
+    },
+    {
+      "reference": "execution-apis src/engine/common.md#encoding at commit 1ca0818569467cff85b7f41372f22e728d5daa14 (also 074c220): Engine API Encoding",
+      "relationship": "Normative text: DATA must match ^0x(?:[a-fA-F0-9]{2})*$ and QUANTITY must match ^0x(?:0|(?:[a-fA-F1-9][a-fA-F0-9]*))$. The witness proves pinned EthLib rejects values that these regexes accept."
+    },
+    {
+      "reference": "execution-apis src/schemas/base-types.yaml at commit 32fae20be73cdecc8881559682f533ec371e17d3: DATA, QUANTITY, address patterns",
+      "relationship": "Explains the asymmetry: the execution JSON-RPC base types are lowercase-only (so the shared reader's default is correct there), while addresses match ^0x[0-9a-fA-F]{40}$ (so address passes upper := true). The Engine API encoding overlays A-F for all DATA and QUANTITY values, which the pinned Engine readers do not apply."
+    },
+    {
+      "reference": "pq-evm-blueprints #5361 (rejected): Exact EthLib JSON-RPC quantity first-failure frontier",
+      "relationship": "Characterizes the order of quantity rejection reasons under the lowercase-only assumption; it makes no claim about uppercase digits being valid in the Engine API, so our Engine spec-mismatch witness is disjoint."
+    },
+    {
+      "reference": "pq-evm-blueprints #5088 (rejected): Engine getBlobs parameters exact (v4 indices bitarray, arity)",
+      "relationship": "Analyzes getBlobsParams arity and v4 bitarray; it does not analyze hex digit case or the versioned hash reader, so no overlap with our uppercase rejection witness."
+    }
+  ],
+  "research_direction": "Bug-hunting in EthLib Engine API JSON parameter decoding and its shared hex readers at the pinned commit",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Surveyed the post-pin upstream EthLib commit list for changes to the pinned files (found commit c34aed7ca7 \"fix(engine)!: accept uppercase hex digits in Engine API reads (#7329)\"), then read the pinned EthLib@e01e5968 Serialization/JsonRpc.lean, Serialization/Proofs/JsonRpc.lean, Engine/GetPayload.lean, Engine/GetBlobs.lean, Engine/Json.lean, Engine/ForkchoiceUpdated.lean, Engine/NewPayload.lean, Execution/Rpc/Json.lean and the Engine API encoding text in execution-apis src/engine/common.md#encoding at commits 1ca0818 and 074c220, plus base-types.yaml at 32fae20, and compared the pinned readers with the normative DATA and QUANTITY regexes. Searched the live pq-evm-blueprints evidence index (4221 entries) and 793 open PR titles (snapshot 2026-12-26T12:23Z) for uppercase, upper, A-F, hex digit, case-insensitive, getPayloadParams, getBlobsParams, fixedBytes, payloadId, quantity and hex. Kernel-reduced the concrete uppercase and lowercase Engine reader outcomes with rfl and proved the QUANTITY clauses with the pinned quantity_eq_ok_iff, uint64_eq_ok_iff_quantityJson, toDigits_hex and asciiHexValue_digitChar lemmas in Lean 4.36.0. Novelty search was title/target based on the index and open-PR titles and did not read PR bodies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-engine-uppercase-hex-rejection-witness.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-engine-uppercase-hex-rejection-witness.json --lean in the pinned pq-evm-blueprints Policy v7 environment, or prepend the artifact's four imports to its source and compile with lake env lean in the pinned full-lean image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe54e4777A22670127beb8EBeC5C5A1962A7B07C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5"
+    },
+    "contributions": "Located the Engine API uppercase-hex rejection defect at EthLib@e01e5968; compared the pinned shared hex readers and Engine parameter decoders with the Engine API encoding regexes; constructed concrete uppercase and lowercase DATA witnesses (getPayloadParams, getBlobsParams, bytes, address) and proved them by kernel reduction; proved the QUANTITY rejection clauses for quantity and uint64 from the pinned quantity_eq_ok_iff and uint64_eq_ok_iff_quantityJson lemmas; assembled and verified Contribution.result in Lean 4.36.0 with only propext, Classical.choice and Quot.sound."
+  },
+  "limitations": "The theorem exhibits concrete Engine API parameter values rather than universally quantifying over all uppercase DATA/QUANTITY strings; it covers the DATA readers via getPayloadParams, getBlobsParams, bytes and address, and the QUANTITY readers via quantity and uint64, not every Engine method (forkchoiceUpdated, newPayload, payload attributes, capabilities) although they share the same readers. The QUANTITY clauses are stated as non-decodability (no v with .ok v), not as the specific error string. The witness shows the pinned reader disagreement with the Engine API encoding text at execution-apis commit 1ca0818 and 074c220; it does not formalize the regexes themselves. Novelty checking used the live evidence index snapshot and open-PR titles, not PR bodies."
+}
