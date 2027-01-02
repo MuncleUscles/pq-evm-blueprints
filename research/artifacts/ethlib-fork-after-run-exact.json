@@ -1,0 +1,10 @@
+{
+  "dependencies": [],
+  "imports": [
+    "EthLib.Execution.Rpc.Fees",
+    "EthLib.Base.Proofs.ChainConfig.Basic"
+  ],
+  "source": "\nnamespace Contribution\n\nopen EthLib.Base EthLib.Execution.Rpc\n\ntheorem ethlib_fork_after_run_exact :\n    ∀ (r : BlockRecord) (config : ChainConfig) (time time' : Nat),\n      r.fork ≤ r.forkAfter config time ∧\n      (time ≤ time' → r.forkAfter config time ≤ r.forkAfter config time') ∧\n      r.feeHistoryFork config ≤ r.submissionFork config := by\n  intro r config time time'\n  have hmono : ∀ {t t' : Nat}, t ≤ t' →\n      r.forkAfter config t ≤ r.forkAfter config t' := by\n    intro t t' ht\n    unfold BlockRecord.forkAfter\n    cases h : config.activeFork (r.block.header.number + 1) t with\n    | none =>\n      cases h' : config.activeFork (r.block.header.number + 1) t' with\n      | none => exact Nat.le_refl _\n      | some f => by_cases hf : r.fork ≤ f <;> simp [hf]\n    | some f =>\n      obtain ⟨f', hf', hff'⟩ := ChainConfig.activeFork_mono h (Nat.le_refl _) ht\n      rw [hf']\n      have hff'2 : f.ctorIdx ≤ f'.ctorIdx := hff'\n      by_cases hf : r.fork ≤ f <;> by_cases hf'2 : r.fork ≤ f' <;>\n        simp only [hf, hf'2, ↓reduceIte] <;>\n        first\n          | exact hff'\n          | exact hf'2\n          | exact Nat.le_refl _\n          | (have h1 : r.fork.ctorIdx ≤ f.ctorIdx := hf\n             have h3 : ¬ r.fork.ctorIdx ≤ f'.ctorIdx := hf'2\n             omega)\n  refine ⟨?_, fun ht => hmono ht, ?_⟩\n  · unfold BlockRecord.forkAfter\n    cases config.activeFork (r.block.header.number + 1) time with\n    | none => exact Nat.le_refl _\n    | some f => by_cases hf : r.fork ≤ f <;> simp [hf]\n  · unfold BlockRecord.feeHistoryFork BlockRecord.submissionFork\n    exact hmono (Nat.le_succ _)\n\nend Contribution",
+  "theorem": "Contribution.ethlib_fork_after_run_exact",
+  "version": 2
+}
