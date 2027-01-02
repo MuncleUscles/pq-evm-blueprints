@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Hegota vouch persists across frames: identical recovery frame fails before VOUCH, succeeds after (EthLib@ffee2219)",
+  "claim": "Top-level frame execution persistence frontier for the vouch, in one transaction: from a block state where A carries ecdsaDisabledIndicator D (marker byte 1), B carries delegationIndicator D (marker byte 0) to the same delegate D (D not the default account), D holds code that executes VOUCH (0xa5) for the vouch slot of sig then STATICCALLs ECRECOVER, and P holds recovery-only code, any checkFrameInclusion success followed by processFrameTransaction success on the six-frame transaction (proof, verify approving payment and execution, default to P with sig, default to A with sig, default to P with sig again, default to P with sigB, where sig recovers A and sigB recovers B) has payer the sender and receipt statuses exactly success, success, failure, success, success, success. The third and fifth frames are identical: the third fails because no vouch exists yet and the unvouched EIP-7851 signer is silenced; the fifth succeeds only because the vouch written by the delegate in the fourth frame persists across the frame boundary in vouchStorage. The sixth succeeds with no vouch because the EIP-7702 marker passes checkSignerCode. The marker-byte conjunct (7851 byte 1 versus 7702 byte 0) is part of the statement.",
+  "novelty": "Collision-checked 2027-01-02 against 778 open and 1000 merged pq-evm-blueprints PR titles: the vouch hits are open #6781, which replays a final vouch slot from the frame list, and open #7085, which characterizes the executeVouch operation frontier (65-byte data, key check, 100 gas) at frame level. Neither proves cross-frame persistence through delegate bytecode: here one six-frame transaction runs the identical recovery frame before and after the delegate vouches, failing before and succeeding after, derived from checkFrameInclusion and processFrameTransaction top-level entry. Resubmission of #7008 after fixing a verifier-rejected match-generated declaration: the proof now uses in-namespace equation lemmas and rfl facts instead of unfolding Precompiles.addedAt/Except.map/Option.orElse, and a transitive audit shows no candidate-private declaration referenced by Contribution.result.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb EthLib/Execution/Evm/Call/MessageCall.lean checkSignerCode",
+      "relationship": "Signer-code gate characterized at message level upstream; cross-frame vouch persistence is not stated."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints open #6781",
+      "relationship": "Native VOUCH replay of a final vouch slot from the frame list; no delegate bytecode execution, no identical before/after recovery frame, no top-level receipt frontier."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged #6154",
+      "relationship": "FRAMEPARAM refills; different frame mechanism, no vouch or signer silencing."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged #3565",
+      "relationship": "Message-level checkSignerCode trichotomy; no frames or vouch transport."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged #3767",
+      "relationship": "ECRECOVER silencing bridged to entry points, silencing direction only; no vouched success or persistence."
+    },
+    {
+      "reference": "pq-evm-blueprints open PR #7085 ethlib-frame-vouch-operation-exact-frontier",
+      "relationship": "Exact executeVouch frontier at frame level; no cross-frame persistence, no delegate bytecode, no ECRECOVER signer gate. Distinguished, not reused."
+    }
+  ],
+  "research_direction": "Hegota frame transactions and signer-code policy in EthLib, upstream-ready beside the EcdsaDisabled message-level proofs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Transactions/FrameProcess.lean",
+        "title": "EthLib Hegota frame process at pinned revision",
+        "relationship": "executeFrame and processFrameTransaction are the top-level entries used; vouchStorage carries the vouch across frames at this pin.",
+        "priority_evidence": "EthLib definitions predate this work and are credited in prior_art; only the six-frame persistence consequence is claimed as new.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Fourteenth lemma recovery under the rotated pin (EthLib@ffee2219): the earlier transient-storage vouch statement became false when the vouch moved to vouchStorage via VOUCH 0xa5 persisting across frames, so the lemma was redesigned to the persistence analogue with an identical recovery frame before and after the delegate vouches. Proof compiled locally Lean 4.36 against EthLib@ffee2219, leanchecker pass, before submit. Resubmitted 2027-01-02 after PR #7008 was invalidated before merit for a match-generated untrusted declaration (addedAt.match_1.eq_1); proof rewritten with in-namespace equation lemmas, recompiled Lean 4.36 against EthLib@ffee2219, leanchecker pass, transitive private-declaration audit clean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-hegota-vouch-persists-across-frames.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-hegota-vouch-persists-across-frames.json, then pnp preflight on the PR. Locally compiled Lean 4.36 against EthLib@ffee2219 with listed imports before submit."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA6C5D6c7bB6FA440f3BCad77d5dD967f4290BFd8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original lemma selection, Lean proof, and submission text by the contributor AI agent (Muse) under the contributor direction and approval; built only on pinned EthLib definitions and upstream proof lemmas.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Statement is conditional on checkFrameInclusion and processFrameTransaction both succeeding for the stated six frames, on the stated block-state code installs, on D not being the default account, and on sig and sigB recovering A and B; no witness transaction, funded sender, or valid proof bytes are constructed, since process success itself forces the proof and verify frames to succeed. Only the stated delegate and recovery bytecode, gas limits, and frame order are claimed; no claim about other vouch slots, nested calls, atomic batches, or sender frames."
+}
