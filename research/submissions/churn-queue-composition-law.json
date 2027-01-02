@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Churn queue composition law: sequential placeInChurnQueue equals combined placement, sharp overflow boundary",
+  "claim": "Queue algebra over EthLib placeInChurnQueue at Wave-2 pin 102cfcdc, which upstream does not prove in this direction. ChurnComposition.result: for arbitrary UInt64 epoch e, floor f, per-epoch churn C, churn left, and amounts x, y, if placing x succeeds with (e1, l1) and then placing y from (e1, l1) succeeds with (e2, l2), and the combined amount does not wrap (x + y < 2^64) and combined capacity fits (x + y + l2 < 2^64), then placing x + y in one step from the original state succeeds with exactly the same (e2, l2): same epoch, same churn left. Splitting an exit or consolidation into two placements cannot jump the churn queue or gain churn. Sharpness clause: the final epoch is the opening epoch max e f, or less than one full churn C is left in it. The capacity hypothesis is exact, not a fudge: the companion theorem capacity_sharp (in the same source) proves by rfl that at e = f = 0, C = left = x = 2^63, y = 2^63 - 1, the two sequential placements succeed giving (0, 0) then (1, 1), while the combined placement of 2^64 - 1 returns .error .overflow, and x + y + l2 = 2^64 exactly. So the unconditional composition law is false, and the stated bound is precisely the missing condition: combined capacity available + K*C = (x + y) + l2 can reach 2^64 while each sequential step stays below it. No relation between C, left and any preset is assumed; C = 0 and stale-epoch (e < f) cases are included.",
+  "novelty": "First forward composition law for the churn queue in this track. Upstream EthLib at the pin already proves the converse direction, Proofs.Churn.placeInChurnQueue_split_of_add (combined-ok implies sequential-ok, with the no-wrap hypothesis) plus placeInChurnQueue_foldlM_eq_count; disclosed here so this does not read as splitting: we prove the missing forward half (sequential-ok implies combined-ok, same final state) that upstream does not state, together with the sharpness clause and the exact overflow boundary witness showing where composition genuinely fails. The proof re-derives a fewest-epochs characterization (place_spec / place_of) from EthLib.Consensus.Churn alone, without importing Proofs.Churn, and composes the two placements' epoch counts; the obstacle is the capacity asymmetry at the 2^64 boundary, which makes the naive unconditional law false. Fresh competitor search 2026-12-19: placeInChurnQueue open-PR search returns only #3947; 'churn queue composition' and 'churn composition' return none. Neighbours disclosed: open #3947 (exact success conditions of placeInChurnQueue / exitQueueEpoch), open #1512 (exit vs consolidation queues commute, different statement), open #3611 (exact three-queue churn budget). None states sequential-equals-combined placement or its overflow boundary. Distinct from our credited #1308 (group-ID codec), #1765 (by-range census) and #3782 (sampled-DA barrier): different mechanism (churn-queue algebra vs gossip codec vs req/resp counting vs DA acceptance).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Churn.lean",
+      "relationship": "Pinned definition of placeInChurnQueue; imported and reused, not modified. No composition law stated there."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Churn.lean",
+      "relationship": "Upstream converse placeInChurnQueue_split_of_add and foldlM count form; disclosed, not imported. This result is the missing forward half."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3947",
+      "relationship": "Open neighbour: exact success conditions of placeInChurnQueue, exitQueueEpoch, exitEpochAndUpdateChurnAtFork. Single-call conditions, no composition law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1512",
+      "relationship": "Open neighbour: exit vs consolidation queues commute. Different queues/statement; not sequential-vs-combined placement in one queue."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3611",
+      "relationship": "Open neighbour: exact three-queue churn budget. Budget characterization, no composition law or overflow boundary."
+    }
+  ],
+  "research_direction": "Consensus churn queue algebra (EIP-7251/6110 exit and consolidation churn): composition law for placeInChurnQueue over EthLib.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Churn.lean",
+        "title": "EthLib Consensus.Churn",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned placeInChurnQueue definition; imported, not copied. The composition law, sharpness clause and overflow-boundary witness are the new formalization.",
+        "priority_evidence": "Module present at EthLib Wave-2 pin 102cfcdc, the track pinned EthLib revision."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Churn.lean",
+        "title": "EthLib Consensus.Proofs.Churn",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Upstream converse split_of_add disclosed for honesty; not imported, to keep the proof closure to Consensus.Churn alone.",
+        "priority_evidence": "placeInChurnQueue_split_of_add present at EthLib Wave-2 pin 102cfcdc."
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-19 as run-10 target (queue-algebra framing, not exact-conditions): forward composition uncontested, neighbours #3947/#1512/#3611 open and disclosed, upstream converse split_of_add disclosed. Truth-gate found the unconditional law false (UInt64 wrap and combined-capacity overflow), giving the two exact hypotheses and the capacity_sharp boundary witness."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/churn-queue-composition-law.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/churn-queue-composition-law.json --lean, or pnp preflight on the PR. Locally kernel-checked with Lean 4.36.0 (--trust=0) against EthLib Wave-2 pin 102cfcdc; #print axioms ChurnComposition.result = [propext, Quot.sound], capacity_sharp = [propext]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfe46DAC4645dBd297474A2E2ceAb2ae09c956911",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Own and new: the ChurnComposition.result statement and proof (forward composition law plus sharpness clause), the capacity_sharp exact overflow-boundary witness, the fewest-epochs characterization place_spec/place_of, the novelty search and this record. Reused from EthLib (imported, not copied): the placeInChurnQueue definition only. An AI agent session did the work for the contributor under their standing instruction to complete ethpq runs."
+  },
+  "limitations": "Characterizes EthLib's pinned placeInChurnQueue model; does not prove the model matches any client implementation. The law needs both stated hypotheses: without no-wrap the combined amount wraps in UInt64, and without the capacity bound combined placement can overflow where sequential succeeds (capacity_sharp witness at x + y + l2 = 2^64), so no unconditional composition is claimed. It does not reprove upstream's converse split_of_add, does not classify single-call success conditions (#3947), exit/consolidation commutation (#1512) or the three-queue budget (#3611), and says nothing about preset-level churn values or caller preconditions in exit/consolidation processing beyond the queue function itself."
+}
