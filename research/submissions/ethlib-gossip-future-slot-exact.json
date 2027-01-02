@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification and monotonicity of the EthLib gossip future-slot gate (Consensus.Gossip.Clock.isFutureSlotAt, EthLib@7e6e4b91)",
+  "claim": "For every config, genesis time, slot and local clock t, EthLib.Consensus.isFutureSlotAt, the future-slot check that the gossip validation of blocks, attestations, sidecars, proposer preferences and light client updates shares, has exactly four reachable outcomes, each characterized in plain arithmetic on t, MAXIMUM_GOSSIP_CLOCK_DISPARITY, the genesis time and SLOT_DURATION_MS: error overflow iff t plus the disparity reaches 2^64, whatever the slot; error divisionByZero iff the disparity-adjusted clock fits in 64 bits, reaches genesis, and the slot duration is zero; ok true iff the adjusted clock fits and either it is before genesis (every slot is future) or the slot at the adjusted clock, (t + disparity - genesis) / SLOT_DURATION_MS, is below the given slot; ok false iff the adjusted clock fits, reaches genesis, the duration is nonzero, and the given slot is at most the slot at the adjusted clock. Each failure masks the later stages, so the order of the checks is part of the statement. The theorem also proves the two monotonicity laws the gossip checks rely on: futurity grows with the slot at a fixed clock, and shrinks as the clock advances at a fixed slot, with no side conditions on the config.",
+  "novelty": "Upstream EthLib@7e6e4b91 defines isFutureSlotAt in EthLib/Consensus/Gossip/Clock.lean and consumes it through Store.isFutureSlot in the gossip validation of blocks, attestations, sidecars and proposer preferences, and directly in light client gossip, but its proofs only take the gate's outcome as a hypothesis (for example isSyncMessageDue_of_isFutureSlotAt in EthLib/Consensus/Proofs/Gossip/LightClient.lean); no upstream theorem classifies its outcomes or proves monotonicity. A search of 779 ledger records on this track (521 credited) found no claim mentioning the gossip clock disparity or isFutureSlotAt, and no open PR targets it. The exact four-outcome classification with masking precedence, plus both monotonicity laws at the shared entry point, is new.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Gossip/Clock.lean: isFutureSlotAt",
+      "relationship": "Pinned definition characterized here; its module doc states the gossip checks of blocks, attestations, sidecars and light client updates share it."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Gossip/Seen.lean: Store.isFutureSlot, isWithinSlotRange, isPastSlot",
+      "relationship": "Store-level wrappers built on isFutureSlotAt; this result classifies the shared gate itself, not the range or past-slot wrappers."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Proofs/Gossip/LightClient.lean: isSyncMessageDue_of_isFutureSlotAt",
+      "relationship": "Upstream proof consuming an ok true outcome of the gate as a hypothesis; it does not classify when that outcome holds."
+    }
+  ],
+  "research_direction": "Exact outcome classifications, with masking precedence and monotonicity, of shared consensus-layer gossip validation entry points at the pinned EthLib commit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/Clock.lean",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91, gossip clock",
+        "relationship": "Pinned definition of isFutureSlotAt.",
+        "priority_evidence": "The pinned definitions predate this work and are credited to EthLib contributors; only the machine-checked classification and monotonicity over the pinned model are claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Time.lean",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91, consensus time",
+        "relationship": "Pinned definition of computeSlotAtTimeMs used by the gate.",
+        "priority_evidence": "The pinned definitions predate this work and are credited to EthLib contributors; only the machine-checked classification and monotonicity over the pinned model are claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched all 779 fetched ledger records of this track (521 credited, 249 rejected, 8 expired, 1 submitted) for clock disparity, isFutureSlotAt, gossip and related terms: no hit on this gate. Searched the 586 open research PR titles for approve, custody, reqresp, optimistic and system contract territory to avoid crowded targets, then checked upstream EthLib proofs for a classification of isFutureSlotAt and found only hypothesis consumers. Search limits: ledger claims are searched by their claim text, and open PRs by title and GitHub search, so a differently worded duplicate could be missed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-gossip-future-slot-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-gossip-future-slot-exact.json --lean, or hosted pnp preflight on the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x115A0935BAEbf6B0F2A3B6A844A78Ce294C547D8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedupe search across credited and open records and upstream proofs, stated the four-outcome classification with masking precedence and both monotonicity laws, and wrote the Lean proof by case analysis on the deciding stage of the gate. The proof was compiled locally against the pinned EthLib sources with warningAsError, and depends only on the propext and Quot.sound axioms."
+  },
+  "limitations": "Characterizes isFutureSlotAt only; the Store wrappers isWithinSlotRange, isCurrentSlot, isPastSlot and the epoch variants in EthLib/Consensus/Gossip/Seen.lean keep their own characterizations, and no claim is made about which gossip messages a node accepts beyond this shared future-slot gate. The config is universally quantified, so degenerate configs (zero slot duration, disparity reaching 2^64) are classified rather than excluded."
+}
