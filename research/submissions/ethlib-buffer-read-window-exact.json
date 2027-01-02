@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Zero-padded EVM buffer reads compose exactly: nested subwindow, append split and locality laws (EthLib@102cfcdc)",
+  "claim": "Over pinned ethereum/EthLib@102cfcdc, EthLib.Execution.Evm.bufferRead data start size reads size bytes of a buffer from start, padding with zeros past the end of the buffer (Yellow Paper Appendix H.2 reads call data this way); it is the window read behind CALLDATALOAD/CALLDATACOPY, CODECOPY, RETURNDATACOPY, PUSH data and precompile input parsing. Selected theorem BufferWindowExact.result proves, for every buffer, start and size with no alignment or in-bounds hypothesis: (1) byte form: the read has exactly size bytes and equals (List.range size).map (fun i => byteAtOrZero data (start + i)); (2) exact nested subwindow: bufferRead (bufferRead data s n as a byte array) t m = bufferRead data (s + t) (min m (n - t)) ++ List.replicate (m - min m (n - t)) 0, so a subwindow fitting inside the inner window (t + m <= n) is exactly the direct read at s + t, and re-reading a whole padded read from 0 changes nothing; (3) exact append split: bufferRead (a ++ b) s n = bufferRead a s (min n (a.size - s)) ++ bufferRead b (s - a.size) (n - min n (a.size - s)), so a read starting past the first part is a read of the second part alone and a read ending inside the first part never sees the second; (4) locality: bufferRead data s n = bufferRead data' s n iff the two buffers agree byte for byte on the window, byteAtOrZero data (s + i) = byteAtOrZero data' (s + i) for all i < n. So cutting a zero-padded window out of call data and then reading fields out of that window reads exactly the fields of the original data, with zeros exactly where the inner window ran out, and splitting a buffer at any point splits every window read across the two parts with no byte gained, lost or reordered.",
+  "novelty": "EthLib's own Proofs tree (EthLib/Execution/Proofs/Evm/Machine/Memory.lean) proves the byte form (bufferRead_eq), the length, the split of one read into two consecutive reads (bufferRead_add), a bounded subwindow read through memoryReadBytes (memoryReadBytes_bufferRead, only when the subwindow fits), and byteAtOrZero of a padded read, but states no nested bufferRead-of-bufferRead law (in particular nothing when the subwindow overruns the inner window), no read-of-append split, and no locality iff. Grep of all 539 merged pq-evm-blueprints records (title+claim) and 782 open PR titles on 2026-12-14: bufferRead occurs in 0 merged records and 0 open PR titles; bufferBytes in 2 merged records only as the copied window inside CALLDATACOPY/CODECOPY normal forms. The nested-subwindow, append-split and locality laws, packaged with the byte form, are new. This proof is independent: it imports only the definition module EthLib.Execution.Evm.Machine.Memory, not the upstream Proofs tree.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Execution/Evm/Machine/Memory.lean bufferBytes, bufferRead",
+      "relationship": "Defines the zero-padded window read whose composition algebra is proved here."
+    },
+    {
+      "reference": "ethereum/EthLib@102cfcdca98a8fd0979a0ca5d354147007f1ec96 EthLib/Execution/Proofs/Evm/Machine/Memory.lean bufferRead_eq, bufferRead_length, bufferRead_add, memoryReadBytes_bufferRead, byteAtOrZero_bufferRead",
+      "relationship": "Upstream byte form, length, consecutive-split and bounded-subwindow facts; disclosed as prior art. They do not state the nested overrunning-subwindow law, the append split, or locality, which this bundle proves independently."
+    },
+    {
+      "reference": "Yellow Paper Appendix H.2, https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+      "relationship": "Normative source of the zero-padded reading of call data and code that bufferRead implements."
+    }
+  ],
+  "research_direction": "EVM data windows: exact composition algebra of zero-padded buffer reads over EthLib",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Execution/Evm/Machine/Memory.lean",
+        "title": "EthLib EVM machine memory: bufferBytes and bufferRead",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines bufferBytes and bufferRead at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 102cfcdca98a8fd0979a0ca5d354147007f1ec96 named in the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/yellowpaper/blob/efc5f9a1f356cba376c978eedb63cb0363c2aa85/Paper.tex",
+        "title": "Ethereum Yellow Paper, Appendix H.2",
+        "authors": [
+          "Gavin Wood"
+        ],
+        "relationship": "Defines the zero-padded reading of call data and code windows that bufferRead implements.",
+        "priority_evidence": "Cited in the EthLib module header at the pinned revision."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search on 2026-12-14: grep of 539 merged track records (title+claim) and 782 open PR titles for bufferRead/bufferBytes/subwindow/locality (bufferRead 0 merged, 0 open; bufferBytes 2 merged mentions as a copied window in copy-opcode normal forms; no nested, append-split or locality statement), and grep of the pinned EthLib Proofs tree (byte form, length, consecutive split and bounded memoryReadBytes subwindow present; no nested bufferRead, append split or locality iff)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-buffer-read-window-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-buffer-read-window-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof by williamscarried0-netizen with Muse Spark of the exact nested-subwindow, append-split and locality laws for EthLib bufferRead, with anti-duplicate search across track records, open PRs, and the pinned EthLib Proofs tree."
+  },
+  "limitations": "This characterizes the zero-padded window read itself. It does not prove which windows any particular opcode or precompile reads, nor the gas charged for copying them."
+}
