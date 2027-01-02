@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "EthLib TLS reader accepts emailAddress as UTF8String and empty IA5String (RFC 5280 Appendix A.1)",
+  "claim": "Contribution.result, over pinned ethereum/EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb (pq branch), is a closed existential witness bundle with no hypotheses and no contributor-defined symbol in its statement. It exhibits two DER v1 certificates, 127 and 121 bytes, and parsed Certificate values such that readCertificate accepts each input and each certificate's issuer and subject encodings are pinned byte-for-byte: the first Name is 30 14 31 12 30 10 06 09 2a 86 48 86 f7 0d 01 09 01 0c 03 61 40 62 and the second is 30 11 31 0f 30 0d 06 09 2a 86 48 86 f7 0d 01 09 01 16 00. Each Name is one nonempty RDN whose sole AttributeTypeAndValue has type emailAddress (OID 1.2.840.113549.1.9.1, DER content 2a 86 48 86 f7 0d 01 09 01). In the first certificate the value is the UTF8String \"a@b\" (tag 0x0c, length 3); in the second it is the empty IA5String (tag 0x16, length 0). RFC 5280 §4.1.2.4 defines issuer as the X.501 type Name with AttributeTypeAndValue where AttributeValue ::= ANY -- DEFINED BY AttributeType, §4.1.2.6 applies the same type to subject, and Appendix A.1 defines pkcs-9 as { iso(1) member-body(2) us(840) rsadsi(113549) pkcs(1) 9 }, id-emailAddress as { pkcs-9 1 }, and EmailAddress ::= IA5String (SIZE (1..ub-emailaddress-length)) with ub-emailaddress-length = 255. So the first accepted value has the wrong string type (UTF8String instead of IA5String) and the second has the right type but length 0, below the minimum size 1: neither the type nor the size constraint of EmailAddress is enforced. Both witnesses are otherwise well-formed for this reader: serial INTEGER 0, matching inner and outer ecdsa-with-SHA256 AlgorithmIdentifiers, UTCTime validity 2025-01-01 to 2025-01-01, a structurally valid SPKI SEQUENCE and BIT STRING key/signature, no extensions, and nonempty issuer and subject Names that are equal within each certificate. Root cause: readName validates each AttributeTypeAndValue only as a valid OBJECT IDENTIFIER plus a valid DER value (Der.oid and Der.validate) and checks DER SET order; it never dispatches on the attribute OID, so the pkcs-9 emailAddress syntax IA5String (SIZE (1..255)) is never enforced. The theorem is proved by staging each DER and certificate parse step as a separate decide +kernel declaration and assembling the stages through EthLib's readCertificate_eq_ok_iff.",
+  "novelty": "Live search 2026-12-31: pq-evm-blueprints PR search for emailAddress, EmailAddress, IA5String, 113549 and pkcs-9 returned nothing; ethereum/EthLib issue/PR search likewise. Closest: merged #6381 commonName (2.5.4.3) BOOLEAN vs DirectoryString CHOICE - a DirectoryString fix still accepts both witnesses here, since UTF8String is a DirectoryString and the empty IA5String violates the EmailAddress minimum size. Merged #6613 countryName PrintableString length 3 vs SIZE (2): correct tag, wrong length, different OID. Open #6838 dnQualifier UTF8String and #6701/#6675 commonName over 64 chars are id-at (2.5.4.x) syntaxes; a fix dispatching only on id-at OIDs still accepts these pkcs-9 witnesses (OID 1.2.840.113549.1.9.1, outside id-at), and neither states the IA5String type or SIZE (1..255) lower bound. Merged #6633 serialNumber over 20 octets is a different field. The new step is the pkcs-9 emailAddress attribute bundled over both halves of its syntax - wrong string type and below-minimum size - in one submission, not split.",
+  "limitations": "The witnesses target the exported certificate reader EthLib.Networking.Libp2p.Tls.readCertificate / eth_tls_certificate_read only; they do not satisfy authenticate or authenticatePeer (which also require the libp2p extension, host signature, policy and a valid P-256 self-signature), and no upstream fix is supplied. The claim is one emailAddress attribute per Name, with a UTF8String value in one certificate and an empty IA5String value in the other, not a complete attribute-syntax validator and not the SIZE upper bound 255. The generic acceptance set is stated by the upstream readName_eq_ok_iff theorem; the contribution is the concrete, kernel-checked RFC 5280 Appendix A.1 violation for the pkcs-9 emailAddress attribute and its root-cause localization in readName.",
+  "prior_art": [
+    {
+      "reference": "RFC 5280 §4.1.2.4, §4.1.2.6 and Appendix A.1: https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.4",
+      "relationship": "Normative certificate profile. Sections 4.1.2.4/4.1.2.6 define issuer/subject as Name with AttributeTypeAndValue and AttributeValue ::= ANY -- DEFINED BY AttributeType; Appendix A.1 defines pkcs-9, id-emailAddress ::= { pkcs-9 1 } (OID 1.2.840.113549.1.9.1) and EmailAddress ::= IA5String (SIZE (1..ub-emailaddress-length)), ub-emailaddress-length = 255. The accepted values are a UTF8String and an empty IA5String."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Libp2p/Tls.lean",
+      "relationship": "Pinned definitions under test. readName checks that each RDN is a nonempty DER-ordered SET and each member is a SEQUENCE of an OID (Der.oid) and one valid DER value (Der.validate), but never dispatches on the OID to enforce the emailAddress IA5String (SIZE (1..255)) syntax."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Proofs/Libp2p/Tls.lean (readName_eq_ok_iff, readCertificate_eq_ok_iff)",
+      "relationship": "Upstream characterizes the generic reader's acceptance set as a SEQUENCE of nonempty SETs of OID-plus-valid-DER attributes in DER order, with no per-attribute syntax condition and no concrete emailAddress counterexample. readCertificate_eq_ok_iff is the assembly lemma used in the proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints merged #6381 (commonName BOOLEAN), merged #6613 (countryName PrintableString length 3), merged #6607 (duplicate organizationName OID), merged #5463 (empty issuer), merged #6633 (serialNumber over 20 octets), open #6838 (dnQualifier UTF8String), open #6701/#6675 (commonName over 64 characters)",
+      "relationship": "Closest certificate-reader records. All concern id-at (2.5.4.x) attributes, Name emptiness, RDN duplication, or the serialNumber field; none states the pkcs-9 emailAddress OID 1.2.840.113549.1.9.1, its IA5String type requirement, or its SIZE (1..255) lower bound, and an id-at-only fix would still accept both witnesses here. Title/claim read only; Lean not used."
+    }
+  ],
+  "research_direction": "EthLib certificate-reader spec-defect hunting: RFC 5280 Appendix A.1 pkcs-9 emailAddress IA5String (SIZE (1..255)) syntax against the exported X.509 DER parser",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.4",
+        "title": "RFC 5280 §4.1.2.4 Issuer, §4.1.2.6 Subject and Appendix A.1 ASN.1 module",
+        "authors": [
+          "D. Cooper",
+          "S. Santesson",
+          "S. Farrell",
+          "S. Boeyen",
+          "R. Housley",
+          "W. Polk"
+        ],
+        "relationship": "Normative profile defining Name, AttributeValue defined by AttributeType, and Appendix A.1 id-emailAddress with EmailAddress ::= IA5String (SIZE (1..255)).",
+        "priority_evidence": "RFC 5280 published May 2008; the pinned EthLib Tls.lean docstring cites RFC 5280 §4.1 for the certificate fields."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Libp2p/Tls.lean",
+        "title": "EthLib libp2p TLS certificate reader at the live pin",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned source of readName and readCertificate under test; readName checks OID validity and DER validity of the value but does not enforce attribute-specific syntax such as EmailAddress IA5String (SIZE (1..255)).",
+        "priority_evidence": "Live pq-evm-blueprints policy pin EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb (pq branch) in .open-math/open-policy.json, checked 2026-12-31."
+      }
+    ],
+    "discovery_basis": "Audited the certificate Name parser at the live pin against RFC 5280 §4.1.2.4/§4.1.2.6 and Appendix A.1, constructed two minimal DER v1 certificates (127 and 121 bytes) whose identical nonempty issuer and subject Names each hold one RDN with one emailAddress attribute, encoded once as UTF8String \"a@b\" and once as the empty IA5String, verified the DER structure independently with openssl asn1parse (OBJECT emailAddress, UTF8STRING a@b / IA5STRING empty), proved reader acceptance with staged decide +kernel lemmas through readCertificate_eq_ok_iff, and checked live track PRs and upstream EthLib PRs/issues for duplicates (all searches empty for emailAddress/IA5String)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-certificate-email-address-syntax.json",
+    "reproduce": "Hosted verification against pinned EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb: the single theorem Contribution.result is assembled from per-stage decide +kernel lemmas through EthLib.Networking.Proofs.Libp2p.Tls.readCertificate_eq_ok_iff (imports EthLib.Networking.Libp2p.Tls and EthLib.Networking.Proofs.Libp2p.Tls, no dependencies). Locally, Lean 4.36.0 --trust=0 -DwarningAsError=true accepted the identical witness bytes and statement against exact transcriptions of the pinned Der reader (EthLib/Serialization/Der.lean, namespace through validate) and certificate reader (EthLib/Networking/Libp2p/Tls.lean, namespace through readCertificate), with cert_eq proved by direct decide +kernel on readCertificate; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound. openssl asn1parse independently confirms OBJECT emailAddress with UTF8STRING \"a@b\" in the 127-byte certificate and IA5STRING empty in the 121-byte certificate."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0e73f229e241B8620D5b737Bb7042882901e3fAe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted (Muse Spark via Muse): audited pinned readName against RFC 5280 Appendix A.1, constructed the two emailAddress witness certificates (UTF8String value and empty IA5String value), proved readCertificate acceptance with staged kernel-checked lemmas, ran live duplicate searches, and wrote the artifact and submission record. Pinned definitions are ethereum/EthLib contributors'; statements and proofs are this record's."
+  }
+}
