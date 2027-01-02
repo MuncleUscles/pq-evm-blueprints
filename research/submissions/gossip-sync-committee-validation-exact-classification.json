@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib sync-committee gossip validation gate order",
+  "claim": "For EthLib at pinned EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c, GossipSyncCommitteeValidationExact.result classifies the two Altair-onward CL gossip validation entries validateSyncCommitteeMessage and validateContributionAndProof (frontier: EthLib/Consensus/Gossip/SyncCommittee.lean, the top-level sync_committee subnet and sync_committee_contribution_and_proof topic gates deciding accept/ignore/reject, with sender penalty on reject, before a message or aggregator contribution propagates; not a helper and disjoint from attestation/block/light-client gossip and the sync-aggregate state transition). A message outcome is exactly the stated gate-order tree: a repeated (slot, validator, subnet) key is ignored; otherwise a clock error propagates, a non-current slot is ignored, a head-state error propagates, an out-of-range validator is rejected, an unknown sync committee for the slot is ignored, a validator whose key has no seat on the subnet is rejected, and the remaining outcome is exactly rejectUnless the DOMAIN_SYNC_COMMITTEE signature check returns true. A contribution outcome is exactly its gate-order tree: bits already covered by a seen contribution and a repeated (slot, aggregator, subcommittee) key are ignored in that order; then a clock error propagates and a non-current slot is ignored; an out-of-range subcommittee index, no set aggregation bit, and a selection proof not selecting an aggregator are rejected in that order; a head-state error propagates, an out-of-range aggregator is rejected, an unknown sync committee is ignored, a subcommittee-pubkey arithmetic error propagates as arith, and an aggregator key outside the subcommittee is rejected; then an invalid selection-proof signature and an invalid aggregator signature are rejected in that order, and the remaining outcome is exactly rejectUnless the aggregate signature check returns true. Recording a valid message prepends its (slot, validator, subnet) key, and recording a valid contribution prepends its aggregator key and its (data key, aggregation bits) pair, to the seen keys.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query validateSyncCommitteeMessage validateContributionAndProof recordSyncCommitteeMessage recordContributionAndProof GossipSyncCommitteeValidationExact): each validator had 1 adjacent hit in local sync-committee-exact-classification and the record functions and namespace had 0 hits. That adjacent broad sync-committee result states only the first message duplicate gate (its private lemmas also cover the first contribution gates and record equations); it does not classify the remaining clock/head-state error propagation, validator/aggregator range, committee-known, subnet-seat, subcommittee-index/participants/aggregator-selection, subcommittee-pubkey arith, committee-membership, selection/aggregator/aggregate signature gate order of either entry, which is the present result.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Gossip/SyncCommittee.lean",
+      "relationship": "Defines validateSyncCommitteeMessage, validateContributionAndProof, Seen.recordSyncCommitteeMessage and Seen.recordContributionAndProof at the pinned revision (with Seen/clock/head-state/signature helpers from Gossip/Seen.lean); the present result is their exact gate-order classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL gossip validation: sync-committee message and contribution-and-proof accept/ignore/reject gate order, seen-key recording",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Gossip/SyncCommittee.lean",
+        "title": "EthLib gossip sync-committee validation definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines sync-committee message and contribution gossip validation and their seen-key recording at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gossip-sync-committee-validation-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/gossip-sync-committee-validation-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact sync-committee gossip validation classification for EthLib, including both entries' duplicate/coverage ignores, clock and head-state error propagation and non-current-slot ignores, validator/aggregator range rejects, unknown-committee ignores, subnet-seat reject, subcommittee-index/no-participants/aggregator-selection rejects, subcommittee-pubkey arith error propagation, committee-membership reject, selection-proof and aggregator signature rejects, the final message and aggregate rejectUnless signature equations, and the Seen.recordSyncCommitteeMessage / Seen.recordContributionAndProof key-record equations, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned definitions only: signature checks are classified on their .ok Bool outcomes (their internal domain/signing-root error paths are not classified), and it does not classify the internals of isCurrentSlot, headState, syncCommitteeAtSlot, syncSubnetsOfPubkey, isSyncCommitteeAggregator, getSyncSubcommitteePubkeys, isNonStrictSuperset/Seen.contributionBits, or BLS verification; acceptance is stated only as the final rejectUnless signature condition after every earlier gate passes."
+}
