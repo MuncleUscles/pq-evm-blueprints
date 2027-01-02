@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib forkchoiceUpdated defect: zero safe applied by request finalizing transition block, identical state then -38002; safe below finalized applied (formal)",
+  "claim": "Contribution.result over pinned EthLib@e01e5968. On any valid three-block proof-of-stake chain a below f below h held in the payload tree (distinct nonzero hashes, parent links a<-f<-h, head valid, no proof-of-work payload on the chain, tree size at least three), the forkchoice state {head h, safe ZERO_HASH, finalized f} is answered VALID with head h applied when no finalized block is known yet, although that very request finalizes the proof-of-stake block f, so the zero safe hash is no longer allowed by the ForkchoiceStateV1 note EthLib itself encodes; the identical state is rejected with invalidForkchoiceState ZERO_HASH f (-38002) once f is the known finalized block. The same entry point also answers VALID with head h applied to {head h, safe a, finalized f} with f known finalized, although a is a strict ancestor of the finalized block f (onChainOf tree f a and a != f), an inconsistent forkchoice state. So two consistency guards are missing at the top-level engine_forkchoiceUpdated entry: the zero-hash gate reads only the previously known finalized block, never the finalized hash of the request itself, and no check orders the safe block at or above the finalized block.",
+  "novelty": "Concrete top-level Engine API defect with a history-dependence witness: one and the same forkchoice state is VALID and applied on the call that first finalizes a proof-of-stake block despite its zero safe hash, and -38002 on the identical repeat call, because zeroAfterTransition/transitionFinalized read only the previously known finalized block and explicitly ignore the request's finalized hash. Packaged with the second missing consistency guard at the same entry point: a safe block strictly below the finalized block is applied, since step 5 membership in the head chain is the only safe/finalized check. Upstream EthLib proofs and prior track work classify the forkchoice gates, the decision table, the ancestor-walk fuel and finalized movement, but none states this applied-then-rejected dichotomy or the safe-below-finalized application.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4358",
+      "relationship": "Closed unmerged: exact frontier characterization of the forkchoice gate predicates (onChainOf, zeroOrOnChainOf, belowFinalized, zeroAfterTransition, terminal check). Distinct claim: predicate iff frontier, not the top-level applied-then-rejected history dependence of one identical state, and not safe-below-finalized application."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1458",
+      "relationship": "Merged: six-way first-failure decision table of forkchoiceUpdated treating the gates as its checks. Distinct statement: decision classification, not the defect that the zero-hash gate ignores the request's own finalized hash or that safe may sit below finalized."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4688",
+      "relationship": "Merged: applyForkchoice finalized movement dichotomy (retain/advance/rollback). Distinct surface: movement of the stored finalized block, not the zero-safe gate or safe/finalized ordering at forkchoiceUpdated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6016",
+      "relationship": "Merged: tree.size is the exact fuel of every chain walk. Distinct statement: walk fuel exactness, not forkchoice-state consistency guards."
+    }
+  ],
+  "research_direction": "EthLib Engine API forkchoice-state consistency: zero-hash gate and safe/finalized ordering defects, upstream-ready for ethereum/EthLib.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Engine/ForkchoiceUpdated.lean",
+        "title": "EthLib Engine forkchoiceUpdated, transitionFinalized, zeroAfterTransition, zeroOrOnChainOf (pinned e01e5968)",
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "relationship": "Pinned definitions: transitionFinalized reads only the known finalized block ('The finalized hash of the request does not count'); zeroAfterTransition gates zero safe/finalized hashes on it; forkchoiceUpdated step 5 checks only zero-or-on-chain membership for safe and finalized, with no safe-at-or-above-finalized ordering; the ForkchoiceStateV1 note allows zero hashes only until the transition block is finalized.",
+        "priority_evidence": "Pinned commit e01e59681bcd8bafc31f57d379922995829e2a2c on ethereum/EthLib; local Lean 4.36.0 compile 2026-12-27 against the EthLib chain at this pin: exit 0, axioms exactly [propext, Classical.choice, Quot.sound]."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate checked fresh 2026-12-27: gh search prs on the track for zeroAfterTransition and transitionFinalized returns only closed #4358 (gate-predicate frontier); 'safe below finalized', 'forkchoiceUpdated safe zero' and 'invalidForkchoiceState safe' return no PR; slug absent from research submissions. Neighbours #1458/#4688/#6016 merged disclosed above."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-forkchoice-zero-safe-finalizing-request.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-forkchoice-zero-safe-finalizing-request.json --lean. Local Lean 4.36.0 compile of the exact artifact source against pinned EthLib@e01e5968 import EthLib.Engine.ForkchoiceUpdated exit 0 (plain and module form), axioms [propext, Classical.choice, Quot.sound], sorry/_private zero, end Contribution."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Fresh defect hunt this session: identified the request-finalized blind spot of the zero-hash gate and the missing safe/finalized ordering, authored the three-outcome statement and Lean proof."
+  },
+  "limitations": "The zero-hash reading is EthLib's documented choice that the request's finalized hash does not count for transitionFinalized; the defect proved is the resulting internal inconsistency against the ForkchoiceStateV1 note EthLib encodes and applies on the repeat call, plus safe-below-finalized application under step 9 inconsistent-state rejection. The statement is over EthLib's pure forkchoiceUpdated model at the pin, for a three-block proof-of-stake chain; it does not measure a deployed client."
+}
