@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Both bounds of #6836 are sharp: light clients sharing updates can still differ outside the optimistic header one period past K, and in it two past",
+  "claim": "Theorem result, over ethereum/EthLib at ffee2219, mainnet preset, Altair fork. Fix any configuration c, signature checks v, genesis validators root g and sync committee C ≠ SyncCommittee.empty such that v.fastAggregateVerify accepts some signature under C.participantKeys for every signer bitvector and message. As in #6836, deliver st (u, slot) := processLightClientUpdate c v st u slot g, and period st is the sync committee period of st.finalizedHeader.\nThen there are a root r, a bootstrap b, stores i, s, t1, t2, out1, out2 and lists own, first, second of (update, delivery slot) with initializeLightClientStore c r b = ok i, where own takes i to s, first takes s to t1 and i to t2, and first ++ second takes s to out1 and i to out2 under foldlM deliver. Let K = max (period s) (period i). Then period t1 = K + 1 and t1, t2 differ in previousMaxActiveParticipants. Also period out1 and the period of out1.optimisticHeader equal K + 2, out1 = { out2 with optimisticHeader := out1.optimisticHeader } and out1 ≠ out2.\nThe run: the bootstrap header is at slot 1, and the first client's own header-only update has all 512 signers. Shared U0 (342 signers) brings the next committee. U1 finalizes slot 8193 and rotates both stores, with previous maxima 512 and 342. U2 is a header-only update at slot 16396 with 200 signers, above the second store's safetyThreshold 171 but not the first's, 256. U3 finalizes slot 16385 with attested slot 16386, a header that only the first store takes.\nWith an empty continuation, the first part meets every hypothesis of #6836's result except base + 2 ≤ period t1, which holds with base + 1, and its conclusion fails. The second part meets them with base + 2 ≤ period out, and out = peer fails. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "#6836 (credited) proves that two light clients that accept the same updates agree on six fields once the first finalized period is two past K, and are equal at three past. Its limitation reads: \"The theorem does not guarantee delivery or progress, prove the bounds minimal, or identify either store with the canonical chain.\" EthLib #7806, merged upstream after the pin, ports it with the same + 2 on the finalized period and + 3 on the first optimistic header, and does not show either bound minimal.\nNew here: one run, valid for every configuration, genesis root and signature check under which C can sign, that attains both bounds. A rotation moves each current signer maximum into the previous one, so a count from a client's own history survives the first rotation. The store's safetyThreshold reads that maximum, so a header-only update moves one optimistic header and not the other, and the next finality update cannot undo the lead. Read with the pin's light client definitions, which #7806 shares, the same run also meets #7806's two theorems with each bound lowered by one, taking the own update as one receiveUpdate step.\nEach full update needs a finality branch and a next committee branch that climb to one attested state root. Their generalized indices 105 and 55 meet at node 13, so the state root is a term of combine over the two leaves, and the climbs are proved for any node hash: no SHA-256 value is computed. The steps go through the upstream iff lemmas for initializeLightClientStore, validateLightClientUpdate and processLightClientUpdate.",
+  "limitations": "The run uses the mainnet preset and the Altair fork, with one committee C as current and next committee in every period. It assumes that, for every signer bitvector (the empty one included) and every message, the checks accept some aggregate signature under C's participant keys. This holds for idealized checks such as SignatureChecks.acceptAll, but not for SignatureChecks.bls, whose fastAggregateVerify rejects an empty key list; the run itself uses only 512, 342 and 200 signers. Both clients start from the same bootstrap, the second has no own history, and the delivery slots agree, so the run lies within #6836's hypotheses. The result shows that the period bounds cannot be lowered by one. It says nothing about other measures, such as the number of updates until the stores agree, or about forced updates and fork upgrades.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6836",
+      "relationship": "Credited (playfaculty): six fields agree once the first finalized period is two past K, and the stores are equal at three past. This record shows both bounds are attained, closing its stated limitation on minimality."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7806",
+      "relationship": "Upstream port of #6836, merged after the pin (5aeaa295): lightClientStore_eq_except_optimisticHeader_of_shared_updates (+ 2, finalized period) and lightClientStore_eq_of_shared_updates (+ 3, first optimistic header). The run here meets both with the bound lowered by one."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3526",
+      "relationship": "Credited (dzuz932717): safetyThreshold is max(previous, current)/2, and a rotation moves it; the run relies on this upstream behaviour without citing its theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5449",
+      "relationship": "Credited (kimpers): which optimistic headers one client can reach by reordering a batch. Here the order is fixed and shared, and the difference comes from the other client's own history through the signer maxima."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/LightClient/Sync.lean#L724-L766",
+      "relationship": "processLightClientUpdate at the pin: the current maximum, the safetyThreshold check that moves the optimistic header, and the applied case."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/LightClient/Sync.lean#L657-L698",
+      "relationship": "applyLightClientUpdate at the pin: a rotation moves the current maximum into the previous one and resets it; a newer finalized header replaces an older optimistic header."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/LightClient/Sync.lean#L340-L420",
+      "relationship": "processLightClientUpdate_eq_ok_iff, used for every step; validateLightClientUpdate_eq_ok_iff and initializeLightClientStore_eq_ok_iff in the same file give the checks and the bootstrap."
+    }
+  ],
+  "research_direction": "Light client sync in EthLib: tight bounds for the convergence of clients that share updates",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6836",
+        "title": "Light clients that share updates agree on six fields after two period advances and on the whole store after three",
+        "authors": [
+          "playfaculty"
+        ],
+        "relationship": "Credited; both of its period bounds are shown sharp.",
+        "priority_evidence": "Credited record, quoted in the novelty."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib, pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library: light client sync, signing and Merkle lemmas used here.",
+        "priority_evidence": "No theorem at the pin or in EthLib #7806 shows the bounds attained."
+      }
+    ],
+    "discovery_basis": "#6836 leaves minimality open. The signer maxima carry a client's own history through a rotation, and safetyThreshold reads them."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/light-client-thresholds-sharp.json",
+    "reproduce": "Run pnp check research/submissions/light-client-thresholds-sharp.json --lean (Policy v7, EthLib@ffee2219). The artifact has no dependencies. The axioms of result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The run, the symbolic state root that proves two leaves, the step lemmas and the proofs, written with Claude (Anthropic). The convergence theorem and its bounds are #6836's (playfaculty); the light client definitions and the iff lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
