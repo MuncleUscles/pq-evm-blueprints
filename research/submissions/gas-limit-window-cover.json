@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "How many header histories cover a set of gas limit tests across London?",
+  "claim": "GasLimitCoverage.checkGasLimitAcross_cover_iff fixes a finite horizon, a fork at every height and hard lower and upper gas limits at every height. A legal history stays inside the hard bounds and passes EthLib checkGasLimitAcross on every edge. Assume one legal history exists. Each request specifies a height, a nonempty closed integer window there, and a natural number of required hits. A history counts once per window it hits. Histories may repeat.\n\nFor every budget k, k histories suffice if and only if the sum of demands in every pairwise incompatible list is at most k. Two requests are incompatible if no legal history hits both. A list can repeat an index only when that request is individually impossible. Thus an impossible positive demand defeats every finite budget, while an impossible zero demand has no effect. For individually feasible requests the optimum equals the largest weight of an incompatible subset.\n\nWhenever the bound holds, there is a covering family whose gas limits are nondecreasing down the rows at every height. Each request has a consecutive block of rows of exactly its required length that hit it. It can have additional hits.\n\nFor example, take a Berlin parent in [5000,5002], its first London child in [10008,10012] and a London grandchild in [10010,10020]. Require 5000 at the parent twice, 10010 at the child once and 10020 at the grandchild twice. These three requests are pairwise incompatible. The strict adjustment at an effective parent of 10000 allows only 8 gas in either direction. A child of 10010 permits at most 10018 next. Five histories are necessary. Two copies of (5000,10008,10016), one of (5001,10010,10018) and two of (5002,10012,10020) attain the bound. They also hit each child window [10008,10010] and [10010,10012] three times.",
+  "novelty": "The optimization variable is a family of histories. A client test designer can certify a budget with conflicting requests and arrange a valid suite so each quota has consecutive witnesses. The bound uses full-history incompatibility, so requests on different sides of the fork interact.\n\nA directed gap from i to j means respecting i's ceiling forces the value at j strictly below j's floor. These gaps compose because every request window is nonempty. Assign i a start equal to the greatest total demand on a directed predecessor chain. Appending i proves its row block fits. The proof works even when a zero-demand request has a gap to itself.\n\nAt row r, enforce the floors of positive requests that have started and the ceilings of those that have yet to finish. Every such floor can coexist with each such ceiling by the start inequality. For a single floor take pointwise minima over the ceiling witnesses, then pointwise maxima over floors. Running maxima order the histories because later rows only release ceilings. The proof derives both closure laws from the native strict bounds, including integer division and the London doubling. Double counting proves the converse for arbitrary unsorted families.\n\nThe chain layering idea is classical. The contribution is its realization for this EthLib transition with hard bounds, multiplicities, overlapping consecutive witnesses and a single pointwise order at all heights.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6062",
+      "relationship": "PR #6062 uses the min and max closure of gas limit histories to certify a least uniform tolerance for a single history. This proof rederives closure directly and uses directed gaps to build a minimum family with required multiplicities."
+    },
+    {
+      "reference": "https://doi.org/10.1080/00029890.1971.11992886",
+      "relationship": "Mirsky's theorem relates height and the least number of antichains covering a partial order. Here the proof gives the weighted layering argument directly and shows that layers are simultaneously realizable by ordered legal histories."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/669",
+      "relationship": "PR #669 studies the fastest way to reach one target. The budget here counts complete histories, with several constraints at distinct heights and repeated quotas."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3599",
+      "relationship": "PR #3599 treats reachable endpoints after a given number of steps. It addresses a single path and has no family of coverage requirements."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6992",
+      "relationship": "PR #6992 bounds one run under assumptions about proposer behavior. The present problem asks how many test histories suffice for a list of local constraints."
+    }
+  ],
+  "research_direction": "IV-H, EthLib execution fees. Minimum test coverage for checkGasLimitAcross under the EIP-1559 gas limit rule.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Fees/GasLimit.lean",
+        "title": "Fees.GasLimit",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The theorem calls the pinned checkGasLimitAcross directly and proves closure under pointwise minimum and maximum from its definition.",
+        "priority_evidence": "Policy v7 pins EthLib at ffee2219818fbdc0d74e95989ac0fa97f3c796eb."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/ba6c342c23164072adb500c3136e3ae6eabff306/EIPS/eip-1559.md#specification",
+        "title": "EIP-1559 fee market change for ETH 1.0 chain",
+        "authors": [
+          "Vitalik Buterin",
+          "Eric Conner",
+          "Rick Dudley",
+          "Matthew Slipper",
+          "Ian Norden",
+          "Abdelhamid Bakhta"
+        ],
+        "relationship": "Specifies the strict adjustment inequalities, the minimum gas limit and the first London block's doubled parent limit.",
+        "priority_evidence": "The normative EIP predates this contribution. The link pins its specification at ba6c342c."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6062",
+        "title": "Two readings certify the least uniform gas-limit repair across fork transitions",
+        "authors": [
+          "helvb"
+        ],
+        "relationship": "The public description suggested using closure to merge individual lower and upper witnesses. I give an independent proof in the native model and handle a different optimization objective.",
+        "priority_evidence": "Public PR #6062 opened on 26 December 2026. Its description already states the lattice property and pairwise repair method."
+      },
+      {
+        "reference": "https://doi.org/10.1080/00029890.1971.11992886",
+        "title": "A Dual of Dilworth's Decomposition Theorem",
+        "authors": [
+          "L. Mirsky"
+        ],
+        "relationship": "The longest predecessor chain construction is a weighted version of the classical antichain layering principle. All Lean arguments here are proved from scratch.",
+        "priority_evidence": "Published in The American Mathematical Monthly in 1971. Bibliographic reference for the combinatorial principle."
+      }
+    ],
+    "discovery_basis": "I checked the pinned EthLib gas limit modules, the research branch submission index and public PR titles on the track and EthLib for gas limit histories, schedules, trajectory repair, weighted covers and incompatible windows. The closest result I found was #6062. This search does not establish global priority. No code or verified theorem from another entry is imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gas-limit-window-cover.json",
+    "reproduce": "Use the pinned pnp tools with the track configuration. Run pnp check research/submissions/gas-limit-window-cover.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0ec9902A59b5a19132d2C4F82599868698Ccec67",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "OpenAI Codex developed the weighted coverage statement, wrote the Lean proof, checked small instances independently and prepared this submission for zakazaka95. The gas limit rule is imported from EthLib. The prior work section credits the closure and layering ideas."
+  },
+  "limitations": "Each row is a sequence of gas limits. The theorem does not build full headers or blocks, test other header fields or derive the hard bounds. The initial limit is constrained by the supplied bounds. The caller chooses the fork sequence. Only the gas limit field of each edge is checked. Copies count separately and need not be distinct. The proof is existential and uses classical choice. It does not provide an executable fixture generator, a fast compatibility oracle or a running time bound."
+}
