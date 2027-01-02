@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Slashed terms at stake, not cap: 3*slashingCount*largestEffectiveBalance + stake(slashedIn x S) in place of (3*slashingCount + card)*cap",
+  "claim": "Cuts the slashed-terms charge of EthLib@ffee2219 direct safety from (3*slashingCount + card)*largestEffectiveBalance to 3*slashingCount*largestEffectiveBalance + stake(balanceAt u, slashedIn x S) for any set S: keys already slashed at x are weighed at their actual stake at the step start u, not at the preset cap (2048 ETH on mainnet), the looseness SOUNDNESS.md flags in Run.slashedTerms_le_slashingCount (Consensus/Proofs/DirectSafety/FfgSlashedNames.lean:245), so the bound drops by card*cap - stake, up to the whole card*cap term. At S = activeSetAt last epoch this sharpens Run.slashedTerms_le_of_contains (line 334), the form feeding the slashedTerms field of RunWindowBounds through RunWindowQueueBounds.toRunWindowBounds, and needs neither the positive withdrawal-delay nor the epoch-at-or-after-x hypothesis upstream uses to count those keys at the cap. Consumer: the slashed charge in accountable_safety_slack_of_forked_runs_slashingCount, whose error term shrinks by card*cap - stake on each branch. Only keys the run's own slashings name still count at the cap, three times the count.",
+  "novelty": "Survey 2027-01-02: GitHub PR search on MuncleUscles/pq-evm-blueprints (open+closed) slashedTerms_le_slashingCount 0 hits, slashedTerms 0, slashingCount 0, accountable_safety_slack 0; credited-ledger slugs contain no slashedTerms/slashingCount entry (nearest: eip3076-slashing-protection-gate-exact-law, a different subject). Delta over upstream: Run.slashedTerms_le keeps stake terms but counts proposer slashings per block and keeps attester-named stake as terms, while Run.slashedTerms_le_slashingCount counts everything at the cap; this result is the hybrid neither states - slashing-count cap charge plus the exact stake of the already-slashed keys - and drops two hypotheses of the of_contains form.",
+  "prior_art": [
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.Run.slashedTerms_le_slashingCount (Consensus/Proofs/DirectSafety/FfgSlashedNames.lean:245)",
+      "relationship": "Upstream count form: both slashed terms at most (3*slashingCount + (slashedIn x S).card)*largestEffectiveBalance. This result replaces card*cap by the stake of those keys at u, a drop of card*cap - stake, keeping the 3*slashingCount*cap charge for keys the run's slashings name."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.Run.slashedTerms_le (same file, line 213)",
+      "relationship": "Upstream stake form: keeps the already-slashed stake but charges proposer slashings per block (3*blockCount*MAX_PROPOSER_SLASHINGS*cap) and keeps attester-named stake as two further terms. This result charges all named keys by the single slashingCount at the cap and keeps only the already-slashed stake, so neither upstream form implies it."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.Run.slashedTerms_le_of_contains (same file, line 334)",
+      "relationship": "Upstream step form feeding RunWindowBounds.slashedTerms, under a positive withdrawal delay and an epoch at or after x, counting slashed-active keys at x at the cap. The second conjunct here is that bound with the stake term kept and both hypotheses removed."
+    },
+    {
+      "reference": "EthLib@ffee2219 SOUNDNESS.md lines 9728-9754 (slashedTerms discussion)",
+      "relationship": "Documents the looseness this result removes: each key slashed at x counts at the cap, not at its weight, and the charge inherits that looseness in accountable_safety_slack_of_forked_runs_slashingCount."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.Run.slashedIn_subset and Run.card_named_le_slashingCount (same file, lines 124 and 102)",
+      "relationship": "Upstream ingredients reused: a key slashed at the end was slashed at the start or is named by a slashing of the run, and the named keys number at most slashingCount. The new step is keeping the start-slashed part as stake through both forms instead of bounding it by card*cap."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib.Consensus.RunWindowQueueBounds.toRunWindowBounds (Consensus/Proofs/DirectSafety/FfgAccountableSafety.lean:555)",
+      "relationship": "Named consumer: it discharges the slashedTerms field from the of_contains bound under an enough hypothesis stated with card*cap; with this result the enough charge for a step can be stated with the stake term in place of card*cap."
+    }
+  ],
+  "research_direction": "EthLib direct-safety accountable-safety bounds: quantified tightening of a SOUNDNESS.md-flagged loose charge with a named consumer.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "EthLib@ffee2219 SOUNDNESS.md loose-bound scan 2027-01-02: line 9731 flags slashedTerms_le_slashingCount counting keys slashed at x at the cap not their weight; the hybrid stake-exact form was proved from Run.slashedIn_subset and Run.card_named_le_slashingCount. Dedup: GitHub search slashedTerms/slashingCount/accountable_safety_slack all 0 on pq-evm-blueprints, ledger slugs no entry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-slashed-terms-stake-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-slashed-terms-stake-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Stake-exact form of Run.slashedTerms_le_of_contains: keys slashed at the start state keep their stake term instead of counting at largestEffectiveBalance each, dropping the bound by card*cap - stake and removing the delay and epoch hypotheses."
+  },
+  "limitations": "The stake term is read at the later state u (and, in the of_contains form, at the step start), so it is not a single number a caller can fix before the run the way card*cap is; a caller needing a uniform slashed bound must still bound that stake, e.g. by card*cap, recovering the upstream form. Keys named by slashings of the run still count at the cap three times, including attester-slashing indices, so one large attester slashing can still push the charge past the whole stake, as SOUNDNESS.md notes. No exact value of the two slashed terms is claimed."
+}
