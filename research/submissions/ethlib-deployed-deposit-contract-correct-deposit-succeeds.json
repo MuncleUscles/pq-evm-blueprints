@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "While the tree has room, no earlier deposit can block a correct one: the deployed deposit contract of mainnet takes it with 165,000 gas (SOUNDNESS.md:6576)",
+  "claim": "Over pinned EthLib@ffee2219, at a fork from Dencun on and before Glamsterdam. DepositPasses.result takes any state in which a contract, not at a precompile address, holds the 6358 bytes that mainnet holds at the deposit contract 0x00000000219ab540356cBB839Cbe05303d7705Fa, under their Keccak-256 hash, and the account at address 2 (SHA-256) has no code. Nothing is assumed on how the state came about. tree is EthLib's abstract DepositContract with the branch and the count that slots 0 to 32 hold; any storage has one. Take a deposit that the abstract contract accepts on tree (tree.deposit call = .ok (grown, event)), its value in wei, and its 420 bytes of call data in the ABI layout. Then: (1) A message that sends this data and value to the contract, from any caller that can pay, at any depth below 1024, not static, with the precompiles on, address 2 warm and at least 165,000 gas (below 2^256), ends with no error. It adds one log, the deposit event of the abstract contract. All storage slots are those of grown (32 nodes, count, every other slot as before), and every account is as the move of the ether leaves it. (2) A transaction of any type and sender that a block includes, with this target, data and value, a gas limit of at least 200,000, and no access list or authorizations, gets a receipt with status true and this log as its only log. Included means that applyTransaction returns .ok; it also does so, with status false, when the call of a transaction fails, so success is not assumed. After it the contract has the storage of grown and the same code. EthLib reads the deposit request for the beacon chain from such a log (depositRequestOfEvent_of_deposit_eq_ok). EthLib proves when the abstract contract accepts a call (deposit_eq_ok_iff: at least one ether, whole Gwei, the SSZ root of the deposit data, room in the tree). So no earlier use of the contract, short of filling all 2^32 - 1 places, can make such a deposit fail with this gas.",
+  "novelty": "SOUNDNESS.md at the pin, L6576: 'The logs are a hypothesis: the execution of the contract in the EVM is outside the model'; L6578 says so of the decoding of the call data. So deposit_eq_ok_iff says when the model accepts a deposit, not that the code on mainnet does. EthLib proves success with a gas bound for a request contract (consolidation_appends: 703,000 gas, no child call), but not for the deposit contract, through which validators stake. All results on its code are safety: #6343 (the counter never falls), #6329 (the ether never falls), our open #7090 (logs are paid) and #7120 (each change is one that the model accepts). Code that always reverts meets them all. This is the other direction: success, with a gas bound. #6374 did this step for WETH; here the cost depends on the storage, as the climb has 1 to 32 rounds, and the code calls SHA-256 up to 38 times. New obstacles: (a) Every step must succeed, so each opcode of the path gets a forward rule with its gas (Passes, Spends), with memory growth paid once from a reserve (Rich). (b) tour lets the kernel bound the gas of all paths: one walk to the loop, and one round for each of 32 levels, whose bounds add up (need, climb_wins), not one run for each count. (c) Each revert branch is refuted from the checks of the model (wrong_right). (d) The STATICCALL of SHA-256 must return with 63/64 of the gas (calls_ok, child_ok, hash_ok). (e) run_ok takes this to the receipt, with the intrinsic gas bounded (intrinsic_le). Of 386 declarations, 273 share a name with our #7120 or #7090 or the merged proofs of #6343 and #6351 (at least 216 of them unchanged): the reader of the code, for which no credit is asked. 113 are new: the success side. Searched on 2027-01-02: merged records, verdicts, open PRs, EthLib master.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L6547-L6579",
+      "relationship": "Describes the abstract contract, says when it accepts a deposit, and names the gap: the execution of the contract in the EVM is outside the model."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DepositContract/Deposit.lean",
+      "relationship": "deposit_eq_ok_iff: when the abstract contract accepts a call. This theorem takes such a call to the deployed code. Cited to read the premise, not used in the proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7120",
+      "relationship": "Open, by this contributor: every change that the deployed code makes is one that the abstract contract accepts. It says that it does not show that a call with good arguments succeeds, which is the subject here. Its reader of the code is reused. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7090",
+      "relationship": "Open, by this contributor: each deposit log of the deployed contract has ether behind it. It does not say that any deposit succeeds. Some lemmas on memory and logs are adapted. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6343",
+      "relationship": "Credited, by another contributor: the counter of the deployed contract never falls. It does not say that a deposit raises it. Its step lemmas for the stack are adapted here. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6329",
+      "relationship": "Credited, by another contributor: the ether of the deployed deposit contract never falls. Safety only. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6374",
+      "relationship": "Credited, by another contributor: on the deployed WETH code each holder can withdraw in full. The same kind of statement for another program, with no loop over storage and no SHA-256. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L3446-L3480",
+      "relationship": "EthLib runs the deployed code of other system contracts. consolidation_appends shows that a paid PQ consolidation request succeeds with 703,000 gas. That code makes no child call on this path. The deposit contract is not among them; its cost depends on the count that it stores. Not used."
+    }
+  ],
+  "research_direction": "EthLib deposits across both layers: from the bytecode of the deposit contract to its abstract model and the deposit root",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-02 from the limits that SOUNDNESS.md names for the deposit contract and from the limitations of our PR 7120, which leaves out success and gas. The merged proofs of 6343 and 6351 were read, and parts of them are followed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-deployed-deposit-contract-correct-deposit-succeeds.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-deployed-deposit-contract-correct-deposit-succeeds.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "Glamsterdam and later forks are not covered: gas has two parts there. Forks before Dencun are not covered either. The gas numbers are bounds, not the least gas: in traces of the code outside this proof the call took at most about 135,000. Part (2) is about a transaction that the block includes. That a builder includes it, and that its sender can pay and has the right nonce, is not shown; it is the premise that applyTransaction returns .ok. It asks for an empty access list and no authorizations, as a plain deposit has. Part (1) asks that address 2 is warm, as the start of each transaction makes it, and that the caller can pay. Call data in another layout than the canonical one of the ABI is not covered; the code may accept it. The tree must have room: after 2^32 - 1 deposits the model and the code refuse all others. The theorem speaks of one deposit at a time; for more, apply it again to the state after each. Part (1) speaks of the storage of the contract and of the accounts, not of the storage of other contracts. It says nothing on whether the signature of the deposit is valid: the contract does not check it, and the beacon chain may still ignore the deposit. The code is a premise: the statement quotes the bytes that mainnet serves at that address, and does not prove which address holds them. That address 2 has no code is a premise too. The artifact has no example that meets all premises at once; exists_deposit_eq_ok of EthLib gives an accepted deposit for every tree with room. The theorem is about EthLib's definitions, not about a deployed client."
+}
