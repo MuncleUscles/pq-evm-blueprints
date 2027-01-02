@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Tangerine Whistle on, EthLib processTransactionWith obeys the 63/64 child-gas rule as an invariant; Homestead does not (formal)",
+  "claim": "Over pinned EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, C2Bundle.result proves five facts. First, at every fork from Tangerine Whistle on, take a run of processTransactionWith that succeeds and gives its message at most G execution gas. Then the run keeps any invariant of its observer that each step keeps at a frame whose gas, memory included (framePotential), is at most gasAtDepth G at the frame's depth. gasAtDepth is EthLib's public bound: G at depth 0, and at each further depth all but one 64th of what is left after 100 gas, which is the 63/64 rule of EIP-150. This is upstream processTransactionWith_inv_of_gasAtDepth with its premise weakened from Berlin to Tangerine Whistle. Second to fourth, with execution gas at most 12,500,000, every frame that steps has depth at most 482; at 30,000,000 the depth is at most 538; at 63,200,327,684 it is at most 1023, so the depth limit of 1024 never stops a call. Each is stated as invariant preservation at top level, and each number is the first depth at which gasAtDepth falls below 100, checked in Lean by chunked decide. Fifth, at Homestead a frame of 1,000,040 gas runs a CALLCODE step that sends a message at depth 1 with 1,000,000 gas, all but 40 of the frame's gas. That is more than gasAtDepth G 1 for every G up to the frame's gas, so the per-depth bound fails before Tangerine Whistle and the premise cannot be dropped. Together these close the sentence of SOUNDNESS.md A1 (L13113) that no theorem bounds the gas or the depth of a frame before Berlin, for every fork from Tangerine Whistle on.",
+  "novelty": "Upstream proves the per-depth gas bound and the depth bound at processTransactionWith only from Berlin (processTransactionWith_inv_of_gasAtDepth, gas_le_of_step_eq_child), and SOUNDNESS.md A1 L13113 records that nothing bounds frame gas or depth before Berlin. Credited #2371 and open #2568 study the 63/64 recursion at the level of the cap and the call price, with no execution entry point. The new idea is that Berlin's warm access floor is not needed: from Tangerine Whistle a CALL already pays a base of 700 and a CREATE 32,000, so every child message gets at most all but one 64th of what is left after 100 gas, and the pinned processTransactionWith obeys the same gasAtDepth recursion as the Berlin theorem. The Homestead witness shows that this premise is exactly what makes the bound hold: before EIP-150 a call passes on all but its base cost.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Transactions/Depth.lean",
+      "relationship": "Upstream processTransactionWith_inv_of_gasAtDepth gives the same invariant from Berlin only, and processTransactionWith_inv_of_fusaka gives the depth bound from Fusaka. gasAtDepth and gasAtDepth_anti are used unchanged. The private helpers depth_prepareFirstFrame, gas_le_prepareFirstFrame, runTransactionWith_inv, gasHeld_commit_nat, gasHeld_commit_stateGas, maxMessageCallGas_mono and gasAtDepth_add are copied into the bundle, and gasAtDepth_txMax_lt is the model for the chunked decide of the three depth numbers."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Evm/Call/ChildGas.lean",
+      "relationship": "Upstream gas_le_of_step_eq_child bounds the gas of a child message from Berlin only. Its private helpers maxMessageCallGas_add_le, payCall_subCall_le, finishCall_child_gas, callExtraGas_ge, callStep_child_gas and createStep_child_gas are copied with the premise Tangerine Whistle in place of Berlin. Only callExtraGas_ge changes its proof: before Berlin the call base is 700, from Berlin it is the warm or cold access price."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2371",
+      "relationship": "Credited: EIP-150 nested-call gas frontier, exact for k caps with caller reserve bounds, and the first-call form of messageCallGas from Tangerine Whistle. It is arithmetic on the cap and one call price and does not model call depth; it does not show that any EthLib run obeys the cap at every depth. This result proves the run-level invariant, the depth bounds and the Homestead frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2568",
+      "relationship": "Open, adjacent: EIP-150 forwarding depth frontier, the least gas for d nested calls. It prices the 63/64 recursion in isolation, with no imports and no execution entry point. This result proves that the pinned processTransactionWith actually obeys that recursion from Tangerine Whistle on, and that Homestead does not."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4754",
+      "relationship": "Closed without credit: the message-call gas function messageCallGas has a 63/64 cap from Tangerine Whistle and a bypass before it. That is one pricing function. Here the Homestead witness is a whole interpreter step, and the main facts hold at processTransactionWith."
+    }
+  ],
+  "research_direction": "Bounds frame gas and call depth at processTransactionWith from Tangerine Whistle on (SOUNDNESS.md A1 L13113); a Homestead witness shows the premise is needed.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "priority_evidence": "SOUNDNESS.md at the pin was read at L13105-L13113. The pinned sources were read for every use of the Berlin premise in Proofs/Evm/Call/ChildGas.lean and Proofs/Transactions/Depth.lean, and for callBaseCost in Evm/Gas/Prices.lean. Pull requests, open and closed, and evidence titles were searched for Tangerine, 63/64, EIP-150, child gas, call depth, gasAtDepth, pre-Berlin and Homestead on 2026-12-28.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+        "title": "EthLib SOUNDNESS.md, A1, gas and depth of a frame before Berlin",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "States that before Berlin no theorem bounds the gas or the depth of a frame beyond the limit of 1024; this result gives the bound from Tangerine Whistle and shows that it fails at Homestead."
+      },
+      {
+        "priority_evidence": "EthLib's maxMessageCallGas and messageCallGas cite this rule; the search is the one described for the first source.",
+        "reference": "https://eips.ethereum.org/EIPS/eip-150#specification",
+        "title": "EIP-150: Gas cost changes for IO-heavy operations, Specification",
+        "authors": [
+          "EIP-150 authors"
+        ],
+        "relationship": "Normative source: from Tangerine Whistle a call passes on at most all but one 64th of the gas left, and the call base cost rises to 700. The theorem proves that EthLib's transaction run obeys this rule at every depth."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md L13113 names the gap. The upstream Berlin theorems use Berlin only for a base price of at least 100, which Tangerine Whistle already gives. A search of PRs and evidence found no run-level child-gas or depth bound before Berlin."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/evm-tangerine-whistle-child-gas-depth-invariant.json",
+    "reproduce": "Run pnp check research/submissions/evm-tangerine-whistle-child-gas-depth-invariant.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE4077390fc54DE126a64F57aEFDcCDC36646893d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Lean proof written by an AI research assistant operated by the account holder, adapting EthLib's Berlin child-gas and depth proofs to Tangerine Whistle and adding the Homestead witness. Packaged and independently rechecked by an AI coding agent (Claude Code): compiled with Lean 4.36.0 against EthLib e01e5968, axioms propext, Classical.choice and Quot.sound, and the intake triviality probe closed 0 of 5 conjuncts.",
+    "agent": {
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The forks are Tangerine Whistle and later. Frontier, Homestead and the DAO Fork are excluded, and the Homestead witness shows that the bound fails there; no witness is given for Frontier or the DAO Fork. The witness is one interpreter step from a concrete frame, not a frame reached from a transaction run. The recursion takes 100 gas per level, the floor that holds at every fork from Tangerine Whistle, so before Berlin, where a call pays at least 700, the bound is not tight. The depths 482, 538 and 1023 are upper bounds: no theorem shows that a run reaches them. The facts are stated as invariant preservation for an observer of processTransactionWith, in the shape of the upstream Berlin theorem, and say nothing about a run that fails. The gas G bounds the execution gas that allocateGas gives the message; before Fusaka no rule caps it, so the depth bound depends on G."
+}
