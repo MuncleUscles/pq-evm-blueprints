@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Slashing saturation: reward paid in full can mint net balance",
+  "claim": "At EthLib@ffee2219, slashValidator takes its first penalty by saturating subtraction from the balance the slashed validator actually holds, but pays the proposer share and the whistleblower rest as two checked increases that together always total the full whistleblower reward, whoever the proposer and whistleblower are and even when they coincide with each other or with the slashed validator. So for every preset, fork, config and successful slashing, writing held for the balance actually held, penalty for the effective balance over the penalty quotient and reward for the effective balance over the whistleblower reward quotient, the number of balances is kept and the total balance after, plus min(held, penalty), is exactly the total balance before plus reward. The total therefore strictly grows, a net mint against the nominal penalty, exactly when min(held, penalty) < reward; it is unchanged exactly when the two are equal, and it strictly falls exactly when reward < min(held, penalty). Where the penalty and reward quotients agree, so penalty = reward, as at the mainnet preset from Electra where both quotients are 2^12, the total grows exactly when the slashed validator holds less than the penalty, by exactly penalty - held, and it never falls: a validator whose held balance has dropped below its effective-balance penalty is charged only what it holds, while the full reward is still minted to the proposer and whistleblower.",
+  "novelty": "Duplicate scan 02/01/2027 (gh search prs, repo:MuncleUscles/pq-evm-blueprints): 'slashValidator' 14 PRs, none open: merged #1749 (processProposerSlashing normal form, successor is slashValidator), closed #6682 (marked record and withdrawable delay), closed #3061/#3064 and #6752 (zero-quotient defect at older pins, where the raw divisions silently gave zero; at this pin the divisions are checked and a zero quotient errors), merged #4055 (proposerShare frontier), merged #5253 (slashings vector). 'decreaseBalance' hits merged #671 (single-mutator composition and saturation loss) and open #2985 (pending consolidations, not this). 'whistleblowerReward' hits closed #5026 (block-rewards earned sum). 'slash net mint', 'slashing saturation' and 'slashValidator saturation' have no hits. This is not the zero-quotient defect: the quotients here are the successful checked ones, and the saturation is in the held balance, not the quotient. It is not #671, which stays at one mutator and never sums a slashing, nor #1749/#6682, which give the successor and the marked record without any total-balance law. The new content is the exact total-balance frontier of one successful slashValidator for arbitrary preset/fork/config: total after plus min(held, penalty) equals total before plus reward, the three exact regimes grow/unchanged/fall, and the equal-quotient case (mainnet Electra, both 2^12) where growth is exactly held < penalty, by exactly penalty - held, with no fall. Upstream Proofs/Mutators balance_result gives the pointwise balance formula this sums; it states no total, no min(held, penalty) frontier and no net-mint regime.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/Mutators.lean slashValidator, decreaseBalance, increaseBalance, proposerShare, whistleblowerReward; Consensus/Preset.lean parameters and Preset.mainnet (pinned EthLib@ffee2219 source)",
+      "relationship": "Pinned source supplying the definitions characterized here: saturating decreaseBalance, the checked penalty and reward divisions, and the two increases paying proposer share plus whistleblower rest. The total-balance frontier, the grow/unchanged/fall regimes and the equal-quotient net-mint amount are original to this submission."
+    },
+    {
+      "reference": "EthLib Consensus/Proofs/Mutators.lean (upstream, in pin): slashValidator_ok, SlashValidatorRun.balance_result, proposerShare_le, sameSizes_slashValidator",
+      "relationship": "Prior upstream proofs giving the run decomposition and the pointwise balance after a slashing. They state no summed total over all balance positions, no min(held, penalty) saturation frontier and no condition for the total to grow; summing the pointwise formula over the balances and reading off the exact frontier is the contribution here."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #671 (merged), PR #1749 (merged), PR #6682 (closed), PR #3061/#6752 (closed), PR #4055 (merged), PR #5026 (closed)",
+      "relationship": "Nearest blueprint submissions from the duplicate scan: #671 single-mutator saturation loss, #1749 proposer-slashing successor normal form, #6682 marked record and delay, #3061/#6752 zero-quotient defect at older pins, #4055 proposerShare frontier, #5026 block-rewards earned sum. None sums a slashValidator over all balances or states when slashing mints net balance."
+    }
+  ],
+  "research_direction": "Slashing economics: exact total-balance saturation frontier of slashValidator",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@ffee2219 Consensus/Mutators.lean slashValidator and decreaseBalance and Consensus/Preset.lean parameters. The penalty is removed by saturating subtraction from the held balance, so only min(held, penalty) leaves the total, while proposer share plus whistleblower rest always add the full reward; summing the upstream pointwise balance formula over all positions gives the exact frontier. Duplicate scan 02/01/2027 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/slash-validator-saturation.json",
+    "reproduce": "Run pnp check research/submissions/slash-validator-saturation.json --lean under the current Blueprints policy 88119c10eea069632c4023b44e95c4d1c25b319eddd7e84982e197793919d188, Lean 4.36.0, EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb. Select SlashValidatorSaturation.result. Artifact SHA-256 51a0b8ea7790fda4c8ce02882186c21c7f449a7c297fbff19037bfddb0f47b26."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): theorem covering the exact total-balance law of a successful slashValidator for arbitrary preset/fork/config, the grow/unchanged/fall frontier in min(held, penalty) against the whistleblower reward, and the equal-quotient net-mint case with exact amount penalty - held, proved by summing the pinned pointwise balance formula over all balance positions (single import EthLib.Consensus.Proofs.Mutators)."
+  },
+  "limitations": "This characterizes a successful slashValidator conditional on the slashed validator record and its held balance as stated; success already implies the checked penalty and reward divisions succeeded, so a zero quotient is an error case outside the statement, not the saturation here. The total is the sum over balance positions of the state, and the theorem does not by itself exhibit a reachable state with held below the penalty or price the later proportional penalty; it gives the exact frontier whenever such a successful slashing occurs. The equal-quotient reading at mainnet Electra uses the pinned preset values, both quotients 2^12."
+}
