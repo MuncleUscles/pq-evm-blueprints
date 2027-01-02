@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Compute the exact change in total active balance across an epoch boundary",
+  "claim": "Suppose advanceSlot succeeds, advances the epoch by one and MAX_SEED_LOOKAHEAD is positive. The old getTotalActiveBalance succeeds. From the old raw sum subtract losses and add gains at exits, entries and active balances outside the hysteresis band, using the old registry and final balances. Only entering indices need a fresh 64-bit check. A failed index check takes precedence over overflow of the revised sum. Otherwise the read returns that sum raised to at least one increment. The old answer holds exactly when the indices fit and either gains equal losses or both raw sums are at most one increment.",
+  "novelty": "The old read follows from the slashings stage. Pending deposits may grow the registry. The old records still determine next-epoch membership, the old effective balances and the caps for the actual update. This gives the exact next read including its error and a criterion for reusing the old result without assuming either read succeeds.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1375",
+      "relationship": "Classifies one current read. We derive the old read and update it across an epoch change."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/802",
+      "relationship": "Counts the previous signers who exit. We include all exits, entries and effective balance changes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5068",
+      "relationship": "Gives activity intervals for a single validator. Here a slot step changes the epoch and the state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7469",
+      "relationship": "Preserves the current total through registry updates. We compute the new epoch’s total after all stages."
+    }
+  ],
+  "research_direction": "Beacon epoch accounting and checked active balance reads",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Accessors.lean",
+        "title": "Checked totals",
+        "relationship": "Gives both errors and the floor for a single read.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/ActiveKept.lean",
+        "title": "Activity of a slot",
+        "relationship": "Fixes next-epoch membership under the lookahead.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/EffectiveKept.lean",
+        "title": "Effective balances",
+        "relationship": "Supplies the late-stage frame and congruence of active totals.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/EpochUpdates.lean",
+        "title": "Hysteresis",
+        "relationship": "Splits the successful update into retention or rounding and capping.",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib ffee2219."
+      }
+    ],
+    "discovery_basis": "Compared pinned and local upstream results on active indices, drift, single reads, hysteresis, registry updates and stake leaving the active set. Checked locally recorded related Blueprints work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-active-balance-window.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-active-balance-window.json --lean in the pinned Blueprints environment. Inspect EthLib.Consensus.getTotalActiveBalance_advanceSlot_of_boundary and its helper proofs in the artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex for evgk proved the boundary read, old-record balance update, checked change in stake and exact reuse criterion."
+  },
+  "limitations": "One successful slot step before a fork upgrade. Requires the final balances. No prediction of future balances, proof of reachability of errors or running time bound. The old raw sum can differ from the returned value."
+}
