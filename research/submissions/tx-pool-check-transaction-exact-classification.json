@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact internal classification of EthLib checkTransaction, the transaction-alone gate behind pool admission",
+  "claim": "For EthLib at the pinned revision, TxPoolCheckTransactionExact.result classifies checkTransaction and its internal gates checkChainId, recoverSender, validateTransaction and checkContents (EthLib/Execution/Transactions/Validity.lean, run by admitToPool in EthLib/Execution/Network/Pool.lean before any state is read; frontier: the top-level EL protocol entry deciding whether a peer transaction is pool-admissible on its own, not a helper). Success holds exactly when the chain gate, signature recovery and validateTransaction pass and, before Glamsterdam, the contents gate passes; a chain error and then a recovery error are reported first, in that order. The chain gate passes exactly for no signed chain or the network chain, and fails exactly by passing through a chain-extraction error or as wrongChainId with expected and actual chains. Outside the r/s range, with validS low-s from Homestead and below the curve order before, recovery is invalidSignature. A frame transaction (EIP-8141) has r=0, so through this entry it always fails as invalidSignature once its chain passes, is never accepted, and never reaches validateTransaction's frameTransaction error or any frame gas/fee rule; that error occurs only when validateTransaction is called directly at Hegota or later, where an inactive type is unsupportedType first. validateTransaction success is exactly the stated minimum-gas (intrinsic gas and, from Pectra, calldata floor), nonce, init-code and fee-order bounds with the Glamsterdam total/intrinsic caps and contents or the pre-Glamsterdam Fusaka cap, returning the intrinsic gas; before Glamsterdam an uncovered minimum gas precedes the nonce rule, from Glamsterdam a nonce overflow precedes it. Contents: blob fails for no blobs, then from Fusaka over six blobs, then a wrong-version hash at its first such index, else passes; set-code fails exactly for no authorizations; other kinds pass. No claim is made about frame gas/fee validity itself, only that this entry never consults it.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query checkTransaction checkChainId recoverSender validateTransaction checkContents wrongChainId unsupportedType frameTransaction) found checkTransaction 4 hits, checkChainId 2, recoverSender 7, validateTransaction 1, checkContents 0 and frameTransaction 0, disclosed here: local tx-pool-admission-exact-classification treats checkTransaction only at its gate position (its limitations state the internal chain/signature/type-activity/gas/content rules are not classified there) and tx-pool-ordering covers pooled ordering/announcements; pq-evm-blueprints ethlib-frame-pool-admission-invalid-signature covers a frame transaction block-includable but pool-rejected, and local initcode-metering mentions validateTransaction for init-code metering. The present result is the complementary exact internal gate-order classification for all transaction kinds and forks, including the chain/signature precedence, validS fork split, validateTransaction success characterization with the Glamsterdam order swap and caps, and the full contents table; it does not claim pooled ordering, block inclusion, or frame validity.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Transactions/Validity.lean",
+      "relationship": "Defines checkTransaction, checkChainId, validateTransaction and checkContents at the pinned revision (recoverSender and validS from Transactions/Signature.lean, admitToPool from Execution/Network/Pool.lean); the present result is their exact internal classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EL network protocol: transaction-alone validity gate behind pool admission - chain, signature, type activity, gas/nonce/fee/content rules and EIP-8141...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Validity.lean",
+        "title": "EthLib transaction-alone validity definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines checkTransaction and its chain, gas, nonce, fee and content gates at the pinned revision; Pool.lean runs it as the first pool-admission gate.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/tx-pool-check-transaction-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/tx-pool-check-transaction-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact internal classification of EthLib checkTransaction: four-gate success characterization with chain-before-signature error precedence, exact chain pass/fail forms, signature range gate with the validS fork split, frame transactions always invalidSignature and never accepted through this entry versus frameTransaction on direct validateTransaction at Hegota+, type-activity precedence, validateTransaction success exactly as the minimum-gas/nonce/init-code/fee bounds with fork-split caps and contents returning intrinsic gas, the Glamsterdam gas/nonce error-order swap, and the full blob/set-code/other contents table.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned checkTransaction entry and its named internal gates only: signature recovery success (the recovered address), intrinsic-gas term pricing, fee-cap values inside feesOk/feeCaps, and decoding are taken at their gate positions, not classified. It does not prove frame-transaction gas/fee validity, block inclusion, pooled ordering, or that a passing transaction is includable; the frame statement is only that this entry rejects frame transactions at the signature gate and never consults frame rules."
+}
