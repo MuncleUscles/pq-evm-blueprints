@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib fork-choice attestation/tick handlers and justification updates",
+  "claim": "For EthLib at the pinned revision, ForkchoiceHandlersExact.result classifies the CL fork-choice event handlers (frontier: Store.onAttestation and Store.onTick/onTickPerSlot/catchUp in EthLib/Consensus/ForkChoice/Handlers.lean, the transition entry points that decide which attestation votes count toward LMD-GHOST, when the proposer boost drops and when unrealized justification/finalization is realized into the store checkpoints; not a helper, and disjoint from onBlock). Justified/finalized and unrealized justified/finalized checkpoints are replaced exactly when the new epoch is greater. recordVote keeps an equivocator's map unchanged, inserts a first vote, and replaces an old vote exactly when its rank (target epoch before Gloas, slot from Gloas) is smaller; updateLatestMessages folds recordVote over the attesting indices with the attestation's LatestMessage. A wire attestation whose target epoch is neither the current nor the previous store epoch is rejected as targetEpochNotRecent; from Gloas an attestation index other than 0/1 is invalid, and index 1 with the payload unverified is payloadNotVerified. validateOnAttestation runs the wire target-epoch gate first, then rejects a target epoch mismatching the attestation slot epoch, propagates an unknown target block, and rejects a vote for a block after the attestation slot as futureVote. onAttestation propagates validation then shuffling-check errors in that order. storeTargetCheckpointState keeps a held checkpoint state and otherwise inserts the computed one. onAttesterSlashing propagates validation errors and otherwise adds the equivocators. computePulledUpTip propagates an unknown block state. onTick wraps a slot-computation failure as arith and otherwise catches up slot by slot before the final per-slot tick; a new slot clears the proposer boost root, and a new slot starting an epoch realizes the unrealized checkpoints.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py, 4764 records; query onAttestation onTick onBlock validateOnAttestation recordVote updateLatestMessages validatePayloadVote storeTargetCheckpointState addEquivocators validateTargetEpochAgainstCurrentTime validateBlockShuffling onTickPerSlot catchUp updateCheckpoints updateUnrealizedCheckpoints computePulledUpTip onAttesterSlashing AttestationSource ForkchoiceHandlersExact): validateOnAttestation, recordVote, updateLatestMessages, validatePayloadVote, storeTargetCheckpointState, addEquivocators, validateTargetEpochAgainstCurrentTime, validateBlockShuffling and the namespace had 0 hits. onAttestation and onAttesterSlashing had 1 adjacent hit each in pq-state-transition-fork-choice-gossip-bls-free and onTick/onTickPerSlot/updateCheckpoints/updateUnrealizedCheckpoints/computePulledUpTip 1 each (catchUp 2) in pq-ghost-delayed-pivot / hash-onion-slot-skip-freedom, which mention the handlers in passing for delayed-pivot/gossip arguments and do not classify their gate order, errors or checkpoint/vote updates. onBlock had 4 adjacent hits and is deliberately excluded from this result.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/ForkChoice/Handlers.lean",
+      "relationship": "Defines Store.onAttestation, validateOnAttestation, validateTargetEpochAgainstCurrentTime, validatePayloadVote, validateBlockShuffling, recordVote, updateLatestMessages, storeTargetCheckpointState, onAttesterSlashing/addEquivocators, updateCheckpoints, updateUnrealizedCheckpoints, computePulledUpTip, onTick, catchUp and onTickPerSlot at the pinned revision (with Store fields/accessors from ForkChoice/Store.lean); the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL fork-choice handlers: onAttestation validation/vote recording, onTick clock/boost/epoch realization, justification checkpoint updates",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/ForkChoice/Handlers.lean",
+        "title": "EthLib fork-choice handlers definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the fork-choice attestation, tick, slashing and checkpoint-update handlers at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/forkchoice-handlers-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/forkchoice-handlers-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact fork-choice handler classification for EthLib, including justified/finalized and unrealized checkpoint replacement iff-by-epoch equations, recordVote equivocator/first/newer/older cases and the updateLatestMessages fold, the target-epoch recency rejection, Gloas payload-vote index and unverified-payload rejections, validateOnAttestation gate order (wire recency, epoch mismatch, unknown target, future vote), onAttestation validation/shuffling error order, checkpoint-state keep/insert, attester-slashing error/success, computePulledUpTip block-state error, onTick arith wrapping and catch-up decomposition, catchUp/onTickPerSlot slot errors, and onTickPerSlot new-slot proposer-boost clearing and new-epoch unrealized-checkpoint realization, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned handlers only at the stated branches; it does not state onBlock/addBlock/validateOnBlock, the success path of onAttestation past the validation and shuffling gates (committee/indexed-attestation checks and the final latest-message update), the checkpoint-block and attestation-due gates of validateOnAttestation, the same-slot payload-vote branch, computePulledUpTip past its block-state read, catchUp recursion for a target ahead of the current slot, or the internals of getCurrentSlot, getCheckpointBlock and the signature/committee checks."
+}
