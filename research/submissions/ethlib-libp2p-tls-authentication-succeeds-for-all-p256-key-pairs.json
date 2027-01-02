@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib libp2p TLS: authentication can succeed. Every pair of P-256 keys has a certificate that authenticate accepts, with the peer ID of the host key",
+  "claim": "Over pinned EthLib@ffee2219, TlsCertExists.result proves that libp2p TLS peer authentication (EthLib.Networking.Libp2p.Tls) can succeed, for every pair of P-256 keys. No definition of its own in the statement. For every certificate key dc and host key dh, both nonzero scalars mod n, there are certificate bytes, a host key `hostKey`, a host key info `hostSpki` and a parsed certificate such that: (a) `readCertificate bytes = .ok certificate`; its validity period is from 0 through 2524607999, that is from 1970-01-01T00:00:00Z through 2049-12-31T23:59:59Z, the whole range of UTCTime; (b) `readP256 certificate.spki = .ok (mul dc generator)`: the certificate carries the public key dc G; (c) `hostKey` is the libp2p PublicKey protobuf of an ECDSA key, the four octets 8, 3, 18, 91 and then `hostSpki`, and `readP256 hostSpki = .ok (mul dh generator)`: the host key is dh G; (d) for EVERY policy that enables P-256 host keys and ecdsa-with-SHA256 (whatever it says of unique identifiers and of other algorithms) and every time `now` up to 2524607999, `authenticate policy now [bytes]` returns the peer whose ID is 0x12 0x20 followed by the SHA-256 of `hostKey`, with that certificate, and `authenticatePeer` with that ID as the expected one returns the same peer. The certificate bytes do not depend on the policy or on the time. So every check of the path is passed at once: the single chain, the RFC 5280 reader (version 3, serial, the two equal algorithm identifiers, issuer and subject CN=libp2p, the two times, the key info, the extensions wrapper), the validity interval, the unique-ID rule, the algorithm with absent parameters, the self-signature over the TBSCertificate, the critical libp2p extension with its SignedKey, the host signature over `libp2p-tls-handshake:` and the key info, and the dialer's check of the intended peer ID. Kernel-checked in Lean 4.36.0; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "SOUNDNESS.md L1395 says it in one line: 'Nothing in Lean shows that authentication can succeed', and the same line is on upstream master today. Upstream describes the checks completely, as iff theorems for each reader and for `authenticate`, and proves what they reject; every one of those theorems is about an input that was accepted, and none shows that the set of accepted inputs is not empty. The same holds in this track: the merged certificate results (#6633, #6613, #6607, #6381, #5463, #6675) are malformed certificates that `readCertificate` accepts, and none reaches `authenticate`; our #6354 assumes an accepted certificate. A non-empty accept set is not automatic here, because the checks are tied in a circle that a witness must close: the host key signs the certificate's key info, that signature sits inside the signed part of the certificate, the certificate key signs that part, and the lengths of both DER signatures (8 to 72 octets, depending on the scalars) move every enclosing length, some of them into the long form. The statement is for all keys, not one test vector, so the proof cannot evaluate: it writes the certificate with a small DER writer, proves that the reader returns each value for every length below 2^16, and discharges upstream's iff theorems one by one. The cryptographic step is also new at the pin: upstream's `verify_sign` needs r != 0 and s != 0 for the chosen nonce, and RFC 6979 signing may return none, so no upstream theorem says that every key can sign every message; here one of two fixed nonce points always works. Checked on 2026-12-31 against the judge reports, the open and merged PRs of the track (authenticate, certificate, libp2p TLS) and ethereum/EthLib master and pq.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L1395",
+      "relationship": "L1395, after the list of what the reader and the checks reject: 'Nothing in Lean shows that authentication can succeed; the Python tests check vectors 1 to 4 of libp2p TLS.' The sentence is unchanged on upstream master and pq (2026-12-31). This result removes it for P-256 host keys: for every pair of nonzero keys a certificate passes every check."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Libp2p/Tls.lean#L304",
+      "relationship": "The functions of the statement, used as defined: the RFC 5280 reader, the self-signature check, the libp2p Public Key Extension, the host signature and the peer ID."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Proofs/Libp2p/Tls.lean#L40",
+      "relationship": "Upstream states every reader as an iff: success exactly when a list of facts holds. They say what an accepted input looks like and never that one exists. The proof uses their 'if' directions on one written certificate; the DER values, lengths and the long-form length octets it needs are built here from Proofs/Der.lean (read_ok_iff, children_eq_ok_cons_of_read, exact_ok_iff)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Proofs/Secp256r1/Ecdsa.lean#L90",
+      "relationship": "Completeness of P-256 ECDSA for a given nonce, under the side conditions r != 0 and s != 0. The proof here removes the side conditions: for every nonzero key and every hash, one of two fixed nonce points meets them, G or the point with the coordinates of 2G (each is k G for a nonzero k by upstream exists_eq_mul_generator), because their x mod n are different and nonzero, so s cannot vanish for both."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6354",
+      "relationship": "Our own merged result (475): two honest endpoints of the QUIC TLS handshake accept each other, under the hypothesis that the certificate of each is accepted by `authenticate` under the policy of the other. Nothing showed that the hypothesis can hold. This result shows it can, for every pair of P-256 keys; it does not rerun the handshake."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6633",
+      "relationship": "Merged (1200), with #6613, #6607, #6381, #5463 and #6675 of the same family: certificates that the reader accepts although RFC 5280 forbids them. They show the reader is too permissive on malformed input. None exhibits a certificate that passes `authenticate`; their witnesses stop at `readCertificate`. This result is the positive side: a well-formed v3 certificate passes the reader and every later check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5144",
+      "relationship": "Merged: the exact image of the CertificateVerify signed content. About the handshake signature, not the certificate; no clause in common."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5170",
+      "relationship": "Merged: a completed libp2p Noise handshake implies that the remote identity signed the static key. That is the soundness direction for the other security handshake; its existence counterpart upstream is handshake_complete / libp2p_complete. For libp2p TLS the existence side was missing."
+    }
+  ],
+  "research_direction": "Non-vacuity of libp2p TLS peer authentication in EthLib: an honest certificate for every key pair passes every check",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L1395",
+        "title": "EthLib SOUNDNESS.md, libp2p TLS certificates: what is proved of authentication",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "L1395, after the list of what the reader and the checks reject: 'Nothing in Lean shows that authentication can succeed; the Python tests check vectors 1 to 4 of libp2p TLS.' The sentence is unchanged on upstream master and pq (2026-12-31). This result removes it for P-256 host keys: for every pair of nonzero keys a certificate passes every check.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Libp2p/Tls.lean#L304",
+        "title": "EthLib: readCertificate, readP256, verifyP256, signedKey, authenticateHost, authenticateCertificate, authenticate, authenticatePeer",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The functions of the statement, used as defined: the RFC 5280 reader, the self-signature check, the libp2p Public Key Extension, the host signature and the peer ID.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Proofs/Libp2p/Tls.lean#L40",
+        "title": "EthLib proofs: authenticate_ok_iff, authenticateCertificate_ok_iff, readCertificate_eq_ok_iff, readTime_eq_ok_iff, readName_eq_ok_iff, readTail_eq_ok_iff, readExtension_eq_ok_iff, readSignedKey_eq_ok_iff, readP256_eq_ok_iff",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Upstream states every reader as an iff: success exactly when a list of facts holds. They say what an accepted input looks like and never that one exists. The proof uses their 'if' directions on one written certificate; the DER values, lengths and the long-form length octets it needs are built here from Proofs/Der.lean (read_ok_iff, children_eq_ok_cons_of_read, exact_ok_iff).",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Proofs/Secp256r1/Ecdsa.lean#L90",
+        "title": "EthLib proofs: Secp256r1.verify_sign, exists_mul_generator_eq_affine, decodeUncompressed_encodeUncompressed, decodeEcdsaScalars_eq_some_iff",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Completeness of P-256 ECDSA for a given nonce, under the side conditions r != 0 and s != 0. The proof here removes the side conditions: for every nonzero key and every hash, one of two fixed nonce points meets them, G or the point with the coordinates of 2G (each is k G for a nonzero k by upstream exists_eq_mul_generator), because their x mod n are different and nonzero, so s cannot vanish for both.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md L1395 and the hypothesis of our merged #6354 (the peer's certificate is accepted). Read Libp2p/Tls.lean and its proofs, saw that every upstream theorem starts from an accepted input, and wrote a certificate that closes the circle of the two signatures for all keys."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-libp2p-tls-authentication-succeeds-for-all-p256-key-pairs.json",
+    "reproduce": "Lean 4.36.0 with the track's Policy v7 stack: import the modules listed in the artifact, wrap the source in a namespace, lean --trust=0. Selected theorem TlsCertExists.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10Ed833630413e6cC0000D3C5573C9a9C57B5b7e",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Claude (AI agent) chose the target, wrote and checked the Lean proof for instasamer. EthLib contributors supplied the definitions, the iff theorems of the certificate readers, the DER reader theorems and the completeness of P-256 ECDSA for a given nonce.",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "Existence, not security. The two signatures of the witness use a fixed public nonce point, G, or the point 2G when G would give s = 0: this shows that the checks can be met for every key, and such a certificate must never be published, since a known nonce reveals the key. An honest signer uses RFC 6979 (`Secp256r1.sign`); when it returns, its signature verifies too (upstream `verify_sign_of_sign`) and the same construction gives a certificate, but that is not stated here because `sign` may return none. Only P-256 host keys: the secp256k1 branch of `authenticateHost`, the key type of Ethereum consensus peers, is not covered (it needs the completeness of secp256k1 ECDSA through `Libp2p.verify`). One certificate shape: version 3, serial 1, CN=libp2p for issuer and subject, UTCTime 700101000000Z to 491231235959Z, one critical libp2p extension; other shapes, GeneralizedTime and non-critical extensions are not exercised. Times after 2049 are outside the validity of this witness. Nothing is said about unforgeability, about which other certificates pass, or about the TLS handshake that carries the certificate; the four test vectors of the libp2p TLS specification are not reproduced. The mathematics is elementary: a DER writer with its reader lemmas and a case split on the nonce point; no point is computed in the kernel, only one curve-membership test."
+}
