@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Blocks by head: a reachable store serves each eligible ancestor at its distance in parent links",
+  "claim": "Fix any preset, fork, configuration and store that is ForwardReachable from an anchor state and block. Assume that the anchor block slot is at most the anchor state slot, the slot duration is positive and computeMinEpochsForBlockRequests succeeds at this fork with value m. For any blocks-by-head request, use the store lookup that returns the key as root together with the stored slot and parent root, or nothing for an absent key. The store clock returns a current epoch e and serveBlocksByHead succeeds at e with a reply B. Ancestry below means that Store.isAncestor returns true with both nodes pending.\n\nFor every entry at zero-based index i in B, its epoch is at most e and its root is an ancestor of the requested root. Store.getAncestorRoots from the requested root to that entry returns exactly the roots of the first i entries of B in reverse order.\n\nFor every candidate entry whose root is such an ancestor, even outside B, the same walk succeeds with some length d. For every index i, B contains that entry at i if and only if the lookup at its root returns that exact entry, i = d, i is below both the requested count and MAX_REQUEST_BLOCKS_DENEB, and the entry epoch is at least max(0, e - m).",
+  "novelty": "The response validator accepts an empty list even when the store holds a whole eligible branch. The serving rule has a stronger property: for each ancestor, fork choice determines its exact position and all roots before it. In particular, skipped slots cost no positions. Given a returned ancestor, reversing just the preceding roots recovers the oldest-first list that findLatestConfirmedDescendant would iterate for those endpoints.\n\nThe proof goes in both directions. Induction on the serving budget turns each occupied position into a pending ancestor and a successful walk. In the other direction, induction on the starting slot follows the parents forced by a true ancestry test. Eligibility of the terminal keeps every intervening block above the cutoff. The walk must distinguish starting at the terminal, which discards the accumulator, from reaching it as a parent, which keeps the accumulated roots. Comparing the two walks fixes the index. Forward reachability supplies the upper epoch bound that the server does not test. The first slot of the current epoch bounds the cutoff product, so the window computation cannot overflow.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L6208-L6222",
+      "relationship": "The by-head rule counts blocks within an epoch window. Line 6215 assumes no future blocks in the lookup. Here the store clock bounds the epochs of the returned entries."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ReqResp/Serving.lean#L533-L659",
+      "relationship": "The validity, lookup and cutoff results supply necessary conditions. The first-block and stopping rules do not give the converse for each ancestor at its own index."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ReqResp/ServingReachable.lean#L148-L177",
+      "relationship": "ReachableAt.getAncestorRoots_chain constructs an ascending chain to the anchor. Here the terminal can be any pending ancestor, and the list is identified with part of an actual by-head reply."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/AncestorRoots.lean#L209-L226",
+      "relationship": "getAncestorRoots_of_append splits a successful walk at a listed root. The result here starts with no successful walk or response and also covers ancestors omitted from the reply."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/ForkChoice/FastConfirmation.lean#L131-L152",
+      "relationship": "The oldest-first walk excludes its terminal. Its consumers at lines 424, 572 and 589 use that order, opposite to the order of the reply."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/BlockStates.lean#L326-L361",
+      "relationship": "ForwardReachable.slots_le_current supplies a current slot and bounds held blocks. The correspondence between the two walks is separate from that clock invariant."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/ethlib-store-chain-above-anchor-gives-valid-blocks-by-range.json",
+      "relationship": "The by-range result joins a chain above the anchor to a backfilled history and selects a slot range. A by-head request instead starts at a root and counts blocks along parent links."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/eaae4bbc10703ca6fdc601852728697b95e9f83b/EthLib/Consensus/Proofs/ReqResp/Serving.lean#L706-L743",
+      "relationship": "Upstream master serveBlocksByHead_append_iff (outside the pinned revision) characterizes when two sequential by-head replies match one combined walk. It does not connect serveBlocksByHead to ForwardReachable, Store.isAncestor or Store.getAncestorRoots, or give the per-ancestor distance equivalence."
+    }
+  ],
+  "research_direction": "Relate the blocks a consensus node serves by head to the ancestor lists that fork choice reads for fast confirmation.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Comparing the two traversal orders suggested using each ancestor as a terminal and the length of the walk as a reply index. I checked the pinned serving, ancestry and reachability proofs and searched the research records for by-head serving and ancestor walks. The closest results concern validity, splitting successful walks and serving ranges. This was a targeted search, not a survey of all client implementations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-blocks-by-head-ancestor-distance.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-blocks-by-head-ancestor-distance.json --lean with the Policy v7 image for Lean 4.36.0, EthLib at ffee2219818fbdc0d74e95989ac0fa97f3c796eb and Mathlib at fc4f59e577feb1a4956671bc04ac18aaaf8cd842."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the ancestor and reply correspondence, wrote the Lean proof and checked the result against the pinned libraries with AI assistance."
+  },
+  "limitations": "This is a property of the EthLib server using one forward-reachable store at one fork. It does not require a remote peer to send a complete reply or cover separate backfilled history. It concerns the serving function, not protocol negotiation, head selection, payload status beyond pending ancestry, or confirmation decisions. The request need not name the local head. A missing root, a head older than the window or a zero budget gives an empty reply."
+}
