@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib's message-call rules are complete: of_hoare, of_child, seq and of_exists derive every valid SpecUnder contract, with no loop rule",
+  "claim": "Theorem EthLib.Execution.Evm.Logic.specUnder_iff_derivable, over ethereum/EthLib at ffee2219, for every fork, gas meter M with LawfulGasMeter M, callee relation C and frame predicates P and Q: SpecUnder fork C P Q holds if and only if every relation R between preconditions and postconditions that is closed under four upstream rules relates P to (fun evm => evm.running = false ∧ Q evm).\nThe closure conditions are the statements of the rules with HoareUnder fork C replaced by R:\n- HoareUnder.of_hoare: every triple Hoare fork A B of the steps that send no message gives R A B;\n- HoareUnder.of_child, with its hypotheses verbatim: each frame of A is running and its step asks for a message, and every reply child with gasHeld child.gas ≤ message.gas that C relates resumes into B, or resumes with an error that does not abort whose halted frame is in B;\n- HoareUnder.seq: R A B and R B D give R A D;\n- HoareUnder.of_exists: a precondition that gives a witness of any type α : Type, with R (W a) B for every witness a, gives R A B.\nThe reverse direction is the soundness of the four rules (R := HoareUnder fork C). The forward direction is completeness: every valid message contract is derived from valid message-free triples by of_child, seq and of_exists alone. No loop, consequence, cases or assumption rule is needed: the measure of the frame, which every step lowers, takes the place of the loop rule.\nAxioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "EthLib proves each rule for message contracts sound (Logic/Message.lean L334-L446) and lists them (SOUNDNESS.md L3212). No theorem at the pin, or on pq or master after it, says which contracts the rules derive. This record shows that four of them derive every valid SpecUnder contract. The new steps:\n(1) A contract passes from a frame to every frame it can step to under a runner that meets C. Unfolding SpecUnder does not give this directly, because a runner at the successor may answer the frame's own request differently later on the path. It comes from the characterization of #6843, applied in both directions with the step prepended. The test at the successor runs under any bound that holds its gas, and the test at the frame needs a bound that holds the frame's gas. So runners are lifted to the larger bound, failing above the old one, and their steps and failures are read back below it, where every message has less gas than the old bound.\n(2) A frame with a contract never steps to an error that aborts, and no reply that C relates resumes it with one. #6843's test at the frame itself, under a runner that fails on every message or answers only that message, finds no step and no runner failure there.\n(3) A measure induction builds a derivation for each frame. It uses of_hoare at a stopped frame and at a step with no message, and of_child into the successors that have a contract and a lower measure, then of_exists over them, joined by seq. Derivations are well-founded trees, so no loop rule is used.",
+  "limitations": "No SOUNDNESS line or credited limitation names this question. The record is the completeness counterpart of the rules' soundness lemmas. Beyond #6843 it adds the transfer of runners between gas bounds (lift, liftUp, liftDown, abortsDown), the exclusion of aborting steps and replies at frames with a contract, and the measure induction that turns both into derivations; the closure of contracts under successors rests on #6843's characterization. Completeness is relative to the message-free steps: of_hoare takes every valid Hoare triple as a leaf, so nothing is said about deriving those triples from opcode rules. It covers SpecUnder, whose postcondition is a stopped frame. A HoareUnder triple whose postcondition a path may pass through is not covered, since #6843 characterizes only SpecUnder. The derivation is not syntactic: of_exists ranges over frames and the middle conditions are the contracts themselves. So it gives no bound on the size of a derivation and no decision procedure. Fork, meter and callee relation are fixed per contract.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6843",
+      "relationship": "Credited dependency (alaminvyn): SpecUnder holds exactly when a local test with an independent admissible runner at each step passes at every bound. Its root theorem passes a contract to every admissible successor (both directions, step prepended) and, at the frame itself, excludes errors that abort."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Message.lean#L334-L446",
+      "relationship": "The rules of HoareUnder, each proved sound: of_hoare, of_child, assumption, of_exists, seq, consequence, cases, loop_lt and loop. The closure conditions of the theorem are the statements of of_hoare, of_child, seq and of_exists."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L3136-L3139",
+      "relationship": "Defines SpecUnder and states that HoareUnder and Triple share their rules. No line says which contracts the rules derive."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L3212",
+      "relationship": "Lists the rules of HoareUnder, also for HoareOn. This record shows that four of them already derive every valid SpecUnder contract."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6669",
+      "relationship": "Credited (helvb): SpecOn holds exactly when SpecUnder holds and the reachable requests stay in the named set. It characterizes one contract form by another; this record characterizes SpecUnder by derivability."
+    },
+    {
+      "reference": "S. A. Cook, Soundness and completeness of an axiom system for program verification, SIAM J. Comput. 7(1):70-90, 1978, doi:10.1137/0207005",
+      "relationship": "Classical relative completeness of Hoare logic, relative to the valid assertions, with a loop rule over invariants. Here the base is the valid message-free triples and the measure of the frame replaces the loop rule."
+    }
+  ],
+  "research_direction": "Completeness of EthLib's HoareUnder proof rules for EVM message contracts with calls and creations",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6843",
+        "title": "Independent child replies characterize EthLib message contracts for every lawful gas meter",
+        "authors": [
+          "alaminvyn"
+        ],
+        "relationship": "Credited dependency. Its characterization is what passes a contract from a frame to each admissible successor.",
+        "priority_evidence": "Credited record, declared as a dependency and cited by its root theorem."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib, pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library: StepBy, HoareUnder, SpecUnder, the four rules and their soundness, step_decreases and the measure.",
+        "priority_evidence": "The rules and definitions are upstream's. No derivability or completeness theorem exists at the pin or on pq or master after it."
+      },
+      {
+        "reference": "https://doi.org/10.1137/0207005",
+        "title": "Soundness and completeness of an axiom system for program verification",
+        "authors": [
+          "Stephen A. Cook"
+        ],
+        "relationship": "The classical notion of relative completeness that the theorem transfers to EthLib's message-contract rules.",
+        "priority_evidence": "SIAM Journal on Computing 7(1), 1978."
+      }
+    ],
+    "discovery_basis": "The HoareUnder rules are proved only sound (SOUNDNESS L3212). #6843 passes its test from a frame to each successor, which is the step a completeness proof of the rules needs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/message-rules-complete.json",
+    "reproduce": "Run pnp check research/submissions/message-rules-complete.json --lean (Policy v7, EthLib@ffee2219). The dependency pr-6843-e0d1888ef66f-8fdb631fe473 is identified by its bundle hash. The axioms of EthLib.Execution.Evm.Logic.specUnder_iff_derivable are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-6843-e0d1888ef66f-8fdb631fe473",
+      "use": "closure applies specUnder_iff_independent forward at a frame and backward at its successor, with the step prepended and runners lifted between bounds. atStart applies it forward on the one-frame path, which excludes errors that abort and gives the postcondition at a stopped frame.",
+      "importance": "It gives the one fact SpecUnder does not: a contract passes to every admissible successor, whatever the runner answers later. The measure induction of the completeness proof rests on it."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the runner lifting between bounds, the exclusion of aborting errors, the closure of contracts under successors through #6843, the measure induction and their proofs, and the submission, written with Claude (Anthropic). The characterization used for successors is #6843's (alaminvyn). The rules and their soundness are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
