@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Two passes suffice for EthLib flat-state BAL replay: a slot write dropped on an empty node can be restored by the second pass",
+  "claim": "Settle.retry over EthLib ffee2219. For every FlatState and every list of block access lists, folding FlatState.applyAccessList twice over that batch gives the identical full flat state as folding it three times. The bound is sharp from the empty flat state for any address, slot key, nonzero word and nonzero balance. One singleton list writes the word; the next gives that address the balance. Neither contains nonce or code changes. The hashed slot is absent after one pass and contains the given word after two.",
+  "novelty": "A retry of a whole batch can do more than replay the last writes. Account fields each stabilize on pass one. This fixes the entire sequence of account deletion decisions for passes two and three, not necessarily for one and two. Under synchronized decisions every inner hashed slot and code lookup either receives a common value or keeps both old values. To get equality of whole maps I also track which addresses are touched, separating absent buckets from present empty maps. In the witness, the slot write meets an empty account and is discarded; the subsequent balance write leaves a live account for the next pass, so the slot survives. Stabilization needs no hash assumption, uniqueness, normalization or well-formedness. Absorption of each single list, proved for State in open #6770, does not extend to a batch.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6770",
+      "relationship": "Open. Over the unhashed State, it proves that one list naming each address and slot at most once is absorbed by a second application, for account and storage reads. Here a whole batch is repeated over hashed maps, with no uniqueness condition. Both lists of the witness meet the conditions of #6770, yet repeating the batch changes the state, so absorption of each list does not extend to a batch. Neither result implies the other."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Network/SnapFlatState.lean",
+      "relationship": "Defines application to maps under address and slot hashes. Account deletion erases the storage bucket."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Network/SnapFlatState.lean",
+      "relationship": "Upstream compares replay with ofState images; it does not address repeated batches at the pinned commit. Master a19c6d52 adds moving downloads and root transport."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/State/Tracker.lean",
+      "relationship": "Uses the pointwise applySlots and map-fold update laws, not a batch fixed point."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5973",
+      "relationship": "Correct single catch-up against execution of a chain. The theorem here processes repeated raw inputs, not a chain correctness result."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/AccessListRepair.lean",
+      "relationship": "ChainRunTo.same_foldl_applyAccessList gives one-pass repair for written fields on valid runs, with KeepsSlot for slots. Here the missing-account case can lose a slot write, and stabilization covers arbitrary lists and flat states."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6527",
+      "relationship": "Credited frame batch replay from agreement on a sparse access list, not iterating the flat-state updates."
+    }
+  ],
+  "research_direction": "Exact retry semantics of batch updates in the EIP-8189 flat snap synchronization model",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Transient account deletion may discard a slot write only on the first pass. First show that all account fields stabilize, then compare two runs with synchronized deletion decisions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/snap-flat-replay-stabilizes.json",
+    "reproduce": "pnp check research/submissions/snap-flat-replay-stabilizes.json --lean. "
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "openai/gpt-6.3-astra",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the two-stage invariant, proved full map equality and constructed the sharp example with an OpenClaw coding agent."
+  },
+  "limitations": "Pure EthLib FlatState API only. The lower bound uses an incomplete node and raw lists; it does not prove chain reachability or a client defect. It makes no retry recommendation. The theorem repeats exactly the same ordered batch without intervening downloads."
+}
