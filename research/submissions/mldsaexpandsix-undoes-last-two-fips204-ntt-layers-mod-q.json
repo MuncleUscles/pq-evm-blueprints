@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The MLDSAExpandSix unit bytecode (mainnet MLDSA65Register's key expansion) undoes the last two FIPS 204 NTT layers modulo Q, with exact gas 8,754",
+  "claim": "For every call data, the runtime code of units/MLDSAExpandSix.hex of nconsigny/evm-pq-verifiers@1329b29e (the mainnet spotlight of track PR #6914; 7,856 bytes, Keccak-256 0x74146e6f10b56819c3e692f70c417ee9963460be80cb61e395253cedb7a65ea6, written in full in the statement) runs from 8,754 gas to RETURN of 1,024 bytes, spending exactly 8,754 gas, and its output is the last two FIPS 204 NTT layers (Algorithm 41, len 2 and len 1) undone modulo Q = 8380417: every output coefficient is below Q, and for each of the 64 elements whose four input coefficients are below 2^23, the two forward layers map the output back to the input modulo Q. Over EthLib@ffee2219.\nThe unit's bytes 8-7848 are %ExpandSix (src/mldsa/geas/lib/MLDSAExpandKey2.eas L80-2101) and equal, byte for byte, bytes 1120-8960 of the runtime of mainnet MLDSA65Register at 0xaa22a11b469ff751f126988b4376a7c43901c5c4 (14,676 bytes, Keccak-256 0x0854f88e9ba6102e05d35a3f4cb07d764e08fd8de523702c7c5ea7f3239741b3, as in the repository's audit table), where %ExpandPolynomial runs it on each polynomial of the matrix of the expanded public key. The unit fills the same input memory by CALLDATACOPY where the registry uses MCOPY (its byte 1119), and returns the 1,024 bytes the routine writes.\nTheorem MldsaSix.result, stated with EthLib definitions only. Take any fork from Shapella with EthLib's one-counter gas meter, any message, gas of at least 8,754, state, substate, return data, loop bound and message runner, and a frame that At (Execution/Proofs/Evm/Logic/Symbolic.lean L139-154) describes: this code, counter 0, empty stack and memory. Then runFrame (Execution/Evm/Interpreter.lean L374-382) returns a frame with no error, stopped, exactly 8,754 gas spent, state and substate unchanged and a 1,024-byte output. For element n < 64 let a_i (i < 4) be the 8 call-data bytes at 2040 - 32n - 8i read big-endian (loadWord, Execution/Evm/Instructions/MemoryData.lean L32-33: lane i of the word at 2016 - 32n, coefficient 4n + i in the NTT domain) and e_j the 4 output bytes at 32(n/2) + 28 - 8j - 4(n mod 2). Every e_j is below Q. If every a_i is below 2^23, then with z = zetas[64 + n], z1 = zetas[128 + 2n], z2 = zetas[129 + 2n] (zetas[m] = 1753^BitRev8(m) mod Q, written inline) and b = (e0 + z e2, e1 + z e3, e0 - z e2, e1 - z e3), Q divides a0 - (b0 + z1 b1), a1 - (b0 - z1 b1), a2 - (b2 + z2 b3) and a3 - (b2 - z2 b3) over the integers: Algorithm 41's last two layers applied to e give a. As these layers are invertible modulo Q, e is the only such vector of residues below Q (an observation, not part of the theorem).",
+  "novelty": "New here:\n1. The first theorem on the key expansion of the spotlight's mainnet ML-DSA-65 registry: its conversion of each matrix polynomial out of the NTT domain, for all inputs with coefficients below 2^23, where the repository tests it on sampled and extreme inputs and open PR #6926 (another account) says it proves \"neither that the expansion of the key is right\".\n2. Proved, where the code's header argues it: one MUL of a word of four 23-bit lanes by each of the 193 constants leaves no carry modulo 2^256, so MUL then MOD gives a weighted sum of the lanes modulo Q; and the 193 constants invert layers 7 and 8 of Algorithm 41 for all 64 elements (checked by the kernel).\n3. Exact gas 8,754 and halting with a 1,024-byte output for every call data.\nReused: EthLib's opcode, copy and memory rules, used by name; the frame and memory analysis of our credited #6948 (from our credited #6917), copied and extended with MUL, MOD and 4-byte fields that later stores partly overwrite. Credited inverse-NTT records such as #1122 treat other programs.",
+  "limitations": "The theorem is about the unit. That the same bytes run inside mainnet MLDSA65Register is the byte comparison above, made outside Lean, and that the registry's sampler gives coefficients below 2^23 is the repository's argument, not proved here. Only the last two NTT layers are treated: rejection sampling, the hashing, the t1 polynomial and the chunks of the key are not covered. For input lanes of 2^23 or more only halting, gas, output size and output coefficients below Q are claimed. Only frames with at least 8,754 gas are covered, under EthLib's one-counter meter (every fork before Glamsterdam). That the literal is the repository's file rests on its Keccak-256. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e, the mainnet MLDSA65Register and the units/*.hex bytecodes, and asks for functional equivalence results on these bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6926",
+      "relationship": "Open, another account: mainnet MLDSA65Register refuses malformed keys and ether. It says it proves neither that the expansion of the key is right nor that the address holds it; this record proves one step of that expansion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6948",
+      "relationship": "Our credited PR on the MLDSA65J2Checks unit: its frame, CALLDATACOPY and memory analysis is copied here and extended with MUL, MOD and partial overwrites. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6928",
+      "relationship": "Our open PR: the first six forward NTT layers in the mainnet MLDSAForward2 kernel, which the registry calls for t1. A different contract and the other direction of the transform."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1122",
+      "relationship": "Credited: FIPS 204's inverse NTT (Algorithm 42) on the ETHDILITHIUM program of pq-ratchets, in EthLib runFrame. Same transform family on other bytes, with a loop and per-coefficient arithmetic."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204: Algorithm 41 (NTT) and its zetas, 1753^BitRev8(m) mod q; ExpandA gives the matrix in the NTT domain that this code converts."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+      "relationship": "EthLib's rules for PUSH, DUP, MUL, MOD, MLOAD, MSTORE and RETURN over frames described by At (with Stack.lean for POP and PUSH0 and Copy.lean for CALLDATACOPY), used by name for each case of the analysis."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Region.lean",
+      "relationship": "Holds, EthLib's ranges of memory that hold known bytes, used by name to follow the copy of call data and the 4-byte fields through MLOAD, MSTORE and RETURN."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the deployed ML-DSA-65 registry and verifier bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2026-12-30, up to number 6948, titles and bodies, for ExpandSix, expanded key, key expansion, inverse NTT, INTT, MLDSA65Register, ExpandKey and evm-pq-verifiers, and the credited records for inverse NTT. #6926 (open) treats the registry's refusals and says it does not prove the expansion; credited inverse-NTT records (#1122, #1013, #604, #803, #1669) treat other programs. No record treats this code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Evm/Interpreter.lean",
+        "title": "EthLib, the EVM interpreter loop",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "runFrame and step, the execution semantics in which the theorem runs the unit's bytes."
+      },
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2026-12-30, up to number 6948, titles and bodies, for ExpandSix, expanded key, key expansion, inverse NTT, INTT, MLDSA65Register, ExpandKey and evm-pq-verifiers, and the credited records for inverse NTT. #6926 (open) treats the registry's refusals and says it does not prove the expansion; credited inverse-NTT records (#1122, #1013, #604, #803, #1669) treat other programs. No record treats this code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+        "title": "EthLib, rules for opcodes",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The per-opcode rules over At frames that each case of the analysis applies."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2026-12-30, up to number 6948, titles and bodies, for ExpandSix, expanded key, key expansion, inverse NTT, INTT, MLDSA65Register, ExpandKey and evm-pq-verifiers, and the credited records for inverse NTT. #6926 (open) treats the registry's refusals and says it does not prove the expansion; credited inverse-NTT records (#1122, #1013, #604, #803, #1669) treat other programs. No record treats this code."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsaexpandsix-undoes-last-two-fips204-ntt-layers-mod-q.json",
+    "reproduce": "Run pnp check research/submissions/mldsaexpandsix-undoes-last-two-fips204-ntt-layers-mod-q.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
