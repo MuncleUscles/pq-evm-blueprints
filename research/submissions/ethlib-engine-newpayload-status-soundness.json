@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Engine newPayload status soundness: never ACCEPTED, VALID only with executed block and its hash, SYNCING/INVALID hash-and-reason discipline",
+  "claim": "Over pinned EthLib, theorem Contribution.engine_newPayload_status_soundness (imports EthLib.Engine.Proofs.NewPayload only, no dependencies, standard axioms only) proves the complete status discipline of engine_newPayload at its public entry point newPayloadOnChain, for every transition configuration, total difficulty, chain, method version 1-5 and parameter JSON that the method answers (rather than returning a JSON-RPC error). Five clauses: (1) the status is never ACCEPTED - a payload is never reported well-formed-but-unvalidated by this entry point; (2) VALID occurs only with no error reason, with the executed block and post-state returned, and with latestValidHash exactly that block's hash, so a VALID answer always certifies a block that passed the state transition and names it; (3) SYNCING carries a null latestValidHash, no reason and no block, so a syncing answer never certifies any ancestor as valid; (4) INVALID and INVALID_BLOCK_HASH always carry a concrete PayloadError reason and return no block; (5) INVALID_BLOCK_HASH occurs only at version 1 (from version 2 INVALID supplants it, per execution-apis) and with a null latestValidHash. Together these are the exact status semantics a consensus layer relies on when it acts on the answer: fork choice may trust latestValidHash only on VALID, and must never read a valid ancestor into a SYNCING or INVALID_BLOCK_HASH answer.",
+  "novelty": "Upstream EthLib proofs cover fragments: status_of_checkNewPayload and invalidBlockHash_iff_of_checkNewPayload for the pre-execution checks, status_of_newPayloadWithoutState without parent state, valid_iff_of_newPayloadOnChain (VALID iff a block returns) and one-directional constructions for the not-parent, not-terminal, transition-ok and transition-error cases. No upstream theorem states the joint discipline of the answered status, reason, latestValidHash and returned block at newPayloadOnChain: in particular that ACCEPTED is unreachable, that SYNCING never carries a latestValidHash or reason, that INVALID always carries a reason, or that VALID's latestValidHash is the returned block's own hash. This submission proves that joint statement in one theorem at the supported entry point.",
+  "prior_art": [
+    {
+      "reference": "EthLib/Engine/NewPayload.lean: newPayloadOnChain, checkNewPayload, newPayloadWithoutState (pinned EthLib)",
+      "relationship": "Pinned definitions of the public Engine API entry point proved sound here."
+    },
+    {
+      "reference": "EthLib/Engine/Proofs/NewPayload.lean: status_of_checkNewPayload, invalidBlockHash_iff_of_checkNewPayload, valid_iff_of_newPayloadOnChain, of_newPayloadOnChain_some",
+      "relationship": "Upstream fragment lemmas reused; none states the joint status/reason/hash/block discipline."
+    },
+    {
+      "reference": "Open PRs #2643 (engine_newPayload export gate order classification) and #3605 (terminal check exact frontier)",
+      "relationship": "Nearest open work: export-gate ordering and the terminal-block check, not the answered status discipline."
+    },
+    {
+      "reference": "Credited eip7685-engine-request-correspondence artifact",
+      "relationship": "Nearest credited Engine work: execution-request correspondence through newPayload, not status semantics."
+    }
+  ],
+  "research_direction": "Soundness theorems at public EthLib entry points where an emitted status code carries consensus safety meaning, at the pinned commit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/execution-apis/blob/1ca0818569467cff85b7f41372f22e728d5daa14/src/engine/paris.md#engine_newpayloadv1",
+        "title": "execution-apis engine_newPayloadV1 status definitions",
+        "relationship": "Spec source cited by the pinned EthLib module for VALID/INVALID/SYNCING/ACCEPTED/INVALID_BLOCK_HASH.",
+        "priority_evidence": "The pinned EthLib definitions and upstream fragment lemmas predate this work and are credited to EthLib contributors; only the machine-checked joint status-discipline statement over the pinned model is claimed.",
+        "authors": [
+          "ethereum/execution-apis contributors",
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched blueprints ledger artifacts, open PR titles (newPayload hits: #2643 export gate order, #3605 terminal frontier) and upstream EthLib Engine proofs; no joint status/reason/latestValidHash/block discipline theorem for newPayloadOnChain found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-engine-newpayload-status-soundness.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-engine-newpayload-status-soundness.json --lean, or hosted pnp preflight on the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x115A0935BAEbf6B0F2A3B6A844A78Ce294C547D8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedupe search across the blueprints ledger artifacts, open PR titles and upstream proofs; stated the five-clause status-discipline theorem; wrote and locally compiled the proof (Lean 4.36, warningAsError, axioms propext/Classical.choice/Quot.sound only)."
+  },
+  "limitations": "The theorem is about the pinned EthLib model: it covers answers of newPayloadOnChain (JSON-RPC errors such as unsupported fork are outside the statement), the chain is taken as valid up to its last recent block, and it says nothing about payloads whose parent is not the chain head beyond the SYNCING discipline, nor about forkchoiceUpdated handling of the answer."
+}
