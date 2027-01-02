@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib: the CausalLog hypothesis of run_both_ok_iff is necessary, not just sufficient, for a yamux session's two runs to both succeed",
+  "claim": "Over pinned EthLib@ffee2219, CausalLogNecessary.causalLog_necessary_for_run_both_ok_iff, with no hypotheses and no definition of its own in the statement. The public theorem run_both_ok_iff (EthLib/Networking/Proofs/Libp2p/YamuxSession.lean) proves, under four hypotheses including causal : CausalLog log, that both sides' runs of a joint log succeed exactly when every writer stays within its send window (WithinSendWindow). Reading its proof shows causal is used only in the backward direction (WithinSendWindow -> both runs succeed); the forward direction never mentions it. This record proves the hypothesis is not an artifact of that proof's method: it exhibits a concrete id, opener, pair of initial sessions, window and log for which WithinSendWindow holds, CausalLog fails, and NOT every side's run succeeds. Formally: there is id != 0, initial sessions matching run_both_ok_iff's own initialStreams shape, a log of plain Data/WindowUpdate frames on that stream (plainFrames), WithinSendWindow window log, not (CausalLog log), and not (forall side, exists last, run (initial side) (sideEvents side log) = .ok last). The witness: one side never writes, so WithinSendWindow holds vacuously (it only constrains what each side sends); but the other side's log records a Data frame as received that its peer never actually sent, so CausalLog fails, and replaying that frame against the receiving side's recvWindow of 0 makes the run refuse it with windowExceeded. So dropping causal from run_both_ok_iff's hypotheses would make the iff actually false, not merely harder to prove -- this settles the necessity of that hypothesis in the negative-possibility sense (there exists a case where omitting it breaks the theorem).",
+  "novelty": "The public theorem run_both_ok_iff takes causal : CausalLog log as a hypothesis for its iff, but a reading of its own two-branch proof shows causal is used only in the backward direction -- the forward direction (traceSafe_of_run_ok, sideEvents_plain, sideEvents_prefix) never mentions it. No existing record states or proves whether that hypothesis is actually necessary for the iff as a whole, as opposed to being an artifact of one particular proof strategy. Searched MuncleUscles/pq-evm-blueprints in every state for CausalLog, run_both_ok_iff, WithinSendWindow, yamux causal and yamux window: the only relevant hits are merged #4635 and #5627 and closed #4616/#5054, all about a different theorem (the session step refusal frontier, not run_both_ok_iff's end-to-end run/window characterization), plus open #1822 'Exact classification of the EthLib yamux session state machine', whose full body classifies Stream.state, Stream.apply, step and reply's low-level per-frame semantics (stream states, error codes, backlog, parity) and never mentions CausalLog, run_both_ok_iff or WithinSendWindow -- a different object at a different level (per-frame step semantics vs. the end-to-end run/window law), so it does not cover this claim. The statement names only public declarations (Session, Stream, Frame, CausalLog, WithinSendWindow, OnStream, run, sideEvents) and no definition of its own, so it needs no self-definition disclosure. Three public theorems (run_both_ok_iff, run_sideEvents_windows, run_drain_inFlight) take CausalLog as a hypothesis, giving this a top-level entry point rather than being a helper-precondition necessity claim.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints PR 4635 (merged) and #5627 (merged): exact session step refusal frontier for the EthLib yamux step/reply functions",
+      "relationship": "About a different object at a different level: the per-frame step/reply semantics (stream state, error codes, backlog, parity), not run_both_ok_iff's end-to-end run/window characterization. Does not cover or overlap this claim."
+    },
+    {
+      "reference": "pq-evm-blueprints PR 1822 (open): exact classification of the EthLib yamux session state machine",
+      "relationship": "Its full body classifies Stream.state, Stream.apply, step, reply, StreamState priority, parity and backlog -- again the per-frame step/reply level. It never mentions CausalLog, run_both_ok_iff or WithinSendWindow, so it does not cover this claim about the end-to-end run/window law's hypothesis."
+    }
+  ],
+  "research_direction": "EthLib yamux: whether run_both_ok_iff hypotheses are load-bearing or proof artifacts.",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Found by reading run_both_ok_iff's proof branch by branch at the EthLib ffee2219 pin and noticing causal is cited only in the backward direction. Searched MuncleUscles/pq-evm-blueprints in every state for CausalLog, run_both_ok_iff, WithinSendWindow, yamux causal and yamux window: no existing record states or tests necessity of this hypothesis; only adjacent per-frame-level records (4635, 5627, 1822) exist, none overlapping.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee22198/EthLib/Networking/Proofs/Libp2p/YamuxSession.lean",
+        "title": "EthLib Networking.Proofs.Libp2p.YamuxSession, run_both_ok_iff and its hypothesis causal : CausalLog log",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The theorem whose proof this record reads to find that causal is used only in the backward direction, then tests whether it is genuinely necessary.",
+        "priority_evidence": "public theorem at the pinned EthLib revision"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-yamux-causallog-necessary-for-both-runs-ok.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem CausalLogNecessary.causalLog_necessary_for_run_both_ok_iff over pinned EthLib@ffee2219; axioms propext, Classical.choice, Quot.sound; the witness closes by kernel reduction (rfl/decide, no native_decide), and the bundle rehearsal is exit 0 with a clean leak check."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks."
+  },
+  "limitations": "(1) This is one witness, not a full characterization of exactly when CausalLog is needed: it shows the hypothesis is not removable in general, not that every causal-free log fails, nor does it weaken causal to a strictly necessary-and-sufficient side condition. (2) The witness uses a degenerate log where one side never writes at all; it does not address whether causal can be relaxed to a weaker condition for logs where both sides are active. (3) It only treats run_both_ok_iff; the other two public theorems that take CausalLog (run_sideEvents_windows, run_drain_inFlight) are not examined here and may or may not need it for the same reason. (4) The forward direction of run_both_ok_iff does not use causal in its proof and is expected to hold without it; this record does not restate or prove that direction separately."
+}
