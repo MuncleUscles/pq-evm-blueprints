@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "One finality update catches up a light client that started from a separate bootstrap",
+  "claim": "Fix a preset with a nonzero sync committee size, a fork, a configuration and light-client signature checks. Start full nodes from the same anchor block and state at matching slots. Each node is forward reachable under its own signature checks. Each client starts successfully with initializeLightClientStore at the root for which its node served a bootstrap via BeaconApi.bootstrapFor. Use the genesis validators root of the anchor state for all light-client updates.\n\nThe sender starts in the sync committee period of the anchor or the following period. It processes a finite list of ordinary updates successfully with processLightClientUpdate. Each receipt pairs an update with its local clock slot. All signature slots fall in the bootstrap period. Suppose the finalized slot of the sender strictly increases from its starting value.\n\nSome receipt in that list carries the exact finalized header of the sender at the end of its history. The same receipt works for every peer that starts in the same period, possibly at another root on another node. Take any successful peer history of ordinary updates and timeout calls to processLightClientStoreForceUpdate that ends strictly behind the sender in finalized slot. At any clock slot at or after the signature slot, processLightClientFinalityUpdate succeeds on the output of createLightClientFinalityUpdate for that receipt. The peer takes the exact finalized header of the sender and keeps its own next committee. The attested header in the receipt replaces the optimistic header of the peer exactly when its slot is strictly later than the old optimistic slot. On a tie or an earlier slot the old optimistic header stays.",
+  "novelty": "The sender can choose the receipt before it knows the peer. The peer may have finalized past the slot the sender held just before processing that receipt. It may also know a next committee that the full update would have to match. The proof extracts the last strict advance with its quorum and validation. It reconstructs a cross-fork transition run from each forward-reachable node back to the anchor without assuming any extra fork-window bound, identifying the ordered public keys without assuming equality of the two bootstrap committees. Finalized slots never decrease, even on timeout. Both the sender before that advance and the lagging peer therefore use their original current keys. The finality projection keeps the signing inputs and finality proof but carries no next committee branch. This removes the conflict check, and the strict gap makes the attestation fresh. The quorum exceeds the optimistic threshold because both signer maxima stay bounded by the positive committee size.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/a89e3b268c392a2528c6f5fce9a78ae613e2068e/EthLib/Consensus/Proofs/LightClient/ShortestReplay.lean#L174-L188",
+      "relationship": "The transfer step for shortest replay needs an equal committee at the signature period, a horizon equal to that period and a finalized slot no later than the original one. Here the peer may know the following committee and need only trail the target header."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/631dece51d90622445eae29ae8d379180e1c77a3/research/submissions/ethlib-light-client-shortest-committee-replay.json#L5-L7",
+      "relationship": "That result minimizes the replay from the same initial store and reuses the original update. Here a different bootstrap and an independent history are allowed. Only the finality part of the selected update goes to the peer."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/ae477b2cd48440fa468d22198775a9e98eff7d66/research/submissions/committee-route.json#L5-L7",
+      "relationship": "That theorem builds one sync committee history for a single light client across updates and timeout calls. Here two separately bootstrapped clients share ordered signing keys via a common full-node anchor and exchange a projected finality update."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/df36707bff91e8d1a28e08a7cb8113aa9a62cc45/research/submissions/light-client-four-receipt-store-replay.json#L5-L7",
+      "relationship": "That theorem replays one client store within a single period using at most four full receipts from the same initial store. Here one finality update chosen before knowing the peer advances any lagging peer from an independent bootstrap and timeout history."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/052433f06274a09c2fb263952d9355cf1c306423/research/submissions/light-client-safety-threshold-frontier.json#L5-L7",
+      "relationship": "That result characterizes safetyThreshold and single-step supermajority sufficiency for the optimistic test. Here the proof maintains bounded signer maxima across mixed update and timeout histories to determine the exact optimistic header after finality catch-up."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/09413c5acbfca141a1c4ac6fe58e4f67cc42df6a/research/submissions/ethlib-light-client-honest-run-committee-continuity.json#L5-L6",
+      "relationship": "That theorem drives one client across periods with full updates from one validated beacon run. Here a sender log supplies a single finality update for other clients without a shared sequence of blocks or updates after the anchor."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/SyncCommitteeProvenance.lean#L1912-L1942",
+      "relationship": "One run keeps the current keys in the same period and takes the initial next keys in the following period. Applying these facts to runs reconstructed from two forward-reachable nodes identifies the keys in the same order."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/LightClient/Sync.lean#L1011-L1086",
+      "relationship": "The validation conditions and their equivalence to processing success let the proof derive acceptance of createLightClientFinalityUpdate on a different store and show its empty next-committee branch leaves peer nextSyncCommittee unchanged."
+    }
+  ],
+  "research_direction": "Consensus layer: transferring finalized headers between independently initialized light clients",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the EthLib bootstrap, committee and store proofs with the replay, committee-route and threshold results above. I derived the anchor-run reconstruction, receipt selection and peer acceptance argument from the pinned transition equations. No external proof was ported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-finality-update-catches-up-separately-bootstrapped-peer.json",
+    "reproduce": "Export the artifact with pnp export-ethlib to FinalityDelivery.lean. Run lake env lean FinalityDelivery.lean in the pinned EthLib environment and inspect result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I developed the cross-bootstrap argument and formalized receipt selection, peer validation and the resulting store fields in Lean with AI assistance."
+  },
+  "limitations": "The theorem assumes successful bootstrap service, initialization and histories on one fixed fork. It does not construct a chain or require distinct nodes or roots. Only the peer history may include timeout calls. The peer must be strictly behind, not tied or ahead. No packet delivery, gossip acceptance, signature security, canonical finality or equality of the entire stores follows."
+}
