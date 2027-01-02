@@ -1,0 +1,35 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The Python-bytes guard of the execution RPC exports decides the reading on its own, and only there",
+  "research_direction": "Priority 2, upstream-ready CL: a guard whose comment claims every schema rejects, shown reader-independent where it fires and inert where it does not.",
+  "claim": "Over pinned EthLib@e01e5968, three conjuncts settle the guard in front of every parameter reader of the execution RPC C exports, `readingOf` in `EthLib/Execution/Exports/Rpc.lean`. Its comment justifies the guard with \"A value that holds Python `bytes` at any depth has no JSON form, so every schema rejects it.\" **First, where the guard fires the reader has no say at all.** For every result type with a `ToPy` instance, every schema name, every `PyValue` with `containsBytes value = true`, and **any two** readers, the two readings are equal. The reader is not merely overruled: it does not appear in the answer, so no schema's reader can accept such a value and none can change what crosses. That is the exact content of \"every schema rejects it\". **Second, off the guard the reader decides again, and its own reason is what crosses.** For every reason, every schema and every value with `containsBytes value = false`, reading with the reader that rejects with that reason gives exactly `toResult none (.error (readerRejection reason))`. So the guard is the dividing line and not a blanket refusal, and the reader's message survives the crossing unchanged. **Third, the depth in the comment is real.** For every `ByteArray`, a value holding those bytes two levels down, inside a list inside a list, satisfies `containsBytes`. The recursion reaches nested positions and not only the top one.",
+  "novelty": "Screened 2026-12-28. **No proofs directory anywhere in the pinned tree mentions `readingOf`, `containsBytes`, `containsBytesList`, `containsBytesEntries` or `readParamOf` at all** — not a theorem, not a hypothesis, not a single occurrence. The guard and the comment justifying it are entirely unproved. Rival screen over the exports lane, all PR states: the filings there concern other exports — the payload-attributes event pair, the Engine API error object, the header-proof exports, the blob-fee exports, the state-root exports, the e2hs writer, `engine_getBlobs`. None names `readingOf` or the Python-bytes guard, and none addresses a guard that sits in front of every schema reader at once. The content is not the branch behaviour, which is immediate from the `if`, but that the guard is **independent of the reader where it fires** and **inert where it does not**, which is what makes the comment's \"every schema\" true rather than a statement about one reader. A guard that is reader-independent is the property an export boundary needs: it is what stops a schema reader from accepting a value the C side cannot represent.",
+  "prior_art": [
+    {
+      "reference": "EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c EthLib/Execution/Exports/Rpc.lean:85-94 (readingOf, with the justifying comment at :89), :66-81 (containsBytes and its two mutual helpers), :55 (readerRejection)",
+      "relationship": "The comment at line 89 is the only statement of this property in the library and it is prose. Nothing in any proofs directory refers to these definitions, so there is nothing to restate or strengthen; the record proves the comment's quantifier over schemas as a quantifier over readers, which is what it amounts to, and bounds it with the complementary case."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "A scan over the non-proof trees for comments that promise an argument rather than a behaviour, then a coverage count of the enclosing definition. This one promised a quantifier over every schema, which is checkable as independence of the reader."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-exports-pybytes-reader-independent-rejection.json",
+    "reproduce": "pnp check research/submissions/ethlib-exports-pybytes-reader-independent-rejection.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Found the module by census and the exemption by reading the two field calls against each other, proved the presence rule in both directions, the exemption, the code-0 collapse and the ceiling, and measured four negative controls."
+  },
+  "limitations": "The record is about `readingOf` and the guard in front of it, not about the exports that call it: it does not claim that every parameter of every exported method passes through `readingOf`, nor anything about `readParamOf`'s schema table or about which schema name a given parameter is read under. The second conjunct is stated for the readers that reject with a given reason. It shows the guard is inert off the bytes case and that a reason crosses unchanged; it does not characterise what crosses when a reader succeeds, and nothing is claimed about the `toPy` image of a successful read. The third conjunct is a witness at depth two inside nested lists. It shows the recursion is not top-level only; it is not an induction over all values, and nothing is claimed about `tuple` or `dict` nesting, where the two mutual helpers take over. Nothing is claimed about whether a Python `bytes` value genuinely has no JSON form, which is the premise the comment starts from and is a fact about the Python side, not about this code."
+}
