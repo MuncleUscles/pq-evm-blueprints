@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet MLDSA65Matrix2 bytecode: one ML-DSA-65 matrix row, from six NTT-domain products to UseHint nibbles, in exactly 40,405 gas for all lanes below 2^27",
+  "claim": "The whole runtime code of MLDSA65Matrix2, deployed on mainnet at 0x01261f7ec80d117c4b0cd666eb2c2234d0746eb6, computes one row of the ML-DSA-65 verification in exactly 40,405 gas, for every call data whose transform lanes are below 2^27. The code is src/mldsa/65/geas/MLDSA65Matrix2.hex of nconsigny/evm-pq-verifiers@1329b29e (mainnet spotlight, track PR #6914): 20,307 bytes, Keccak-256 0x961aa268cd2ea284ddf260b433809d31ec0e81686a2387a48bd42d27ace8ddc8 as in that repository's audit table. The statement gives all its bytes: 0 to 12,293 by a formula over the 64 elements, the rest as hex text read by EthLib's hexBytes?.\nTheorem M2.result, stated with EthLib and Lean library definitions only, over EthLib@ffee2219. Take any fork from Shapella with EthLib's one-counter gas meter, any message, gas, state, substate, return data, loop bound and message runner, and a frame that At (Proofs/Evm/Logic/Symbolic.lean) describes: this code, counter 0, empty stack and memory.\nLet Q = 8380417 and let g_n be the 64 roots of FIPS 204 after six NTT layers: zetas[32 + n/2] for even n and its opposite for odd n. Let f(j,n,c) be the 64-bit lane c of call-data word 2048j + 32n, and A(j,n,c) the 32-bit key field of element n. Assume f(j,n,c) < 2^27 for j < 6, n < 64, c < 4; the key fields, the hint word and everything else are free.\nThen runFrame returns a frame s and never aborts, and s.error = none if and only if gas >= 40,405. In that case s has stopped, s.gas = gas - 40,405, state and substate are unchanged, the output has 128 bytes, and there are 256 numbers w(i) < Q such that:\n(1) for every n, the polynomial w reduced modulo X^4 - g_n is the sum over j < 6 of f(j,n) * A(j,n) in Z_Q[X]/(X^4 - g_n);\n(2) output byte i is u(2i) + 16 u(2i+1), where u(i) is UseHint of FIPS 204 (gamma2 = (Q-1)/32) on w(i) with bit i of call-data word 12,288 as the hint, and the packing is w1Encode's.\nWhen the caller passes the transforms of z and c and the key row (A_i, -t1_i * 2^13), as the source header describes, this is row i of w1Encode(UseHint(h, Az - c t1 2^13)). This is functional equivalence and an exact gas bound, both on the bytes of one of the spotlight's mainnet contracts.",
+  "novelty": "New here:\n1. The first theorem on MLDSA65Matrix2, and on a whole matrix-row kernel of the spotlight: products, reduction, six inverse NTT layers, UseHint and w1Encode, from call data to return data, with exact gas and the exact gas threshold.\n2. The proof that the packed arithmetic is right: 64 elements of six quartic products by MUL and by MULMOD modulo 2^256 - 1, with no carry between lanes below 2^27 and any 32-bit key field, then one Plantard reduction per lane. The repository argues this in comments and tests it.\n3. An analysis for the fixed-point inverse transform: words are linear forms in 64 unknown words, with lane bounds and an error bound, and the kernel checks that the 64 rows invert the forward transform and that rounding gives the right half-step for every w below Q.\n4. A bit-field analysis of the last section: hints, UseHint and packing of 16 coefficients a round.\nReused: EthLib's opcode rules (Logic/Rules, Stack), memory ranges (Region) and SpecG.low (LessGas) by name. The frame and stack lemmas and the plan of the opcode soundness proof are adapted from credited #6917 and #6928; land_split, and_hi_step, and_lo_step and mulmod_key come from #6928. #6960 is a neighbour: same frame framework, no lemma specific to it is used.\nNearest prior work: open #6997 proves products and Plantard lanes of the ML-DSA-44 kernel as arithmetic over canonical inputs, with no EVM run, inverse transform, hint or gas. #6928 gives this kernel's input transforms, with lanes below 15Q, which is below 2^27.",
+  "limitations": "Call data with a transform lane of 2^27 or more is not covered at all, not even its gas. The theorem is about one frame under EthLib's single gas counter; the two-dimensional meter EthLib uses from Glamsterdam is not covered, nor is the cost of the call that starts the frame. With less than 40,405 gas the frame ends with an error; which one is not said.\nThe rest of the verifier is not composed: that a caller passes transforms of z and c, a correct key row and the right hint bits is read from the source header, not proved, so this is not a theorem on ML-DSA.Verify. Joining it with #6928 is not done in Lean either.\nThe specification is written inline, as EthLib has no ML-DSA. That X^4 - g_n are the factors after six layers of FIPS 204's NTT, and that w is therefore unique, are standard facts, not stated in Lean. The rounding formula was compared with UseHint of FIPS 204 for every w below Q and both hints by a program, not in Lean.\nThat the bytes are those deployed rests on their Keccak-256 matching the repository's audit table, checked outside Lean; the chain itself was not queried. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6997",
+      "relationship": "Nearest prior work, open, another account: the five packed quartic products and Plantard lanes of the ML-DSA-44 Matrix2 kernel as arithmetic, over canonical coefficients. No EVM run, gas, inverse transform or hints, and another contract."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6928",
+      "relationship": "Credited, another account: the first six NTT layers of MLDSAForward2, which produces this kernel's inputs. land_split, and_hi_step, and_lo_step and mulmod_key are taken or adapted from it, with parts of the analysis framework."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6917",
+      "relationship": "Credited, another account: exact gas of MLDSAForward2. The frame and stack lemmas (Agree, byte_of, u8_eq, u8_add, lift) and the plan of step_ok are adapted from it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6960",
+      "relationship": "Credited, another account: the z decoder of the mainnet MLDSA65. It shares the frame framework of #6917; nothing specific to it is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e and asks for functional equivalence and gas results on the deployed bytes."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/65/geas/MLDSA65Matrix2.eas",
+      "relationship": "The contract's source, by the evm-pq-verifiers authors (nconsigny), MIT. Its header describes layout, bounds and reduction. It says the last stages are a port of ZKNoxHQ/ETHDILITHIUM's kernel (commit b530378)."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204: zetas as powers of 1753 at BitRev8 indices, Algorithm 42 (inverse NTT), Algorithm 40 (UseHint) and Algorithm 28 (w1Encode), written inline in the statement."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/LessGas.lean",
+      "relationship": "SpecG.low, used by name with no_error of NoAbort.lean to get the exact gas threshold; the opcode rules of Rules.lean and Stack.lean beside it are used by name for each opcode."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional equivalence and exact gas of the deployed ML-DSA-65 matrix-row bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Evm/Interpreter.lean",
+        "title": "EthLib, the EVM interpreter loop",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "runFrame and step, the execution semantics in which the theorem runs the deployed bytes.",
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02 for Matrix2, MLDSA, ML-DSA, matrix and evm-pq-verifiers, and the research head e4fe8f39 for records on the spotlight contracts. None treats MLDSA65Matrix2. The nearest is open #6997, on the arithmetic of the ML-DSA-44 kernel; #6917, #6928 and #6960 are on other contracts."
+      },
+      {
+        "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/65/geas/MLDSA65Matrix2.eas",
+        "title": "MLDSA65Matrix2.eas, a row of ML-DSA-65's verification",
+        "authors": [
+          "nconsigny",
+          "ZKNoxHQ/ETHDILITHIUM contributors"
+        ],
+        "relationship": "The verified program and the argument for its arithmetic that the proof makes formal; the reduction follows T. Plantard (2021), cited there.",
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02 for Matrix2, MLDSA, ML-DSA, matrix and evm-pq-verifiers, and the research head e4fe8f39 for records on the spotlight contracts. None treats MLDSA65Matrix2. The nearest is open #6997, on the arithmetic of the ML-DSA-44 kernel; #6917, #6928 and #6960 are on other contracts."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6928",
+        "title": "The mainnet MLDSAForward2 bytecode computes the first six FIPS 204 NTT layers",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "Public Lean proof from which four lane lemmas and parts of the frame framework are adapted.",
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02 for Matrix2, MLDSA, ML-DSA, matrix and evm-pq-verifiers, and the research head e4fe8f39 for records on the spotlight contracts. None treats MLDSA65Matrix2. The nearest is open #6997, on the arithmetic of the ML-DSA-44 kernel; #6917, #6928 and #6960 are on other contracts."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2027-01-02 for Matrix2, MLDSA, ML-DSA, matrix and evm-pq-verifiers, and the research head e4fe8f39 for records on the spotlight contracts. None treats MLDSA65Matrix2. The nearest is open #6997, on the arithmetic of the ML-DSA-44 kernel; #6917, #6928 and #6960 are on other contracts."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa65matrix2-mainnet-matrix-row-exact-gas.json",
+    "reproduce": "Run pnp check research/submissions/mldsa65matrix2-mainnet-matrix-row-exact-gas.json --lean at the declared track pin. By hand: write the artifact's imports, then its source between namespace B_x and end B_x, and compile with Lean 4.36.0 against EthLib@ffee2219 (about 60 s and 6 GB), then #print axioms B_x.M2.result: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked. Frame and lane lemmas adapted from the public proofs of PRs 6917 and 6928 (pyggie), as listed in prior_art. Contract by nconsigny and ZKNoxHQ."
+  }
+}
