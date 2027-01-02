@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-8141 first-proof cutoff: a keyed account is unchanged across every block before the first that proves the post-quantum key it stores",
+  "research_direction": "Post-quantum account authentication in EIP-8141: the stored key as the only authority over a keyed account, over whole chains of blocks",
+  "claim": "Over ethereum/EthLib @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb (no definitions in the statement, standard axioms only), selected theorem Contribution.keyedAccount_changes_only_by_storedKey: take a state in which S is a keyed account (its code is the indicator 0xef0101 followed by DEFAULT_ACCOUNT 0x8141) and any chain that blocks at Hegota or later extend from it. In the last state, either S has the same code, the same storage and so the same stored key, the same nonce, and no less ether; or some block of that run carries a frame transaction that passes inclusion and whose proofs pass checkAccountKey on the storage that S had at the start. If the stored verifier is leanSPHINCS, the key has 40 bytes and HasLeanSphincsProof holds with the verifiers of the chain: the proof covers the full 40-byte signature hash. The blocks are arbitrary: signed transactions of every type, EIP-7702 authorizations (also those signed with the old secp256k1 key of S), frame transactions sent by S, sponsored by S or unrelated to it, with their batches and rollbacks, contract calls and creations, system calls, withdrawals and requests. Hypotheses: S is not ENTRY_POINT; DEFAULT_ACCOUNT has no code in the first state and nonce 0 in the last one; no indicator and no code that a block outputs has the Keccak-256 hash of the indicator of S without being equal to it (upstream IndicatorsApartFrom and BlockApart). Strengthening the earlier result: in the second case, the account is still unchanged in the state BEFORE that block — same code, same storage and stored key, same nonce, and no less ether (unless the default account itself has a nonce, which the nonce-0 hypothesis on the last state forbids) — so no earlier block changes S and the first block that proves the stored key is the cutoff.",
+  "novelty": "Two credited or upstream results are near. #448 (credited, older pin) and upstream Blocks/IndicatorsKept.lean show an account with ECDSA disabled keeps it disabled along a chain: they close the old key and say nothing on what else can act, allowing its delegate, stored key, nonce and ether to change in every block. Upstream LeanSphincsApproval.lean says what one given successful VERIFY frame proves. This is the converse for the whole chain: nothing but a proof of the stored key changes the account. Neither is used as a dependency; the #7519 SetKey lemmas, by contrast, are (see below).\n\nThe weight here is key PROVENANCE: which key an approval RESTED ON, namely the one the account held where the transaction started. No upstream theorem makes a statement of that kind. #7118 fixes which words set-key writes; #7519 (merged 2026-12-28) fixes what a later check reads back on the state executeSetKey returns; #7544 (merged 2026-12-29) supplies a reusable walk of the frame loop. None names a key an approval rested on: the first two never leave one operation, the third relates receipts, not code, storage, nonce or ether. The frame-loop induction is therefore machinery, not the contribution. #7519 is USED here as an upstream dependency: its SetKey lemmas (executeSetKey_preserves, KeyCheck.sameWrites, executeSetKey_payer) carry the unchanged-account invariant across every set-key frame that does not prove the stored key, which is exactly what makes the first-proof cutoff provable — S is shown unchanged across every block before the first proving one.\n\nNearest rival: #6762 (open, filed 2026-12-29, same pin) proves a keyed account keeps ether, nonce, code and storage within ONE frame transaction it does not send, and states that runs of blocks, and transactions the account sends itself, are not covered. Those are exactly what this covers, with the stored-key proof as the only cutoff.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/448",
+      "relationship": "Credited: retirement of ECDSA is permanent along a chain. Its conclusion is that the old key stays closed. It does not keep the storage, the stored key, the nonce or the ether, and does not mention the key check of EIP-8141. Not used here."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb: Execution/Proofs/Blocks/IndicatorsKept.lean",
+      "relationship": "Upstream form of that permanence for EIP-7851 indicators: some indicator stays at the account. It lets the delegate and the storage change. Not used here."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb: Execution/Proofs/Transactions/LeanSphincsApproval.lean",
+      "relationship": "HasLeanSphincsProof and checkFrameInclusion_provesKey_leanSphincs are reused for the leanSPHINCS part. Its checkFrameInclusion_keyedVerify_leanSphincs covers one given successful VERIFY frame."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb: Execution/Proofs/Blocks/StorageInvariant.lean",
+      "relationship": "Keeps an account whose code names no delegate. BlockApart is reused as a hypothesis, and the block induction here follows its structure. Its invariant does not apply, since the code of a keyed account names a delegate."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7118",
+      "relationship": "Upstream, in the pin this work requires: proves WHICH WORDS the set-key operation writes. It stops at the write and says nothing about what a later check reads back. This result says that nothing but a proof of the stored key changes the account, along a whole chain."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7544",
+      "relationship": "Upstream, merged 2026-12-29: processFrameTransaction_receipts_forall2 walks the frame loop once - skips, state-gas refills, batch rollbacks - for any relation between a FRAME AND ITS RECEIPT meeting four receipt-shaped conditions. It is a tool of the same shape as the induction used here, not a statement about this claim: the invariant carried here is over the code, storage, nonce and ether of the account and over which key an approval rested on, which is not a relation between a frame and its receipt. Not used as a dependency."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7519",
+      "relationship": "Upstream, merged 2026-12-28 into Proofs/Transactions/FrameKey.lean: closes the read-back gap #7118 left, for key lengths 32 to 64 bytes. checkAccountKey_of_storeKey and senderKeyCheck_of_executeSetKey are about ONE OPERATION - the state that executeSetKey RETURNS (.run.state), before any other write or rollback - with a hypothetical next query, its cold or warm read price and an exceptional halt below it. No frame loop, no nested calls, no atomic batches, no rollbacks. This result is the converse for the whole chain: the invariant is carried across every earlier frame of a run, then through authorizations, set-key and set-delegate of other senders, gas settlement, system calls, block steps and chains. It is not used as a dependency. USED as an upstream dependency in this version: executeSetKey_preserves, KeyCheck.sameWrites and executeSetKey_payer carry the unchanged-account invariant across non-proving set-key frames, giving the first-proof cutoff."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ ffee2219818fbdc0d74e95989ac0fa97f3c796eb: Execution/Proofs/Blocks/EoaEtherProvenance.lean",
+      "relationship": "Shows that ether of an account without code leaves only by its own transactions. The lemmas on balances (purse_*) are adapted from it. A keyed account has code, so its result does not cover S."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/9d3f9505124460a9c2bfe1b5e3a78b052c1b16c1/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Vitalik Buterin",
+          "lightclient",
+          "Felix Lange",
+          "Yoav Weiss",
+          "Alex Forshtat",
+          "Dror Tirosh",
+          "Shahaf Nacson",
+          "other EIP-8141 authors"
+        ],
+        "relationship": "Specification of frame transactions, approvals, keyed accounts and the default code.",
+        "priority_evidence": "The EIP predates this work; only the machine-checked theorem and its proof are claimed."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The definitions and upstream lemmas are credited to the EthLib contributors."
+      }
+    ],
+    "discovery_basis": "Searched the pinned EthLib tree for theorems on checkAccountKey, isKeyedAccount, DEFAULT_ACCOUNT, EcdsaDisabled and HoldsIndicator along blocks and chains: Blocks/IndicatorsKept.lean keeps some indicator at the account, and nothing keeps its key, storage, nonce or ether. Searched all pull requests of this track for keyed accounts, EIP-7851, set-key, sponsors and permanence; found no claim on this conclusion. Rechecked against the upstream pull requests of 2026-12-28: #7118 (words written) and #7519 (key read back after set-key) are both single-operation results on the state set-key returns, before any other write or rollback, and neither reaches a block or a chain."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-keyed-account-chain-first-proof.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-keyed-account-chain-first-proof.json --lean against the pinned v7 image."
+  },
+  "dependencies": [],
+  "limitations": "The theorem says what the accepted blocks contain; it says nothing on who produced a proof or on the security of leanSPHINCS. It covers the time until the first proof of the stored key: after that transaction S may have any key and any state, and the theorem can be applied again from there. It now shows S is unchanged across every block strictly before the first proving block (the first-proof cutoff); it still does not assert that the proving transaction itself performs the change, only that nothing before it does. DEFAULT_ACCOUNT is assumed to have no code at the start and nonce 0 at the end, and the Keccak-256 non-collision hypotheses are assumed, not proved. For a verifier other than leanSPHINCS the conclusion ends at the key check; that the verifier accepted the claim is upstream's checkFrameInclusion_provesClaim_of_isProtocolVerifier. No concrete chain satisfying all hypotheses is exhibited. Vouches and transient storage of S are not covered. Accounts without code and accounts that delegate elsewhere are out of scope.",
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "DaveDave-infosec with an AI research agent (Claude Code) found the statement and wrote and kernel-checked this proof. Definitions and imported lemmas are by the ethereum/EthLib contributors. The lemmas on state writes and balances and the frame-loop and block inductions are adapted from upstream StorageInvariant.lean, FrameStorageInvariant.lean, EoaEtherProvenance.lean and Blocks/StorageInvariant.lean.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
