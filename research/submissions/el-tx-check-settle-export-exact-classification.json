@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib EL transaction settle/block-check/pool export entries",
+  "claim": "For EthLib at the pinned revision, ElTxCheckSettleExportExact.result classifies exactly the top-level export entries settleOf, checkInBlockOf and admitToPoolOf of Execution/Exports/Transactions.lean, the assembly layer through which the Python/C bindings reach EL transaction settlement, block inclusion and pool admission (a frontier EL API entry surface, not a helper). Each entry succeeds exactly when its stages succeed in fixed order and fails exactly at the first failing stage, all three sharing the decodeAt gate capped at BPO5: forkUpTo rejects a later fork with code 0 and its not-yet-specified message, then decodeTransaction errors are converted keeping code and message. settleOf then validates statelessly at the default sender, applies in order the pre-London nonzero-base-fee, base-fee-at-least-2^256, maxFeePerGas-below-base-fee and gasLeft-above-gas-limit gates, each failing exactly as code 0 with its exact message, and returns exactly the settlement gasUsed, senderRefund, priorityFee and burned tuple at the default sender. checkInBlockOf decodes the state input, applies the pre-London gate and the excess-blob-gas 2^64 bound, runs checkInclusion in the zeroed block environment (only chainId, gas limit, base fee and excess blob gas set, block gas with state gas 0) on the freshly decoded state, applies the blob-gas 2^64 bound, and returns exactly sender, gas price and blob gas. admitToPoolOf decodes the state, runs Network.admitToPool on it, and returns exactly the sender with mayBroadcastWhole. Argument rejections are exactly code 0 with their message, and converted stage errors keep their ExportError code and message. Stage internals are not classified.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query settleOf checkInBlockOf admitToPoolOf intrinsicGasExport recoverSenderExport decodeAt gasToUInt64, 4934 records across the six track research artifacts and submissions and local proofs): every key export identifier 0 hits. Adjacent tx-pool-admission, tx-pool-check-transaction and el-check-inclusion-transition records classify inner pool/check/inclusion stages; none states the export-layer assembly classified here: the shared BPO5-capped decode gate, stage order, code-0 argument gates with exact messages, default-sender settlement, zeroed block environment, or exact returned tuples.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Exports/Transactions.lean",
+      "relationship": "Defines decodeAt, gasToUInt64, settleOf, checkInBlockOf and admitToPoolOf at the pinned revision; the present result is their exact export-layer classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EL transaction exports: settleOf/checkInBlockOf/admitToPoolOf assembly, gate order and error shapes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Exports",
+        "title": "EthLib EL transaction export definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the EL transaction check/settle/pool export entries at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/el-tx-check-settle-export-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/el-tx-check-settle-export-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact EL transaction export classification for EthLib, including the shared BPO5-capped decodeAt/forkUpTo gate, first-failure stage order for settlement, block check and pool admission, the four code-0 settlement argument gates and the pre-London gate with exact messages, default-sender validation and settlement tuple, state decoding, excess-blob-gas and blob-gas 2^64 bounds, the zeroed block environment with state gas 0, exact returned tuples including the broadcast flag, and code/message error conversion, with anti-duplicate search across track records.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned settleOf, checkInBlockOf and admitToPoolOf entries only; it does not classify the internals of decodeTransaction, validateTransaction, settlement, checkInclusion, Network.admitToPool, mayBroadcastWhole or the state-input decoder, the checkOf/intrinsic-gas/sender/run exports, the PyValue pyExport wrapping, or frame-transaction handling past the BPO5 decode cap."
+}
