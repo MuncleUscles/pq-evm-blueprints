@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Authorization list gas by distinct authority: 227790 per distinct recovered authority in place of 227790 per authorization",
+  "claim": "Cuts the Glamsterdam authorization-list gas bound from 227790 per authorization to 227790 per distinct recovered authority: for ethereum/EthLib@ffee2219, a list of n authorizations recovering to d distinct authorities succeeds and takes at most 227790*d execution gas under a gas premise of 227790*d, in place of upstream foldlM_applyAuthorization_isOk's 227790*n premise and bound (Execution/Proofs/Transactions/Authorization.lean:1025), so n authorizations for one authority drop from 227790*n to 227790, an n-fold cut. The three charges of chargeAuthorization - 183600 NEW_ACCOUNT_STATE_GAS, 9000 ACCOUNT_WRITE and 35190 AUTH_BASE_STATE_GAS, summing to 227790 - are each paid at most once per authority: after an accepted authorization the account exists, its write is recorded in paidWrites, and a nonzero target records it in delegated, so repeats, including a null target first and a nonzero target later, never repay a component. Consumer: the gas premise of foldlM_applyAuthorization_isOk and the set-code transaction's Glamsterdam meter, which can now be sized by distinct authorities rather than list length, under the same ChargesWithin, HasCodes and HasPreCodes hypotheses, with HasCodes preservation added to the conclusion. The proof carries a potential of unpaid components per distinct authority through the list induction; before Glamsterdam the meter is unchanged, so the bound holds there too.",
+  "novelty": "Fresh GitHub PR search on pq-evm-blueprints: 227790 0 hits, foldlM_applyAuthorization_isOk 0 hits, chargeAuthorization_isOk 0 hits. Delta: upstream bounds the list by 227790 times its length and proves only that an immediately repeated authorization changes nothing (applyAuthorization_repeat); this result bounds premise and consumption by 227790 times the number of distinct recovered authorities for arbitrary repetitions and interleavings, including null-target-first sequences where the indicator charge falls on a later tuple.",
+  "prior_art": [
+    {
+      "reference": "EthLib@ffee2219 EthLib.Execution.Transactions.foldlM_applyAuthorization_isOk (Execution/Proofs/Transactions/Authorization.lean:1025)",
+      "relationship": "Upstream list theorem: premise and bound 227790 times auths.length under ChargesWithin, HasCodes and HasPreCodes. This result keeps those hypotheses and the success/no-growth conclusions, replaces length by distinct recovered authorities in premise and bound, and adds HasCodes preservation."
+    },
+    {
+      "reference": "EthLib@ffee2219 chargeAuthorization_isOk (same file, line 939) and chargeAuthorization (Execution/Transactions/Authorization.lean:174)",
+      "relationship": "Upstream single-charge bound of 183600+9000+35190=227790 with no memory of earlier tuples. This result proves a componentwise form: each component is charged only while unpaid for that authority, which is what makes the distinct-authority potential decrease by the charge."
+    },
+    {
+      "reference": "EthLib@ffee2219 mem_payAuthorization (line 178) and meter_payAuthorization_of_paid (line 191)",
+      "relationship": "Upstream records that payment inserts the authority into paidWrites and, for a nonzero target, delegated, and that a fully paid existing authority pays nothing more. This result lifts that one-step fact to the whole list, including the null-target-first case where the indicator component remains unpaid after the first tuple."
+    },
+    {
+      "reference": "EthLib@ffee2219 applyAuthorization_repeat (line 1754) and foldlM_applyAuthorization_append_cons_cons_self (line 1778)",
+      "relationship": "Nearest neighbours: an authorization repeated immediately after itself changes nothing. They do not bound interleaved repetitions, repetitions after a refusal, or the gas premise of the list theorem; the potential argument here covers all of those."
+    },
+    {
+      "reference": "EIP-7702 authorization processing with EIP-2780/EIP-8037 Glamsterdam charges, as modelled in EthLib Execution/Transactions/Authorization.lean",
+      "relationship": "The charges priced here are the Glamsterdam meter charges for a new account leaf, first account write and new delegation indicator. The result is a bound on that meter, sized by distinct authorities instead of tuple count."
+    }
+  ],
+  "research_direction": "Glamsterdam set-code transaction metering: exact gas premise and bound for authorization lists by distinct authority",
+  "provenance": {
+    "discovery_basis": "EthLib@ffee2219 source scan: foldlM_applyAuthorization_isOk charges 227790 per list element while chargeAuthorization's three components are each guarded by per-authority state (account existence, paidWrites, delegated) that an accepted tuple sets permanently, giving a 227790-per-distinct-authority potential. Candidate true-compiled assembled (spec imports + source) against pinned/EthLib-ffee with elan Lean 4.36.0 lake env lean --trust=0, axioms propext/Classical.choice/Quot.sound only.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-authorization-distinct-authority-gas-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-authorization-distinct-authority-gas-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Distinct-authority form of foldlM_applyAuthorization_isOk: success, HasCodes preservation and a 227790-per-distinct-recovered-authority gas premise and bound in place of 227790 per authorization, via a per-authority unpaid-component potential (new account 183600, first write 9000, delegation indicator 35190, each charged at most once per authority)."
+  },
+  "limitations": "The distinct count includes authorities recovered from out-of-scope or refused authorizations, which charge nothing, so the bound is not tight for lists with many skipped tuples; it bounds only the meter charges of authorization processing, not any intrinsic per-authorization gas outside the meter. The internal potential also charges the indicator component for an authority whose pre-transaction code already is an indicator, which the real charge skips; the stated 227790-per-distinct-authority bound is unaffected. No exact per-list charge is claimed."
+}
