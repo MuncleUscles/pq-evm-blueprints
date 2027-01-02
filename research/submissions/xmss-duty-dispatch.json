@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Maximize PQ validator duties on every sparse XMSS leaf prefix and resume at any separating checkpoint",
+  "claim": "DutyQueue.dispatch starts with a fixed list of distinct native XmssDuty values in nondecreasing order of their exclusive leaf deadlines. Each duty has a half-open leaf window. A single validator key has strictly increasing available UInt64 indices in [start, cap), all below XMSS_KEY_LEAVES. At each index, assign the first remaining compatible duty and erase it, or leave the index unused. For every split of the available list, the resulting prefix schedule is feasible and has maximum length among all assignments of distinct queued duties to a subsequence of that prefix respecting the windows. This includes oversubscribed queues, empty windows, tied deadlines and gaps. The complete receipt equals that prefix followed by the result of scanning the suffix after erasing just the recorded duties from the original queue. The assigned prefix indices admit an EthLib XmssSignerRun from a cold start to a cold cap. Alternatively, every separating durable counter mid gives a pair of cold runs from start to mid and mid to cap releasing the prefix and recovered suffix indices respectively. For each served duty the theorem supplies a SignedAt witness at its assigned leaf and state and a signing root whose padded signature verifies under KeyPairOn. This assumes each duty has a signable object at leaf zero as a proposition about its signing function. No leaf-zero release is required.",
+  "novelty": "A PQ validator can lose access to reserved leaves and have fewer useful indices than pending duties. A yes/no all-duty test gives no receipt in this case. Here one deterministic schedule solves every prefix, and a validator can continue after a cut without moving earlier assignments. The Lean exchange proof handles two distinct obstructions. When the comparison skips a leaf, removing the selected duty costs at most one match. When it fills that leaf with another duty, the earlier deadline allows the displaced duty to take the selected duty's later match if present. The list proof is coupled to an explicit native cold signer trace that persists the successor before each release, a receipt-based residual queue, and the six CL signing paths. The greedy principle is classical. The contribution is this refinement and its composition in one baseline-only theorem over EthLib.",
+  "prior_art": [
+    {
+      "reference": "https://doi.org/10.1002/nav.3800140304",
+      "relationship": "Glover gives the classical greedy method for convex bipartite matching. The matching idea predates this work. Here the proof relates a concrete list algorithm to PQ consensus duty signatures, prefix service and cold signer runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/702",
+      "relationship": "This ordered full-batch recovery and migration criterion preserves a given order of duties. Our leaf scan may reorder the duties and maximizes service even when some must be dropped at every possible cut."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/post-quantum-signatures/pull/3832",
+      "relationship": "Proves a Hall criterion for placing all interval requests in a sparse XMSS history. This theorem gives an explicit schedule for every prefix, including partial assignments when all-demand feasibility fails, and a pair of cold signer runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/post-quantum-signatures/pull/2649",
+      "relationship": "Computes whether every duty can be placed by earliest available index in deadline order. We process leaves in order and return a replayable maximum-cardinality partial assignment for every prefix."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/XmssLeaves.lean",
+      "relationship": "Supplies the native duty types, six signing predicates and key-pair verification lemma. We transport signability to assigned leaves at duty-specific states and verify the resulting signatures."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Proofs/Xmss/Leaves.lean",
+      "relationship": "Uses the native persist, restart, sign and crash transitions. The proof constructs a run across gaps and two runs meeting at any admissible durable cut."
+    }
+  ],
+  "research_direction": "Consensus layer PQ leanXMSS validator signing, maximum partial service and resumption of sparse leaf reservations.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://doi.org/10.1002/nav.3800140304",
+        "title": "Maximum matching in a convex bipartite graph",
+        "authors": [
+          "Fred Glover"
+        ],
+        "relationship": "Glover gives the classical greedy method for convex bipartite matching. The matching idea predates this work. Here the proof relates a concrete list algorithm to PQ consensus duty signatures, prefix service and cold signer runs.",
+        "priority_evidence": "Naval Research Logistics Quarterly 14, 1967. DOI 10.1002/nav.3800140304."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/702",
+        "title": "Exact cold-recovery scheduling and migration criterion across all six PQ leanXMSS duty types over pinned EthLib",
+        "authors": [
+          "Lord-Bogdanoff"
+        ],
+        "relationship": "This ordered full-batch recovery and migration criterion preserves a given order of duties. Our leaf scan may reorder the duties and maximizes service even when some must be dropped at every possible cut.",
+        "priority_evidence": "Earlier merged Blueprints research PR #702."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/post-quantum-signatures/pull/3832",
+        "title": "Two-sided XMSS reservation windows admit an exact EthLib history iff interval counts fit",
+        "authors": [
+          "kirilaa"
+        ],
+        "relationship": "Proves a Hall criterion for placing all interval requests in a sparse XMSS history. This theorem gives an explicit schedule for every prefix, including partial assignments when all-demand feasibility fails, and a pair of cold signer runs.",
+        "priority_evidence": "Earlier merged post-quantum-signatures PR #3832."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/post-quantum-signatures/pull/2649",
+        "title": "Exact leanXMSS assignment for overlapping leaf windows on a fragmented pool, with checked draws and duplicate removal",
+        "authors": [
+          "metaremover"
+        ],
+        "relationship": "Computes whether every duty can be placed by earliest available index in deadline order. We process leaves in order and return a replayable maximum-cardinality partial assignment for every prefix.",
+        "priority_evidence": "Earlier closed, unmerged post-quantum-signatures PR #2649."
+      }
+    ],
+    "discovery_basis": "Checked the pinned native signing and duty proofs, open upstream activity, Blueprints and Signatures submissions, and related GitHub issues and PRs using XmssSignerRun, leaf windows, duty scheduling and earliest deadline. Compared #702 and Signatures #3832 and #2649. Reviewed the classical convex matching reference. These searches cannot exclude parallel work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-duty-dispatch.json",
+    "reproduce": "Run pnp check research/submissions/xmss-duty-dispatch.json --lean with the pinned pq-evm-blueprints Policy v7 environment on Lean 4.36.0. Check DutyQueue.dispatch."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x64Fd8122a56C09a6219C515d9261817D31E97Dd6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Used Codex to develop the Lean exchange and partial-service proof, residual queue identity, cold signer constructions and six signing cases, then tested the schedule against an independent subset optimizer. No prior submission is imported."
+  },
+  "limitations": "This is an unweighted, single-key scheduler for a fixed queue with one entry per duty value. It may change the service order. It assumes the input windows, availability list, duty-specific states and signability witnesses. They need not describe one state-transition history. Recovery needs the original queue, completed duty identities and a checkpoint separating the slot lists. Persisting the whole cap after a prefix is a separate option that can burn the unused tail. The theorem constructs possible native runs and pointwise signature witnesses. It does not prove atomic disk updates, behavior after arbitrary interruptions, synchronization across signers, slashing protection, key security, consensus inclusion, runtime or gas bounds."
+}
