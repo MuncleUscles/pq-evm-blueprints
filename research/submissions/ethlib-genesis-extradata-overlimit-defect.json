@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib genesis-file defect: readParams admits 33-byte extraData past MAX_EXTRA_DATA_BYTES (formal)",
+  "claim": "Defect at pinned EthLib@e01e5968, with a concrete witness and zero custom definitions in the statement. The genesis-file entry GenesisFile.readParams accepts the file {difficulty:1, gasLimit:1, extraData:0x followed by 66 zero hex digits} and returns parameters whose extraData has size 33, strictly above EthLib's own header bound MAX_EXTRA_DATA_BYTES = 32 that headerChecks enforces on every header. Moreover every Dencun genesis header genesisHeader builds from those admitted parameters carries all 33 bytes, so the reader admits parameters whose only genesis header violates the library's own extra-data bound. This is an asymmetry inside readParams: it refuses a nonzero genesis number, gasUsed, blobGasUsed, parentHash and parentBeaconBlockRoot, bounds difficulty and baseFeePerGas below 2^256, gasLimit, timestamp, excessBlobGas and slotNumber below 2^64, coinbase and mixHash to exactly 20 and 32 bytes and nonce to 8 bytes, but reads extraData with unbounded readBytes and never checks the 32-byte header limit. The header bound is the Yellow Paper section 4.3.2 limit on H_x, at most 32 bytes, which EthLib encodes as MAX_EXTRA_DATA_BYTES in Blocks/Validity.lean and checks in headerChecks.",
+  "novelty": "No credited slug or open PR states this root defect. Live research slugs contain genesis-file-number-readers (merged #4465, number/storage readers) and open #5258 classifies readNat/readBytes/readSlot string acceptance; neither states that readParams admits extraData past the header bound or that genesisHeader then emits an over-limit header. Issue search in this track for extraData+genesis returns zero hits, and upstream EthLib search for extraData+genesis returns only the genesis-file feature PR #6509 and unrelated docs/proof PRs, no known exemplar of this defect. The contribution is the kernel-checked existential witness at the supported top-level reader entry, tied to the internal soundness contradiction with MAX_EXTRA_DATA_BYTES/headerChecks, not a restatement of the reader definitions.",
+  "limitations": "One root defect only: the missing extra-data size check in GenesisFile.readParams. It does not claim other genesis-file fields are unbounded, does not reprove readNat/readBytes/readSlot acceptance frontiers covered by merged/open work, and makes no claim about chains whose genesis convention intentionally uses longer extra data outside EthLib's header bound.",
+  "prior_art": [
+    {
+      "reference": "Merged genesis-file-number-readers (PR #4465)",
+      "relationship": "Classifies readNat on JSON numbers and hex-writer texts, readBounded and readSlot zero-padding invariance; it does not state any extraData bound defect in readParams."
+    },
+    {
+      "reference": "Open PR #5258 ethlib-genesis-file-string-readers-exact-frontier",
+      "relationship": "Exact acceptance/refusal frontier of readNat, readBytes and readSlot on strings; readBytes accepting 33 bytes in isolation is not the defect. It does not state that readParams admits extraData past MAX_EXTRA_DATA_BYTES or that genesisHeader emits an over-limit header."
+    },
+    {
+      "reference": "Credited ethlib-alloc-first-repeat-storage-exact",
+      "relationship": "Genesis allocation storage repeat handling in ofAllocEntries; different entry and root cause, not the header extra-data bound."
+    },
+    {
+      "reference": "Upstream pinned EthLib Blocks/GenesisFile.lean readParams and Blocks/Validity.lean MAX_EXTRA_DATA_BYTES/headerChecks",
+      "relationship": "readParams reads extraData via unbounded readBytes with no size check, while Validity defines MAX_EXTRA_DATA_BYTES = 32 and headerChecks rejects larger extraData; upstream states no theorem connecting the two."
+    }
+  ],
+  "research_direction": "EthLib bug hunting: genesis-file reader admits extraData past the header bound",
+  "provenance": {
+    "discovery_basis": "Three-gate dedup 2026-12-23 at EthLib@e01e5968: live research tree 2346 paths, 1168 submissions, not truncated; slugs matching genesis/extra-data contain only genesis-file-number-readers and alloc/genesis neighbours, no extraData defect slug. Bricks live index unavailable in this workspace, so dated local scan plus live slug scan used and gap noted. GitHub issue search pq-evm-blueprints GenesisFile = 5 (merged #4465, open #5258 string readers, closed mix-hash/storage-alias neighbours), extraData+genesis = 0; upstream ethereum/EthLib extraData+genesis = 3 with no defect exemplar. Cap: credited 0 so cap=1; own blueprints #4685 closed unsigned, slot free. Anchor readParams/GenesisParams/genesisHeader/MAX_EXTRA_DATA_BYTES verified in pinned EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c source and true-compiled at that pin in the EthLib root workspace.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-genesis-extradata-overlimit-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0, imports EthLib.Execution.Blocks.GenesisFile and EthLib.Execution.Blocks.Validity at EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c, lean --trust=0; axioms propext, Classical.choice, Quot.sound only. Local assembled compile at the pin exit 0, source under 2KB."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x33e681226930411747e4d10181d0C4fa7bAd900e",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Concrete 33-byte extraData witness admitted by GenesisFile.readParams past MAX_EXTRA_DATA_BYTES, proof that every genesis header built from the admitted parameters carries the over-limit extra data, novelty and prior-art distinction prepared by the submitting agent. AI assistance was used throughout."
+  }
+}

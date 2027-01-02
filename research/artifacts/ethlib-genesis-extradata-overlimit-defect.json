@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Execution.Blocks.GenesisFile",
+    "EthLib.Execution.Blocks.Validity"
+  ],
+  "source": "\nopen EthLib.Execution.Blocks\nopen Lean (Json)\n\nnamespace Contribution\n\n/-- Defect witness: the genesis-file reader admits 33 bytes of extra data,\n    although EthLib's own header bound `MAX_EXTRA_DATA_BYTES` is 32, and every\n    genesis header built from the admitted parameters carries all 33 bytes.\n    The same reader refuses a nonzero genesis number, gas used and blob gas\n    used, and a nonzero parent hash, and bounds every other field it reads to\n    its header width, so the missing extra-data bound is an asymmetry inside\n    `readParams` itself. -/\ntheorem result :\n    ∃ params : GenesisParams,\n      GenesisFile.readParams\n          (Json.mkObj [(\"difficulty\", Json.num 1), (\"gasLimit\", Json.num 1),\n            (\"extraData\",\n              Json.str\n                \"0x000000000000000000000000000000000000000000000000000000000000000000\")])\n        = .ok params ∧\n      MAX_EXTRA_DATA_BYTES < params.extraData.size ∧\n      params.extraData.size = 33 ∧\n      ∀ header : Header .dencun,\n        genesisHeader .dencun params 0 = .ok header →\n        MAX_EXTRA_DATA_BYTES < header.extraData.size := by\n  refine ⟨GenesisParams.mk 0 1 1 0 (ByteArray.mk (Array.replicate 33 0)) 0 0\n      INITIAL_BASE_FEE 0 0, rfl, by decide, rfl, ?_⟩\n  intro header hh\n  unfold genesisHeader at hh\n  cases ht : transactionsRoot [] <;> cases hr : receiptsRoot (fork := .dencun) [] <;>\n    cases hw : withdrawalsRoot [] <;> cases hb : BlockAccessList.hash [] <;>\n    rw [ht, hr, hw, hb] at hh <;>\n    dsimp only [bind, Except.bind, Except.mapError, Except.pure, pure] at hh <;>\n    cases hh\n  show MAX_EXTRA_DATA_BYTES < 33; decide\n\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
