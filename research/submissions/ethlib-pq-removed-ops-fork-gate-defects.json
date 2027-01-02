@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "counterexample",
+  "title": "Post-PQ fork-gate omissions: Gossip and BeaconApi accept removed BLS exits, execution changes, sync pools, and payload attestations at Fork.pq",
+  "claim": "Over pinned ethereum/EthLib@e01e59681bcd8bafc31f57d379922995829e2a2c (pq branch), PqRemovedOpsForkGateDefects.result formally proves an internal specification contradiction at Fork.pq (EIP-8530). Part 1 universally proves that while EthLib removes VoluntaryExit, BLSToExecutionChange, SyncCommittee operations, and PayloadAttestation at Fork.pq in Config.gossipTopics, Exports.containerOf, Exports.rejectRemovedTopic, and Exports.decodePoolInput, the top-level BeaconApi.submitPool accepts empty syncCommitteeMessages, contributionAndProofs, and blsToExecutionChanges requests at Fork.pq and BeaconApi.poolPayloadAttestationsResponse serves HTTP 200 (with version := none) at Fork.pq because it checks only .glamsterdam <= fork. Part 2 exhibits a concrete valid Fork.pq Store (store.headState = .ok state) on which top-level validateVoluntaryExit, validateBlsToExecutionChange, validateGossipMessage, BeaconApi.submitPool, and BeaconApi.receiveGossip accept removed VoluntaryExit and BLSToExecutionChange messages, mutate Seen, emit SSE events, and verify them with BLS checks.verify rather than leanXMSS checks.xmss (flipping ONLY checks.verify while keeping checks.xmss and checks.fastAggregateVerify identical flips .accept/.accepted to .reject/.failed).",
+  "novelty": "First machine-checked counterexample exposing the missing fork < .pq guards across top-level Gossip validation (validateVoluntaryExit, validateBlsToExecutionChange, validateGossipMessage) and BeaconApi handlers (submitPool, receiveGossip, poolPayloadAttestationsResponse) at EthLib@e01e5968, demonstrating both cross-module divergence from Config.gossipTopics/Exports and live BLS signature dispatch at Fork.pq where validator pubkeys hold leanXMSS keys.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Operations.lean",
+      "relationship": "Defines validateVoluntaryExit and validateBlsToExecutionChange without a fork < .pq guard, dispatching to BLS checks.verify at Fork.pq."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Topics.lean",
+      "relationship": "Defines Config.gossipTopics (which omits voluntaryExit and blsToExecutionChange at Fork.pq) and validateGossipMessage (which still routes and accepts them at Fork.pq)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/Pool.lean",
+      "relationship": "Defines submitPool and poolPayloadAttestationsResponse; the latter checks only .glamsterdam <= fork and serves HTTP 200 at Fork.pq."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/BeaconApi/ObjectEvents.lean",
+      "relationship": "Defines receiveGossip, which accepts removed voluntaryExit and blsToExecutionChange messages and emits SSE object events at Fork.pq."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Exports/BeaconApiPost.lean",
+      "relationship": "Defines Exports.rejectRemovedTopic and Exports.decodePoolInput, which explicitly reject these removed operations at Fork.pq, contradicting the pure Gossip and BeaconApi entry points."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+      "relationship": "Documented soundness catalog at the pinned commit; checked and confirmed to have no entry for these Fork.pq Gossip/BeaconApi fork-gate omissions."
+    }
+  ],
+  "research_direction": "Post-PQ (Fork.pq / EIP-8530) consensus-layer soundness and cross-module fork-gate auditing across Gossip, BeaconApi, and Exports in EthLib.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "priority_evidence": "Searched all open and closed PRs on MuncleUscles/pq-evm-blueprints and issues on ethereum/EthLib plus SOUNDNESS.md for validateVoluntaryExit, validateBlsToExecutionChange, poolPayloadAttestationsResponse, rejectRemovedTopic, and Fork.pq removed-op fork gates; zero prior claims found.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Gossip/Operations.lean",
+        "title": "EthLib Consensus Gossip Operations and BeaconApi Pool/ObjectEvents at e01e5968",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Primary pinned source exhibiting the missing fork < .pq guards and internal contradiction with Config.gossipTopics and Exports."
+      }
+    ],
+    "discovery_basis": "Systematic audit of Fork.pq (EIP-8530) removed-operation fork gates across EthLib/Consensus/Gossip, BeaconApi, and Exports at commit e01e59681bcd8bafc31f57d379922995829e2a2c, verified unclaimed across pq-evm-blueprints PRs, EthLib issues, and SOUNDNESS.md."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-removed-ops-fork-gate-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pq-removed-ops-fork-gate-defects.json --lean at the declared track pin (EthLib@e01e5968)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe1DD7e141E3D946BA1FEab0E0412a19EcDee6caf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Discovered the Fork.pq fork-gate omissions across Gossip and BeaconApi, constructed the minimal valid Fork.pq Store counterexample witness, and formalized and verified PqRemovedOpsForkGateDefects.result in Lean 4.36.0 (--trust=0)."
+  },
+  "limitations": "Proves the existence of the Fork.pq fork-gate omissions and BLS signature dispatch over Preset.minimal (concrete witness) and universally across presets for Config.gossipTopics, Exports, empty submitPool requests, and poolPayloadAttestationsResponse. Does not patch EthLib upstream (adding fork < .pq guards in validateVoluntaryExit, validateBlsToExecutionChange, validateGossipMessage, submitPool, and poolPayloadAttestationsResponse resolves all demonstrated defects)."
+}
