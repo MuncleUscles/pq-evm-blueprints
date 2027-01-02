@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "When do all orders of EthLib withdrawals preserve every storage word?",
+  "claim": "Consider a successful block body without overrides from Shapella. Assume empty or absent accounts hold no nonzero storage words at the start of the block. From Hegotá also assume IndicatorsNotEmpty as required by the pinned block invariant. The actual withdrawal stage preserves every storage read from the state after the transactions. Every permutation of the withdrawals succeeds as a standalone operation from that state, preserves those reads and leaves the same optional accounts as the actual order. For any run, including overrides, storage at an address survives exactly when the following condition holds. If the account is empty after the transactions and its first payment is zero, every storage word there must read zero before withdrawals. For a standalone list that succeeds once, processWithdrawals_storage gives the first-payment formula, the exact condition across all orders, the sufficient Rebuildable case and the test for which storage functions a single order can realize.",
+  "novelty": "EthLib proves equality of optional accounts under reordering and propagates a no-storage condition at empty accounts. Neither property alone states that every storage read survives the actual withdrawal stage. We connect withdrawalState and BodyState.joinCall to processWithdrawals, propagate the condition from the beginning of the block and prove equality of the storage reads immediately before and after withdrawals. The first amount at each address explains all its storage words. A positive payment makes the recipient nonempty. A zero first payment can clear an empty account. This identifies exactly which recipients matter to preservation and lets one stable partition realize any jointly attainable target. The block result needs no Rebuildable hypothesis.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6466",
+      "relationship": "Proves that success and account fields agree under reordering and explicitly excludes storage. Here I state the exact condition for preserving the original storage and characterize every possible final storage function."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/1956",
+      "relationship": "The earlier withdrawal proof, incorporating #1953, preserved storage under a rebuild invariant. I recover that sufficient case under the pinned Rebuildable definition and prove the exact weaker condition for each list, the first-payment equation and joint attainability across addresses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1261",
+      "relationship": "Analyzes withdrawal success, account presence, balance, ordering and recorded recipients. I follow the separate storage reads after incorporation into the block."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6287",
+      "relationship": "Shows when a recipient account exists after withdrawals. That depends on the total payment. My storage equation uses the first payment at the recipient."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/5016",
+      "relationship": "Studies when block access lists reconstruct a final state under assumptions on storage wipes. This proof isolates withdrawal processing and gives the exact preservation test on its input list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2965",
+      "relationship": "Describes one credit and its account changes during gas settlement. The storage cleared when deleting the account and the effect of an ordered withdrawal list are separate here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/Transition.lean#L1097-L1120",
+      "relationship": "ApplyBodyRun records the actual withdrawalState call and joins it to the block. We identify the resulting block state with processWithdrawals from the end of the transactions."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/EmptyStorage.lean#L56-L79",
+      "relationship": "The block invariant propagates the absence of storage at empty accounts. We use it through the transactions, then compare every storage word across withdrawals."
+    }
+  ],
+  "research_direction": "Determine which execution-layer storage reads are preserved by withdrawal processing and what reordering can produce.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Blocks/Withdrawal.lean#L72-L101",
+        "relationship": "Defines the fold that credits each withdrawal and commits the transaction writes to the block.",
+        "title": "EthLib execution-layer withdrawal processing",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/State/Tracker.lean#L1004-L1024",
+        "relationship": "I use the single-update storage equation and the tracker lemmas on crediting an account and incorporating the transaction.",
+        "title": "EthLib storage reads after an account update",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/State/Rebuild.lean#L31-L46",
+        "relationship": "Gives the storage guarantee of Rebuildable and the fact that crediting ether preserves a nonempty account.",
+        "title": "EthLib state assumptions for rebuilding a block",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Execution/Proofs/Blocks/Withdrawal.lean#L206-L274",
+        "relationship": "I use the existing success equivalence to realize any chosen permutation from one successful execution.",
+        "title": "EthLib success and account results across withdrawal orders",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Pinned EthLib source at e01e5968."
+      }
+    ],
+    "discovery_basis": "The original review covered EthLib and Blueprints results on withdrawal order, recipient accounts and storage. This revision also checked the pinned block-body steps, the empty-account invariant, storage invariants for particular contracts and the current EthLib withdrawal proofs. The new guarantee is equality of all reads across the actual withdrawal stage under the block invariant."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-storage-after-withdrawals.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-storage-after-withdrawals.json --lean in the pinned Blueprints environment. Inspect EthLib.Execution.Blocks.ApplyBodyRun.withdrawals_preserve_storage and its helper proofs in the artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex prepared this contribution for evgk. Codex designed and checked the first-payment equation, its application to Rebuildable blocks, the exact preservation criterion and the proof that one permutation can realize all local choices. Codex connected the proof to the actual block run and checked the block-stage and permutation guarantees."
+  },
+  "limitations": "The comparison stops after withdrawals, before requests and rewards. The permutations are mathematical comparisons of one operation from a common state. No validity of reordered payloads, equality of access lists, internal writes or block roots is claimed. The general classification concerns typed states and makes no reachability claim for nonzero storage at an empty account. The ffee2219 block proof uses the additional IndicatorsNotEmpty premise from Hegotá. The prior source links document the original storage argument."
+}
