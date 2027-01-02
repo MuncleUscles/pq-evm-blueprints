@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib Base64.encodeSextet saturation defect: every value from 64 up aliases 63 ('_'), exact aliasing law",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned EthLib URL-safe base64 sextet conversions (EthLib@7e6e4b91, Policy v7), imported solely from EthLib.Base.Base64, and pins what encodeSextet does outside the six-bit range. The pinned doc clause defines encodeSextet as the character of a six-bit value, from Table 2 of RFC 4648 section 5, alphabet ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_, value 0 first, so 62 is '-' and 63 is '_'. The argument is an unbounded Nat, not a Fin 64, and the final branch returns '_' for every v >= 63, not only for v = 63. The defect: (1) exact aliasing law, for every v >= 63, encodeSextet v = '_', so the whole out-of-range region v >= 64 collapses onto the in-range value 63; (2) round-trip failure law, for every v >= 64, decodeSextet (encodeSextet v) = some 63 and decodeSextet (encodeSextet v) is not some v, with no error raised; (3) non-injectivity witness, encodeSextet 64 = encodeSextet 63 with 64 distinct from 63; (4) concrete witnesses encodeSextet 64 = encodeSextet 255 = encodeSextet 1000 = '_' and decodeSextet (encodeSextet 64) = some 63; (5) sharp boundary contrast, encodeSextet 62 = '-' and encodeSextet 63 = '_', and both round-trip, decodeSextet (encodeSextet 62) = some 62 and decodeSextet (encodeSextet 63) = some 63. This is the Lean-checked counterexample for ethereum/EthLib issue #6237, filed upstream before this record. No live-network impact is claimed: encodeList only passes values reduced mod 64 or bounded by construction, so byte-string encoding is unaffected; the defect is the boundary behaviour of the exposed definition against its own doc clause, and the saturation is nowhere documented as intended.",
+  "novelty": "New versus the credited and open records is the exact saturation aliasing law for EthLib.Base.Base64.encodeSextet above the six-bit range. Upstream EthLib/Base/Proofs/Base64.lean proves decodeSextet_encodeSextet only for v : Fin 64 and readSextet_encodeSextet only under v < 64; nothing characterizes the v >= 64 region, which is exactly where the aliasing lives. Fresh duplication check 2026-12-13: GitHub search over MuncleUscles/pq-evm-blueprints for encodeSextet, Base64 and sextet each returns 0 issues and PRs, and the same three searches over MuncleUscles/verified-ethereum each return 0, against 442 submission records and 402 artifacts on the blueprints research branch and 1105 blueprints PRs in total. Search over ethereum/EthLib for sextet returns 0 and for encodeSextet returns only the closed unrelated fix #2663. The pinned Base64.lean definition is unchanged at the check, so the behaviour is not already fixed upstream, and no doc clause documents the saturation as intended.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib issue #6237: Base64.encodeSextet saturates: every v >= 64 aliases 63 ('_')",
+      "relationship": "Upstream report filed by this contributor before this record, as the spec-bug rule requires. It gives the exact aliasing law, the round-trip failure, concrete witnesses 64/255/1000, the sharp 62/63 boundary, and concedes no live impact. This record is the Lean-checked counterexample over the pinned definitions."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Base/Base64.lean and EthLib/Base/Proofs/Base64.lean",
+      "relationship": "Pinned Policy v7 source of every object in the statement, imported from EthLib.Base.Base64, not transcribed. The six-bit doc clause at Base64.lean lines 29-31 is the clause the counterexample refutes out of range; the upstream proofs cover only v : Fin 64 and v < 64."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #903 (merged): EthLib computeSlotAtTime saturation defect, exact collapse law",
+      "relationship": "Same defect shape on a different pinned EthLib function: an exact saturation boundary law with zero custom definitions, concrete witness and sharp in-range contrast, upstream issue filed first. Here the saturation is the final branch of encodeSextet and the failure mode is aliasing onto 63 with silent round-trip loss."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #902 (open): EthLib participation flag defect: index 8 aliases flag 0, index 255 aliases flag 7, index 256 aliases flag 0",
+      "relationship": "Closest open analogue: an exact aliasing law for out-of-range indices on a different pinned EthLib definition. No statement here restates the participation-flag results; this record is the Base64 sextet encoder."
+    }
+  ],
+  "research_direction": "EthLib Base64 encodeSextet saturation aliasing defect versus six-bit doc clause",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "kadalGF"
+        ],
+        "priority_evidence": "Issue filed 2026-12-13 before this record; no pq-evm-blueprints or verified-ethereum PR or issue mentions encodeSextet, Base64 or sextet at the duplication check the same day.",
+        "reference": "https://github.com/ethereum/EthLib/issues/6237",
+        "relationship": "Upstream report of this defect, filed first under the report-first rule, with the exact law, witnesses and honest scope limits.",
+        "title": "Base64.encodeSextet saturates: every v >= 64 aliases 63 ('_')"
+      },
+      {
+        "authors": [
+          "ethereum EthLib contributors"
+        ],
+        "priority_evidence": "Policy v7 pin EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c per the pq-evm-blueprints track configuration; Base64.lean definition verified byte-identical to the transcription used for the first kernel check.",
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Base",
+        "relationship": "Defines encodeSextet and decodeSextet used in the statement, and the Fin 64 round-trip proof that leaves the out-of-range region uncharacterized.",
+        "title": "EthLib base64 sextet conversions (pinned 7e6e4b91)"
+      }
+    ],
+    "discovery_basis": "Read the pinned EthLib/Base/Base64.lean definitions against their doc clauses: encodeSextet is documented as the character of a six-bit value but takes an unbounded Nat, and its final branch returns '_' for every v >= 63. The upstream proof decodeSextet_encodeSextet is stated only for v : Fin 64, which marks the out-of-range region as uncharacterized. Composing the two gives the aliasing law and the silent round-trip failure for every v >= 64, against the six-bit clause in the same file. Checked duplication against pq-evm-blueprints and verified-ethereum search (encodeSextet 0, Base64 0, sextet 0 on both), the 442 research-branch submission records, and ethereum/EthLib issue search on 2026-12-13, then filed upstream issue #6237 before opening this record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-encodesextet-saturation-defect.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7, ethlibLint). Local format check: pnp check research/submissions/ethlib-encodesextet-saturation-defect.json. Artifact imports only EthLib.Base.Base64, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the saturation aliasing laws for pinned EthLib@7e6e4b91. The identical source was kernel-verified locally against the real pinned EthLib/Base/Base64.lean module (Lean 4.36.0, exit 0, axioms [propext, Quot.sound]); changing the 255 witness character makes the check fail (negative control)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8eb4e6B0BA45bEcd5FC35533106F95539E8C68A7",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: live duplication check against pq-evm-blueprints and verified-ethereum records and upstream EthLib issues; derivation of the saturation aliasing law over the pinned EthLib.Base.Base64 definitions; upstream issue #6237 filed before this record; Lean proof and this record. No live-network impact claimed."
+  },
+  "limitations": "Scope is the pinned encodeSextet/decodeSextet pair at and above the six-bit boundary, plus the sharp 62/63 in-range contrast. Internal callers such as encodeList only pass values reduced mod 64 or bounded by construction, so no byte-string encoding, live network, client or deployed contract consequence is claimed, and the private security channel does not apply. The suggested upstream fixes in issue #6237 (take Fin 64, or document the saturation) are upstream's decision and are not proved here. If upstream documents the saturation as intended, this record stands only as the exact characterization of that behaviour. Nothing is claimed about the rest of the Base64 module beyond the sextet pair."
+}
