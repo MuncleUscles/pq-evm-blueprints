@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet MLDSA65Register %ExpandT1 (bytes 353-697) writes the six t1 rows of the key as canonical residues after six NTT layers, calling the proved MLDSAForward2",
+  "claim": "The t1 part of the key expansion in the mainnet ML-DSA-65 key registry, run from its first byte, writes for each of the six rows of t1 the 64 NTT-domain elements of -2^13 t1[r] modulo q as canonical residues, for every key. Its six calls of the deployed kernel MLDSAForward2 go through EthLib's own message runner, and the kernel's behaviour is the credited theorem of #6928, not an assumption. The code is MLDSA65Register at 0xaa22a11b469ff751f126988b4376a7c43901c5c4 (nconsigny/evm-pq-verifiers@1329b29e, src/mldsa/65/geas/MLDSA65Register.hex, runtime Keccak-256 0x0854f88e9ba6102e05d35a3f4cb07d764e08fd8de523702c7c5ea7f3239741b3 as in the repository's audit table): runtime bytes 353 to 697, the macro %ExpandT1 (lib/MLDSAExpandKey2.eas L2125-2230, reduction %ExpandCanonical L62-75), which runs after the key-reversing loop (lib/MLDSAExpand.eas L813-837) when chunk 1 is registered. Over EthLib@ffee2219.\nTheorem MldsaT1.result, with EthLib definitions only. Take any fork from Dencun before Glamsterdam (one-counter gas meter); any code whose bytes 353-697 are these 345 bytes with 363, 367, 528 and 530 valid jump destinations; a message of depth below 1,024, not a pure frame, whose transaction maps the kernel address 0x378b1a8cb95120513d57b6ebe8a6bea4651b6ef3 to itself as a precompile location; a state holding MLDSAForward2's 7,093 bytes at that address (both codes are written in the statement); a substate that has not accessed it; memory of 15,648 bytes with the word 16,992 at byte 128; a frame at 353 with an empty stack and left + 133,246 gas, below 2^256. Let t(r, i) be bits 10(i mod 4) to 10(i mod 4) + 9 of the 5 bytes at 15,611 - 320r - 5 floor(i/4) read big-endian: coefficient i of t1[r] by FIPS 204 pkDecode, since the reversing loop leaves key byte b at 15,647 - b. Then, for every bound on message gas, that frame steps under processRunner to 698 with an empty stack, exactly left gas, the substate unchanged but for the accessed address, and 33,312 bytes of memory, and for r < 6, n < 64, j < 4 the 4-byte field at 27,004 + 1,056r + 32 floor(n/2) - 8j - 4(n mod 2) is (sum over k < 64 of (q - 2^13) t(r, 4k + j) 1753^(k(8 brv6(n) + 4))) mod q, q = 8,380,417: coefficient j of -2^13 t1[r] modulo X^4 - 1753^(8 brv6(n) + 4), element n after the first six layers of the NTT (Algorithm 41), reduced. So it spends exactly 133,246 gas.",
+  "novelty": "New here:\n1. The first theorem on the registry's deployed t1 expansion: all six rows, every key, exact gas, from the routine's entry.\n2. A proof across two deployed contracts: the STATICCALL runs under EthLib's message runner, and the callee's result comes from credited #6928 through processMessage, with the runner shown never to fail on these calls and the kernel's code kept at its address over the six calls.\n3. The four-lane Barrett step: floor(x (floor(2^56/q) + 1) / 2^56) = x div q for every x < 2^27, with no carry between lanes, so each answer lane in [q, 15q) becomes its residue.\n4. The spread of four 10-bit fields into lanes q - 2^13 t by one product, with no overlap.\nReused: #6928's theorem, the one dependency; the expression interpreter and its soundness proof from our open #7065, with new constants; EthLib's call, copy and opcode rules by name. No difference from FIPS 204 was found.",
+  "limitations": "One pass of %ExpandT1 is covered, not the whole registration: that the reversing loop leaves this memory (key reversed, 15,648 bytes, size word 16,992) is read from the source, not proved, and the CREATE2 of the key contract is not covered. The kernel address is assumed cold (warm would cost 2,500 less) and not moved by the transaction's precompile table (only eth_simulateV1 moves it). The code's other bytes are free; the four jump destinations, true of the deployed code, are assumed. The header word 32 of each polynomial, the word 64 before tr, memory outside the fields and the final state are not stated, to keep the statement under its cap. That these residues are Algorithm 41's first six layers is the standard identity #6928 states, not proved here. That the literals are the deployed codes rests on their Keccak-256. The bundle is above 32,768 bytes, so the jury sees a summary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e, the mainnet MLDSA65Register and MLDSAForward2, and asks for functional equivalence results on the deployed bytes."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/geas/lib/MLDSAExpandKey2.eas",
+      "relationship": "The source of the routine (%ExpandT1 L2125-2230, %ExpandCanonical L62-75, the layout L39-52), with lib/MLDSAExpand.eas for its place after the reversing loop; the theorem is on the assembled bytes of src/mldsa/65/geas/MLDSA65Register.hex."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6928",
+      "relationship": "Credited, ours, the one dependency: MLDSAForward2's deployed code computes the first six FIPS 204 NTT layers modulo q with lanes in [q, 15q), as a runFrame theorem; here it is applied to each of the six calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6983",
+      "relationship": "Open, another account: the undeployed MLDSA65KPT1 unit spreads the same 10-bit fields times 8,192 and compacts a 4,096-byte answer of another kernel, whose behaviour it assumes. Here: the deployed bytes, the proved kernel, the Barrett reduction and the key layout."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6926",
+      "relationship": "Open, another account: the registry refuses malformed keys; it says nothing of a well-formed call, nor that the expansion of the key is right. This result covers the t1 part of that expansion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7065",
+      "relationship": "Our open PR on the registry's RejNTTPoly block reader; its expression interpreter and soundness proof are reused here with new constants."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204: pkDecode and SimpleBitUnpack give t1 (10-bit coefficients); ML-DSA.Verify uses NTT(t1 2^d) with d = 13 (Algorithm 8, line 9) and the NTT of Algorithm 41."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Route.lean",
+      "relationship": "EthLib's rule callKindRoute for the STATICCALL, with Callee.lean's processMessage_map_val, FailsOn.lean's HoareOn triples and Copy.lean's MCOPY rule, used by name."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the deployed ML-DSA-65 registry and its kernels",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02, numbers 5735 to 7135 (none newer), titles and bodies, for ExpandT1, t1, pkDecode, SimpleBitUnpack, Power2Round, 8192, KPT1, Barrett, MLDSA65Register and the two addresses, and the credited records and bundle sources for the same words. #6983 (open) treats the undeployed KPT1 unit with an assumed kernel; #6926 (open) leaves the expansion out. No PR or credited record treats the deployed t1 expansion.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/FailsOn.lean",
+        "title": "EthLib, triples whose runner may fail on named messages",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "HoareOn, the triples chained here; the set of messages on which the runner may fail is then shown empty for EthLib's runner."
+      },
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02, numbers 5735 to 7135 (none newer), titles and bodies, for ExpandT1, t1, pkDecode, SimpleBitUnpack, Power2Round, 8192, KPT1, Barrett, MLDSA65Register and the two addresses, and the credited records and bundle sources for the same words. #6983 (open) treats the undeployed KPT1 unit with an assumed kernel; #6926 (open) leaves the expansion out. No PR or credited record treats the deployed t1 expansion.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Callee.lean",
+        "title": "EthLib, the runner and the specification of a callee",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "processMessage_map_val and RunsAs, through which #6928's runFrame theorem becomes the callee's behaviour."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2027-01-02, numbers 5735 to 7135 (none newer), titles and bodies, for ExpandT1, t1, pkDecode, SimpleBitUnpack, Power2Round, 8192, KPT1, Barrett, MLDSA65Register and the two addresses, and the credited records and bundle sources for the same words. #6983 (open) treats the undeployed KPT1 unit with an assumed kernel; #6926 (open) leaves the expansion out. No PR or credited record treats the deployed t1 expansion."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa65register-mainnet-expandt1-six-t1-rows-ntt-via-forward2.json",
+    "reproduce": "Run pnp check research/submissions/mldsa65register-mainnet-expandt1-six-t1-rows-ntt-via-forward2.json --lean at the declared track pin."
+  },
+  "dependencies": [
+    {
+      "id": "pr-6928-0f38dd00a19a-4d44cc94a22e",
+      "use": "Its theorem MldsaNtt.result is applied to the frame that starts each STATICCALL's message, giving the callee's output lanes, gas and state; meets_fwd and nofail turn it into the behaviour of EthLib's processRunner.",
+      "importance": "It is what the kernel computes; without it the six calls would need an assumed contract, as #6983 assumes one."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
