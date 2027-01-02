@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "research-note",
+  "title": "LeanPcs8288Verifier: overlapping index windows cap MCA-128/Johnson-128 at 95/79 bits; 80-query memory cap blocks proven 128-bit schedules",
+  "claim": "Bytecode-level audit of LeanPcs8288Verifier.sol at main 62577ac8, checked by replaying all 11 proofs in artifacts/vectors.json (Fiat-Shamir indices, Merkle multiproofs to the root, PoW). (1) squeezeIndices (L331-355, L341) takes candidate s as (h>>16s)&(2^D-1). In round 0 (Merkle depth D=17 for MCA-128, 18 for Johnson-128), consecutive candidates share D-16 hash bits, and slot 15 is confined below 2^16. An agreeing set S={x: bit0=bit16=0} of density 1/4 holds every candidate with probability 2^-57 at q=56, not 2^-112. Adding bit 1 (density 1/8) gives 2^-73 at q=36, not 2^-108. A Monte Carlo run on the transcribed sampler agrees. In a transcription of soundness.mjs this gives MCA-128 at most 95.0 bits (claimed 128.22) and Johnson-128 at most 79.0 bits (claimed 128.61). A Cauchy-Schwarz bound over the disjoint even- and odd-slot windows shows at least 53 bits remain in the round-0 query term. Fix: windows with stride >= D. (2) The memory map (L141-160) gives each per-query array 80 slots, and numQ is unchecked (L678). For any round with q >= 80, a byte-exact write/read trace shows qIdx[80] read at L702 after shiftPts0[0] (L718) overwrote it, activeIdx/activeHash/foldedVals overwriting each other (L707-717, read at L360-361/L736), foldedVals overwriting finalCoeffs (read at L754), and shiftPts1 overwriting shiftPts0 (read at L825). pr-16's proven unique-decoding minima (341/316/361/334 queries, at least 103 in every round) therefore cannot be instantiated by changing constants. With one grinding value for all rounds, every round fits within 80 queries only at grinding 56 (Johnson domains, (80,77,77)) or 62 (MCA domains, (80,75,74)); one bit less is infeasible. (3) Proof bytes = 2546 + 320Q + 32 siblings, exact on all 11 vectors. With the exact expected sibling counts, the expected proof size and calldata gas (16 gas/byte, verify8288BatchProfile ABI) are 192,296 B / 3,079,744 gas for the 341-query UD schedule and 191,796 B / 3,071,552 gas for the 361-query one, versus 86,477 B / 1,386,560 (Johnson-128) and 53,650 B / 861,248 (MCA-128). The execution gas of about 23-24M (from a 67,209 gas/query interpolation) is an estimate only.",
+  "novelty": "No PR or credited record examines squeezeIndices' index distribution, the verifier's memory layout, or a proof-byte model. pr-14 verifies fpInvP, constants, foldButterfly and foldCoset4 arithmetic. pr-15 certifies query budgets inside the calculator's model. pr-16 (the author's) applies proximity-gap theorems and gives unique-decoding query counts, with no gas or bytecode claim; this note turns those counts into a bytecode verdict and calldata cost. README hotspot 5 lists squeezeIndices only as a gas cost. Open PRs #3, #6, #8, #11 and #13 concern field arithmetic, the wallet Keccak scratchpad and PeerDAS.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "Audited contract: sampler L331-355, memory map L141-160, multiproof L357-427, profiles L510-538, round loop L600-760, final checks L805-842."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/artifacts/vectors.json",
+      "relationship": "All 11 proofs replayed; measured sibling counts and proof sizes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+      "relationship": "Measured execution gas (5,781,586 / 9,343,661 at B=1) used for the labelled execution estimate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/16",
+      "relationship": "The author's credited note: unique-decoding query minima and the transcribed soundness.mjs reused here; this note supplies the bytecode and calldata consequences it left open."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/15",
+      "relationship": "Calculator-model query frontiers; complementary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/14",
+      "relationship": "Verified fold arithmetic in the same contract; it does not cover the sampler or memory layout."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-7825.md",
+      "relationship": "Per-transaction gas cap of 16,777,216 (L35-42), compared with the estimated totals."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/20",
+      "relationship": "Measured in-context gas profile of the same verifier (merged after this audit began); it does not cover the query sampler, the 80-query memory cap or the proof-byte model. Its measured frames are consistent with the execution estimate here being labelled estimate-only."
+    }
+  ],
+  "research_direction": "Challenge II-B/II-C, W3B.VerifierBytecodeRefinement: does the baseline WHIR verifier bytecode realise its stated soundness, and at what proven cost?",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/62577ac81cc2864dd95d7ee2bb7376a2edc1db52/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "title": "LeanPcs8288Verifier.sol",
+        "authors": [
+          "pq-evm-blueprints baseline contributors"
+        ],
+        "relationship": "Source of the sampler, memory map and proof format analysed.",
+        "priority_evidence": "main 62577ac8, 2026-12-04."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/16",
+        "title": "WHIR Johnson-128 and MCA-128 baselines against proven correlated-agreement bounds",
+        "authors": [
+          "yoyoblair333-wq"
+        ],
+        "relationship": "Unique-decoding schedules and calculator transcription reused.",
+        "priority_evidence": "Merged into research a09bc46, 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read the contract line by line against the round loop, replayed all 11 vectors through an independent transcription of the transcript and Merkle multiproof, and enumerated PR heads #1-#16 by git refs, grepping their research files for the sampler, memory map, sibling and calldata topics (no matches). The pnp.fun activity feed was not searched in this pass."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/whir-verifier-query-sampler-and-cap.md",
+    "reproduce": "Save the Python block in the note as q.py and run python3 -I q.py vectors.json leanpcs-8288-128bit.evm-artifact.v1.json (both files from baselines/evm-leanpcs-verifier/artifacts at main 62577ac8; requires pycryptodome; about 4 s). It replays and Merkle-checks all 11 proofs, asserts the byte model on each, checks the memory bases in the compiled runtime, traces the clobbers at q=81, reproduces pr-16's 341 and 334 minima, certifies grinding 56/62 (and infeasibility at 55/61), prints the expected-byte and calldata table, asserts the 2^-57 / 2^-73 attack exponents, prints the 95.0 / 79.0 / 75.0-bit totals and runs the Monte Carlo check, then prints PASS."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Work in this contribution: line-by-line audit of the verifier's sampler, memory map and proof format; an independent transcript and Merkle replay of all 11 vectors; the overlapping-window attack sets, their exact probabilities and the Cauchy-Schwarz bound; the byte-exact memory trace; the capped unique-decoding grinding search; the exact sibling-expectation byte model and calldata table; and the written note. Analysis and verification by the author; drafting was AI-assisted, and every claim and number was independently checked."
+  },
+  "limitations": "Non-formal; no Lean proof. No prover or modified contract was run: the memory result is a source-level trace (with the bases confirmed in the compiled runtime), not an EVM execution. The attack sets are explicit but not proven optimal: Johnson-128's round-0 query exponent lies in [53, 57] and MCA-128's in [53, 73]. Index collisions are ignored, and Fiat-Shamir/QROM effects are not analysed. Totals use the calculator's own model, and so inherit pr-16's caveats about it. Execution gas for new schedules is a linear interpolation between two measurements, omitting the quadratic loops and memory growth, and is an estimate only. This is a benchmark baseline, not a deployed system."
+}
