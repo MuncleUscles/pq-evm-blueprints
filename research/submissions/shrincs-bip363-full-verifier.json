@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet spotlight: SHRINCS.hex 1,801-byte verifier equals BIP 363 v0.2.0 stateless and stateful verification in processMessage with depth-1024 INVALID trap",
+  "claim": "Over pinned EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb, ShrincsVerifier.result verifies the exact 1,801-byte runtime bytecode of src/shrincs/geas/SHRINCS.hex (raw bytecode SHA-256 539f00e4c985c6a2c6f1b8756b8ac9fb352a49cb8b8c7b7aa9d8b54cff17bfcd; hex file SHA-256 6576cde1b74bd222a222ae4a2bba88d54bcb10f9606447c111c7d198f691d4c1) in nconsigny/evm-pq-verifiers@1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff. For every fork >= Shapella, arbitrary TransactionState, Substate, and Message satisfying msg.code = SHRINCS.hex, zero-value transfer (msg.shouldTransferValue = false or msg.value = 0), non-protocol-verifier and non-precompile msg.codeAddress, SHA-256 precompile present at 0x02 (and non-delegated on Pectra+), calldata.size + 1024 < 2^256, and msg.gas < 2^256, executing EthLib.Execution.Evm.processMessage satisfies three complete characterizations: (1) Full soundness and completeness (msg.depth < 1024 and msg.gas >= 900000 + 16 * ((|cd| + 31)/32) + 3 * ((|cd| + 1024)/32) + (((|cd| + 1024)/32)^2)/512): processMessage returns .ok a that accepts (error = none, output = 0x00^31 || 0x01) if and only if the exact BIP 363 draft 0.2.0 SHRINCS verification predicate holds, and otherwise reverts (error = some .revert, output = 0x00^32). On the stateless path (cd[48] = 0xff), this checks |cd| >= 5825, double-SHA-256 message digest over R || seed || sl_root || 0x0000 || sf_root || msg, 10 FORS trees of height 13 (FORS_TREE = 3, FORS_ROOTS = 4), and a 5-layer Hypertree of height-9 trees (35-chain WOTS+ with checksum 480 - sum, WOTS_HASH = 0, WOTS_PK = 1, TREE = 2) reconstructing sl_root = cd[16..32). On the stateful path (cd[48] < 0xff, depth = 255 - cd[48], hq = min((depth + 7)/8, 4), r = 65 + hq + 514 + 16 * depth), this checks |cd| >= r, index >>> depth = 0, stateful message digest and WOTS+C grinding hash (C_GRIND = 22) with nibble sum = 240, 32 WOTS+C chains (C_HASH = 16, C_PK = 17), and a depth-level Merkle climb (C_TREE = 18) reconstructing sf_root = cd[32..48). (2) Exact short-calldata revert gas: whenever |cd| < z (z = 5825 if cd[48] = 0xff, else r) and msg.gas >= s (s = 125 stateless, s = 236 stateful), processMessage reverts with 32 zero bytes and exact remaining gas msg.gas - s. (3) Call-depth-1024 fail-closed INVALID trap: whenever 1024 <= msg.depth, |cd| >= z, and msg.gas >= hl, both stateless and stateful paths detect the failed STATICCALL to 0x02 and halt at pc 0x0707 with error = some (.invalidOpcode 0xfe) and empty output.",
+  "novelty": "First end-to-end, kernel-verified full-contract soundness and completeness theorem over the complete 1,801-byte runtime bytecode of src/shrincs/geas/SHRINCS.hex (nconsigny/evm-pq-verifiers@1329b29) executed through EthLib.Execution.Evm.processMessage. Covers every branch, loop, memory layout invariant, SHA-256 precompile STATICCALL, and exit path of both verification schemes in a single baseline-only theorem (0 self-defs, 19,562 B canonical statement): the full stateless SLH-DSA-like verifier (n = 16, h = 45, d = 5, h' = 9, a = 13, k = 10, w = 16; double-SHA-256 H_msg, 10-tree FORS, 5-layer Hypertree with branchless SWAR WOTS+ checksum computation and 35-chain WOTS+C subroutine dispatch) and the full stateful unbalanced-tree WOTS+C verifier (arbitrary height f in 0..254, 1..4 byte leaf index decoding, high-bit index >>> depth = 0 check, grinding hash C_GRIND = 22 with SWAR digit-sum = 240 check, 32-chain WOTS+C, and arbitrary depth = 255 - f Merkle climb), plus exact short-calldata revert gas (125 / 236) and the call-depth-1024 INVALID (0xfe) fail-closed trap.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6929",
+      "relationship": "Verifies only the universal short-calldata rejection of SHRINCS.hex below 596 bytes without entering either the stateless or stateful cryptographic verification paths. This contribution verifies the entire 1,801-byte SHRINCS.hex end-to-end in EthLib.Execution.Evm.processMessage, including exact per-height short-calldata gas thresholds (125 stateless for < 5825, 236 stateful for < r), complete stateless (H_msg + FORS + 5-layer Hypertree) and stateful (index bounds + grinding + WOTS+C + depth-level Merkle climb) soundness and completeness, and the depth-1024 INVALID trap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6998",
+      "relationship": "Verifies an intermediate 55-byte phase lemma for the WOTS+ chain loop (pc 835 -> 890 and pc 1529 -> 1584) inside SHRINCS.hex. This contribution verifies the entire 1,801-byte SHRINCS.hex contract end-to-end from pc 0 through processMessage termination on both stateless and stateful paths, composing dispatch, calldata length/index checks, H_msg hashing, FORS, SWAR checksum/grinding, WOTS+ chains, all Merkle climbs, final root/returndatasize verification, and error paths."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "Establishes the nconsigny/evm-pq-verifiers@1329b29 mainnet verification spotlight including SHRINCS. This contribution delivers a full end-to-end EthLib.Execution.Evm.processMessage functional equivalence proof for the entire src/shrincs/geas/SHRINCS.hex verifier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6951",
+      "relationship": "Verifies units/Keccak1yCompact.hex (Keccak-f[1600] primitive unit). This contribution verifies the complete standalone signature verifier contract src/shrincs/geas/SHRINCS.hex with SHA-256 precompile calls via processMessage."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7061",
+      "relationship": "Verifies units/Sha512.hex (SHA-512 compression unit). This contribution verifies the full SHRINCS signature verifier contract src/shrincs/geas/SHRINCS.hex."
+    },
+    {
+      "reference": "BIP 363 draft 0.2.0 (SHRINCS: github.com/SHRINCS/shrincs-bip@72c56c1) and NIST FIPS 205 (SLH-DSA)",
+      "relationship": "Provides the normative specification of stateful/stateless SHRINCS verification (mirrored in nconsigny/evm-pq-verifiers/ref/shrincs.py) against which src/shrincs/geas/SHRINCS.hex is proved equivalent."
+    }
+  ],
+  "research_direction": "IV-H Mainnet Spotlight: end-to-end verification of src/shrincs/geas/SHRINCS.hex stateless and stateful BIP 363 v0.2.0 in EthLib processMessage",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "title": "SHRINCS.hex runtime bytecode and reference specification",
+        "authors": [
+          "nconsigny/evm-pq-verifiers contributors"
+        ],
+        "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/shrincs/geas/SHRINCS.hex",
+        "relationship": "The 1,801-byte code literal in ShrincsVerifier.result matches src/shrincs/geas/SHRINCS.hex byte-for-byte (raw bytecode SHA-256 539f00e4c985c6a2c6f1b8756b8ac9fb352a49cb8b8c7b7aa9d8b54cff17bfcd; hex file SHA-256 6576cde1b74bd222a222ae4a2bba88d54bcb10f9606447c111c7d198f691d4c1).",
+        "priority_evidence": "Checked all open, merged, and closed PRs on MuncleUscles/pq-evm-blueprints: #6929 covers only universal short-calldata rejection (< 596 bytes) and #6998 covers only the 55-byte WOTS+ chain loop phase lemma; no prior end-to-end verification of src/shrincs/geas/SHRINCS.hex exists."
+      }
+    ],
+    "discovery_basis": "Formal EVM bytecode verification of src/shrincs/geas/SHRINCS.hex (nconsigny/evm-pq-verifiers@1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff) over EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb using EthLib.Execution.Evm.Logic.{Rules,Stack,Copy,NatCode,Precompile,Call}."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/shrincs-bip363-full-verifier.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7, ethlibLint: true, 6 independent kernels). Theorem ShrincsVerifier.result over EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb; bundle 252,885 B (source 249,463 B); candidate.ndjson 152,993,747 B; formal_statement 19,562 B (0 self-defs, baseline-only); IntakeProbe 0/1 fallen; statement_hash a36457f7e1d8aeb3ad0c8cf63621af4aff85fad45d729e72c2df87e7e85c4748; bundle_hash 3d7cfd922388bcb5575c9e6ef77e983bd52214acdbdbaa2e5c4504cfa7922d76; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized the symbolic EVM execution engine and SHA-256 precompile STATICCALL rules, full 1,801-byte bytecode slice proofs, 15-step WOTS+ chain subroutine, FORS 10-tree height-13 and 5-layer Hypertree verification, SWAR nibble-sum and checksum proofs, stateful height-parametrized WOTS+C and depth-level Merkle climb verification, exact short-calldata revert gas (125 / 236), depth-1024 INVALID trap, and full Policy v7 / 6-kernel verification for src/shrincs/geas/SHRINCS.hex."
+  },
+  "limitations": "Assumes fork >= Shapella (the bytecode uses PUSH0 0x5f), zero ETH value transfer (or shouldTransferValue = false), non-protocol-verifier/non-precompile target address, standard SHA-256 precompile at 0x02 (and non-delegated code at 0x02 on Pectra+), calldata.size + 1024 < 2^256, and msg.gas < 2^256. The main soundness-and-completeness clause uses a uniform conservative sufficient gas bound hl = 900,000 + 16 * ((|cd| + 31)/32) + 3 * ((|cd| + 1024)/32) + (((|cd| + 1024)/32)^2)/512 covering worst-case stateless and stateful executions; tighter per-signature gas bounds below hl (and out-of-gas intermediate SHA-256 precompile failures) are not characterized in this theorem. Matches BIP 363 draft 0.2.0 for an empty context string as implemented in src/shrincs/geas/SHRINCS.hex."
+}
