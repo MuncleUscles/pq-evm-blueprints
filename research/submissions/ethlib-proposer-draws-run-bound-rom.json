@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib SOUNDNESS.md:13523: one bound over all proposer draws of a run in the random oracle model, at most 2^-126 for any run of distinct slots",
+  "claim": "SOUNDNESS.md:13520-13524 at EthLib@e01e5968: EthLib bounds the chance that one proposer search fails in the random oracle model (prEvent_queryProposerSearch_fails_le, prEvent_querySearch_fails_le), then says 'No theorem sums the bound over the draws of a run: a draw input may equal the seed input of a slot, and the oracle search caches every draw input of its seed.' ProposerRunOracle.prEvent_proposerDraws_fail_le sums it.\nSetting: any preset and fork with DrawFits and a positive cap; any list of distinct slots; for each slot a state, an epoch seed and 1 to 2^40 candidates, each naming a validator whose effective balance is the given balance, every balance at most the cap; a cache that holds no draw input. The run is written in the statement with EthLib's own oracle searches. For each slot in turn it queries the slot's seed input drawInput (epochSeed slot) slot (the input of proposerSlotSeed), orders the candidates from the answer with EthLib's shuffle, then runs queryProposerSearch before Gloas and querySearch of one member from Gloas, all on one lazy random oracle with one shared cache. Three conclusions:\n(1) Answered by SHA-256 (evalWithAnswerFn, Sha256.hash32), the run returns computeSlotProposer (state slot) (indices slot) (proposerSlotSeed (epochSeed slot) slot) for each slot, the draws that ProposersDrawEnd asks to end. So the program in the statement is EthLib's proposer draw, not a model of it.\n(2) The chance that some draw of the run fails is at most n (1 - 2^-b)^(2^64 - 1) + n^2 / 2^255, for n slots and b = drawBits fork (8 before Electra, 16 from Electra).\n(3) That chance is at most 2^-126 for every run: distinct slots number at most 2^64, and (1 - 2^-b)^(2^64 - 1) <= 2^-256.\nProof: an induction over the slots keeps two facts. The cache holds draw inputs only of seeds that a draw already used, and the seed inputs of the slots already drawn. No used seed is the epoch seed of a slot. Distinct slots make the next seed input fresh, so its seed is uniform. That seed is fresh for its search unless it is one of at most 2n bad seeds (chance at most 2n / 2^256); otherwise EthLib's bound for one search applies from the grown cache.\nWitness: proposerDraws_hypotheses_hold proves every hypothesis for slots 0 and 1 of the mainnet preset at Altair, with EthLib's altairWitnessState and an empty cache.",
+  "novelty": "Closes the gap of SOUNDNESS.md:13523. The sentence is unchanged at EthLib pq head d41a35bf (line 13877) and master e3f2bb4f (line 13370), both of 21 Dec 2026. Upstream bounds one search, for one fixed seed and a fresh cache; it has no theorem with two seeds on one oracle, and its run theorems keep DrawsEnd and ProposersDrawEnd as hypotheses. New here: (a) the bound over a whole run, with the slot seeds drawn from the same oracle as the draws. The cache invariant answers 'the oracle search caches every draw input of its seed', and the bad-seed event (the n^2 / 2^255 term) answers 'a draw input may equal the seed input of a slot'. (b) The link of the program to computeSlotProposer on both sides of Gloas; upstream links only the search before Gloas (computeProposerIndex_eq_evalWithAnswerFn). (c) A closed bound of 2^-126 for any run. Searched on 21 Dec 2026, 22:20 to 23:45 UTC: the evidence index (3,167 entries), the 1,026 records on research at 020a1e76, the record files at the heads of all 863 open pull requests of this track, and the diffs of the last 80 pull requests of ethereum/EthLib (6950 to 7032), for 13523, 'draws of a run', 'sums the bound', queryProposerSearch, ProposersDrawEnd, prEvent_querySearch_fails_le, draw, proposer, oracle and union. Nearest: credited #3503 (exact law of one one-seat search, one seed), credited #815 (proposer draw exactness, no probability), credited #3889 (draw input aliasing, no probability), credited #170 (the Fulu sampler in the random oracle model, another draw). None bounds more than one seed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md#L13523",
+      "relationship": "Upstream's note of the gap, lines 13520 to 13524: the one-search bound, then 'No theorem sums the bound over the draws of a run', with its two reasons. This record proves the sum, for proposer draws, with both reasons handled in the proof."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Accessors/ProposerRandomOracle.lean#L206",
+      "relationship": "prEvent_queryProposerSearch_fails_le (L206) and computeProposerIndex_eq_evalWithAnswerFn (L172), used unchanged: the first bounds each draw before Gloas once its seed is fresh, the second gives conclusion (1) before Gloas."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Accessors/SearchRandomOracle.lean#L233",
+      "relationship": "prEvent_querySearch_fails_le (L233), used unchanged with one member for the draws from Gloas. evalWithAnswerFn_querySearch (L135) is not used: under the verifier's 8 GB limit the nanoda kernel runs out of memory on its proof. evalWithAnswerFn_querySearch_eq proves the same equation with explicit rewrites, as upstream does for the proposer search; searchOfVerdicts_congr_of_eq repeats a private upstream lemma for it."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Cryptography/Proofs/RandomOracleTable.lean#L31",
+      "relationship": "cache_eq_none_of_mem_support_run_randomOracle, used unchanged: a run of the lazy oracle caches only inputs that it queries. With the query bound of a search, it gives the step of the cache invariant."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Consensus/Proofs/Transition/Totality/ProposerLookahead.lean#L70",
+      "relationship": "ProposersDrawEnd asks that computeSlotProposer state candidates (proposerSlotSeed seed slot) succeeds for each slot of an epoch. Conclusion (1) shows that these are the outcomes of the run under SHA-256, so (2) and (3) bound, in the random oracle model, the chance that such draws fail. The hypothesis itself is not discharged (see limitations)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3503",
+      "relationship": "Credited exact law of one one-seat querySearch, for one seed and a fresh cache. This record does not use it; it bounds failure, not the law, over many seeds on one cache."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/815",
+      "relationship": "Credited exactness of the proposer draw (threshold, first-accept search, Fulu lookahead). Deterministic; no probability and no oracle. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/3889",
+      "relationship": "Credited: two draw inputs are equal only for equal seeds and blocks modulo 2^64. This record uses EthLib's drawInput_eq_iff for the same fact below 2^64."
+    }
+  ],
+  "research_direction": "EthLib SOUNDNESS.md gap, proposer draws: one random-oracle bound over all the draws of a run",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+        "title": "ethereum/EthLib, pq branch at e01e5968: SOUNDNESS.md, the text on DrawsEnd and the random oracle bound of one search (lines 13520 to 13529)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The source of the question and of the one-search bounds that are extended. Upstream bounds the failure of one search for one fixed seed and says that no theorem sums the bound over the draws of a run. This record sums it over the proposer draws of any run of distinct slots. Definitions and the theorems named in the prior art are EthLib's, unchanged.",
+        "priority_evidence": "The sentence and the theorems prEvent_queryProposerSearch_fails_le, prEvent_querySearch_fails_le and computeProposerIndex_eq_evalWithAnswerFn are in the repository at the commit that the track pins, e01e59681bcd8bafc31f57d379922995829e2a2c, before this record was written. Claimed here: the run bound, the invariant that makes it, the Gloas link and the 2^-126 corollary."
+      }
+    ],
+    "discovery_basis": "A planning note for this session listed SOUNDNESS.md:13523 as an open gap; it was checked at the pin and at both upstream heads, and against this track's records, open pull requests and evidence index, before work began. Search limits are in the novelty field. Not searched: client code or other repositories, since the statement is about EthLib's model only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-proposer-draws-run-bound-rom.json",
+    "reproduce": "pnp check research/submissions/ethlib-proposer-draws-run-bound-rom.json --lean on the pinned Policy v7 verifier. Selected theorem: ProposerRunOracle.prEvent_proposerDraws_fail_le; no dependencies; 5 imports. A run of scripts/verify_full_lean.py in the official image (protocol da044c0f, image open-math-full-lean-v7@sha256:25ea569a, policy 6504cc88, EthLib@e01e5968) on 21 Dec 2026 passes all six checkers in 206 s, with axioms propext, Classical.choice, Quot.sound and no definition of its own in the statement. The rendered statement is 24,591 bytes and the bundle 37,354 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the choice of the gap, the duplicate checks, the statement, the cache invariant and the induction over the run, the bad-seed bound, the query bounds of the searches, the link to computeSlotProposer from Gloas, the 2^-126 corollary and the witness. The proof of draws_reject_le follows the private search_bound_le of EthLib's SearchRandomOracle.lean, and searchOfVerdicts_congr_of_eq repeats its private searchOfVerdicts_congr. Definitions and the public theorems used come unchanged from ethereum/EthLib@e01e5968 (CC0-1.0)."
+  },
+  "limitations": "(1) The random oracle model: nothing is claimed about SHA-256 itself, and DrawsEnd and ProposersDrawEnd stay hypotheses of EthLib's run theorems. (2) The run is fixed before it starts: the slots, the candidates, their balances and the epoch seeds are given, not chosen by an adversary that sees answers, and the epoch seeds are not drawn from the oracle (RANDAO and getSeed are not modelled). (3) The shuffle that orders the candidates reads SHA-256 directly, as in EthLib's search theorems; the bound holds for any order. (4) One fork for the whole run; a run across a fork boundary is two runs, and the bounds add. (5) Proposer draws only: the sync committee and payload timeliness committee draws, which use the same draw, are not in the sum. (6) The run starts from a cache with no draw input, that is no 40-byte input. (7) The candidates of each slot are given; that they are the active validators of the epoch (proposerCandidates) is not stated, so conclusion (1) holds for any candidate list that meets the hypotheses. (8) No defect of EthLib is reported. One engineering fact: EthLib's evalWithAnswerFn_querySearch cannot be used in a bundle on this track, since the nanoda checker runs out of memory on its proof; it is proved again here with explicit rewrites."
+}
