@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib Gloas execution-payload envelope and bid checks",
+  "claim": "For EthLib at the pinned revision, GloasEnvelopeBidCheckExact.result classifies the two Gloas (EIP-7732) CL transition payload/bid verification entries in EthLib/Consensus/Transition/Payload.lean (frontier: verifyExecutionPayloadEnvelope, run against the state after a block before the revealed payload is trusted, and checkExecutionPayloadBid, run by the block transition on the bid a block carries before its payment is recorded and it is kept as the latest bid; not helper-only). The envelope check succeeds exactly when its signature verifies, the state root and the latest-header root with that state root compute, the envelope names that block root and its parent root, it agrees with the latest bid kept in the state on builder, RANDAO mix, gas limit, block hash and execution-requests root, the payload is for the state slot extending the latest block hash with the slot timestamp, the payload withdrawals root equals the expected-withdrawals root, the bid blob commitments fit the per-block request bound, and the execution layer accepts the new-payload request built from those commitments (payload, commitment versioned hashes, parent beacon root, requests); a signature error propagates first and a false signature is invalidEnvelopeSignature before any root is read. The bid check succeeds exactly when the builder gate passes, the commitments fit the current blob-schedule limit, the bid is for the state slot after genesis, its parent hash is the latest block hash and differs from its block hash, its parent root is the previous-slot block root, and its RANDAO is the current-epoch mix; a builder-gate error propagates first and over-limit commitments are then tooManyBlobCommitments. A self-build passes the builder gate exactly with value 0 and the empty signature, otherwise selfBuildBidPaid; another builder passes exactly when active, of payload-builder version, covering the bid value, and signing the bid. Envelope signer keys are the latest block proposer's keys for a self-build and the builder's keys otherwise, registry errors propagated; each signature check is exactly the DOMAIN_BEACON_BUILDER signing root of the message verified under the signer's BLS/leanXMSS keys, and the empty self-build signature is the BLS point at infinity before PQ and the all-zero leanXMSS signature from PQ.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query verifyExecutionPayloadEnvelope checkExecutionPayloadBid envelopeSignerKey checkBidBuilder, plus processExecutionPayloadBid verifyExecutionPayloadEnvelopeSignature builderSigningRoot signatureEmpty) found verifyExecutionPayloadEnvelope 2 hits, checkExecutionPayloadBid 3, envelopeSignerKey 2, checkBidBuilder 6, disclosed here: local beacon-publish-block-exact-classification records the envelope check only on the Beacon API publish surface; pq-evm-blueprints pq-honest-payload-reveal classifies fork-choice onExecutionPayloadEnvelope after onBlock (PQ iff), not this pure state/bid/EL verification; ethlib5566-external-payload-bid-pq and honest-block-parent-requests-pq prove existence/parent-request facts around processExecutionPayloadBid, and pq-bid-builder-check (artifact checkBidBuilder_exact, with pq-legacy-builder-refund) covers the builder gate in isolation, which is included here only as the first gate of the composed bid check. Adjacent local cl-execution-payload-process-exact-classification classifies the pre-Gloas processExecutionPayload step and its verifyAndNotify engine answer, builder-execution-payload-envelope-exact-classification envelope construction/signing, and gossip-execution-payload-bid-validation-exact-classification gossip accept/ignore/reject; none classifies the Gloas transition entries verifyExecutionPayloadEnvelope and checkExecutionPayloadBid against the latest bid in the state, their exact success conditions, or their first-failure precedence, which is the present result.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Transition/Payload.lean",
+      "relationship": "Defines verifyExecutionPayloadEnvelope, checkExecutionPayloadBid, checkBidBuilder, envelopeSignerKey, the bid/envelope signature checks, builderSigningRoot and signatureEmpty at the pinned revision; the present result is their exact composed classification, proved from the definitions."
+    }
+  ],
+  "research_direction": "EthLib Gloas CL transition (EIP-7732): execution-payload envelope verification against the latest bid and execution layer, and bid verification for the block...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Payload.lean",
+        "title": "EthLib Gloas payload bid and envelope transition definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the Gloas bid/envelope checks, signer-key selection and builder-domain signature checks at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/gloas-envelope-bid-check-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/gloas-envelope-bid-check-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact classification of EthLib's Gloas envelope and bid checks: envelope success exactly as signature, state/latest-header roots, block/parent roots, agreement with the latest bid on builder/RANDAO/gas limit/block hash/requests root, slot/parent-hash/timestamp, withdrawals-root equality, commitment bound and execution-layer acceptance of the bid-commitment request, with signature error/false precedence; bid success exactly as builder gate, blob-schedule limit, slot/genesis, parent-hash/block-hash, parent-root and RANDAO conditions, with builder-error and tooManyBlobCommitments precedence; self-build versus active payload-builder gate split; envelope signer-key selection with registry-error propagation; bid/envelope signature checks as builder-domain signing-root verification; and the pre-PQ/post-PQ empty-signature forms.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned Payload.lean check entries only, at their stated gates: SSZ roots, domain/signing-root computation, registry accessors (getBuilder/getValidator/isActiveBuilder/canBuilderCoverBid/getBlockRootAtSlot/getRandaoMix), slot-time computation, expected withdrawals and the execution-layer answer are taken at their gate positions, not classified internally. It does not prove signature security, fork-choice admission of an envelope, gossip validation, payment recording in processExecutionPayloadBid beyond the bid check it runs first, or that an accepted payload is valid against EL state."
+}
