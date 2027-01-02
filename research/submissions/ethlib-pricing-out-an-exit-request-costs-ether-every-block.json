@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Pricing validators out of an exit costs ether in every block: the fee of the deployed EIP-7002 and EIP-7251 contracts, over any run of blocks from Pectra",
+  "claim": "Over pinned EthLib@ffee2219. A validator can leave through the deployed contract of EIP-7002 (or merge through that of EIP-7251) by paying a fee that grows with the demand of others. Can others keep that fee above what the owner offers? PricedOut.result: only by paying. Take any run of blocks that EthLib's state transition accepts, each from Pectra on and before Hegota, with any transactions, contracts and callers, and either contract (queue), whose account holds its code at the start. Let price be any offer of at least 1 wei. Then one of two holds. (A) In some block k of the run the fee is at most the offer. Then every transaction to the contract at any position of block k, from any sender but the system address, with call data of the request size, a value of at least the offer, a gas limit of at least 325,000 (1,025,000 from Glamsterdam, where state gas is added), and no access list or authorizations, has a receipt with status true that logs the request under that sender, and nothing else but, from Glamsterdam, the log of EIP-7708 for the ether. Other requests in the same block cannot change this. (B) There is a block k, either the last one, with a fee above the offer, or one whose excess has passed 2892, such that before it the contract's balance has grown by at least price * (excess(k) + target * k - excess(0) - count(0)). Here target is 2 withdrawals or 1 consolidation per block. For an offer of at least 1 ether, excess(k) is at least 705. So let a run start at excess 705, the first whose fee is above 1 ether, with count 0. To keep withdrawal requests above 1 ether for a day (7,200 blocks) then brings at least 14,400 ether into the contract, unless the excess passes 2892 first, which by (B) has brought more than 2,187 ether by then. The premises on the run: the excess starts at most at 2892, where the fee loop of the code cannot overflow; count and tail start below 2^200 and the head is at most the tail; no code of at most 23 bytes and no frame output collides with the code under Keccak-256; frames at the contract in a transaction are not called by the system address and see a balance below 2^200 wei; system calls to other contracts run no frame at this one.",
+  "novelty": "The credited results on these contracts leave the price open. #6420 shows that a queued request is served in order, and says of the request itself that 'how it gets there and what the fee is are not part of this result'. #2427 and #6707 (EthLib #7777 on master is alike) are arithmetic: the fee at a given excess, and the excess for a given list of counts. Nothing there ties a count to a payment, so they cannot say what holding the fee up costs. #5963 shows that ether never leaves, not that any must come. Our #6849 treats the base fee, a rule of the block; here it is deployed code that any contract can call. New obstacles: (a) One frame of the code: with ANY gas, a run that ends without error and raises the count was paid the full fee (Kind.frame). EthLib's spec_add assumes that the gas suffices and the value is paid. The top case, excess 2892, is run by the kernel (loop_ok), and smaller ones follow from monotone accumulators (fits). (b) Nested calls, creations and reverts, under both gas meters: one invariant ties balance to count while storage and ether both move (Owes, sound_at, sound_messages). A reverted call undoes its payment and its request together. (c) The system call that closes the block changes the excess and resets the count; the debt is carried over it, though EIP-7002 and EIP-7251 are called one after the other (requests_settle, body_settles). (d) The sum over blocks telescopes to price * (target * k + excess(k)), also through the blocks where the excess hits 0 (block_step, run_steps). (e) The other side is a success: a full transaction from its gas limit to its receipt, at any position of a block, with the gas rules before and from Glamsterdam, where state gas comes in (metered_nat, metered_state, message_adds, run_adds, request_succeeds, receipt_at). Part of the frame bookkeeping is adapted from our open #7090 and from the proofs of #6420 and #6361; no credit is asked for it. Searched on 2027-01-02: merged records, verdicts, open PRs, EthLib master.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6420",
+      "relationship": "Credited, by another contributor: a request in the queue of these contracts is served in order. It leaves out how the request gets there and the fee, the subject here. The form of its premises and a few lemmas are followed. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6361",
+      "relationship": "Credited, by another contributor: nobody can make a request in the name of another account. It does not speak of the fee or of ether. A few lemmas are followed. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6707",
+      "relationship": "Credited, by another contributor: the excess after many blocks as a function of a given list of counts. Arithmetic; no count is tied to a call or a payment. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/2427",
+      "relationship": "Credited, by another contributor: the fee formula at small excess and the step of the excess. Arithmetic only. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5963",
+      "relationship": "Credited, by another contributor: ether never leaves these contracts. It gives no lower bound on what comes in. With it, the ether counted here stays there. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6849",
+      "relationship": "Credited, by this contributor: a base fee that keeps a transaction out costs ether. The same question for a rule of the block; no contract code, and no success of a transaction. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7090",
+      "relationship": "Open, by this contributor: deposit logs of the deposit contract have ether behind them. Its lemmas on balances through nested calls are adapted. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/SystemCall/WithdrawalRequests.lean",
+      "relationship": "The deployed code of EIP-7002 and what one call of it does with enough gas and a fee paid. Used here, with its sibling for EIP-7251, as the start of the frame lemma and for the success side."
+    }
+  ],
+  "research_direction": "EthLib request contracts of EIP-7002 and EIP-7251: what it takes to keep a validator from leaving through the execution layer",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-02 from the limitations of PR 6420, which leaves out the fee of a request. The merged proofs of 6420 and 6361 were read, and parts of them are followed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pricing-out-an-exit-request-costs-ether-every-block.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-pricing-out-an-exit-request-costs-ether-every-block.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "The bound counts from the start of the run. If the fee is at most the offer in the first block, (A) holds there and the theorem says no more; its use is for runs that start with the fee above the offer. Such a start can be cheap: 800 requests in one block at a fee of 1 wei each keep the fee above 1 ether for the next 47 blocks (a calculation outside the proof). The terms excess(0) and count(0) allow for this. What the theorem excludes is to keep the fee up after that without paying. Alternative (B) also ends the run at a block whose excess is above 2892. The requests that lead there within the run are counted in the bound. What the code does after that is not covered. (A) is about a transaction that the block includes. That a proposer includes it is not shown. The gas limits of 325,000 and 1,025,000 are safe bounds, not the least ones. A transaction with an access list or authorizations, or a request sent through another contract, is not covered by (A). It bounds what the contract gets, not who pays; honest requests count too. After the request is queued, the beacon chain may still ignore it, for example when the sender is not the withdrawal address of the validator. That no frame is called by the system address, that balances stay below 2^200 wei, that no Keccak-256 collision occurs, and that system calls to other contracts do not enter this one are premises on the frames of the run, not results. PR 6420 has premises of this kind too, but lets system calls to other contracts enter this one from an ordinary caller. The artifact has no example of a run that meets all premises at once. Hegota and later forks are not covered. The builder contracts of EIP-8282 have another rule for the excess and are not covered. The theorem is about EthLib's definitions, not about a deployed client."
+}
