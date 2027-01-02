@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib submit: the unseated hypothesis of syncSubnets_of_no_seat is not necessary, a well-typed state seating the validator still answering subnet 0 alone",
+  "claim": "Over pinned EthLib@ffee2219, SubnetZeroWitness.hypothesis_not_necessary. A well-typed Altair BeaconState st is constructed at the minimal preset, holding one active validator whose key occupies seat 0 of the sync committee and no other seat. For every submit context whose head state reads as st, the unseated hypothesis of upstream's syncSubnets_of_no_seat is false, witnessed by that state, that validator and that committee with the key in its pubkeys; and syncSubnets nevertheless returns [0]. The endpoint computes the answer rather than falling back: computeSubnetsForSyncCommittee returns ok [0], not an error and not ok []. So the hypothesis excludes a case in which the conclusion holds, and is therefore not necessary for it.",
+  "novelty": "syncSubnets_of_no_seat, at Consensus/Proofs/BeaconApi/Submit.lean, concludes syncSubnets = [0] from unseated: that no head state, validator and committee exist with the validator's key in the committee. Its own docstring names three ways the conclusion arises, all failures to read something; the fourth, a computed [0], is a genuine answer. Nothing upstream, and nothing in the prior art below, exhibits a state inhabiting that fourth case, so the hypothesis has never been shown to exclude anything the conclusion covers. This record constructs one. The content is the construction, not a case split: a BeaconState has 49 fields, no Inhabited instance and no deriving clause, and the library's own upgradeToAltair cannot produce the witness, since its getNextSyncCommittee fails on a single-validator registry even with that validator fully active. The state is instead built at Phase 0 by emptyGenesisState, given its validator, lifted by carryFields, and then has its committees seated directly, which is what keeps it to seven definitions. The seat arithmetic is settled by computation rather than assumed: a subcommittee is eight seats at the minimal preset, so seat 0 alone yields exactly [0]. Necessity, not restatement: the result is that an existing hypothesis can be dropped on a nonempty class of inputs, which no equivalence over the same guards would establish.",
+  "prior_art": [
+    {
+      "reference": "pq-evm-blueprints research/submissions/ethlib-pool-submit-subnet0-which-check-fails.json (PR 4360, credited)",
+      "relationship": "Our own predecessor. Its limitation (2) says it uses the hypothesis of upstream's syncSubnets_of_no_seat and does not prove the converse, and names the gap exactly: a validator with seats on subnet 0 only also gets [0] and is not covered. This record closes that by giving the equivalence, with the computed [0] case as its fourth disjunct."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib/Consensus/Proofs/BeaconApi/Submit.lean: theorem syncSubnets_of_no_seat",
+      "relationship": "The pinned one-directional lemma. It concludes syncSubnets = [0] from an unseated hypothesis covering a failed head state, a failed or empty subnet computation. It states no converse, and its hypothesis does not hold in the fourth case."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib/Consensus/BeaconApi/Submit.lean: def syncSubnets; EthLib/Consensus/HonestValidator.lean: def computeSubnetsForSyncCommittee",
+      "relationship": "The definitions the witness is evaluated against: syncSubnets performs the head-state read and computeSubnetsForSyncCommittee the subnet computation, and it is the latter returning ok [0] on the constructed state that makes the fourth case a computed answer rather than a fallback."
+    },
+    {
+      "reference": "EthLib@ffee2219 EthLib/Consensus/Transition/Genesis.lean: def emptyGenesisState; EthLib/Consensus/Transition/Upgrade.lean: def carryFields, def upgradeToAltair",
+      "relationship": "The upstream constructors the witness is built from. upgradeToAltair is the library's own route to an Altair state and cannot produce this witness: its getNextSyncCommittee fails on a single-validator registry even with the validator active at MAX_EFFECTIVE_BALANCE and never exiting. carryFields performs the same field carry without that sampling, which is what makes the construction short enough to state."
+    }
+  ],
+  "research_direction": "EthLib Beacon API: which hypotheses of the submit endpoints' lemmas are necessary for their conclusions",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/research/research/submissions/ethlib-pool-submit-subnet0-which-check-fails.json",
+        "title": "EthLib SOUNDNESS.md:12235: which gossip check fails on subnet 0 when a pool item has no subnet (credited blueprints record, PR 4360)",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "Our own credited record, whose stated limitation (2) is that it does not prove the converse of syncSubnets_of_no_seat and that a validator seated on subnet 0 only is not covered. This record answers that gap.",
+        "priority_evidence": "credited record on the research branch of this track"
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee22198/EthLib/Consensus/Proofs/BeaconApi/Submit.lean",
+        "title": "EthLib Consensus.Proofs.BeaconApi.Submit, theorem syncSubnets_of_no_seat",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "The pinned one-directional lemma this record extends: it concludes subnet 0 alone from an unseated hypothesis, and does not state the converse.",
+        "priority_evidence": "pinned library source at the enrolled commit"
+      }
+    ],
+    "discovery_basis": "Mined the limitations fields of the credited records on the research branch for sentences naming a concrete next step, then read the named gap in our own PR 4360 against the pinned definition of syncSubnets and its one-directional lemma."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-syncsubnets-subnet-zero-alone-exact.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (6-checker Lean 4.36.0, Policy v7, ethlibLint). Theorem SubnetZeroWitness.hypothesis_not_necessary over pinned EthLib@ffee2219; built with lake env lean against the three imports listed in the artifact. No sorry; axioms are exactly propext, Classical.choice and Quot.sound, so no native_decide. The supporting evaluations, which are evidence and not part of the theorem, are reproduced by #eval on storeOf.isSome, on the head state's validator count, on the committee's index of the key, and on computeSubnetsForSyncCommittee, giving true, some 1, some 0 and ok [0]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: statement, proof, and duplicate and upstream checks.",
+    "agent": {
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "(1) The head-state read is a hypothesis of the theorem rather than a conclusion of it, and the context's other fields are left arbitrary. Proving the read in the kernel would mean recomputing the SSZ hash tree root of the state, because getForkchoiceStore checks that the anchor block's stateRoot is the root of the anchor state; a full SubmitContext was also ruled out, TrustedSetup requiring two Vector Bls.G1 4096. That a fork-choice store with st as its head exists is therefore carried as evaluation, not as a proved theorem: getForkchoiceStore Config.minimal st (BeaconBlock.genesis _ _ (hashTreeRoot st)) succeeds, and its head state reads back with one validator, the committee holding the key at index 0, and computeSubnetsForSyncCommittee returning ok [0]. (2) The state is well-typed, which is what a necessity claim needs; it is not shown reachable from a genesis by the state transition, and no claim about reachability is made. (3) The witness is at the minimal preset; the mainnet preset differs only in committee size and would need a 512-seat vector. (4) No defect of EthLib is reported: syncSubnets_of_no_seat is true as stated, and only its hypothesis is shown broader than it needs to be."
+}
