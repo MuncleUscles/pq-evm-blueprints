@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of the EthLib CL cross-fork transition entry",
+  "claim": "For EthLib at the pinned revision, ClCrossForkTransitionExact.result classifies the CL cross-fork state transition top-level entry (frontier=CL transition跨fork升级入口: stateTransitionAcross/processSlotsAcross/advanceSlotsAcross/processUpgrades/upgradeDue in EthLib/Consensus/Transition/ForkBoundary.lean) by its entry gating and failure order, not by replay equivalence. An upgrade is due exactly when the state slot starts an epoch and that epoch equals the configured next-fork epoch; a non-epoch-start slot is never due, PQ and BPO1 are never due, nextFork jumps Phase0 to Altair, Fusaka to Gloas (skipping the BPO blob schedule) and Heze to PQ, with none at PQ/BPO1. upgradeNext from PQ or BPO1 is exactly the forkNotYetSpecified accessor error, the Altair and Shapella carry-field upgrades land on Bellatrix and Dencun, and every successful upgrade strictly raises the fork. processUpgrades is idle returning the state when nothing is due, propagates an upgrade error unchanged when due, and otherwise recurses on the upgraded state so forks sharing a fork epoch upgrade in sequence. advanceSlotAcross propagates the single-slot error or runs processUpgrades at the reached slot under the old fork tag; advanceSlotsAcross returns the state at count zero and otherwise steps one slot first, propagating its error before recursing on the remaining count. processSlotsAcross first rejects a target slot not after the state slot with slotNotAfter, else advances exactly the slot difference. Hence stateTransitionAcross reports slotNotAfter before any fork check, propagates advance/upgrade errors unchanged, then rejects with blockForkMismatch unless the advanced fork equals the block fork and that fork is its own consensus fork (BPO1's consensus fork is Fusaka, so a non-consensus block fork always mismatches), and only then applies the signed block to the advanced state.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query stateTransitionAcross processSlotsAcross advanceSlotsAcross processUpgrades upgradeDue): stateTransitionAcross had 2 hits, both the adjacent cross-fork-authenticated-replay artifact/submission, which proves authenticated replay equivalence across forks; this result is disjoint, classifying only the entry gating and failure order (due gate, slot gate, error propagation, block-fork mismatch gate) of the cross-fork transition entry, with no replay or authentication claim. processUpgrades/upgradeDue also occur in adjacent inactivity/PQ-upgrade records on other surfaces; none is this entry classification.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Transition/ForkBoundary.lean EthLib/Consensus/ForkSchedule.lean",
+      "relationship": "Defines ForkedBeaconState, upgradeNext, upgradeDue, processUpgrades, advanceSlotAcross, advanceSlotsAcross, processSlotsAcross and stateTransitionAcross (ForkBoundary) and Config.nextFork/Fork.consensus (ForkSchedule) at the pinned revision; the present result is their exact entry-gating and failure-order classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib CL transition cross-fork upgrade entry: upgradeDue gate, processUpgrades recursion, slot advance across upgrades, stateTransitionAcross slot/fork gati...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/ForkBoundary.lean",
+        "title": "EthLib CL cross-fork transition definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the cross-fork state transition entry (upgradeDue, processUpgrades, advanceSlotsAcross, processSlotsAcross, stateTransitionAcross) at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/cl-cross-fork-transition-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/cl-cross-fork-transition-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact CL cross-fork transition entry classification for EthLib, including the upgradeDue epoch/next-fork-epoch gate with PQ/BPO1 never due, nextFork jumps over the BPO schedule, upgradeNext terminal/non-consensus accessor errors and strict fork increase, processUpgrades idle/error/recursion cases, slot-across error order, the processSlotsAcross slotNotAfter-first gate with exact slot-difference advance, and the stateTransitionAcross failure order slot gate, advance-error propagation, blockForkMismatch (including non-consensus block forks), then block application, with anti-duplicate search distinguishing the adjacent cross-fork-authenticated-replay record.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned entry definitions only at the stated branches; it does not prove replay or authenticated-replay equivalence, the contents of individual fork upgrades (Altair/Electra/Fulu/Gloas/Heze/PQ state transformations), epoch/slot transition internals, block application internals, nextFork values at forks other than Phase0/Fusaka/Heze/PQ/BPO1, or that a due upgrade sequence terminates in a particular fork for a concrete config."
+}
