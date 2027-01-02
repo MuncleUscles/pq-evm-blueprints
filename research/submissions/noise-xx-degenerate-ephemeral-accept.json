@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Noise XX zero-ephemeral defect: responder accepts encodeUCoordinate 0, message-2 keys are public HKDF",
+  "claim": "At the pinned EthLib (e01e5968), the Noise XX responder entry points readMessage and writeMessage (Noise revision 34 sections 5.3 and 7.5, suite Noise_XX_25519_ChaChaPoly_SHA256) accept the degenerate ephemeral coordinate z = X25519.encodeUCoordinate 0 with no all-zero DH check. For every static key, ephemeral key, prologue and payload with payload.size + 32 <= 65535, reading the first message bytesOfVector z ++ payload succeeds, returns the payload and stores remoteEphemeral = some z. Writing the empty second message then succeeds with a 96-byte message, and the resulting chaining key and cipher key are exactly the two outputs of hkdf2 applied twice to the initial chaining key with the public input bytesOfVector z: both the ee and es DH tokens contribute x25519 key z = z (RFC 7748 section 6.1 notes the all-zero output check for X25519), so message 2, including the encrypted static key, is protected only by publicly computable keys. This is a reachable wrong-accept at the top-level handshake entry points, not a helper property.",
+  "novelty": "New entrance-plus-consequence statement at the pinned EthLib: the exact public key schedule after the responder accepts the zero ephemeral, through both readMessage and writeMessage. The pinned library proves transcript-hash binding and X25519 coordinate fibers, but no pinned or credited result states that the ee/es mixes collapse to two public hkdf2 derivations of the zero coordinate, which is the quantitative safety failure of the accepted handshake.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #6405 (this pull request, previous head 629f0777474e, claim terminally failed 2026-12-28 checker-limit, never merit-judged)",
+      "relationship": "Same entry points and same defect, own previous submission: tracker comment 8163790355 stopped at the independent checker kernel nanoda stack-overflow limit before any merit verdict, 0 points 0 penalty, with instruction to simplify expensive proof terms and push a new commit with a fresh signed claim. This revision does that: the inline X25519 ladder proof no longer routes through ZMod/RingEquiv/ring, every decide is removed (explicit Nat bounds only), and the key-schedule conjuncts are stated from the stored responder chaining key, proved equal to the initial chaining key. Assembled proof-term node count measured locally fell from 443444 to 184680. No merit verdict has ever been reached on this defect."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #6175 (same zero-ephemeral defect, open, claim terminally failed 2026-12-27 checker stack-overflow limit, no retry scheduled, never merit-judged)",
+      "relationship": "Same entry points and same defect, most recent prior claim: its tracker comment 8121727070 (2026-12-27T13:42:18Z) stopped at the independent checker kernel stack-overflow limit before any merit verdict, with no retry scheduled and no author commit, claim or Process after the tracker comment as of the 2026-12-27 recheck. This independent proof avoids large kernel decide (the UInt64 nonce bound is proved through BitVec.toNat lemmas), compiles assembled under lean --trust=0, and an environment scan shows zero candidate-generated private or derived declarations."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #6068 (merged, Noise transport Split sync exact)",
+      "relationship": "Same Noise module, different mechanism: first transport message under the split cipher decrypts in sync iff the tagged size fits. It does not state acceptance of a degenerate ephemeral or the collapse of the ee/es key schedule to public values."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #5868 (same zero-ephemeral defect, closed, claim terminally failed 2026-12-26 checker resource/timeout limit, no retry scheduled, never merit-judged)",
+      "relationship": "Same entry points and same defect, most recent prior claim: its tracker comment 8092824524 (2026-12-26T12:20:51Z) stopped at the checker resource/timeout limit before any merit verdict, with no retry scheduled and no fresh claim pushed as of the 2026-12-26 recheck. This independent proof compiles assembled under lean --trust=0 with an environment scan showing zero candidate-generated private or derived declarations, avoiding the checker blowup."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #5542 (same zero-ephemeral defect, closed unmerged, proof/bundle check failed before merit)",
+      "relationship": "Same entry points and same defect, never merit-judged: its proof generated private match-equation declarations from simp unfolding of readMessage. This is an independent proof written from the pinned definitions with local have helpers and definitional rewrites only, no auxiliary top-level declarations, and an environment scan showing zero candidate-generated private or derived declarations."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #4957 (same zero-ephemeral defect, closed unmerged, claim not queued)",
+      "relationship": "Same defect stated earlier, never queued or merit-judged. Disclosed as the closest prior claim on this root defect; this submission carries the kernel-checked proof through both entry points with the exact public hkdf2 key schedule."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #5175 (merged, Noise transcript-hash binding)",
+      "relationship": "Same Noise module, different mechanism: it binds the handshake hash to the transcript. It does not state acceptance of a degenerate ephemeral or the collapse of the ee/es key schedule to public values."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints #4175 (merged, X25519 decodeUCoordinate fibers)",
+      "relationship": "Same X25519 coordinate encoding, different mechanism: exact fibers and malleability of decoding. It does not reach the Noise handshake entry points or their key schedule."
+    }
+  ],
+  "research_direction": "EthLib Noise XX refinement: degenerate-ephemeral acceptance and public message-2 key schedule (Noise rev34, RFC 7748).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Dedup rechecked 2026-12-29 (encodeUCoordinate total 5: own #6405 open terminal-checker-failed, #5868/#5542/#6175 closed never merit-judged, #4175 merged different mechanism; readMessage Noise total 5; no new open same-mechanism PR). Earlier dedup 2026-12-27 authenticated GitHub full-history search: encodeUCoordinate total 4 (#6175 open claim terminally failed checker stack-overflow 2026-12-27 with no author activity after tracker 8121727070, #5868 closed claim terminally failed checker-limit 2026-12-26, #4175 merged fibers, #5542 closed proof-fail), Noise XX zero ephemeral total 6 (same-defect #6175/#5868/#5542/#4957 all never merit-judged; #6068 merged Split sync and #6040 closed MixKey sync, different mechanism), readMessage Noise total 5 (#6175, #6040, #5868, #5542, #5175 merged transcript-hash); no other open same-mechanism PR. EthLib@e01e5968 source read directly: Networking/Noise.lean readMessage/writeMessage/mixKey/hkdf2, Cryptography/X25519.lean ladderStep/ladder (zero-coordinate invariant proved in the artifact). Normative sources: Noise revision 34 sections 5.3/7.5 DH tokens ee/es, RFC 7748 section 6.1 all-zero output note."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/noise-xx-degenerate-ephemeral-accept.json",
+    "reproduce": "Compile artifact source assembled after its imports with lean --trust=0 (Lean 4.36.0) against EthLib@e01e5968; exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x75DF70d06e0709BFB501Ff7a6fCEB0eC91Ac4fc4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Chose the pinned EthLib Noise XX entrance, deduplicated against open, closed and merged pull requests including the unjudged same-defect predecessors, and proved the degenerate-ephemeral acceptance with the exact public hkdf2 message-2 key schedule locally."
+  },
+  "limitations": "The statement covers the exact zero coordinate encodeUCoordinate 0, not the other small-order coordinates whose DH output is also zero, and it states the key schedule collapse rather than exhibiting a decryption of the static key. RFC 7748 section 6.1 makes the all-zero check a MAY-abort for X25519 in isolation; the defect claim rests on the Noise XX consequence that message 2 keys become publicly computable."
+}
