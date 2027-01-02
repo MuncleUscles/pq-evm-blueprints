@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "When weak subjectivity sync decides, the store can reconstruct the matching checkpoint state",
+  "claim": "In EthLib at ffee2219, take a fork choice store built by the handlers on one fork with a forward clock and fixed signature checks. The anchor state satisfies the transition invariant. The anchor block is no later than that state and has a nonzero state root. The history buffer covers at least two epochs. Fix a sync tip and an epoch whose first slot computes successfully, follows the anchor state and precedes the next scheduled fork, if any. The following are equivalent: (1) The epoch is at or before the finalized epoch, or the store finds the selected tip block at or beyond that first slot. (2) There exist a block root and a beacon state with all of these properties. For the epoch and that root, computeCheckpointState returns that state on the same fork. The state is at the first slot and checkpointBlockRoot reads that root from it for the epoch. For every trusted root, checkWeakSubjectivitySync for the selected tip and epoch returns consistent if the roots agree and conflicting with the computed block root otherwise. This equivalence includes epochs with an empty first slot.",
+  "novelty": "The sync lemmas take a successful ancestor read as input. The checkpoint lemmas start with a state or a transition. Here the handler history supplies both the read and a state that the store can compute. For an empty first slot, the proof splits the slot processing of the next block. The next slot fills the header just as the checkpoint read does. A nonzero fill persists until the child checks the parent root. If the fill leaves zero, the proof traces the unchanged header back to the parent. This needs no nonzero assumption on later state roots. For finality, the proof finds the held state that supplied the finalized checkpoint, directly or after justification and finalization. That state lies past the finalized boundary even when the finalized block does not. Its ancestor walk gives the same read at the queried epoch as the walk from the finalized root.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/WeakSubjectivitySync.lean#L29-L76",
+      "relationship": "These verdict rules cover finality, a tip that reaches the epoch and a tip that falls short. The first two require a successful checkpoint read, which the proof derives here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/WeakSubjectivityCheckpoint.lean#L30-L64",
+      "relationship": "The proof uses the block transition rule at an occupied boundary. The rule for an empty slot assumes a nonzero state root for the preceding block and starts with successful slot processing."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/BlockRuns.lean#L138-L213",
+      "relationship": "The checkpoint prefix theorem gives a lookahead state given the ancestor read, a block late enough and both stored states. It does not identify the checkpoint root read from that state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/ForkChoice/CheckpointBlocks.lean#L1484-L1506",
+      "relationship": "The finalized read theorem gives a starting root for a walk at the finalized epoch. Here the proof also recovers a held state late enough to reconstruct the queried boundary."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/ForkChoice/Handlers.lean#L542-L586",
+      "relationship": "The store computes the checkpoint state from the block state and advances it if needed. The separate cache operation is not a premise or a conclusion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/weak-subjectivity-sync-check-exact-classification.json#L5-L7",
+      "relationship": "This classifies the checks given their lookup results, including errors. It does not derive a successful lookup or reconstruct a state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/ethlib-finalized-checkpoint-passes-period-check.json#L5-L7",
+      "relationship": "This proves a root and period check for a supplied state on a run from genesis. It does not compute a first-slot state from the store or cover the later sync tip branch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/ethlib-checkpoint-sync-reaches-the-same-head-and-finality.json#L5-L7",
+      "relationship": "This compares the heads and finality of two stores with different anchors before Gloas. The present result concerns a checkpoint read and reconstruction in one store."
+    }
+  ],
+  "research_direction": "Relate weak subjectivity sync to checkpoint state computation in a reachable fork choice store.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the pinned EthLib sync, transition and fork choice proofs with the merged records on checkpoint checks and sync. I also reviewed the supplied overlap audit of open work and later EthLib revisions. This search does not cover unpublished proofs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-weak-subjectivity-sync-reconstructs-the-checkpoint-state.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-weak-subjectivity-sync-reconstructs-the-checkpoint-state.json --lean with the pinned verifier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I formulated the equivalence, proved the skipped-slot and finalized-state cases in Lean and checked the submission with AI assistance."
+  },
+  "limitations": "This is an agreement between two computations on one store, not a claim that sync calls the state computation or that a checkpoint state is cached. The proof assumes a reachable store and the stated anchor and history conditions. It does not construct a run from genesis, cross an upgrade or cover queries at or below the anchor state. After the finalized epoch a missing or early tip rules out the joint guarantee, not state computation alone. The result does not check freshness or establish that a trusted root is authentic."
+}
