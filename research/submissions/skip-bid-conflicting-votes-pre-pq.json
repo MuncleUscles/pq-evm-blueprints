@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Gloas to Heze: accepting a bid that skips a full head payload certified at a peer requires conflicting checked PTC votes, block-carried votes included",
+  "claim": "Theorem result, over ethereum/EthLib at ffee2219, with #6730's hypotheses and no PQ assumption: any fork with .glamsterdam <= fork. In a forkChoice execution e from getForkchoiceStore config a b = ok anchor, peers u and w start at anchor. Let left := (e.world n).state u, right := (e.world k).state w, N := (ptcSize preset fork).toNat. Assume the stores agree on every block root they both hold, left.payloadTimeliness r true = ok true and left.payloadDataAvailability r true = ok true, right.getHead config fork = ok {root := r, payloadStatus := full}, right.blocks[r]? = some {fork, value := block}, and validateExecutionPayloadBid config checks seen right g bid nowMs = ok accept with bid.parentBlockRoot != block.parentRoot and bid.parentBlockHash != the block hash of block's signed bid.\nThen there are s, c with getPtc config s g s.slot = ok c, an axis blobs and seats : Finset (Fin N) with 2 * (N / 2 + 1) <= N + seats.card. For yes = true (u at n) and yes = false (w at k), the store holds blockState? fork r = some s, and each seat i in seats has an event j < endAt of that peer with one of:\n(a) #6730's wire case: a message m in the view, naming r and s.slot, signer at seat i, bit yes, validatePtcMessage config checks s m i.pos = ok (), and onPayloadAttestationMessage ... false gives the next store;\n(b) only if fork < .pq: a block blk in the view whose onBlock gives the next store, with stj.blockStates[blk.parentRoot]? = some pre and stateTransitionAcross config checks sources.engine pre blk true = ok post. blk carries an aggregate att in payloadVotes naming r and s.slot with bit yes. getIndexedPayloadAttestation config post g att = ok indexed, some index in indexed.attestingIndices has i in ptcPositions c index, processPayloadAttestation config checks post g att = ok post, and isValidIndexedPayloadAttestation config checks post indexed = ok true.\nSo every shared seat holds two votes of opposite bits, each accepted by a signature check under checks: a wire check or the carrying block's state transition. From PQ the proof applies #6730's result. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "#6730 (credited) stops at PQ; its limitation reads: \"The theorem applies from the post-quantum fork onward, where blocks no longer carry in-block payload attestations\". EthLib names the same boundary (SOUNDNESS.md L15638-15639 at the pin): \"Before PQ a block carries votes of the committee, recorded without the check of the current slot\", \"so the theorem is stated only from PQ\". Its upstream port after the pin (EthLib #7789) keeps that bound.\nNew here: before PQ, notifyPtcMessages records each signer of each aggregate a block carries as a vote from a block, and onPayloadAttestationMessage skips validatePtcMessage for it (isFromBlock and fork < .pq). The vote is traced back to the block whose onBlock wrote it, through both folds of notifyPtcMessages. Then the block's own transition is opened (stateTransitionAcross_ok, applySignedBlock_steps, processBlock_ok, processOperations_steps_of_gloas): the aggregate passed processPayloadAttestation after the operations. Only the sync aggregate follows, and it changes only balances (processSyncAggregate_eq), so the check passes at the stored post-state from which the fork choice reads the signers. The same check rules out an aggregate voting for its own block: it names the slot before the block's. In the pinned mainnet configuration Gloas starts at epoch 505600 while Heze and PQ are at FAR_FUTURE_EPOCH, so every mainnet run from Gloas is before PQ, where #6730 says nothing.",
+  "limitations": "The block case certifies a passing processPayloadAttestation call under the supplied signature checker, as the wire case certifies validatePtcMessage. It assumes no signature soundness, synchrony or slashing rule. The signers' seats are read as the fork choice reads them: indices from the post-state of the carrying block, seats from the committee of the voted block's state. As in #6730, one fixed fork for the whole execution, so a run crossing into PQ is not covered. The two stores must agree on shared block roots. The bound counts seats, not distinct validators. The lemmas for the bid check, the seat count and the wire, tick and attestation steps restate #6730's private lemmas with the same proofs (disclosed in the source): private names cannot be imported. The PQ case is #6730's theorem itself. The theorem covers the head check of bid gossip only.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6730",
+      "relationship": "Credited dependency (playfaculty): the same theorem from PQ, wire messages only. Its root result gives the PQ case; its private lemmas are restated for the other forks."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L15638-L15639",
+      "relationship": "Names why the PTC vote theorems stop at PQ: before PQ block votes are recorded without the wire checks, so no message of the view need exist. The block case answers this for the conflict theorem."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/ForkChoice/Handlers.lean#L761-L802",
+      "relationship": "onPayloadAttestationMessage skips validatePtcMessage for block votes before PQ; notifyPtcMessages feeds every signer of every carried aggregate through it with the post-state."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/PayloadTimeliness.lean#L332-L347",
+      "relationship": "processPayloadAttestation: root, slot and aggregate signature check of the state transition, which the block case returns."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/DirectSafety/Signatures.lean#L1308-L1350",
+      "relationship": "payloadAttestationCalls_complete opens a block of a beacon-state Run to each payload attestation check; the same chain is used here from the fork choice's stateTransitionAcross, with no Run."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/7789",
+      "relationship": "Upstream port of #6730 after the pin, PQ only: 'Both stores start from one anchor, at a fork from PQ on'."
+    }
+  ],
+  "research_direction": "EIP-7732 payload timeliness committee accountability in the EthLib fork choice, Gloas and Heze before PQ",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6730",
+        "title": "PQ: accepting a bid that skips a full head payload certified at a peer requires conflicting validated PTC votes",
+        "authors": [
+          "playfaculty"
+        ],
+        "relationship": "Credited dependency; its limitation names the pre-PQ block-carried votes as the case left open.",
+        "priority_evidence": "Credited record; cited as a declared dependency."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib, pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library: fork choice handlers, block transition runs, bid gossip and block agreement lemmas used here.",
+        "priority_evidence": "No theorem at the pin or on pq and master after it traces a block-carried PTC vote to its block's transition check; SOUNDNESS L15638 states the gap."
+      }
+    ],
+    "discovery_basis": "#6730's limitation and SOUNDNESS L15638 both stop at block-carried votes. The fork choice skips the wire check for them because the block's transition already checks the aggregate, so the vote can be traced to that check."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/skip-bid-conflicting-votes-pre-pq.json",
+    "reproduce": "Run pnp check research/submissions/skip-bid-conflicting-votes-pre-pq.json --lean (Policy v7, EthLib@ffee2219). The dependency pr-6730-fbf7e3bc29b4-e15e1330259e is identified by its bundle hash. The axioms of result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-6730-fbf7e3bc29b4-e15e1330259e",
+      "use": "From PQ, result applies #6730's result directly (same hypotheses plus pq) and keeps its wire messages as case (a).",
+      "importance": "It gives the theorem at PQ and later forks, so the record covers every fork from Gloas; the new block-vote argument covers the forks before PQ."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement for all forks from Gloas, the trace of block-carried votes through notifyPtcMessages, the link to the carrying block's transition check and the proofs, written with Claude (Anthropic). The PQ theorem and the restated private lemmas are #6730's (playfaculty); the handlers and transition lemmas are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
