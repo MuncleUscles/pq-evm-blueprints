@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib QUIC TLS 1.3 handshake defects: doomed HRR on disjoint signature_algorithms, unvalidated cookie (44), and unvalidated supported_groups (10)",
+  "claim": "Over pinned EthLib e01e59681bcd8bafc31f57d379922995829e2a2c, TlsHandshakeDefects.result proves three normative RFC 9846 (obsoleting RFC 8446) defects in EthLib.Networking.Quic.Tls.Handshake.serverStep and clientStep, with zero self-definitions in the statement (bundle 32,545 B <= 32,768 B, statement 19,449 B < 20,000 B). (1) Universal server defects over every valid serverStart config = .ok state: (1a) Doomed HelloRetryRequest on disjoint signature_algorithms (RFC 9846 §§4.2.1, 4.2.4 / RFC 8446 §§4.1.1, 4.1.4): for every config with serverStart config = .ok state, there exists a well-formed Initial ClientHello offering signature_algorithms = [0x0804] (disjoint from config.policy.signatureSchemes, so select returns .error .handshakeFailure) and empty key_share that serverStep accepts by emitting a HelloRetryRequest (phase = .clientHello, retry = some { suite, group := some group, cookie := none }, output = [hrr], completion = none) instead of aborting with handshake_failure; from that post-HRR state, no subsequent FlightMessage can ever succeed (∀ second after, serverStep config step.state second ≠ .ok after) because checkSecondHello locks signature_algorithms via stableHello and forces a key share for group, driving serverFlight -> sendCertificateVerify -> .error .handshakeFailure. (1b) Unvalidated cookie (44) in initial ClientHello (RFC 9846 §§4.3.2, 6.2 / RFC 8446 §§4.2.2, 6.2): for every valid serverStart config = .ok state, there exists a malformed 2-byte cookie payload bad (rejected with retryCookie [{ kind := 44, data := bad }] = .error .decodeError) carried in extension 44 of an initial ClientHello that serverStep accepts. (2) Exhaustive disjoint-signature classification: for any state with state.phase = .clientHello and any ClientHello whose offeredSignatureSchemes has no overlap with config.policy.signatureSchemes, serverStep config state input = .ok step implies state.retry = none, step.state.phase = .clientHello, step.state.retry.isSome = true, and ∀ second after, serverStep config step.state second ≠ .ok after — proving 1-RTT completion and retries never succeed and the only accepted outcome is an initial doomed HRR. (3) Universal client defect over every Reachable config (some expected) state with state.phase = .encryptedExtensions (both 1-RTT and post-HRR 2-RTT): unvalidated supported_groups (10) in EncryptedExtensions (RFC 9846 §§4.3.7, 6.2 / RFC 8446 §§4.2.7, 6.2) — there exists a malformed 3-byte odd-length supported_groups payload bad (rejected with liftWireError (decodePayload .supportedGroups { kind := 10, data := bad }) = .error .decodeError) in extension 10 that clientStep accepts and advances to .certificateRequest. (4) Unconditional concrete witness bundle exhibiting witnessConfig, inputBadSig, inputBadCookie, stepBadSig (doomed post-HRR state), stepBadCookie, and empty-payload decode_error witnesses for retryCookie and decodePayload .supportedGroups.",
+  "novelty": "Exposes and formally proves three unreported normative RFC 9846 / RFC 8446 protocol defects in EthLib@e01e5968's QUIC TLS 1.3 handshake state machine (EthLib/Networking/Quic/Tls/Handshake.lean), none of which are documented in SOUNDNESS.md (L1420-L1545) or covered by prior PRs or upstream issues. Root causes: (1) checkClientHello (L628) parses offeredSignatureSchemes and discards the list (`let _ ← offeredSignatureSchemes hello.extensions`), and serverClientHello (L882-L935) checks group/cipher selection and emits a HelloRetryRequest before ever checking select config.policy.signatureSchemes offered (which only occurs later inside serverFlight -> sendCertificateVerify). RFC 9846 §4.2.4 / RFC 8446 §4.1.4 mandates that the server MUST abort with handshake_failure (not emit a HelloRetryRequest) if negotiation cannot succeed; here the emitted HRR also locks signature_algorithms via stableHello, making any second ClientHello unconditionally uncompletable. (2) allowedExtension .clientHello (L508) permits extension 44 (cookie), yet checkClientHello never validates extension 44 with retryCookie (L946, which enforces opaque cookie<1..2^16-1>;), so arbitrary malformed cookie payloads (empty or zero-length vector #[0, 0]) are silently accepted on initial ClientHello. (3) allowedExtension .encryptedExtensions (L492) permits extension 10 (supported_groups, always offered by makeClientHello), yet clientEncryptedExtensions (L1047-L1060) only decodes ALPN (16) and QUIC transport parameters (57), never calling decodePayload .supportedGroups on extension 10, so malformed supported_groups payloads (empty or odd-length #[0, 1, 0]) are accepted and advance the client to .certificateRequest on every reachable client handshake (1-RTT and 2-RTT).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Tls/Handshake.lean",
+      "relationship": "Defines checkClientHello (L600), serverClientHello (L882), retryCookie (L946), clientEncryptedExtensions (L1047), clientStep (L1139), and serverStep (L1201) containing the three RFC 9846 defects proved by TlsHandshakeDefects.result."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Proofs/Quic/Tls/Handshake.lean",
+      "relationship": "Defines Reachable and proves completion/authentication properties; does not detect the doomed-HRR signature_algorithms defect, the unvalidated ClientHello cookie (44) defect, or the unvalidated EncryptedExtensions supported_groups (10) defect."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/SOUNDNESS.md",
+      "relationship": "Documents QUIC TLS handshake design notes at L1420-L1545; none of the three defects proved here is listed as an intentional design choice or known scope boundary."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc9846",
+      "relationship": "Normative TLS 1.3 specification (obsoleting RFC 8446) cited by EthLib's Handshake.lean: §§4.2.1 & 4.2.4 (handshake_failure rather than doomed HRR on incompatible parameters), §§4.3.2 & 6.2 (opaque cookie<1..2^16-1>; decode_error), and §§4.3.7 & 6.2 (NamedGroup named_group_list<2..2^16-2>; decode_error)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5595",
+      "relationship": "Merged: classifies listener responses to honest ClientHellos with overlapping policy; does not expose the doomed HelloRetryRequest defect under disjoint signature_algorithms or the malformed cookie (44) / supported_groups (10) acceptance defects."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4715",
+      "relationship": "Merged: exact HelloRetryRequest client-side failure frontier (second retry, ineffective retry, unshared group); disjoint from the server-side doomed HRR on disjoint signature_algorithms and the malformed extension payload defects."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6229",
+      "relationship": "Merged: proves Reachable phase-graph and saved-field invariants (SOUNDNESS.md L1499); does not expose any of the three RFC 9846 validation/negotiation defects."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6598",
+      "relationship": "Open PR showing PayloadForm excludes PSK and early-data extension types; disjoint from signature_algorithms HRR deadlock, cookie (44) in initial ClientHello, and supported_groups (10) in EncryptedExtensions."
+    }
+  ],
+  "research_direction": "Identifies and formally proves three normative RFC 9846 defects in EthLib's QUIC TLS 1.3 handshake state machine.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "priority_evidence": "Searched open, merged, and closed pq-evm-blueprints PRs, ethereum/EthLib PRs/issues, and SOUNDNESS.md (L1420-L1545) on 2026-12-29 for HelloRetryRequest, signature_algorithms, offeredSignatureSchemes, retryCookie, cookie, supported_groups, and clientEncryptedExtensions. No prior PR, upstream issue, or SOUNDNESS.md note reports any of these three defects.",
+        "reference": "https://github.com/ethereum/EthLib/blob/e01e59681bcd8bafc31f57d379922995829e2a2c/EthLib/Networking/Quic/Tls/Handshake.lean",
+        "title": "EthLib QUIC TLS 1.3 Handshake Implementation",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Source module containing checkClientHello (L600-L635), serverClientHello (L882-L935), retryCookie (L946), and clientEncryptedExtensions (L1047-L1060) analyzed by TlsHandshakeDefects.result."
+      },
+      {
+        "priority_evidence": "Published IETF standard explicitly cited throughout EthLib/Networking/Quic/Tls/Handshake.lean (e.g., §§4.2.2, 4.2.4, 4.3.2, 4.3.7, 6.2).",
+        "reference": "https://www.rfc-editor.org/rfc/rfc9846",
+        "title": "RFC 9846: The Transport Layer Security (TLS) Protocol Version 1.3 (obsoleting RFC 8446)",
+        "authors": [
+          "E. Rescorla"
+        ],
+        "relationship": "Normative protocol requirements violated by the three proved behaviors in serverStep and clientStep."
+      }
+    ],
+    "discovery_basis": "Audited EthLib@e01e5968's EthLib/Networking/Quic/Tls/Handshake.lean extension validation and HelloRetryRequest control flow against RFC 9846 §§4.2.1, 4.2.4, 4.3.2, 4.3.7, and 6.2, checked SOUNDNESS.md (L1420-L1545) and all open/merged/closed pq-evm-blueprints PRs and ethereum/EthLib issues/PRs on 2026-12-29, and proved universal and concrete witness theorems over serverStep, clientStep, serverStart, and Reachable."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-tls-handshake-defects.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-tls-handshake-defects.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized and verified over pinned EthLib@e01e5968 with Lean 4.36.0, Policy v7 Wave 2 (ethlibLint: true, bundle_bytes=32,545 B <= 32,768 B, stmt_bytes=19,449 B < 20,000 B, 0 self-defs in statement, IntakeProbe 0/4 fallen), leanchecker, leanchecker-paranoid, lean4lean, nanoda_bin, and con-leche/con-ron."
+  },
+  "limitations": "Parts (1)-(3) quantify universally over every valid serverStart config = .ok state and every Reachable config (some expected) state with state.phase = .encryptedExtensions. Part (4) instantiates serverStep on (initialState .clientHello) with a concrete witnessConfig directly (avoiding constructing a full DER-encoded self-signed libp2p X.509 certificate chain for serverStart), while Part (1) establishes the same defects for every config satisfying serverStart config = .ok state."
+}
