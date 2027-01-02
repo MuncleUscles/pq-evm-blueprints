@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact eth transaction announcement and broadcast-admission classification for EthLib",
+  "claim": "For EthLib at the pinned revision, EthTxAnnouncementBroadcastExact.result classifies the top-level EL eth protocol transaction exchange in EthLib/Execution/Network/Transactions.lean: Announcement.ofItem/toItem/lists/lengthsAgree (NewPooledTransactionHashes), mayBroadcastType/mayBroadcastFrame/mayBroadcastWire (whole-broadcast admission) and wireHash/startsWithList. Frontier: this is the peer-facing entry deciding what a node announces, what it may broadcast whole (EIP-4844 blob transactions are announce-only; EIP-8141 frame transactions with blobs are held back), and which hash a pooled transaction is requested by. The eth68 form is exactly the three EIP-5793 lists and eth72 adds the 16-byte EIP-8070 cell mask, which lists and lengthsAgree ignore; lengths agree exactly when type and size counts both equal the hash count, and disagree exactly otherwise. ofItem rejects a byte string as bytesAsList, a wrong field count for the version (three before eth/72, four from it) as wrongFieldCount, then the first failing typed field in index order; success before eth/72 is always eth68 and from eth/72 always eth72, and the success construction carries no length-agreement hypothesis, so ofItem itself does not enforce equal list lengths (that check is left to the message reader). mayBroadcastType admits exactly the non-blob types and passes the frame type, so frame admission is decided only by mayBroadcastFrame, which admits exactly payloads decoding to a frame transaction with no blob versioned hashes and holds back every undecodable or blob-carrying payload. On the wire a legacy list and an empty byte string pass, a frame head is judged by the frame gate on the remaining bytes, and any other head by the type gate. startsWithList holds exactly for a payload decoding to a list whose first item is a list. wireHash hashes a legacy list by its raw bytes, an empty or canonical typed form by its whole bytes, a blob/frame network form by the type byte plus first body encoding alone (blobs excluded), and falls back to the whole bytes when that form has no first encoding.",
+  "novelty": "Anti-duplicate search on 2026-12-14 (novelty_index.py query mayBroadcastFrame mayBroadcastType mayBroadcastWire Announcement.ofItem Announcement.toItem Announcement.lists lengthsAgree wireHash startsWithList) found mayBroadcastFrame 0 hits, lengthsAgree 0 and Announcement.toItem 0; adjacent hits disclosed: mayBroadcastType 2 (local tx-pool-admission and tx-pool-ordering, both only through the in-memory mayBroadcastWhole table), Announcement.ofItem/lists/wireHash 1 each (tx-pool-ordering: ofItem success characterized via the upstream round-trip lemma, lengthsAgree=true only, wireHash only as the map inside checkPooled) and mayBroadcastWire 2 (eth-session-dispatch uses it as a session gate; tx-pool-ordering equates it with mayBroadcastWhole on encoded transactions), startsWithList 1 (rpc-send-raw-transaction). The present result is the complementary internal classification proved from the definitions without importing the upstream Proofs module: ofItem byte-string/wrong-count/first-failing-field error order and version forms, lengthsAgree false case and cell-mask irrelevance, the exact mayBroadcastFrame decode/blob-hash gate, wire head dispatch, startsWithList exact form, and wireHash canonical/network-form/fallback branches.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Network/Transactions.lean",
+      "relationship": "Defines Announcement, mayBroadcastType, mayBroadcastFrame, mayBroadcastWire, startsWithList and wireHash at the pinned revision; the present result is their exact internal classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EL eth protocol: transaction announcements (EIP-5793/EIP-8070), whole-broadcast admission (EIP-4844 blob announce-only, EIP-8141 frame blob gate) and...",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Network/Transactions.lean",
+        "title": "EthLib eth transaction announcement and broadcast definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines Announcement.ofItem/toItem/lists/lengthsAgree, mayBroadcastType/Frame/Wire, startsWithList and wireHash at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eth-tx-announcement-broadcast-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/eth-tx-announcement-broadcast-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact internal classification of EthLib eth transaction announcements and broadcast admission: eth68/eth72 toItem/lists forms with cell-mask irrelevance, lengthsAgree true/false exactly as equal type/size/hash counts, ofItem bytesAsList and version wrongFieldCount errors, first-failing-field order and version-determined success forms with no length check, mayBroadcastType exactly non-blob (passing the frame type), mayBroadcastFrame exactly decodable frame payloads with no blob hashes, mayBroadcastWire head dispatch, startsWithList exact decode form, and wireHash legacy/canonical/network-form-body/fallback branches.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned announcement/broadcast/wire-hash definitions only: typed field decoding, frame payload decoding, RLP decoding and listEncodings are taken at their gate positions, not classified internally, and no claim is made about session handling, pool admission or ordering, peer scoring, or that an admitted transaction is valid or includable. The length statement is only that ofItem does not itself check lengthsAgree; a message reader may still reject disagreeing announcements."
+}
