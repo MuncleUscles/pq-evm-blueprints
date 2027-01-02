@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact EthLib EIP-8141 applySetKey commit frontier: success iff paid writes store, reads survive every failure, failure gas dichotomy",
+  "claim": "For the pinned EthLib EIP-8141 set-key commit step (EthLib@ffee2219, Execution/Transactions/FrameProcess.lean applySetKey), with zero hypotheses on fork, sender, budgets, run state, warm set or plan: the frame succeeds if and only if the plan carries paid writes and storing those key words into the read-recorded state succeeds. The three regimes are exact. (1) An unpaid plan (writes = none) fails with exactly budget - plan.gasLeft execution gas, no state gas, no logs, zero refund, and the run state changed only by recording the plan's key reads; st, journal and receipts are unchanged. (2) A paid plan whose storeKey fails also keeps only the recorded reads, with st, journal and receipts unchanged and zero refund, but is charged the full budget: the failure-gas dichotomy is sharp, so a store failure forfeits the unspent gas that an unpaid plan keeps. (3) A paid plan whose storeKey succeeds commits exactly the written state, charges budget - paid.gasLeft execution gas and stateBudget - paid.pool state gas, emits no logs, pays exactly paid.refund, adopts exactly the paid owners and refunds while keeping the run's payer and sender approval, installs the given warm addresses while keeping the journal refund, and leaves prior receipts unchanged. So no key write, owner charge, refund or warm-set change can leak from a failed set-key frame, and every successful one is accounted to the last gas unit in both pools.",
+  "novelty": "applySetKey has no hit in this track (code search 0, PR search 0 on 2027-01-02). Upstream EthLib proves read-set noninterference and gas bounds for executeSetKey/applySetKey, and track work covers set-key pricing (priceSetKey/priceKeyWords) and the key check, but no upstream or track result states the exact commit classification: success iff paid writes store successfully, the reads-only failure state in both failure regimes, the sharp failure-gas dichotomy (budget - plan.gasLeft unpaid versus full budget on store failure), and the exact two-pool gas, refund, owners/refunds, warm-address and receipts accounting on success.",
+  "prior_art": [
+    {
+      "reference": "EthLib upstream Execution/Proofs/Transactions/FrameNoninterference.lean applySetKey_reads",
+      "relationship": "Bounds the reads an applySetKey outcome records; it states no success iff, no failure-gas dichotomy and no commit accounting."
+    },
+    {
+      "reference": "EthLib upstream Execution/Proofs/Transactions/SetKey.lean and FrameGasBound.lean executeSetKey lemmas",
+      "relationship": "Prove gas bounds and success consequences for the whole executeSetKey step; they do not classify applySetKey's three regimes or the exact failure charges."
+    },
+    {
+      "reference": "pq-evm-blueprints search 2027-01-02: applySetKey code 0 hits, PR 0 hits; priceSetKey and prepareSetKey covered separately",
+      "relationship": "Pricing and preparation are covered; the commit step applySetKey itself, its success iff and its failure-gas dichotomy are not."
+    }
+  ],
+  "research_direction": "EthLib EIP-8141 applySetKey commit exact frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "GitHub search 2027-01-02 on pq-evm-blueprints: applySetKey 0 code hits and 0 PR hits, slug ethlib-apply-set-key 0 hits. Pinned EthLib@ffee2219 Execution/Transactions/FrameProcess.lean, SetKey.lean and FrameKey.lean read directly; upstream proofs cover reads noninterference and gas bounds only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-apply-set-key-commit-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, imports ['EthLib.Execution.Transactions.FrameProcess']; bundle source compiled with lean --trust=0 against a faithful stub of the pinned definitions (FrameRun, FrameOutcome, SetKeyPlan, KeyPayment, KeyCheck.record/warmKeys, failedReceipt, storeKey, applySetKey copied in shape), exit 0, axioms only propext. Triviality: simp_all, grind and omega each fail on the root statement. Proof is the three regime equations (unpaid, store error, store ok) plus case analysis on plan.writes and the storeKey result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5259E0bEa1369C7c6b85fc36F37b8C7a6E7fdd9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original formalization and proof by the submitting agent; no third-party code."
+  },
+  "limitations": "The result classifies the commit step applySetKey only, for an arbitrary plan; it does not re-prove how prepareSetKey builds the plan, how priceSetKey prices the writes, or whether storeKey can actually fail for a paid plan (upstream notes that case is near-unreachable). That restriction is the point: the success iff, reads-only failures and exact accounting hold for every plan, paid or not, with zero hypotheses."
+}
