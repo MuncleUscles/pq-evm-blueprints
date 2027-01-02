@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The JSON-RPC strictness check's converse holds too, once the object's own field names are distinct alongside the expected ones",
+  "research_direction": "Priority 2, upstream-ready CL: the converse half of a reader's strictness check that our own merged record (#6547) named as explicitly unproved.",
+  "claim": "Over pinned EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb, `EthLib/Serialization/JsonRpc.lean:163` defines `hasExactly fs names`: the field list `fs` has as many entries as `names` and every expected name occurs among `fs`'s own names. `hasOnly fs names` (`:176`) is the weaker property that no field of `fs` carries a name outside `names`. Our own merged PR #6547 proved the forward direction (`names.Nodup` plus `hasExactly` gives `hasOnly`) and stated explicitly in its Limitations that the converse is not claimed, because a repeated field name in `fs` keeps the counts apart, and distinctness of the object's own names is exactly where that gap sits.\n\nThis record proves that converse. If `fs`'s own field names are `Nodup` as well as `names`, and `fs` holds only fields named in `names` (`hasOnly`) while every name in `names` is covered by some field of `fs` (the coverage half of `hasExactly`'s own definition), then `hasExactly fs names` holds outright: the two name lists are forced into a permutation of one another, so their lengths agree.\n\n`theorem Candidate.result_converse {fs : List (String × Json)} {names : List String} (fsNodup : (fs.map Prod.fst).Nodup) (namesNodup : names.Nodup) (only : hasOnly fs names = true) (covers : names.all (fun name => fs.any (·.1 == name)) = true) : hasExactly fs names = true`",
+  "novelty": "Screened fresh against MuncleUscles/pq-evm-blueprints (search queries: 'hasExactly hasOnly', 'hasOnly converse', 'fs.Nodup hasOnly', 'outsideField'). The only hits are our own merged #6547 (the forward direction only, explicitly declining the converse) and the unrelated, CLOSED #4268 (classifies the same three definitions, but its duplicate-name witness is the forward direction's own sharpness boundary — `hasExactly [(a,v),(b,w)] [a,a]` true while `hasOnly` false — not this converse, and it never proposes or needs distinctness of the object's own field names). No PR, open or closed, states or needs `(fs.map Prod.fst).Nodup` for this module. The gap is named verbatim in our own prior work's Limitations section, not inferred or guessed at: 'The converse is not claimed — hasOnly plus every expected name present does not give hasExactly, because a repeated field name keeps the counts apart, and that is where distinctness of the object's own names would be needed.' This record supplies exactly that missing hypothesis and the theorem it unlocks, as a separate, standalone result — a different hypothesis set and a different implication direction from #6547's own theorem, not a trivial corollary of it.",
+  "prior_art": [
+    {
+      "reference": "EthLib@ffee2219818fbdc0d74e95989ac0fa97f3c796eb EthLib/Serialization/JsonRpc.lean:163 (hasExactly), :176 (hasOnly), :172 (outsideField)",
+      "relationship": "Defines the predicates this record's converse is about. The library states no converse direction anywhere; this record proves one under an additional, clearly-named hypothesis the library never assumes."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #6547 (merged, PowerVANO): \"The JSON-RPC strictness check is justified by half of what its own comment assumes, and that half is sharp\"",
+      "relationship": "Proves the forward direction (names.Nodup + hasExactly -> hasOnly) and names this record's converse verbatim in its own Limitations section, as explicitly not claimed there. This record supplies exactly that missing converse, as a separate hypothesis set and implication direction, not a corollary of #6547's own theorem."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints PR #4268 (CLOSED, linzhi101): \"EthLib JSON-RPC field-set gates exact: hasExactly/hasOnly/outsideField laws, duplicate-name strict-match boundary\"",
+      "relationship": "Classifies the same three definitions, but its duplicate-name witness restates the forward direction's own sharpness boundary (hasExactly true, hasOnly false, when expected names repeat) rather than this record's converse, and it never proposes or needs distinctness of the object's own field names. Closed, not merged."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Mined our own merged PR #6547's Limitations section for an explicitly named, unproved, standalone claim, rather than screening a rival's work from scratch. The section names the exact missing hypothesis (distinctness of the object's own field names) and the exact direction (the converse), which made the target immediately checkable."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-hasexactly-converse-needs-object-names-distinct.json",
+    "reproduce": "pnp check research/submissions/ethlib-hasexactly-converse-needs-object-names-distinct.json"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    },
+    "contributions": "Found the gap by reading our own merged #6547's Limitations section rather than screening rivals, screened fresh for any rival claim on the converse, formalized the exact-match converse via a permutation argument over the two name lists, and verified elaboration, axiom purity and a clean independent kernel re-check (nanoda, 7.5M export lines, exit 0) before staging."
+  },
+  "limitations": "The record is about the two predicates alone, not about any caller: it does not claim that `engine_newPayloadV3` or any other reader in fact supplies an `fs` with distinct field names, only that the converse holds when it does. The hypothesis `fsNodup` is genuinely necessary, by the same style of witness #6547 already gave for the forward direction's `namesNodup`: with `fs = [(\"a\", v), (\"a\", w)]` and `names = [\"a\"]`, `hasOnly` is true and coverage holds, but `hasExactly` is false, since the counts disagree (2 against 1). Field values are irrelevant to either direction and are not classified. Nothing is claimed about `onlyKeys`, the `Read` wrapper, or any error text a rejection carries."
+}
