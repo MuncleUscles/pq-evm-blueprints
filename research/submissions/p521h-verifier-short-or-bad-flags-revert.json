@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "P521H hinted P-521 verifier bytecode reverts with word 0 on short calls or bad hint flags",
+  "claim": "Take any code of exactly 36,231 bytes whose first 28 bytes are 61 0274 36 10 61 1436 57 61 0148 35 60 f8 1c 80 60 40 52 60 0f 90 11 61 1436 57, whose eight bytes at offset 5174 are 5b 5f 5f 52 60 20 5f fd, and for which 5174 is a valid jump destination. These are the entry and the shared rejection block of src/p521/geas/P521H.hex in ethereum/evm-pq-verifiers at the 2026-12-30 spotlight pin 1329b29e, the hinted ECDSA P-521 verifier of FIPS 186-5; the pinned program satisfies every hypothesis, with 5174 reached by the opcode walk. Its call data begins with Qx, Qy, r, s of 66 bytes each and a 64-byte digest, then 300 bytes of hints whose first byte, at offset 328, is a flags byte using only bits 1, 2, 4 and 8, then 66-byte slopes, so 628 bytes is the minimum length and the flags byte is at most 15. Run a frame of such code from position 0 with empty stack and memory at any fork from Shapella, in the EthLib EVM model, with at least 1,000 gas. If the call data is shorter than 628 bytes, or its flags byte exceeds 15, the frame ends with the revert error, its output is exactly the 32-byte zero word, its state and substate are unchanged, and at most 86 gas is spent, whatever the remaining call data holds and whatever value the call carries. No truncated call and no call with an undefined hint flag can succeed, be read as the word 1, or change state.",
+  "novelty": "The 2026-12-30 spotlight asks for kernel-verified theorems over the actual .hex runtime bytecode of the evm-pq-verifiers programs in EthLib.Execution.Evm, including rejection of malformed inputs. Open spotlight records cover the ML-DSA-65, SLH-DSA-128s, FN-DSA-512, SHRINCS and unhinted P521 entries and the P-521 scalar recoding unit; none covers the hinted P521H verifier entry. This record proves its exact entry frontier: below the 628-byte minimum, or with a flags byte above the four defined hint bits, the frame reverts with the zero word, state and substate unchanged, spending at most 86 gas. The statement quantifies over every code sharing the entry bytes, the rejection block, the exact size and the jump destination, so the pinned 36,231-byte program is an instance. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/p521/geas/P521H.hex",
+      "relationship": "Pinned P521H.hex runtime bytecode (36,231 bytes); the geas source documents the 328-byte signature prefix, the 300-byte hints block with its flags byte, and the 66-byte slopes. Entry bytes, rejection-block bytes and code size are read from this file at the spotlight pin; the execution theorem is new."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+      "relationship": "Pinned EthLib Logic opcode rules (push, calldatasize, lt, calldataload, shr, dup, mstore, swap, gt, jumpi, jumpdest, revert) and the Spec/At frame logic. Definitions and rules imported unchanged; no upstream theorem states anything about the P521H bytecode."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6943",
+      "relationship": "Open spotlight entry rejection for the unhinted P521 verifier: call data not exactly 328 bytes reverts with word 0 at exactly 37 gas. Different program (22,862 bytes, no hints) and an exact-length frontier; this record is the hinted 36,231-byte P521H with its 628-byte minimum and flags-byte bound. No theorem used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6937",
+      "relationship": "Open P-521 scalar recoding unit proof over units/P521HRecode.hex: signed digits for four scalars on every input. Different bytecode and property; this record is the full P521H verifier entry and its malformed-input rejection. No theorem used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6942",
+      "relationship": "Open spotlight entry rejection for the SLH-DSA-128s mainnet verifier: ether-carrying or truncated below 7,888 bytes reverts with word 0. Different program and scheme (FIPS 205); this record is the hinted P-521 verifier (FIPS 186-5) with a hints-format frontier. No theorem used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6925",
+      "relationship": "Open mainnet ML-DSA-65 verifier entry refusal for truncated, ether-carrying, wrong key code or too many hints. Different program and scheme (FIPS 204); this record covers the P521H entry refusal. No theorem used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6936",
+      "relationship": "Open FN-DSA-512 spotlight entry refusal below 1,563 bytes or wrong degree byte. Different program and scheme; this record is the P521H minimum-length and hint-flags refusal. No theorem used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7006",
+      "relationship": "Open P521HEqual equality-unit proof (also #7007): a units bytecode returning an equality flag with branch gas. Different bytecode and property; this record is the full 36,231-byte P521H verifier entry rejection. No theorem used."
+    }
+  ],
+  "research_direction": "Spotlight bytecode verification: malformed-input rejection frontier of the hinted P-521 verifier.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/p521/geas/P521H.hex",
+        "title": "P521H.hex runtime bytecode at the spotlight pin",
+        "authors": [
+          "evm-pq-verifiers contributors"
+        ],
+        "relationship": "Entry and rejection-block bytes, code size and hints input format read from the pinned file; execution theorem is new.",
+        "priority_evidence": "Spotlight pin 1329b29e and the 2026-12-30 changelog entry predate this submission; P521H search over pq-evm-blueprints PRs returned only the spotlight docs PR #6914."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+        "title": "EthLib Logic opcode rules (pinned ffee2219)",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned Spec/At logic and opcode rules imported unchanged.",
+        "priority_evidence": "Pinned EthLib commit ffee2219 in the live blueprints policy predates this submission."
+      }
+    ],
+    "discovery_basis": "Dedupe 2026-12-31: spotlight open PRs #6917, #6925, #6926, #6928, #6929, #6931, #6932, #6936, #6937, #6940, #6941, #6942, #6943, #6944 cover Forward2, MLDSA65, Register, SHRINCS, FNDSA answer units, FNDSA512, P521HRecode, KeccakF2Call, SLHDSA128s, unhinted P521 and MLDSA65J2Internal; P521H, 36231 and slug searches returned no P521H verifier entry record; near duplicates disclosed in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/p521h-verifier-short-or-bad-flags-revert.json",
+    "reproduce": "Run the blueprints Lean 4.36.0 verifier on the artifact bundle (imports: EthLib.Execution.Proofs.Evm.Logic.Rules, EthLib.Execution.Proofs.Evm.Logic.Stack) and audit Contribution.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x424f1e9f681E35E3CaC06595013C16edCe6CD360",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted formalization: 628-byte minimum and hint-flags frontier of the P521H verifier bytecode entry, every shorter call or flags byte above 15 reverting with the zero word within 86 gas in the EthLib EVM model; no theorem of another record is used.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Entry rejection only: nothing is proved about calls of at least 628 bytes with flags at most 15, about the curve arithmetic, or about acceptance of valid signatures. The statement quantifies over codes sharing the 28 entry bytes, the eight rejection-block bytes at 5174, the exact size 36,231 and the valid jump destination, which the pinned program satisfies; it does not write out all 36,231 bytes. Forks before Shapella and call data of size at least 2^256 are outside the statement."
+}
