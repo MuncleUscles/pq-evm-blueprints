@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Exact classification of EthLib block access list change objects",
+  "claim": "For EthLib at the pinned revision, RpcBalChangeObjectsExact.result classifies the EIP-7928 block access list JSON change objects behind eth_getBlockAccessList (EthLib/Execution/Rpc/AccessList.lean), the object surface adjacent retained-list, raw-RLP and encode-export proofs treat as opaque. The shared blockAccessFields gate refuses a non-object as 'block access list: not an object' and otherwise accepts exactly the named field set on the unfiltered member list, so a null member counts toward the set, unlike the generic fields reader; a wrong set is 'block access list: wrong fields'. Writers emit exactly their schema fields in order: index/value for storage (value as wordJson, the 32-byte big-endian data form), balance and nonce changes, index/code for a code change with newCodeHash appended exactly when an EIP-8298 adopted-code hash is present, key/changes for a slot, and the six account fields (address, storageChanges, storageReads, balanceChanges, nonceChanges, codeChanges) with each list in order. Readers are gated on those exact field sets, propagating a gate error unchanged, then read index as uint32 with the value as a 32-byte storage word (U256.fromBeBytes of a hash32), a uint256 balance or a uint64 nonce; slot and account readers nest the change readers over arrays, with storage reads as storage words. The code reader tries the three-field index/code/newCodeHash form first (hash read as hash32, wrapped in some) and falls back to index/code, so when both gates fail the two-field error is reported and the three-field error is masked. Indices fit 32 bits, nonces 64 bits, balances 256 bits.",
+  "novelty": "Anti-duplicate search on 2026-12-15 (novelty_index.py query blockAccessFields storageWordOfJson storageChangeJson storageChangeOfJson balanceChangeJson nonceChangeJson codeChangeJson codeChangeOfJson slotChangesJson accountChangesJson accountChangesOfJson blockAccessListOfJson) across the six track research artifacts and submissions and local proofs found 0 hits for every change-object identifier and the shared gate. Adjacent hits disclosed: blockAccessListOfJson in local el-rpc-bal-overrides-export and rpc-encode-block-access-list-export, and local rpc-block-access-list covers the retained-list gate and raw form; none covers these change objects, their field gate, conditional newCodeHash or fallback masking.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Execution/Rpc/AccessList.lean",
+      "relationship": "Defines blockAccessFields, storageWordOfJson and the storage/balance/nonce/code/slot/account change JSON writers and readers at the pinned revision (change types from Execution/Blocks/BlockAccessList, wordJson from Execution/Rpc/Account, base readers from Execution/Rpc/Base); the present result is their exact classification, proved from the definitions without importing the upstream Proofs module."
+    }
+  ],
+  "research_direction": "EthLib EL JSON-RPC: EIP-7928 block access list change objects, exact-field reader gate, conditional adopted-code hash and fallback masking",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Rpc",
+        "title": "EthLib block access list RPC object definitions",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines the block access list JSON change objects and their exact-field reader gate at the pinned revision.",
+        "priority_evidence": "Pinned EthLib revision 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c named in the track policy."
+      }
+    ],
+    "discovery_basis": "Anti-duplicate search across six track research artifacts and submissions, open pull requests, and the pinned EthLib Proofs tree: no equivalent result found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rpc-bal-change-objects-exact-classification.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/rpc-bal-change-objects-exact-classification.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x852965f102129689818D79D9f2fE294f7651D7Cf",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact EIP-7928 block access list JSON change-object classification for EthLib, including the unfiltered exact-field gate and its two refusals, all six writer field equations with the conditional newCodeHash field, reader bind equations fixing each field reader and width, gate-error propagation for every reader, the code-change three-field-first fallback with error masking, and the 32/64/256-bit bounds.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This characterizes the pinned change-object writers, readers and shared field gate only; it does not classify the retained-list fork/pruning gate, canonical ordering or deduplication of accounts, slots or changes, RLP encoding, the encode/apply-overrides exports, or the inner quantity/data/address/array readers beyond the exact reader each field is passed to."
+}
