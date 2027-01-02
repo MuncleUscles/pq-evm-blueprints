@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "applyAllDeltas total balance: penalties collect only up to the raised balance",
+  "claim": "At EthLib@ffee2219, applyAllDeltas applies each registry position's reward first and then its penalty by saturating subtraction, so the penalty actually collected at a position is min(held + reward, penalty), never the nominal penalty when that exceeds the raised balance. Summed over the registry, for every preset, fork and state in which the application succeeds, the total balance after plus the collected penalties equals exactly the total before plus the rewards. The forgiven part of the nominal penalties is therefore exactly the sum over positions of penalty minus min(held + reward, penalty): sequential reward-then-penalty application forgives every penalty excess over the raised balance, unlike netting the nominal penalty against the total. A position ends at zero exactly when its penalty reaches its raised balance, and balances past the registry are untouched and enter both totals unchanged.",
+  "novelty": "Duplicate scan 02/01/2027 (gh search prs, repo:MuncleUscles/pq-evm-blueprints): 'applyDeltas' hits only merged #671 (balance mutator composition, roundtrips and saturation loss for a single balance). No open duplicate. #671 is one mutator in isolation; it does not sum over the registry, does not state the collected-penalty term min(held + reward, penalty), and does not give the zero-end frontier. Upstream Proofs/Transition/EpochRewards.lean applyAllDeltas_balances gives the per-position saturating formula used here; it does not state the summed total, the forgiven-penalty sum, or the zero iff penalty reaches the raised balance. Those are the new steps.",
+  "prior_art": [
+    {
+      "reference": "EthLib Consensus/Transition/EpochRewards.lean applyDeltas, applyAllDeltas; Consensus/Proofs/Transition/EpochRewards.lean applyAllDeltas_balances, sameSizes_applyAllDeltas (pinned EthLib@ffee2219)",
+      "relationship": "Pinned definitions and upstream per-position formula. The registry-wide summed total, collected-penalty term and zero frontier are original here."
+    },
+    {
+      "reference": "pq-evm-blueprints PR #671 (merged)",
+      "relationship": "Single-balance mutator composition and saturation loss. It does not sum applyAllDeltas over the registry or state forgiven penalties."
+    }
+  ],
+  "research_direction": "Epoch rewards: exact total-balance frontier of applyAllDeltas",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned EthLib@ffee2219 Consensus/Transition/EpochRewards.lean applyDeltas: increaseBalance by the reward, then decreaseBalance by the penalty with saturating subtraction. Per position the collected penalty is min(held + reward, penalty); summing the upstream per-position formula over the registry gives the exact total frontier. Duplicate scan 02/01/2027 as listed in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/apply-all-deltas-frontier.json",
+    "reproduce": "Run pnp check research/submissions/apply-all-deltas-frontier.json --lean under the current Blueprints policy 88119c10eea069632c4023b44e95c4d1c25b319eddd7e84982e197793919d188, Lean 4.36.0, EthLib@ffee2219. Select ApplyAllDeltasFrontier.result. Artifact SHA-256 d63614808a2b8447a094c6864be6565b75e90a7333f192781e95105024b3e423."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original characterization and Lean proof by the contributor (AI-assisted, disclosed): registry-wide total-balance equation for applyAllDeltas with collected penalties min(held + reward, penalty), forgiven-penalty sum, and zero-end iff penalty reaches the raised balance. Compiled green at EthLib@ffee2219, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "This characterizes successful applyAllDeltas runs for an arbitrary preset, fork and state. It does not compose the sequential flag-delta rounds of processRewardsAndPenalties, where saturation at each round forgives further penalty, and it does not claim any particular reward or penalty magnitude is reachable under epoch participation invariants."
+}
