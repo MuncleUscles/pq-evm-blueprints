@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "P-521 point doubling bytecode: the P521Field Double routine computes EthLib's Jacobian Coords.double with a = -3 modulo 2^521 - 1, for exactly 5,367 gas",
+  "claim": "P521Dbl.double, over EthLib.Execution.Evm at the pinned EthLib ffee2219, with no definition of its own in the statement. The code is the whole of units/P521Field.hex of nconsigny/evm-pq-verifiers@1329b29 (7,776 bytes), given in the statement as NatCode.ofNat of one number written as five literal chunks joined by Nat.shiftLeft and Nat.lor. Take any fork from Shapella on, any message, state, substate and return data, and a frame At this code at program counter 0 with empty stack and memory and at least 5,367 gas. Let the first call data word be 0 (Double) and let the fifteen words at 64 + 32 i (i < 15) be x i, each below 2^120: the limbs of the point's X (i < 5), Y (5 to 9) and Z (10 to 14), five limbs of 105 bits each; carried limbs (the routine's documented input) are a special case. Then runFrame ends with no error, not running, with exactly gas - 5,367 left, the state and substate unchanged and 6,816 bytes of output. The output words r i at 3136 + 32 i (i < 15, the RX, RY and RZ elements) are carried: each is below 2^105 + 2^51, below 2^105 when i mod 5 is not 1, and below 2^101 when i mod 5 is 4. And for p = 2^521 - 1, with v f k = sum over i < 5 of f (5 k + i) 2^(105 i) and e f = Jacobian.Coords.map (Nat.cast : Nat -> ZMod p) (v f 0, v f 1, v f 2): Jacobian.Coords.double (-3) (e x) = e r. The lets v and e only read limbs as P521Field.eas documents them (low limb first, 105 bits each); the specification is EthLib's Coords.double. So the returned point is EthLib's own Jacobian doubling (dbl-1998-cmo-2, the formula that EthLib's Jacobian.double runs) of the input point, with the curve's a = -3, in every coordinate of ZMod (2^521 - 1). The run goes through the dispatcher (two CALLDATACOPY, the selector test, the jump to Double), the 1,296 opcodes of Double (165 MUL, 20 SUB, 20 MSTORE), the jump back and RETURN of all of memory. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "First bytecode theorem for a P-521 curve operation rather than a field operation: the postcondition is EthLib's normative Jacobian.Coords.double with a = -3, the doubling that EthLib's own P-256 runs with a = -3 (Secp256r1 Point.mulAdd through Coords.mulAdd) and that upstream Coords.double_spec ties to the group law: not a formula written for this record. New arithmetic: Double never reduces between its eight multiply-and-carry blocks (Y^2, Y^4, X Y^2, 2 Y Z, Z^2, T = m n, X', Y') and subtracts through offsets of 2^k p: m = 3 (2 p - Z^2 + X), d = 2 p + 4 X Y^2 - X', and 16 p - 8 X Y^2 and 16 p - 8 Y^4 added into the X' and Y' columns. The proof bounds every limb of every intermediate (loads below 2^120, 2 Y and n below 2^121, m below 2^123, d below 2^109, carried limbs below 2^105 + 2^51) so that no column wraps 2^256 and no offset subtraction borrows; a bit-width bound does not suffice there (16 (2^105 - 1) - 8 q needs q at most 2^106 - 2), so the exact carried bound is passed from block to block. The eight block congruences (2^525 = 16 mod p) and four operand identities combine in ZMod p into the three coordinates of Coords.double by explicit linear combinations. Inputs may be any limbs below 2^120, Z = 0 and points off the curve included. Exact gas: 1,140 dispatcher, 4,221 Double (entry JUMPDEST to the jump back), 6 return. Double's 2,473 bytes (unit offset 0x4f to 0x9f7) occur verbatim, once each, in src/p521/geas/P521.hex (offset 6,072) and P521H.hex (offset 5,920), and its body without the entry JUMPDEST and the jump back is also P521's per-bit doubling %P521DoubleInline (P521.hex offset 2,473), 4,212 gas a bit, which P521.eas puts at about 2,190,000 of a signature's ~3,680,000 gas (byte matches checked outside Lean). Reused from our credited Multiply record (PR 7027), not new: the dispatcher stepping, the frame and code-chunk lemmas and the per-block carry-chain method.",
+  "limitations": "Covers selector 0 only; AddMixed, AddFull and IsZero are not treated (Multiply is PR 7027). The verifiers contain the same bytes (the routine in P521 and P521H, its body inline in P521's loop; matches checked outside Lean), but no verifier run is composed with this theorem in Lean. The group law is not restated here: lifting the identity to toPoint (double P) = P + P through EthLib's Coords.double_spec needs ZMod (2^521 - 1) as a field (the primality of 2^521 - 1), the curve instance for P-521's b and a point on the curve; none of these is proved in this record. The theorem is about one frame with EthLib's single gas counter (Evm fork Nat), from code that the frame already runs; it says nothing about deployment, the address, the CALL that starts the frame, or other gas meters of later forks. It describes only the fifteen result words of the output; the rest of the 6,816 bytes (the copied call data, and Y^4 left at T4) is not described. Limbs of 2^120 or more are outside the statement. The result limbs are carried but not reduced: each coordinate is below 2^522 and congruent to EthLib's value, not necessarily its least residue.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7027",
+      "relationship": "Our credited record (merged): Multiply, selector 3 of the same unit, one field product in carried limbs for 1,758 gas. Its dispatcher stepping, frame and code-chunk lemmas and carry-chain method are reused here with this disclosure; the curve-level statement, the offset-bound tracking and the composition of eight blocks into Coords.double are new. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6937",
+      "relationship": "Merged (JspIIV): the P-521 scalar recoding bytecode, another P-521 routine of the same verifiers (the digits that the doubling-and-addition loop consumes). Related, not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7022",
+      "relationship": "Open (Jackten): IsZero of the same unit, with code bytes and jump destinations as hypotheses. Another routine; not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Jacobian.lean#L82-L108",
+      "relationship": "Coords.double, the normative Jacobian doubling (dbl-1998-cmo-2) that the statement uses as the specification, with a = -3."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Proofs/Jacobian.lean#L321-L324",
+      "relationship": "Coords.double_spec and Jacobian.double_spec: on a field with 2 nonzero and a point on the curve, Coords.double A gives twice the group element. Cited for the meaning of the specification; not used in the proof."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/p521/geas/lib/P521Field.eas#L87-L93",
+      "relationship": "The routine's own contract: T = 3 (X - Z^2) (X + Z^2), X' = T^2 - 8 X Y^2, Y' = T (4 X Y^2 - X') - 8 Y^4, Z' = 2 Y Z on carried limbs. The theorem proves it for the assembled bytes, with a wider input bound, and identifies it with EthLib's formula."
+    }
+  ],
+  "research_direction": "Mainnet spotlight: EVM bytecode refinement of the evm-pq-verifiers P-521 field unit in EthLib.Execution.Evm",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/units/P521Field.hex",
+        "title": "evm-pq-verifiers, units/P521Field.hex and src/p521/geas/lib/P521Field.eas",
+        "authors": [
+          "nconsigny/evm-pq-verifiers contributors"
+        ],
+        "relationship": "The 7,776 bytes the theorem runs, and the routine and its formula that it proves.",
+        "priority_evidence": "PR search on 2027-01-02 over all states for P521, P-521, P521Field, Double, dblXYZ, doubling, Coords.double and evm-pq-verifiers: only 7027 (our Multiply), 7022 (IsZero), 6937 (scalar recoding) and other units touch the P-521 code; none treats Double or states a curve operation."
+      }
+    ],
+    "discovery_basis": "The spotlight lists units/*.hex; after Multiply (PR 7027), Double is the P521Field routine whose documented formula can be matched with EthLib's normative Jacobian doubling, which EthLib already links to the curve group law."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/p521field-double.json",
+    "reproduce": "Run pnp check research/submissions/p521field-double.json --lean (Policy v7, EthLib@ffee2219). The axioms of P521Dbl.double are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the stepping proof through the dispatcher and Double, the limb bounds through the offset subtractions, the eight block congruences and their composition into Coords.double, and the submission, written with Claude (Anthropic). The program logic (evm_stepK, Known, NatCode) and Coords.double are EthLib's; the bytecode is nconsigny/evm-pq-verifiers'.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
