@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Delaying a PQ key registration costs 0.512 ether per block: the deployed EIP-8483 queues serve in order and each place is paid, in any blocks from Hegota",
+  "claim": "Over pinned EthLib@ffee2219. Before the PQ upgrade every validator and builder registers its PQ key through a queue contract of EIP-8483, which serves at most 1,024 registrations per block. Can others fill the queue and keep an honest registration waiting? DelayPrice.result: only by paying 0.0005 ether for every place ahead of it. Take any run of n blocks that EthLib's state transition accepts, each from Hegota on (PQ included), with any transactions, frame transactions of EIP-8141, contracts and callers, and either contract (validators or builders), whose account holds its deployed code at the start. Let queue(k) be the records that wait before block k, oldest first, and ether(k) the balance of the contract then. There are lists added(k) and served(k) for each block k such that: (1) queue(k) followed by added(k) is served(k) followed by queue(k+1); block k serves at most 1,024 records, and at least the smaller of 1,024 and the length of queue(k). (2) The requests of block k hold the served records, in this order, in the request list of the contract's type. (3) ether(k+1) is at least ether(k) plus 0.0005 ether for each record in added(k), whoever added it, through any nested calls. (4) A record at place i of queue(k), counted from 0, is served in block k + i/1024, at place i mod 1,024 of what that block serves, if the run reaches that block. (5) For each such record, ether(k) plus 0.0005 ether times the length of queue(0) is at least ether(0) plus 0.0005 ether times (all records served before block k, plus i + 1). So to make a registration wait d more blocks at least 1,024 * d records must be ahead of it, which is 0.512 ether per block of delay, and to keep the queue that full through a day of 7,200 blocks brings 3,686.4 ether into the contract, less what was queued at the start. Premises on the run: the head is at most the tail and the tail is below 2^200 at the start; no code of at most 23 bytes has the Keccak-256 hash of the contract's code; no frame of these blocks outputs another code with that hash; no frame at the contract is called by the system address, outside the call that takes its requests.",
+  "novelty": "EthLib's own result on these queues, QueueRun.fifo, starts from a given list of storage updates. SOUNDNESS says that it 'assumes these storage updates and makes no claim about which calls succeed', leaves out the 128-byte consolidations that share the validator queue, and assumes that no slot address wraps. Here the updates are not assumed: they come from the deployed code under any blocks, consolidations included, and the bound on the slots follows from the ether paid. No credited result says how long a registration waits or what a delay costs. #5587 and #4929 treat one call, #4464 one system call, #6437 shows that ether never leaves and counts none. #5998 has ether behind the builder deposit queue before Hegota; it leaves out frame transactions and has no waiting time. Our #7174 prices the fee market of EIP-7002; here the fee is fixed and the place in the queue is what is sold. New obstacles: (a) Any gas, any calldata: a reader of the code, run by the kernel, covers every user path of both codes and is proved sound for each step (walk, next_right, read_step), with the STATICCALL to the verifier left open. (b) The value arrives before the record is written, and the record is not in the queue until the tail moves; one invariant carries that debt through nested calls, reverts and creations (Sound, Ready, run_sound). (c) Frame transactions: approvals, batches that roll back, vouch, set-key and set-delegate (executeFrame_kept, runFrames_kept). One may name the contract as its sender; a call goes out in its name only after an APPROVE there, and its code has none (hush_step). (d) The call that takes the requests may be followed by others that add records in the same block (requests_settle). (e) Waiting time and payment over blocks (served_at, paid_at, run_steps). Parts of the bookkeeping follow our open #7174 and EthLib's storage invariant for frames; the step lemmas on APPROVE follow #6143. Searched 2027-01-02: records, open PRs, EthLib master and pq.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/SystemCall/PqRegistrationFifo.lean",
+      "relationship": "EthLib: first-in first-out order for a given list of storage updates, with no consolidations and an assumed bound on the slots. Its theorem on the storage after one system call is used; its theorem on runs is not."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/SystemCall/PqRegistrations.lean",
+      "relationship": "EthLib: the system call to each contract returns the oldest 1,024 records. Used for the call at the end of the block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5587",
+      "relationship": "Credited, by another contributor: one call with at least 10,000,000 gas queues a record when the verifier accepts the signature. It supplies what this result leaves out, that an honest call succeeds. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4464",
+      "relationship": "Credited, by another contributor: what one system call returns, in the form that the consensus layer decodes. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6437",
+      "relationship": "Credited, by another contributor: from Hegota ether never leaves these contracts. It counts no ether that comes in. With it, the ether counted here stays there. Its argument that such a contract approves no frame transaction, which is from credited #6143, is adapted here to one flag."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5998",
+      "relationship": "Credited, by another contributor: ether backs the builder deposit queue of EIP-8282 before Hegota. Another contract; frame transactions are left out, and no waiting time is given. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6420",
+      "relationship": "Credited, by another contributor: a request in the queues of EIP-7002 and EIP-7251 is served in a block known in advance, before Hegota, with no word on payment. Other contracts and forks. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7174",
+      "relationship": "Open, by this contributor: holding the fee of EIP-7002 and EIP-7251 above an offer costs ether, before Hegota. Lemmas on nested calls are adapted. Not a dependency."
+    }
+  ],
+  "research_direction": "EthLib PQ key registration contracts of EIP-8483: what it takes to keep a validator or a builder from registering its PQ key in time",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-02 from the text of SOUNDNESS on QueueRun.fifo, which assumes the storage updates of a run. The proofs of our open PR 7174 and of EthLib on storage invariants were followed in parts."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-delaying-a-pq-key-registration-costs-ether-per-block.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-delaying-a-pq-key-registration-costs-ether-per-block.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "The waiting time starts when the record is in the queue. That a proposer includes the transaction, and that the call succeeds, is not shown here; #5587 treats one call. A record added in block k by a call after the one that takes the requests waits for block k+1 at least. The bound counts what the contract gets, not who pays; honest registrations ahead count too. Records that wait at the start of the run are subtracted, since nothing is known about their payment. Gas also limits how fast the queue can be filled: a record in fresh slots costs several hundred thousand units of state gas, but slots used before are cheap to write again. The theorem does not use gas at all. The ether figures per day in the claim are arithmetic on its conclusion. Premises, not results: no frame at the contract is called by the system address outside the request call, and no Keccak-256 collision with the code occurs in these blocks. That the addresses of EIP-8483 hold the code is a premise on the first state. The artifact has no example of a run that meets all premises at once. Whether the consensus layer accepts a served registration, and whether the verifier accepts only valid signatures, is outside the theorem. Blocks before Hegota are not covered. The theorem is about EthLib's definitions, not about a deployed client."
+}
