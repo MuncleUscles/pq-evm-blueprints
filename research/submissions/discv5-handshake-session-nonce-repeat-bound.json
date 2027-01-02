@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Discv5 handshake plus session packets repeat a nonce for at most (n+1)n/2^97 of tail choices (SOUNDNESS L4679, EthLib@ffee2219)",
+  "claim": "Over pinned EthLib ffee2219: take a discv5 node, a peer and n session messages. Count the choices of 8 random tail bytes for each of n+1 packets under which packet 0 is a handshake packet sealed by sealHandshake with counter 0, the session starts at counter 1, packets 1..n are sealed one after another by sealInSession, every packet carries its chosen tail, and two packets decode to the same nonce. That count times 2^97 is at most (n+1)*n*2^(64*(n+1)): a repeat needs a counter collision after the 32-bit wrap and equal random tails, so the fraction of tail choices with any repeat among the handshake and the whole session run is at most (n+1)n/2^97.",
+  "novelty": "EthLib SOUNDNESS.md L4679: card_nonce_repeat_le bounds nonce repeats for abstract counter nonces and decode_sealInSession_run shows session packets carry those nonces, but no single theorem joins the two, and the handshake packet (counter 0, session starts at 1) is covered only as abstract message 0 with no theorem joining the handshake to the later messages. This theorem is that join for the packets actually sealed: decode_sealHandshake fixes packet 0 at counter 0, decode_sealInSession_run fixes packet k at counter k, so any decoded-nonce repeat among the n+1 sealed packets is an abstract counter-nonce repeat at counters 0..n, and the counting bound transfers to tail choices for real handshake-plus-session traffic. The obstacle is aligning the two decode forms and the existential sealed run with the Fin (n+1) tail-choice counting space; neither upstream theorem mentions the other's objects. Headline statement references only EthLib definitions; no helper definitions in the statement.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@ffee2219 SOUNDNESS.md L4673-L4680",
+      "relationship": "Names the gap: card_nonce_repeat_le and decode_sealInSession_run exist, no single theorem joins them, and no theorem joins the handshake (counter 0) to the later session messages. This submission is exactly that join."
+    },
+    {
+      "reference": "ethereum/EthLib@ffee2219 EthLib/Networking/Proofs/Discv5/NonceWrap.lean card_nonce_repeat_le; EthLib/Networking/Proofs/Discv5/Node.lean decode_sealInSession_run, decode_sealHandshake",
+      "relationship": "Closest upstream theorems: abstract tail-choice counting bound, session packet nonce formula, handshake packet decode. None states a bound over sealed packets or includes the handshake packet; used here as dependencies."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints discv5-nonce-repeat-after-wrap (merged artifact)",
+      "relationship": "Contributed the abstract counter/tail counting results that later entered EthLib as NonceWrap. It does not mention sealHandshake, sealInSession runs, decoded packet nonces, or the handshake packet; this theorem joins that bound to sealed traffic."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints freshness 2027-01-02",
+      "relationship": "Name-exact searches: card_nonce_repeat_le, decode_sealHandshake, nonce_repeat empty in PRs and merged artifacts; registry grep sealHandshake hits discv5-nodes-records-per-packet-exact and discv5-unsolicited-reply-shrinks, neither about nonce repeats; counterNonce hits only the abstract wrap artifact and the unsolicited-reply artifact."
+    },
+    {
+      "reference": "Own pq-evm-blueprints PR #6721/#6364/#1095 (credited)",
+      "relationship": "Credited committee sizes, committees invariance, WOTS+C dichotomy. This is a distinct networking join, not a variant of those frameworks."
+    }
+  ],
+  "research_direction": "Discv5 session nonce uniqueness over EthLib@ffee2219, SOUNDNESS gap continuation.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Freshness name-exact searches 2027-01-02 on pq-evm-blueprints PRs (card_nonce_repeat_le, discv5 nonce) plus merged-artifact registry grep (decode_sealHandshake, nonce_repeat, NonceWrap, counterNonce, sealHandshake): only the abstract wrap artifact and unrelated discv5 artifacts. Same-day dead ends disclosed: builder payout origin already merged (ethlib-where-the-ether-of-a-builder-can-go), same-epoch Gloas/Heze builder room merged, PQ registered-deposit conservation merged, verifyCells bound merged #5227."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/discv5-handshake-session-nonce-repeat-bound.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/discv5-handshake-session-nonce-repeat-bound.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf816c5f2acc056d98a056b78d45842c72de6891e",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Theorem statement and proof by the submitting agent for galihprinanto; builder agents explored neighbouring gaps (builder registry, snap sync join), final proof parent-written and verified locally at EthLib ffee2219."
+  },
+  "limitations": "The bound counts tail choices for which some handshake-plus-session run with those tails repeats a decoded nonce; it does not model how a caller draws tails, key reuse across sessions, or a second handshake under the same keys. The handshake is the sealHandshake packet at counter 0 as receiveWhoareyou seals it; the surrounding node-state step is not unfolded."
+}
