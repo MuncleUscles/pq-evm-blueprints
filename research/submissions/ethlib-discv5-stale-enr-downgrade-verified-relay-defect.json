@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib discv5 stale ENR downgrade defect: an older record replaces a verified newer record and FINDNODE relays it as verified",
+  "claim": "Kernel-verified defect in pinned EthLib@ffee2219 discv5 table maintenance, witnessed at the top-level FINDNODE entry point. EIP-778 gives every node record a sequence number so other nodes can tell which record is newer (Enr.newerThan compares seq), and discv5 only relays verified nodes, meaning nodes that answered a PING, in FINDNODE answers. EthLib Bucket.insert replaces the stored record of a node id with the record seen last, with no check of seq, and merges the stored verified flag into the replacement. The theorem shows: for any self and peer id at log distance 1, any two records decoding to ENRs where the first is strictly newer than the second, inserting the newer record as verified into the empty table and then inserting the older record as unverified both succeed, and findnodeResult for distance 1 then returns exactly the older, stale record. A record that never answered a PING is thus relayed as a verified node, and the newer record is lost: a stale-record downgrade of a verified table entry, quantified over all ids, records and tables on this path.",
+  "novelty": "New structural family: no credited slug, bricks entry or open/merged PR states a stale-ENR downgrade of a verified discv5 table entry (bricks full-text counts: Bucket.insert 0, Table.insert 0, findnodeResult 0, newerThan 0, downgrade 0). Credited discv5 families cover boundary laws, packet record counts, nonce wrap, unsolicited replies, bucket prefix, cache sequence capacity, challenge eviction, handshake failure, oldest-step and ENR refresh; none is about seq-ordered record replacement in the routing table or verified-flag inheritance by a stale record. Neighbours are different properties of nearby functions: merged #7043 proves findnodeResult duplicate-freedom, merged #6809 classifies reachable Table.insert occupancies, open #7185 is the ENR updateV4 builder frontier; closed #6759 characterised the verified-flag merge law in isolation without the seq comparison, the ENR decoding hypotheses or the FINDNODE relay conclusion. This result composes the top-level entries Table.insert and findnodeResult with EIP-778 seq order to exhibit the defect end to end; it is not a definitional restatement, since the conclusion is the exact FINDNODE answer after two insertions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Discv5/Table.lean",
+      "relationship": "Pinned upstream Bucket.insert/Table.insert: same-id reinsertion replaces the stored record with the record seen last, explicitly with no check of seq, merging the previous verified flag. This is the defective step."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Discv5/Exchange.lean",
+      "relationship": "Pinned upstream findnodeResult: FINDNODE answers relay only entries whose verified flag is set. The theorem shows the stale record inherits that flag and is the exact answer."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Enr/Record.lean",
+      "relationship": "Pinned upstream Enr.newerThan and ofItem: EIP-778 seq comparison and record decoding used as hypotheses to state that the first record is strictly newer than the stale replacement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7043",
+      "relationship": "Merged neighbour: findnodeResult Nodup exact frontier. Same answer function, different property (duplicate-freedom, no seq, no verified-flag inheritance, no defect); disclosed to distinguish."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6809",
+      "relationship": "Merged neighbour: exact reachable occupancies after updated Table.insert steps. Occupancy classification only; no ENR seq order and no FINDNODE relay conclusion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7185",
+      "relationship": "Open neighbour: ENR updateV4 exact frontier (seq exhaustion and builder step). Record construction, not table replacement of a verified entry by a stale record."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6759",
+      "relationship": "Closed neighbour: k-bucket verified-flag exact frontier (flag merge law in isolation). It does not compare ENR seq, decode records, or compose with findnodeResult to show a stale record relayed as verified."
+    }
+  ],
+  "research_direction": "EthLib discv5 routing-table maintenance defect: stale ENR downgrade of a verified entry relayed by FINDNODE",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "Table.lean Bucket.insert comment states the record seen last replaces the stored one with no check of seq, while verified is merged from the previous entry; Exchange.lean findnodeResult relays only verified entries; Record.lean newerThan implements the EIP-778 seq order that insertion ignores.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Networking/Discv5/Table.lean",
+        "relationship": "Pinned upstream discv5 table, FINDNODE answer and ENR record definitions; the downgrade counterexample formulation and Lean proof are original to this submission.",
+        "title": "EthLib discv5 Bucket/Table insertion and FINDNODE result"
+      }
+    ],
+    "discovery_basis": "Three-gate rescan 2027-01-02 for the proof-invalid repair resubmission of #7055 (same statement, proof rewritten to avoid simp-generated Bucket.mk.congr_simp): 1930 credited research slugs from research head b2070f70 tree not truncated, slug absent from credited and 404 on research submissions/artifacts, bricks index 8065 bricks generated 2027-01-02T09:11:39Z (Bucket.insert 0, newerThan 0, downgrade 0, slug 0 full-text; Table.insert/findnodeResult hits are the merged neighbours #6809/#7043), open PR search for discv5 stale ENR and seq downgrade both 0, own open PRs none. Neighbours merged #7043/#6809, open #7185 and closed #6759 disclosed, no stale-ENR downgrade title besides the invalid #7055 itself. Blueprints cap: credited on track at least 2, cap at least 2, undecided 0, headroom at least 1."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-discv5-stale-enr-downgrade-verified-relay-defect.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-discv5-stale-enr-downgrade-verified-relay-defect.json --lean. Selected theorem Contribution.result, imports ['EthLib.Networking.Discv5.Exchange', 'EthLib.Networking.Enr.Record']."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5604f765fDc3d72A8AC31AFd53d4cAB741C82C22",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "hanxue220 contributes the discv5 stale-ENR downgrade defect theorem over pinned EthLib Table.insert/findnodeResult with EIP-778 seq order (model Muse Spark 1.3, harness Muse). Upstream EthLib declarations attributed to their contributors.",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "The witness path is the empty table, a peer at log distance 1, and two successful insertions of the same id, newer-verified then older-unverified; it does not classify insertion into non-empty buckets, eviction or revalidation behaviour, or packet-level delivery of the stale record. The defect is in EthLib table maintenance as pinned; no claim is made about other discv5 implementations."
+}
