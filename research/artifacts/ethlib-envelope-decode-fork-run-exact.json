@@ -1,0 +1,9 @@
+{
+  "dependencies": [],
+  "imports": [
+    "EthLib.Execution.Proofs.Transactions.Envelope"
+  ],
+  "source": "\nnamespace Contribution\n\nopen EthLib.Base EthLib.Execution.Transactions EthLib.Serialization.Rlp\n\ntheorem ethlib_envelope_decode_fork_run_exact :\n    (∀ (bytes : ByteArray) (t : Transaction) (fork fork' : Fork),\n      fork ≤ fork' → decodeTransaction fork bytes = .ok t →\n      decodeTransaction fork' bytes = .ok t) ∧\n    (∀ (bytes : ByteArray) (t : Transaction) (fork fork' : Fork),\n      decodeTransaction fork bytes = .ok t → fork' < t.typeAddedAt →\n      decodeTransaction fork' bytes ≠ .ok t) ∧\n    (∀ (item : Item) (t : Transaction) (fork fork' : Fork),\n      fork ≤ fork' → decodeBodyTransaction fork item = .ok t →\n      decodeBodyTransaction fork' item = .ok t) := by\n  refine ⟨?_, ?_, ?_⟩\n  · intro bytes t fork fork' hle h\n    rw [decodeTransaction_eq_ok_iff] at h ⊢\n    exact ⟨h.1, Nat.le_trans h.2 hle⟩\n  · intro bytes t fork fork' h hlt h'\n    rw [decodeTransaction_eq_ok_iff] at h'\n    exact absurd (Nat.le_trans hlt h'.2) (Nat.not_succ_le_self _)\n  · intro item t fork fork' hle h\n    cases item with\n    | list items =>\n      simpa [decodeBodyTransaction] using h\n    | bytes bytes =>\n      by_cases h0 : 0 < bytes.size\n      · by_cases hlt : bytes[0] < (0xc0 : UInt8)\n        · rw [decodeBodyTransaction_typed fork h0 hlt] at h\n          rw [decodeBodyTransaction_typed fork' h0 hlt]\n          rw [decodeTransaction_eq_ok_iff] at h ⊢\n          exact ⟨h.1, Nat.le_trans h.2 hle⟩\n        · rw [decodeBodyTransaction_untyped fork h0 (UInt8.le_trans (by decide) (UInt8.not_lt.mp hlt))] at h\n          cases h\n      · simp [decodeBodyTransaction, h0] at h\n\nend Contribution",
+  "theorem": "Contribution.ethlib_envelope_decode_fork_run_exact",
+  "version": 2
+}
