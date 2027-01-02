@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Keymanager voluntary-exit endpoint soundness: complete status characterization and verified signed exit",
+  "claim": "Over pinned ethereum/EthLib@7e6e4b91, theorem Contribution.keymanager_voluntaryExit_endpoint_soundness (imports EthLib.Consensus.Proofs.KeymanagerApi.VoluntaryExit and EthLib.Consensus.Proofs.KeymanagerApi.Types only, no dependencies, standard axioms only) proves the complete soundness of the Keymanager API voluntary-exit endpoint postVoluntaryExit (POST /eth/v1/validator/{pubkey}/voluntary_exit) for every chain view, key state, public key and query string. Seven clauses: (1) a key the client does not hold locally gets the exact HTTP 404 response, before the chain view or query is read, so the endpoint is not an oracle for chain or query validity to unknown keys; (2) HTTP 404 occurs only for a key not held locally; (3) HTTP 200 exhibits the chain view, parsed epoch, signed exit and response document: the exit was produced by signVoluntaryExit, the document is its signedVoluntaryExitJson writing and reads back to the same signed exit, the exit epoch is the query epoch or the current epoch of the state, its validator index names a validator holding the requested public key, the body is exactly the document under data, and when every local key is keyed to its secret key the signature verifies under that validator's public key for the voluntary-exit domain and signing root of the state; (4) conversely, a held key with a chain view, a parsing query and a successful signVoluntaryExit always yields HTTP 200 with that body and readback, because the signed-exit writer never fails; (5) HTTP 400 occurs only for a held key with a chain view whose query does not parse or whose key names no validator of the state; (6) HTTP 500 occurs only for a held key with no chain view or a signing failure, never for a failure to write the signed exit; (7) the status is always one of 200, 400, 404, 500. Together these are the exact status semantics of the endpoint at its public entry point.",
+  "novelty": "Upstream EthLib proofs cover signVoluntaryExit in isolation (a signed exit verifies, and from Deneb in every state of the same chain) and totality/readback of signedVoluntaryExitJson, but no theorem about the postVoluntaryExit endpoint itself: its status codes, the unknown-key 404 precedence over chain and query, the impossibility of the write-failure 500 branch, or the converse that every successful signing is answered 200. The endpoint characterization, the unknownKey impossibility for held keys, and the epoch/index facts of a signed exit are new. Dedupe on 2026-12-16: 995 blueprints ledger records and 1000 open PR titles contain no postVoluntaryExit, signVoluntaryExit or keymanager endpoint claim; credited voluntary-exit work covers the state transition and execution requests, a different surface.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/KeymanagerApi/VoluntaryExit.lean: postVoluntaryExit, signVoluntaryExit, queryEpoch, ChainView, ExitError",
+      "relationship": "Pinned definitions of the public endpoint proved sound here."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Proofs/KeymanagerApi/VoluntaryExit.lean: verify_of_signVoluntaryExit, getValidator_of_validatorIndexOfPubkey, KeyState.Keyed",
+      "relationship": "Upstream signature-verification clause reused inside clause (3); it does not state endpoint status semantics."
+    },
+    {
+      "reference": "ethereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c EthLib/Consensus/Proofs/KeymanagerApi/Types.lean: signedVoluntaryExitJson_total, readSignedVoluntaryExit_of_signedVoluntaryExitJson",
+      "relationship": "Upstream writer totality and readback reused in clauses (3), (4) and (6)."
+    },
+    {
+      "reference": "Keymanager APIs voluntary_exit.yaml and EIP-7044 voluntary exit domain",
+      "relationship": "Specification of the endpoint and its domain; formalized here against the pinned EthLib model."
+    }
+  ],
+  "research_direction": "Soundness theorems at public EthLib entry points where an emitted signature or status code carries validator-operator safety meaning, at the pinned commit.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/KeymanagerApi/VoluntaryExit.lean",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91, Keymanager API voluntary exit",
+        "relationship": "Pinned definitions of postVoluntaryExit and signVoluntaryExit proved sound here.",
+        "priority_evidence": "The pinned definitions predate this work and are credited to EthLib contributors; only the machine-checked endpoint soundness statements over the pinned model are claimed.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Searched the blueprints ledger (995 records, paged 2026-12-16), 1000 open PR titles, and upstream EthLib proofs for postVoluntaryExit/signVoluntaryExit/keymanager endpoint claims; none found. Nearest credited work is voluntary-exit state transition and execution-request security."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-keymanager-voluntary-exit-endpoint-soundness.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-keymanager-voluntary-exit-endpoint-soundness.json --lean, or hosted pnp preflight on the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x115A0935BAEbf6B0F2A3B6A844A78Ce294C547D8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedupe search across the blueprints ledger, open PR titles and upstream proofs; stated the seven-clause endpoint soundness theorem; wrote and locally compiled the Lean proof against pinned EthLib sources with warnings as errors (axioms: propext, Classical.choice, Quot.sound). AI-assisted research and proof writing."
+  },
+  "limitations": "The theorem is about the pinned EthLib model of the endpoint: it assumes the chain view state is the state the client read, says nothing about HTTP transport, authentication of the keymanager API itself, remote (non-local) keys, or whether the validator is active or the exit is processable on chain (the chain checks that when processing). The verification clause assumes KeyState.Keyed. Error message bodies are characterized only where the clause states the exact response."
+}
