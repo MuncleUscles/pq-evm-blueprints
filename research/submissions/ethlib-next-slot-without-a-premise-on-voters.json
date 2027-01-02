@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "From Altair through PQ a chain can take its next slot with no assumption on who voted (SOUNDNESS L15897): exits of up to 1/9 of the stake per epoch are safe",
+  "claim": "Over pinned EthLib@ffee2219. EthLib proves that a chain within its limits can always take the next slot (ChainHolds.of_run, advanceSlotAcross_exists_ok_of_run), but assumes at each epoch end that the signers of the previous epoch hold at most the active balance (Run.SignersAtEnds, SignersWithinActive). SOUNDNESS.md L15897 says that this stays an assumption, and L15902 that an honest run need not keep it: a validator that signed and exits at the boundary is no longer active. This theorem removes the assumption from Altair on. Setting. `run` is any Run of slots (with epoch transitions and due upgrades, PQ included) and accepted signed blocks, honest or not, from a state at Altair or later that meets ChainHolds, to `last`. Conclusion. ChainHolds holds at `last`, with the bounds raised by what the run spent and its blocks counted, and advanceSlotAcross succeeds from `last`. It is enough that (1) or (2) holds. (1) At each state of the run in the last slot of an epoch, the unslashed validators that were active in the previous epoch and exit at the current one hold at most 1/9 of the total active balance. Nothing is asked about who signed. (2) The run stays from Electra to before PQ, and the churn limits do the work. Let `carry` be at least what each of the two queues of the first state has left over, and at least `churn` plus the largest effective balance, where `churn` is at least the Electra churn floor and the budget divided by each of the three churn quotients. On mainnet with a budget of at most 2^57 Gwei (EthLib's own) the second condition is just carry >= 6,600 ETH. At each state as in (1), the active balance is at least 9 times this sum: the balances of validators whose exit at the current epoch was already set in the first state, the rise of the balances whose exit the run set for it (Run.departureRise), and 2 carry. So on mainnet the two queues alone ask for 118,800 ETH of active balance (9 * 2 * 6,600). Witness. With the mainnet preset, config and bounds there is an Altair state that meets ChainHolds, is at the last slot of an epoch, meets (1), and whose next slot step succeeds, while Run.SignersAtEnds is false for that step. So the theorem applies where the upstream ones cannot. Other premises, all from the two upstream theorems: the conditions of the chain (ChainConditions), a step that covers the limits, blocks within the limits and the allowance, last epoch within the bound, positive inclusion and withdrawal delays, an increment at most the activation balance, room for a block at the first state, and the consolidation backlog at a slot that reaches PQ; for the next slot, a sized state from Gloas, draws that end, and pending payments that name builders. New: one balance increment is at least 2^16 Gwei (10^9 on mainnet). Lawful SSZ and nonzero vector lengths are assumed as upstream does.",
+  "novelty": "The assumption is used upstream for one thing: the rewards of an epoch must fit the issuance counted for it. New fact (root_room, flag_weights_sum, rewards_le): from Altair the three flags pay at most 54/64 of that issuance, so signers may hold up to 10/9 of the active balance and the rewards still fit. Signers outside the active set are validators that exit at the boundary (near_of_fewLeave), so 1/9 is enough. Upstream keeps signers <= active at every use. Then the bound is carried through supply, epoch transition, slot step with upgrades, blocks and the run. Those proofs adapt upstream ones (see prior art). Last, leave_le and near_of_room bound the exits of one epoch from the churn limits, with churn and charge caps taken from the run's own budget, at every epoch end, so (2) has no premise on voters. Closest results, all with the signer condition kept, or met by other means. #802 (credited): by how much signers exceed the active balance in one state; no rewards, no run. #4904 (credited): the signer bound at the last state from a reserve of active stake that did NOT vote, for each flag; a chain where all vote has none. #5112 (credited): honest runs from Fulu in which nobody exits at the boundary. #6787 (credited): past the PQ upgrade, when nobody is due to exit. #6476 (credited): mainnet states and quiet runs where the signer condition holds. The witness (stateW, overW, fewW) is ten equal validators that all voted, one of which exits: voters hold 10/9 of the active balance, the most that (1) allows. Here validators may exit at every boundary, everyone may vote, blocks need not be honest. Upstream's NoExitAtBoundary is the case of an empty set in (1) (fewLeave_of_noExit). Searched on 2027-01-02: merged records, verdicts, open PRs up to #7157, and SOUNDNESS.md at the pin, on master and on pq: the assumption stands in all three.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/Totality/ChainRun.lean",
+      "relationship": "Upstream: ChainHolds.of_run and advanceSlotAcross_exists_ok_of_run, which assume Run.SignersAtEnds and SignersWithinActive, and the form with NoExitAtBoundary. The result here has their conclusion without these assumptions. Their proofs are adapted (chainHolds_of_run)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/Totality/ChainHolds.lean",
+      "relationship": "Upstream: the facts of a chain and one slot step. The proofs of ChainHolds.of_advanceSlotAcross and ChainHolds.advanceSlotAcross_exists_ok, and private lemmas they need, are adapted here with the weaker bound on signers (chainHolds_of_advanceSlotAcross, advanceSlotAcross_exists_ok_of_near). So are proofs of one epoch transition in RunStep.lean, RunBounds.lean, EpochElectra.lean, Supply.lean, Signers.lean and PotentialEpoch.lean of the same folder (processEpoch_total_of_electra_near, processEpoch_exists_ok_of_near, runBounded_of_processEpoch_of_near). The new input is rewards_le."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/DepartureQueue/Window.lean",
+      "relationship": "Upstream: the stake that leaves the active set along a run, from churn rates (stake_sdiff_getActiveValidatorIndices_le_of_rates, Run.departureAllowance_le). Used, not proved again. Its rates and charge caps are premises there; priced_of_holds and charges_le prove them from the facts of a chain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4904",
+      "relationship": "Credited, by another contributor: the signer bound at the last state of a run, if active stake that did not vote covers the departures for each flag. It fails when all vote. Here no such reserve is needed and every epoch end is covered. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5112",
+      "relationship": "Credited, by another contributor: NoExitAtBoundary on honest runs from Fulu. It gives the signer bound only when nobody exits at a boundary. Here exits are allowed and blocks need not be honest. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6787",
+      "relationship": "Credited, by another contributor: where exits at a boundary come from past the PQ upgrade, and the signer bound when there are none. On pq since 2027-01-01, after the pin, as ethereum/EthLib#7796. Here up to 1/9 of the stake may exit at each boundary. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6476",
+      "relationship": "Credited, by another contributor: quiet runs at Electra and Fulu, and mainnet states that meet ChainHolds. In those runs the signer condition holds (SignersEarly, Run.SignersAtEnds) and nobody exits at a boundary. The witness here is a state where it is false. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/802",
+      "relationship": "Credited, by another contributor: in one state the signers exceed the active balance by at most the stake of those that exit at the boundary. near_of_fewLeave has a step of the same kind; what follows from an excess for the rewards and the run is new. Not used."
+    }
+  ],
+  "research_direction": "EthLib consensus layer: liveness of the state transition without an assumption on the votes of validators",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-02 from SOUNDNESS.md L15897-15902 at the pin: the signers within the active balance stay an assumption, which even an honest run need not keep. Asked where the assumption is used, found that it only bounds the rewards of one epoch, and that from Altair the flag weights leave 10/64 of that bound unused."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-next-slot-without-a-premise-on-voters.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-next-slot-without-a-premise-on-voters.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "Runs start at Altair or later: before Altair the rewards have no such slack, and the upstream assumption stays there. The fraction 1/9 is enough, not shown to be the largest one. If more than 1/9 of the active stake exits at one boundary, the theorem says nothing. This matters at the PQ upgrade: validators without a PQ key exit at once there, so for a run across it, (1) asks that the unregistered ones that leave at that boundary hold at most 1/9. The churn limits do not bound that exit, so (2) ends before PQ. (2) keeps two amounts that depend on the run: exits at an epoch that the first state had already set, and the rise of the balances of validators after their exit was set. They are not bounded by a number here; the 118,800 ETH on mainnet is for the two queues only. The facts of a chain at the first state are a premise. The witness state is written by hand, as upstream's own Altair witness is: ten validators at the Altair fork epoch. It is not shown that blocks from genesis reach it. It is a witness for (1) only; none is given for (2). The limits on blocks and on what they spend, the draws that end, the sized state from Gloas and the consolidation backlog at the PQ upgrade stay premises as upstream. A large part of the source adapts upstream proofs to the weaker bound on signers; the new mathematics is the reward bound and the step from churn limits to every epoch end. The theorem is about EthLib's definitions, not about a deployed client."
+}
