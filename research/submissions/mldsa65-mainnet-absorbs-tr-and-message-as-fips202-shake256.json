@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Mainnet MLDSA65 message absorption (bytes 335-366, 12,138-13,645) leaves FIPS 202 SHAKE256's sponge state of tr || M', the input of mu",
+  "claim": "The mainnet ML-DSA-65 verifier MLDSA65 absorbs tr || M' into SHAKE256 exactly as FIPS 202 does: from byte 335 its run leaves in memory the state that EthLib's sponge has just before its last permutation for X = tr || 0x00 0x00 || M, so one more Keccak-f gives mu = SHAKE256(X, 64), the message representative of FIPS 204 Algorithm 8 (ML-DSA.Verify_internal, as ML-DSA.Verify calls it with an empty context). Messages up to 69 bytes need no assumption; longer ones assume that the contract's permutation routine computes Keccak-f.\nThe code is MLDSA65 at 0x999f5435c4d9f9c09208520fdfe51a60654ac5da (nconsigny/evm-pq-verifiers@1329b29e, src/mldsa/65/geas/MLDSA65.hex, deployed from commit f8d52b9 per the repository's deployment table; runtime Keccak-256 0xa7117580...d80d, recomputed): runtime bytes 335 to 366 (%JMuOpen after %KeyTr, lib/MLDSAJCore.eas L150-166) and 12,138 to 13,645 (%AbsorbRoutine, lib/MLDSAKCore.eas L601-788, and %ShakeOpenRoutine, lib/MLDSAJCore.eas L121-143, with %ShakeZero and %ShakePad, lib/MLDSAKCore.eas L795-840). Over EthLib@ffee2219.\nTheorem MldsaMu.result, stated with EthLib definitions only. Take any fork from Dencun under EthLib's one-counter gas meter; any code with these 1,540 bytes (written in the statement) in which 367, 12,138, 13,565, 13,623, 13,642 and 19,918 are valid jump destinations; any message with 3,949 <= call data size < 2^32; a frame at byte 335 with at most 950 words on its stack and memory a whole number of words, at least 21,728 bytes. Let X = memory bytes 21,664 to 21,727 (where %KeyTr puts tr) || 0x00 0x00 || the call data from byte 3,949 (the message after the junctions), n = |X| / 136 + 1 blocks, and S = Internal.stateBeforeLastPermutation with keccakF, rate 136, suffix 0x1F, over X. Assume gas >= cost = 256 + 1,060 n + 21,343 (n - 1) + 3 wordCount(|X| - 66) + the memory price of growing to size = max(memory size, 32 max(wordCount(|X| + 21,800), wordCount(136 n + 21,695))); and, if |X| >= 136, that the routine at byte 19,918, entered with return 13,614 and the 25 lanes one to a word at 88 + 32i, returns keccakF of them in 21,343 gas, keeping memory size and the bytes from 896 on. Then (1) the first 64 bytes of EthLib's shake256 X 64 are bytes 0 to 63 of keccakF S; (2) the EVM reaches byte 367 (`opened`) with the same stack below, gas - cost exactly, memory of that size, and the word at 88 + 32i equal to lane i of S for each i < 25.",
+  "novelty": "New here:\n1. The first theorem on SHAKE256 absorption in deployed EVM code: the input of mu in the mainnet ML-DSA-65 verifier equals EthLib's FIPS 202 sponge for every message length (from 70 bytes under the stated permutation interface), with the 136-byte blocks, the padding 0x1F ... 0x80 including its merged 0x9F byte, and exact gas.\n2. The byte-reversal lemma behind Absorb: three SWAR mask steps turn big-endian memory words into FIPS 202's little-endian lanes.\n3. The block loop by induction against EthLib's absorbBlocks, with the permutation as a stated interface, and the padded last block shown equal to the sponge's padding steps.\nReused: EthLib's opcode rules and sponge definitions by name; upstream's squeeze lemma toList_data_squeezeBytes_of_le, restated; the expression interpreter and its soundness proof of our open #7065, extended by ISZERO and reads relative to the block.",
+  "limitations": "For messages of 70 bytes or more the permutation routine at byte 19,918 is assumed, not proved: credited #6951 proves this permutation in a unit wrapper with other memory offsets, so it is not used; the stated interface was checked on the deployed bytes in a Python model only. The run starts after %KeyTr: that the 64 bytes at 21,664 are tr, copied from the key contract, and that the call data holds at least 3,949 bytes (checked at entry) are read from the source. The final permutation and the reading of mu (byte 367 on) are not covered; (1) ties S to SHAKE256 within EthLib. The code's other bytes are free, so the six jump destinations, true of the deployed code, are assumed. Memory outside the 25 state words is not described at the end. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e and the mainnet MLDSA65, and asks for functional equivalence results on the deployed bytes against FIPS 202 and 204."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/mldsa/geas/lib/MLDSAKCore.eas",
+      "relationship": "The source of %AbsorbRoutine (L601-788), %ShakeZero and %ShakePad (L795-840); %JMuOpen and %ShakeOpenRoutine are in lib/MLDSAJCore.eas (L148-167, L121-143). The theorem is on the assembled bytes of src/mldsa/65/geas/MLDSA65.hex."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.202",
+      "relationship": "FIPS 202: the sponge of Algorithm 8 with pad10*1, and SHAKE256 with its suffix 1111, as EthLib implements them in the definitions the statement uses."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.204",
+      "relationship": "FIPS 204: Algorithm 8 (ML-DSA.Verify_internal) computes mu = H(BytesToBits(tr) || M', 64) with H = SHAKE256; Algorithm 3 builds M' = 0x00 || 0x00 || M for an empty context."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6951",
+      "relationship": "Credited, another account: the deferred-iota Keccak-f[1600] routine of MLDSA65 proved in its unit wrapper; its limitations name SHAKE absorption as a next step. This result is that absorption; it does not use #6951."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7065",
+      "relationship": "Our open PR on one RejNTTPoly block of MLDSA65Register; its expression interpreter and soundness proof are reused here with ISZERO and block-relative reads added."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Hash/Keccak.lean",
+      "relationship": "EthLib's FIPS 202 sponge: Internal.stateBeforeLastPermutation, absorbBlock, absorbBlocks, laneAt and keccakF, used by name in the statement and the proof."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the deployed ML-DSA-65 verifier bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02 (all states; titles up to #7135, bodies from #7041) and all-time searches for SHAKE256, sponge, absorb, ShakeOpen, ShakePad, JMuOpen, Keccak1F and message representative, and the credited records and their bundle sources for the same words. Only EthLib-level SHAKE work and Keccak permutation results (#6951, pq-ratchets slices) appear. No PR or credited record treats absorption in deployed code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Triple.lean",
+        "title": "EthLib, triples over EVM frames",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Hoare, the relation the theorem states: from every frame of the precondition the EVM steps reach a frame of the postcondition."
+      },
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2027-01-02 (all states; titles up to #7135, bodies from #7041) and all-time searches for SHAKE256, sponge, absorb, ShakeOpen, ShakePad, JMuOpen, Keccak1F and message representative, and the credited records and their bundle sources for the same words. Only EthLib-level SHAKE work and Keccak permutation results (#6951, pq-ratchets slices) appear. No PR or credited record treats absorption in deployed code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Cryptography/Hash/Keccak.lean",
+        "title": "EthLib, the FIPS 202 sponge",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The sponge's state before its last permutation, the specification side of the theorem, imported unchanged."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2027-01-02 (all states; titles up to #7135, bodies from #7041) and all-time searches for SHAKE256, sponge, absorb, ShakeOpen, ShakePad, JMuOpen, Keccak1F and message representative, and the credited records and their bundle sources for the same words. Only EthLib-level SHAKE work and Keccak permutation results (#6951, pq-ratchets slices) appear. No PR or credited record treats absorption in deployed code."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/mldsa65-mainnet-absorbs-tr-and-message-as-fips202-shake256.json",
+    "reproduce": "Run pnp check research/submissions/mldsa65-mainnet-absorbs-tr-and-message-as-fips202-shake256.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
