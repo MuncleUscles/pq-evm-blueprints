@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "Migrated validators with exit after the PQ fork epoch: one authorized Heze request supplies both the leanXMSS key and the VRF root",
+  "claim": "In EthLib, take any preset, configuration and signature checks. Start from a Genesis state, follow a Run to a Heze state, cross to a PQ state in one successful advanceSlotAcross and follow any PQ Run from there. Take an index within the registry immediately after the crossing. Suppose getValidator at this index in the final state returns a validator whose exit epoch is strictly greater than the configured PQ fork epoch. Then the Heze history contains a signed block step with no upgrade due and a successful applySignedBlock with result validation enabled. Its body lists a validator PQ registration request among the parent execution requests. Processing the parent payload from the block input succeeds. In the resulting state, the request satisfies ValidatorPqRegistrationFrom for this exact row: owner and target are the given index, data and sweep threshold come from the request, and the slot is that of this state. The request names no consolidation target. Its validator public key first matches at this index, where the exit epoch is FAR_FUTURE_EPOCH and the execution withdrawal credentials name the source address of the request. The row is absent from the block input and present in the block output. Advancing the last Heze state by advanceSlot succeeds and gives a state that upgradeToPq maps to the specified first PQ state. The same row is present in this upgrade input, and validatorPqData there returns the request data at the given index. The final validator has the first 40 bytes of those data as its leanXMSS public key and the remaining 40 bytes as its VRF root.",
+  "novelty": "A key match alone would not identify the registration. A validator can keep its signing key while changing the other 40 bytes or the sweep threshold. The result starts with the final exit epoch, not a successful registration lookup, and recovers the block that introduced the whole selected row. A miss at the actual crossing would assign an exit at or before the fork epoch. This is below the final exit and hence below the far future sentinel. The PQ run preserves an assigned exit, ruling out that branch. On a hit, the selected row targets its own index, so a consolidation cannot explain it. The new history argument traces exact membership backwards, not array positions. It handles swap removal on exits and consolidations, slashing, and the epoch transition inside the last slot. Genesis precedes Heze and entry into Heze clears the table. At a block with the row only on output, the proof isolates the actual parent payload and rules out inheritance through settlement and all five earlier request lists. The registration fold then supplies a request. Its authorization still holds at the parent result because the remaining writes preserve the registry and slot. This connects an accepted block in the given run to the two final fields. The one-payload attribution rule and persistence of an already migrated pair are prior work.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/pq-registry-keys-witnessed-across-upgrade.json",
+      "relationship": "The registry key can come from a deposit, a legacy derivation or a registration in some advanced Heze state. Its limitations leave open the precise index, crossing and block request. Here the exit bound forces a registration at this index at this crossing and the history yields its introducing block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/eip8483-registration-fold-provenance.json",
+      "relationship": "The earlier fold theorem distinguishes inherited rows from request data in one payload. It neither rules out inheritance across a history nor connects a row to the final PQ validator."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/PqRegistrations.lean",
+      "relationship": "The proof uses processParentPqRegistrations_provenance and its stronger authorization predicate directly. The new step is locating a block where the inherited alternative is impossible and relating the predicate to the actual parent result."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/79fce8b88163ca22767edf07915f7cf498282cbb/research/submissions/validator-keys-and-vrf-root-fixed-along-chains.json",
+      "relationship": "Part 5 already gives the final fields in both lookup branches after upgrade and a PQ run. It starts at the upgrade input and does not infer the lookup from a later exit or trace it to a pre-upgrade block."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/Proofs/Transition/ValidatorVrfKeys.lean",
+      "relationship": "Run.validator_xmssPubkey_vrfRoot_fixed supplies the unchanged pair along the PQ tail. The proof invokes this upstream theorem rather than reproving key persistence."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L15113-L15117",
+      "relationship": "The registered-key search result starts from an eligible self-registration. The present question runs in the other direction, from a final validator to the authorized request that supplied its data."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/f34250ba80bf6779e66a9784fde3b0782b5b5b31/EIPS/eip-8483.md#validators-without-execution-withdrawal-credentials",
+      "relationship": "EIP-8483 distinguishes the consensus withdrawal-address check from the contract check of possession. Only the former is part of this result."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#key-migration",
+      "relationship": "EIP-8530 describes registered key migration and the exit of unregistered validators. The theorem links that fork rule to request processing across the preceding consensus history in EthLib."
+    }
+  ],
+  "research_direction": "Consensus key migration: trace the leanXMSS signing key and randomness commitment under EIP-8530 to an EIP-8483 withdrawal-address check.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "We asked what a final validator record alone tells us about registration when its index was carried across the fork. We compared the migration map and exit rule with the pinned EthLib proofs on live registrations, registry lifecycle and key persistence. We also checked the cited merged results on registry witnesses, request folds, chain stability and pq-migration-quorum-intersection, which uses the upgrade miss rule and assigned exit persistence for inherited voters on two PQ branches without tracing back to a Heze block or request. None of those statements identifies a signed block that introduced the exact row. This comparison is limited to the protocol sources and related project work, not a claim of priority over all literature."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-pq-migrated-keys-trace-to-authorized-heze-requests.json",
+    "reproduce": "Run pnp check research/submissions/ethlib-pq-migrated-keys-trace-to-authorized-heze-requests.json --lean with the Policy v7 verifier and EthLib at ffee2219818fbdc0d74e95989ac0fa97f3c796eb. The selected theorem is result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the exit argument, exact-row history invariant and Lean proof with AI assistance. EthLib supplies the transitions, decompositions, registration provenance, lifecycle and key preservation lemmas. The frame proofs follow the patterns in the upstream live-registration and partial withdrawal queue proofs."
+  },
+  "limitations": "This is conditional on a run from a constructed genesis and an actual configured Heze to PQ crossing. It does not establish launch validity or construct such a run. The strict bound includes the far future exit sentinel when the fork epoch is finite. It excludes exits at or before the fork, and the index bound excludes new PQ validators. The result needs no assumption that registrations are never replaced or removed. It identifies a request value, not a unique occurrence. Authorization means the consensus check at parent processing, not proof of an execution transaction, key possession, or knowledge of a secret for the VRF root. It does not address deposit balances or builder migration."
+}
