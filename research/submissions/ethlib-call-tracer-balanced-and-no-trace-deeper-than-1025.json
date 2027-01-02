@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib callTracer: no call trace is nested more than 1025 frames deep, and every frame a step opens is closed by the end of its own message",
+  "claim": "Over pinned EthLib@ffee2219, CallTree.result proves two facts of the callTracer of debug_traceTransaction and debug_traceBlock (EthLib.Execution.Rpc), for every fork, every CallTracerConfig and every block environment. No definition of its own in the statement. (1) Balance. Whenever `callTraceRun config firstLogIndex env block included tx` returns `(output, tracer)`, `tracer.stack` is exactly one open frame: the frame `CallTracer.start` made (kind call, sender 0, no recipient, no value, gas 0, empty input and output, no error) with some logs and some calls, and the same `firstLogIndex`. So every frame that a CALL, CALLCODE, DELEGATECALL, STATICCALL, CREATE or CREATE2 step opened was closed by the end of its own message, whether that message returned, reverted or failed, and no `.ended` event found the stack short. (2) Depth. Whenever `callTraceTransaction config env index before tx` returns `frame`, every list `path` such that `frame :: path` is a chain for the relation `b ∈ a.calls` has `path.length ≤ 1025`. So no call trace that EthLib returns has more than 1025 frames nested below the frame of the transaction: at most one for each message depth from 1 to STACK_DEPTH_LIMIT = 1024, and at most one more for a frame the tracer makes without a message (a call or creation that did not start, or a SELFDESTRUCT). Kernel-checked in Lean 4.36.0; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "New: no call trace of EthLib is nested deeper than the EVM (clause 2). The depth limit of 1024 is proved upstream of messages (depth_le_of_step_eq_child); nothing, at the pin, on upstream master or in this track, carries it to the tree that the RPC returns. That tree is a different object: it is built by pushes and pops of the tracer's stack, reversed at the root, and has frames with no message. The bound holds only because the stack follows the message depth exactly, and that is not automatic in the code: `CallTracer.record` decides to push from the opcode (`FrameKind.ofOp (stepOp evm)`), the interpreter decides to run a message from the result of `step`, and the pop at `.ended` silently does nothing on a short stack. If one opcode returned a child without a FrameKind, the next `.ended` would merge two unrelated frames, with no error. Not new as a fact, new as a statement: the balance of clause 1. SOUNDNESS.md L12435 says it in prose; the merged #4153 states it for the logging tracer under applyTransaction; upstream master, after the pin, tracks the stack in private lemmas for its log theorems (Tracks, Begins, Ends in Proofs/Rpc/CallTracer.lean) and exports no statement of it. Here it is public, for every configuration and every successful callTraceRun. Method, reusable: the pinned observer principles (process_inv_of_frames, processTransactionWith_inv_of_depth_le) take a unary invariant of the record that each event keeps; a stack discipline is not one. The bundle proves `process_rel`, a relational principle over runFrameWith, processMessageWith and processCreateMessageWith for any observer: a reflexive transitive relation R m s s' indexed by the message, kept by plain steps, with a bracket rule from the child step to its `.ended`. No Lean code is taken from #4153 or from master. Checked on 2027-01-02 against the judge reports, the PRs of the track and ethereum/EthLib master and pq.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L12435",
+      "relationship": "L12435: 'The call tracer is a second observer of the one interpreter: it opens a frame at each step that starts a message, and closes it at the end of that message'. L12438 names the only theorems upstream has of a traced run: callTraceRun_output (the run's output is unchanged) and callTraceBlock_eq_ok. Neither says anything about the tracer's record. Clause 1 proves the sentence of L12435 about the record, and clause 2 bounds the trace."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Rpc/CallTracer.lean#L311",
+      "relationship": "The functions of the statement, used as defined. `record` pushes a frame when FrameKind.ofOp of the step's opcode is some kind and the step starts a message, and pops two frames at `.ended`; it falls through silently when the stack is short. That the two sides always match is what is proved."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/ObserveFrames.lean#L140",
+      "relationship": "Upstream's observer principles carry a unary invariant `inv : σ → Prop` of the record that every event keeps. The shape of the tracer's stack is not such an invariant: `.ended` keeps it only because the matching step pushed. The proof here adds a relational principle (process_rel) with a bracket rule, and plugs it into upstream's processTransactionWith_inv_of_firstFrameRuns for the transaction level."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/StepRules.lean#L1222",
+      "relationship": "SOUNDNESS.md L3272: every message that a step sends is within the depth limit of 1024, and its depth is the sender's plus one. These bound the interpreter's messages. Clause 2 carries the bound to the tracer's output, a different object: a tree built by pushes and pops of a stack, with extra frames that have no message."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4153",
+      "relationship": "Merged (475): with logs on, the trace's logs read depth first are the receipt's logs. Its statement includes that a run of that tracer under applyTransaction ends with one open frame, and its proof keeps a correspondence of open frames with live messages. Clause 1 here is that balance for every configuration and every successful callTraceRun (no applyTransaction hypothesis), with the exact header of the remaining frame; it is the smaller part of this result. Nothing in #4153 bounds the depth of the trace, and no Lean code is taken from it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/4689",
+      "relationship": "Merged: debug_traceTransaction answers what debug_traceBlock shows for the transaction. About agreement of two entry points; no clause in common."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/master/EthLib/Execution/Proofs/Rpc/CallTracer.lean",
+      "relationship": "Upstream master, after the pin: new public theorems of the trace (callTraceTransaction_gas, _ok, _failed_logs, _log_index, _logs_nodup, callTraceBlock_orderedLogs), all about gas and logs, proved through private relations Tracks, Begins and Ends that follow the tracer's stack along the run. None bounds the nesting of the trace, and the balance is not exported. Read on 2027-01-02; nothing is taken from it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5431",
+      "relationship": "Closed without a verdict: onlyTopCall gives no children and withLog off gives no logs, end to end. Our proof carries both facts inside its relation (they are needed to state what a step may add), but the statement here does not repeat them."
+    }
+  ],
+  "research_direction": "Faithfulness of the EthLib call tracer as an observer of the interpreter: stack balance and a depth bound of the returned trace",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L12435",
+        "title": "EthLib SOUNDNESS.md, the call tracer as a second observer of the interpreter",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "L12435: 'The call tracer is a second observer of the one interpreter: it opens a frame at each step that starts a message, and closes it at the end of that message'. L12438 names the only theorems upstream has of a traced run: callTraceRun_output (the run's output is unchanged) and callTraceBlock_eq_ok. Neither says anything about the tracer's record. Clause 1 proves the sentence of L12435 about the record, and clause 2 bounds the trace.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Rpc/CallTracer.lean#L311",
+        "title": "EthLib: CallTracer.record, CallTracer.start, OpenFrame.close, stepFrame, CallTracer.rootFrame, callTraceRun, callTraceTransaction",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The functions of the statement, used as defined. `record` pushes a frame when FrameKind.ofOp of the step's opcode is some kind and the step starts a message, and pops two frames at `.ended`; it falls through silently when the stack is short. That the two sides always match is what is proved.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/ObserveFrames.lean#L140",
+        "title": "EthLib proofs: process_inv_of_frames, processTransactionWith_inv_of_firstFrameRuns, processTransactionWith_inv_of_depth_le",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Upstream's observer principles carry a unary invariant `inv : σ → Prop` of the record that every event keeps. The shape of the tracer's stack is not such an invariant: `.ended` keeps it only because the matching step pushed. The proof here adds a relational principle (process_rel) with a bracket rule, and plugs it into upstream's processTransactionWith_inv_of_firstFrameRuns for the transaction level.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Call/StepRules.lean#L1222",
+        "title": "EthLib proofs: depth_le_of_step_eq_child, depth_of_step_eq_child, step_eq_ok_iff",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "SOUNDNESS.md L3272: every message that a step sends is within the depth limit of 1024, and its depth is the sender's plus one. These bound the interpreter's messages. Clause 2 carries the bound to the tracer's output, a different object: a tree built by pushes and pops of a stack, with extra frames that have no message.",
+        "priority_evidence": "Pinned commit ffee2219818fbdc0d74e95989ac0fa97f3c796eb of ethereum/EthLib (pq branch), the pin of the track policy."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md L12435 states the open/close discipline in prose and L12438 lists the only two theorems of a traced run. Read CallTracer.record, saw that the push is decided from the opcode and the pop from the interpreter, and that upstream's unary observer principles cannot state the balance; wrote the relational principle and the depth-indexed relation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-call-tracer-balanced-and-no-trace-deeper-than-1025.json",
+    "reproduce": "Lean 4.36.0 with the track's Policy v7 stack: import the modules listed in the artifact, wrap the source in a namespace, lean --trust=0. Selected theorem CallTree.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10Ed833630413e6cC0000D3C5573C9a9C57B5b7e",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Claude (AI agent) chose the target, wrote and checked the Lean proof for instasamer. EthLib contributors supplied the definitions, the step lemmas (step_eq_ok_iff, depth_of_step_eq_child, depth_le_of_step_eq_child) and the transaction-level observer principle processTransactionWith_inv_of_firstFrameRuns.",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "A bound, not an exact depth: the statement does not say that 1025 is reached, and no transaction with a trace that deep is exhibited. It is the fork-independent bound. Upstream's gas-based depth theorems (Proofs/Transactions/Depth.lean: the 63/64 rule from Tangerine Whistle, the transaction gas cap of Fusaka) give smaller depths for the interpreter at later forks, and they are not carried to the trace here; the same relation would carry them. Clause 1 generalises a clause of the merged #4153 and a fact that upstream master uses in private lemmas; its new content is the generality, the header and the public statement. Clause 2 is stated at callTraceTransaction; callTraceBlock and callTraceTransactionAt return lists of such frames by upstream's callTraceBlock_eq_ok and are not restated. debug_traceCall does not go through callTraceRun and is not covered. Nothing is said about the content of the frames (gas, input, output, error), about the order of the children, or about the number of frames, only about nesting. Frame transactions, which EthLib does not trace, are outside. Nothing here is a defect of EthLib: the result confirms the design sentence of SOUNDNESS.md. The mathematics is an induction over the interpreter's fuel with a two-state relation; the work is in stating the relation so that the bracket rule composes."
+}
