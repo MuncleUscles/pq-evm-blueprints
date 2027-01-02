@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EIP-7928: a client's runs alone wipe unsafe storage exactly when the block in order does, so an in-order fallback accepts every valid block (SOUNDNESS L16061)",
+  "claim": "ClientSeesWipes.result, over ethereum/EthLib at the pinned commit ffee2219, with no dependency and no definition of its own in the statement. Take Glamsterdam <= fork < Hegota, the five hypotheses on chain.state that both upstream client theorems take (noEmpty, noStorage, available, hcode, hdelegations), stateTransition chain block checkSeal = .ok ordered, and a list bal with BlockAccessList.hash bal = .ok (block.header.blockAccessListHash hFork). Then CollidesWithBuilt chain block bal or CodesCollideInBlock chain block bal holds (the two collision cases of upstream), or there are hashes and started with recentHashes chain.recent = .ok hashes and startSystemCalls env block.header.parentHash (.init pre) = .ok started (each the only one; env is the block environment of hashes) such that:\n(1) each run alone of the client, applyTransactionsFromAccessList env chain.state bal started (block.transactions.take i) = .ok before for any i, has WipeAllowed chain.state at every address of before.block.storageClears, if and only if the output of applyTransactions env started block.transactions has WipeAllowed chain.state at every address of its storageClears. These are the hypotheses on wiped storage of upstream stateTransition_of_stateTransitionFromAccessList and stateTransitionFromAccessList_of_stateTransition, on those hashes and started;\n(2) if the first holds, stateTransitionFromAccessList hFork chain block bal checkSeal = .ok post for some post with ordered.ReadsAlike post.\nWipeAllowed pre a says that a had a nonce or code in pre, or no storage there. So a client that runs a block in order exactly when one of its own runs alone wipes an address without WipeAllowed accepts every block that passes the transition, with no hypothesis on wiped storage. With upstream's soundness theorem, which holds for any claimed list under the check on the runs alone, it accepts only such blocks, up to the same collisions. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "New: the first unsafe wipe in order is replayed alone, so the client sees it. Let k be the first transaction whose run in order wipes an address that WipeAllowed excludes. The earlier wipes are allowed, so upstream readsAlike_applyAccessList_of_applyTransactions makes the state in order after k transactions read as the list's state at k, and upstream applyTransactionsFromAccessList_of_applyTransactions gives the runs alone of the first k the same output. Upstream applyTransaction_of_readsAlike then makes transaction k alone a replay of transaction k in order; applied again with the runs swapped, it puts each new wipe in order among those of the run alone. Upstream's replay induction (TransactionsFromAccessList.lean L347) needs a wipe hypothesis at every prefix: soundness (L474) feeds it the one on the runs alone, and the converse (L564) derives it from the one on the whole run in order. Here the hypothesis on the prefixes in order is what is proved: the step assumes it only up to k, and the swapped replay carries it to k + 1 from the runs alone. So the runs alone wipe only allowed storage exactly when the transactions in order do, and the two client theorems, which keep different wipe hypotheses, get one. This closes the gap at SOUNDNESS.md L16060-L16061, 'A client sees what its own runs wipe, so it can run such a block in order. No theorem is about a client that does so.', and at TransitionFromAccessList.lean L422. Our credited #5153 re-indexed the per-block wipe premise to the first state of a chain, and playfaculty's credited #6851 bounds the blocks of a run whose built list misses the header state root; neither removes the premise for the block at hand. Here the client discharges it with its own check. Consumers: the converse theorem becomes checkable by a client, and an EIP-7928 client that validates in parallel and falls back to the run in order loses no valid block.",
+  "limitations": "One block, from Glamsterdam and before Hegota, where each transaction has one call; frame transactions are not covered. The list must have the hash in the header: for any other list the soundness theorem of upstream still applies under the check of the client, but the two checks can differ. The five hypotheses on the state before are those of upstream and are assumed, not derived along a chain. The client is EthLib's model, which passes one builder from run to run and quantifies the check over every prefix of runs alone; a client that joins separate builders is not covered. The result does not say how often a client falls back to the run in order, and it does not exhibit a block that makes it fall back. The two collision cases of upstream remain as cases of the conclusion. The definition applyTransactionsOn and six lemmas about it are copied from TransactionsFromAccessList.lean, where they are private (L286-L340, L405-L448, L457-L463), and the opening of result follows the proof of the upstream converse. The fallback client is not a Lean definition: that it accepts exactly the valid blocks follows in one step from (1), (2) and upstream's soundness theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L16058-L16061",
+      "relationship": "States the gap closed here: 'The hypothesis on wiped storage stays: one theorem takes it on the runs alone, and the converse on the transactions in order.' and 'A client sees what its own runs wipe, so it can run such a block in order. No theorem is about a client that does so.'"
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/TransitionFromAccessList.lean#L416-L582",
+      "relationship": "The client model and its two theorems. The soundness theorem takes the wipe hypothesis on the runs alone (L449-L458); the converse takes it on the transactions in order (L521-L529). Part (1) shows the two are equivalent for a list with the header hash; part (2) applies the converse under the first. Docstring L422: 'A client can check the hypothesis on wiped storage on its own runs; no theorem covers the rest.'"
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/TransactionsFromAccessList.lean#L186-L263",
+      "relationship": "applyTransaction_of_readsAlike, used twice per step, the second time with the two runs swapped; with applyTransactionsFromAccessList_of_applyTransactions (L564) on each prefix. The definition applyTransactionsOn and six private lemmas (L286-L340, L405-L448, L457-L463) are copied."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Blocks/ApplyAccessList.lean#L610-L741",
+      "relationship": "readsAlike_applyAccessList_of_applyTransactions: with the wipes of the first k transactions allowed, the state in order reads as the list gives it. Applied at the first unsafe wipe, where that hypothesis still holds."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f53276ca2c1542030b164eec36e4f9042b0520f1/research/submissions/access-list-rebuild-along-chains.json",
+      "relationship": "Our credited #5153: along chains from Dencun, the rebuild from the list needs the wipe premise only on the first state; it says the premise remains, narrowed, not closed. This record removes the premise for a client that checks its own runs. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/f53276ca2c1542030b164eec36e4f9042b0520f1/research/submissions/ethlib-block-access-list-replay-failure-bound.json",
+      "relationship": "playfaculty's credited #6851: each block of a run whose built list misses the header state root uses up a distinct initial address that WipeAllowed excludes. It bounds how often the premise can fail and does not remove it. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/0a1e5e2768809a8a5a006a3ad747d6d9ab039a47/SOUNDNESS.md#L18406-L18409",
+      "relationship": "EthLib master after the pin still carries the same gap sentence. Its AccessListWipesAllowed chains the runs-alone hypothesis of the soundness theorem over blocks and does not relate it to the hypothesis in order. Not used."
+    }
+  ],
+  "research_direction": "EthLib EIP-7928 client soundness: the client's check on its own runs discharges the wipe hypothesis of the converse",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/ffee2219818fbdc0d74e95989ac0fa97f3c796eb",
+        "title": "ethereum/EthLib, pq branch at ffee2219",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned library. It defines the client that validates from the list and the runs alone, and proves the two client theorems, the replay of one transaction on states that read alike, and the rebuild of the state in order from the list, all used here.",
+        "priority_evidence": "Those definitions and theorems are upstream's and predate this work. Only the step with the swapped replay, the prefix induction, the equivalence of the two checks and the client theorem are claimed."
+      }
+    ],
+    "discovery_basis": "SOUNDNESS.md L16060-L16061 and TransitionFromAccessList.lean L422 name the client that runs a block in order when its runs wipe unsafe storage as uncovered."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip7928-client-runs-see-wipes.json",
+    "reproduce": "Run pnp check research/submissions/eip7928-client-runs-see-wipes.json --lean (Policy v7, EthLib@ffee2219). The axioms of ClientSeesWipes.result are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "The statement, the step with its swapped replay, the prefix induction and the client theorem, with their proofs, and the submission, written with Claude (Anthropic). The client model, the replay lemmas and the copied private helpers are upstream's (EthLib contributors).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
