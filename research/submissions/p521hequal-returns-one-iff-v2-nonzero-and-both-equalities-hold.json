@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The P521HEqual unit bytecode (step (3) of the hinted P-521 verifier) returns 1 iff v2 is nonzero and both integer equalities hold, for every input",
+  "claim": "For every call data, the runtime code of units/P521HEqual.hex of nconsigny/evm-pq-verifiers@1329b29e (P521/P521H and units/*.hex are objects of the track's mainnet spotlight, PR #6914; 2,720 bytes, Keccak-256 0x01ef76be70b53d247287655f4e6d4e673399cb85c58cef375c3130945cbb0a23, written in full in the statement) returns, from 3,711 gas, the word 1 exactly when v2 is not zero and v1 s - v2 r = k1 n and g s - v2 e = k2 n hold as equalities of integers, n the order of P-521, and the word 0 otherwise. Over EthLib@ffee2219. The unit runs alone step (3) of the hinted P-521 ECDSA verifier src/p521/geas/P521H.eas (header L17-33): its bytes 10-2700 are P521H.hex bytes 813-1030 and 1621-4093 except the two-byte targets of its first two JUMPIs to Reject (checked by script).\nTheorem P521Eq.result, stated with EthLib definitions only. Take any fork from Shapella with EthLib's one-counter gas meter, any message, gas of at least 3,711, state, substate, return data, loop bound and message runner, and a frame that At (Execution/Proofs/Evm/Logic/Symbolic.lean L139-154) describes: this code, counter 0, empty stack and memory. Let num(o, w) be the w-byte big-endian number of call data at o (ofBE of bufferRead, Base/ByteOrder.lean L120-128 and Execution/Evm/Machine/Memory.lean L43-44, zeros past the end); r = num(132, 66), s = num(198, 66), the digest e = num(264, 64), g = num(397, 66), v2 = num(496, 33), and v1, k1, k2 = num(463, 33), num(529, 33), num(562, 66), each negated when the byte at 328 has its bit of value 2, 4 or 8 set (P521H's input layout, header L6-10). Then runFrame (Execution/Evm/Interpreter.lean L374-382) returns a stopped frame with no error, state and substate unchanged, a 32-byte output whose word is 1 if v2 != 0, v1 s - v2 r = k1 n and g s - v2 e = k2 n, and 0 otherwise, and exactly 650 gas spent when v2 = 0, 1,951 when the first equality fails and 3,711 otherwise. When the word is 1, for every w with s w = 1 mod n, v1 = v2 (r w) and g = v2 (e w) mod n: (g, v1) is v2 times the scalars u1 = e/s and u2 = r/s of FIPS 186-5 ECDSA verification (6.4.2), the relation that P521H's curve check (4), g G + v1 Q - v2 R = O, relies on.",
+  "novelty": "New here:\n1. For every input, the unit's word is 1 exactly when v2 is not zero and both integer equalities hold, so the signed limb arithmetic of the unit (P521H's step (3) code) is exact. No product of limbs or carry overflows the 256-bit two's complement words, and zero low limbs with a zero last carry are equivalent to the integer identity, in both directions.\n2. A reusable analysis of straight-line code with branches: words are exact terms over call data, each opcode is proved sound against EthLib's rules, each JUMPI follows a given branch, and the kernel runs it on each of the four paths. With it come generic lemmas on reading 33-, 64- and 66-byte numbers in 105-bit limbs, on signed column sums and on SAR carry chains.\nReused or proved again: EthLib's opcode, memory and frame rules, used by name; the frame, gas and stack analysis of our credited #6917 and #6948, copied and changed from lane values to terms, with JUMPI, JUMPDEST, ADD, SUB, MUL, SAR and ISZERO added.",
+  "limitations": "The theorem is about the unit, which the repository builds to run step (3) alone; P521H is not deployed on mainnet and no deployment is claimed. The relation to P521H.hex is the byte comparison above, made outside Lean. P521H's other checks (input ranges, points on the curve, the curve sum (4)) are not covered, nor that (3) and (4) together give FIPS 186-5 verification, which is the repository's argument; the only FIPS 186-5 relation proved is the congruence above. The spotlight's bar names FIPS 202, 204 and 205; P-521 falls under FIPS 186-5. Only frames with at least 3,711 gas are covered (no path needs more), under EthLib's one-counter meter (every fork before Glamsterdam). That the literal is the repository's file rests on its Keccak-256. The bundle is above 32,768 bytes, so the jury sees a summary, not the source.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6914",
+      "relationship": "The track's mainnet spotlight: it names evm-pq-verifiers@1329b29e, P521/P521H and the units/*.hex bytecodes as objects, and asks for functional results on these bytes."
+    },
+    {
+      "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/src/p521/geas/P521H.eas",
+      "relationship": "The hinted P-521 verifier whose step (3) the unit runs; its header states the two equalities, the input layout and the argument that (3) with the curve check (4) gives FIPS 186-5 verification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6937",
+      "relationship": "Credited, another account: the P521HRecode unit writes the right signed digits of the four scalars. A different unit of P521H (the recoding for the curve sum); nothing on the equalities."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6943",
+      "relationship": "Closed, another account: the plain P521 verifier refuses every call whose call data is not 328 bytes. An entry check of P521, not P521H's equalities."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6948",
+      "relationship": "Our credited PR: the MLDSA65J2Checks unit returns zero iff its comparisons hold. Its frame, memory and gas analysis is copied here and changed to exact terms with branches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7006",
+      "relationship": "Open, another account: the same unit's word and branch gas, for all gas as an iff; ours needs gas >= 3,711 and adds the FIPS 186-5 congruence."
+    },
+    {
+      "reference": "https://doi.org/10.6028/NIST.FIPS.186-5",
+      "relationship": "FIPS 186-5, 6.4.2: ECDSA verification computes u1 = e s^-1 and u2 = r s^-1 mod n and checks R = u1 G + u2 Q; the congruence proved here relates (g, v1) to (u1, u2)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Proofs/Evm/Logic/Rules.lean",
+      "relationship": "EthLib's rules for PUSH, DUP, CALLDATALOAD, MLOAD, MSTORE, arithmetic and bitwise opcodes, JUMPI, JUMPDEST and RETURN over frames described by At (with Stack.lean for SWAP and PUSH0), used by name for each case of the analysis."
+    }
+  ],
+  "research_direction": "Mainnet evm-pq-verifiers spotlight: kernel-checked functional results on the verifiers' assembled bytecode",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2026-12-31, up to number 7006, titles and bodies, for P521, P-521, HEqual, secp521, FIPS 186 and p521, and the credited records for P-521. #6937 (credited) treats P521H's recoding unit and #6943 (closed) P521's entry check; no credited record treats P-521 code.",
+        "reference": "https://github.com/nconsigny/evm-pq-verifiers/blob/1329b29e7bb8516b7821fa4ab6043696b4d321e76a5bb60c354fb9800a017fff/units/P521HEqual.eas",
+        "title": "evm-pq-verifiers, units/P521HEqual.eas",
+        "authors": [
+          "nconsigny"
+        ],
+        "relationship": "The geas source of the 2,720-byte unit whose bytes the theorem runs."
+      },
+      {
+        "priority_evidence": "Searched the open, merged and closed track pull requests on 2026-12-31, up to number 7006, titles and bodies, for P521, P-521, HEqual, secp521, FIPS 186 and p521, and the credited records for P-521. #6937 (credited) treats P521H's recoding unit and #6943 (closed) P521's entry check; no credited record treats P-521 code.",
+        "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Execution/Evm/Interpreter.lean",
+        "title": "EthLib, the EVM interpreter loop",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "runFrame and step, the execution semantics in which the theorem runs the unit's bytes."
+      }
+    ],
+    "discovery_basis": "Searched the open, merged and closed track pull requests on 2026-12-31, up to number 7006, titles and bodies, for P521, P-521, HEqual, secp521, FIPS 186 and p521, and the credited records for P-521. #6937 (credited) treats P521H's recoding unit and #6943 (closed) P521's entry check; no credited record treats P-521 code."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/p521hequal-returns-one-iff-v2-nonzero-and-both-equalities-hold.json",
+    "reproduce": "Run pnp check research/submissions/p521hequal-returns-one-iff-v2-nonzero-and-both-equalities-hold.json --lean at the declared track pin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved in Lean 4 over EthLib@ffee2219; axioms checked."
+  }
+}
