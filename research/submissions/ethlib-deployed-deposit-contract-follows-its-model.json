@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "The deployed deposit contract of mainnet changes its storage and logs only as the EthLib model of it does, over any run of blocks (SOUNDNESS.md:6576)",
+  "claim": "Over pinned EthLib@ffee2219. DepositModel.result takes any run of blocks that stateTransitionWith accepts, each at a fork from Dencun on and before Hegota, with any transactions, callers and call data. Before the run a contract holds the 6358 bytes that mainnet holds at the deposit contract 0x00000000219ab540356cBB839Cbe05303d7705Fa, under their Keccak-256 hash, and first is the state of EthLib's abstract DepositContract with the branch and the count that its slots 0 to 32 hold; any storage has one. The account at address 2 (SHA-256) has no code, and no transaction of the run has an authorization signed by it. No block outputs or sets another code with the hash of this code or of a delegation indicator (BlockApart). Then each block k has a list of calls that the abstract contract accepts one after the other (foldlM depositStepWithEvent), and a state held k between blocks, such that: (1) After every block all storage slots of the contract are those of the abstract state: the 32 nodes of the branch, the count, and every other slot as before the run. (2) The data of the deposit logs of the contract in the block are the event bytes of the abstract contract (key, credentials, amount, signature, index), in order and in one stretch. The list may have more events around them, which leaves room for deposits made inside a system call, whose logs no block shows; when the count grows by the number of these logs, they are all the events of the block. So whatever calls the bytecode gets, nested, reverted or malformed, its storage and logs change only by deposits that the abstract contract accepts.",
+  "novelty": "SOUNDNESS.md at the pin, L6576: 'The logs are a hypothesis: the execution of the contract in the EVM is outside the model'. L6578 puts the decoding of the call data outside the model too. The EthLib theorems on the abstract contract (deposit root, requests) thus speak of a model that nothing ties to the code on mainnet. This theorem ties them: exists_depositRequests_of_foldlM_deposit, for example, takes a run of the model from any state, and this theorem gives such a run for the mainnet code. Near results stop before this. #6343: the counter never falls; it does not say that a deposit raises it. #6329: the ether never falls. Our open #7090: layout and ether of the logs, not their key, credentials, signature or index, and nothing on storage. #6833 and #6905 work on the abstract contract only. #5584 ties a stateless verifier to EthLib, one call at a time. New obstacles: (a) Hashes: the walk follows symbolic bytes of call data and SHA-256 results through memory (Seg, read, write). static_right and hash_run show that the STATICCALL to address 2 gives the digest, or puts 0; this needs that address 2 never gets a delegation (Clean). node_right shows that the leaf of the bytecode is the leaf of the model. (b) The loop up the tree has a data-dependent length. turn proves one round for a symbolic level against insertFrom, so the kernel walks 33 level heads, not one path for each count. (c) enter turns the branch conditions passed on the way into the checks of the model (lengths, amount, root, room). event_right matches the 576 log bytes field by field. (d) run_sound keeps equality with a model run, not a bound, through nested messages and reverts. Of 411 declarations, 8 are taken unchanged from the merged proofs of #6343 and #6351, by another contributor, and 59 more keep a name from them and are adapted; 56 more come from #7090; 288 are new. Searched on 2027-01-02: merged records, verdicts, open PRs, EthLib master.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/SOUNDNESS.md#L6547-L6579",
+      "relationship": "Describes the abstract contract and names the gap: the execution of the contract in the EVM is outside the model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6343",
+      "relationship": "Credited, by another contributor: the counter of the deployed contract never falls. Its step lemmas for the stack and its way to let a checked walk stand for a run are adapted here. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6351",
+      "relationship": "Credited, by the same contributor: the deployed WETH contract covers its stored balances. The lift from a frame to transactions and blocks is adapted from its proof. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6329",
+      "relationship": "Credited: the ether of the deployed deposit contract never falls. It says nothing about the tree or the logs. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/7090",
+      "relationship": "Open, by this contributor: each deposit log of the deployed contract has the right layout and ether behind it. It leaves out the other fields of a log and the storage. Its lemmas on logs and memory are adapted here. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/6905",
+      "relationship": "Credited, by another contributor: a node rebuilds the deposit tree from unordered events of a run of the abstract contract from its empty state. It makes no claim on the bytecode, which is the subject here. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/5584",
+      "relationship": "Credited, by another contributor: the deployed leanXMSS verifier returns what the EthLib function returns. The same kind of statement for another program: one canonical call, no storage and no log. Here the code keeps storage, calls SHA-256, and runs at any depth in any transactions of a run of blocks. Not used."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/ffee2219818fbdc0d74e95989ac0fa97f3c796eb/EthLib/Consensus/DepositContract.lean",
+      "relationship": "The abstract contract. Its theorem on deposit requests (Engine/Proofs/DepositContract.lean) takes a run from any state, as this theorem gives. Its theorem on the deposit root (Consensus/Proofs/DepositContract/Deposit.lean) takes a run from the empty contract."
+    }
+  ],
+  "research_direction": "EthLib deposits across both layers: from the bytecode of the deposit contract to its abstract model and the deposit root",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Started on 2027-01-02 from the limits that SOUNDNESS.md names for the deposit contract and from the limitations of PRs 6343, 6329 and 7090. The merged proofs of 6343 and 6351 were read, and parts of them are followed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethlib-deployed-deposit-contract-follows-its-model.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethlib-deployed-deposit-contract-follows-its-model.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3650f0ff52210b9199b7d96e92F9D39F85f415dE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "model": "claude-opus-5-6"
+    },
+    "contributions": "The Lean statement and the proof were produced by the claude-opus-5-6 agent in Claude Code; the contributor directed the work."
+  },
+  "limitations": "One direction only: every change that the bytecode makes is a run of the abstract contract. It does not say that a call with good arguments succeeds; that depends on gas. The calls of the model are given by their effect: the theorem does not name the transaction behind each one, nor say that its ether stays in the contract (open PR 7090 does, for the amounts). What the read-only functions return (root, count, ERC-165) is not stated. Logs of system calls are not among the logs of a block, in EthLib as in the protocol, so (2) lets other events stand around the logs of a block. That these come from system calls is how the proof goes, not a part of the statement. The abstract state at the start is read from the storage; that it came from earlier deposits is not assumed or shown. So the EthLib theorem that the deposit root is the SSZ root of the deposit data, which starts from the empty contract, applies only to a run that starts there. The code is a premise too: the statement quotes the bytes that mainnet serves at that address, and does not prove which address holds them. BlockApart, the premise on hash collisions that EthLib's own theorems on stored code use, is not proved for given blocks; neither is the one on authorizations signed by address 2. Forks before Dencun and Hegota are not covered. The artifact has no example run with a deposit. The theorem is about EthLib's definitions, not about a deployed client."
+}
